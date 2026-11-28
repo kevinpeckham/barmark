@@ -150,7 +150,10 @@ const SLASH_ON_LINE =
  * slashes, exported at B4, sat two steps above their line on ledger lines: they move to E4.
  * And it prints a measure's `number`, never its `text`, the number MusicXML says to show:
  * the export counts measures in `number` and gives barmark's written bar number in `text`,
- * so a section played again was numbered on from the bars before it, past the grid's numbers.
+ * so bars the score writes out again (a replayed section, a repeat inside a repeated
+ * section) were numbered on from the bars before them, past the grid's numbers. Every
+ * part's measure at one place carries the same `text`, which Verovio needs: it drops a
+ * later part's measure whose number is not the first part's there.
  */
 export function forVerovio(xml: string): string {
 	return numberedAsWritten(withoutHiddenDegrees(xml)).replaceAll(SLASH_AT_MIDDLE, SLASH_ON_LINE);
@@ -174,20 +177,37 @@ function numberedAsWritten(xml: string): string {
 	return parts.join("");
 }
 
-/** Where an attribute's value sits in an opening tag, or undefined when the tag has none. */
-function attributeValue(tag: string, name: string): { start: number; end: number } | undefined {
-	const at = tag.indexOf(` ${name}="`);
-	if (at < 0) return undefined;
-	const start = at + name.length + 3;
-	const end = tag.indexOf('"', start);
-	return end < 0 ? undefined : { start, end };
+type Value = { start: number; end: number };
+
+/**
+ * Where `number` and `text` sit in an opening tag, read attribute by attribute so a value
+ * that holds ` number="` is never taken for the attribute. Undefined for a tag that is not
+ * `name="value"` pairs to its end.
+ */
+function numberAndText(tag: string): { number?: Value; text?: Value } | undefined {
+	const found: { number?: Value; text?: Value } = {};
+	let at = MEASURE_OPEN.length;
+	while (at < tag.length) {
+		const equals = tag.indexOf("=", at);
+		// What follows the last attribute: nothing, or an empty element's slash.
+		if (equals < 0) return /^\s*\/?$/.test(tag.slice(at)) ? found : undefined;
+		const quote = tag[equals + 1];
+		if (quote !== '"' && quote !== "'") return undefined;
+		const end = tag.indexOf(quote, equals + 2);
+		if (end < 0) return undefined;
+		const name = tag.slice(at, equals).trim();
+		if (name === "number" || name === "text") found[name] = { start: equals + 2, end };
+		at = end + 1;
+	}
+	return found;
 }
 
 function numberedByText(tag: string): string {
-	const number = attributeValue(tag, "number");
-	const text = attributeValue(tag, "text");
-	if (!number || !text || text.end === text.start) return tag;
-	return tag.slice(0, number.start) + tag.slice(text.start, text.end) + tag.slice(number.end);
+	const { number, text } = numberAndText(tag) ?? {};
+	if (!number || !text) return tag;
+	const written = tag.slice(text.start, text.end);
+	if (written.trim() === "") return tag;
+	return tag.slice(0, number.start) + written + tag.slice(number.end);
 }
 
 function withoutHiddenDegrees(xml: string): string {

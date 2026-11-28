@@ -452,7 +452,9 @@ marked `print-object="no"` before Verovio reads the MusicXML, as Verovio
 give Verovio each measure's `text` as its number, when it has one: Verovio
 prints `number` and never `text`, and the export puts barmark's written bar
 number in `text`, so the score's measure numbers are the grid's, a replayed
-section's included. `result.xml` is the export unchanged.
+section's included. (For your own MusicXML through `engraveXml`: every
+part must give a measure the same `text`, or Verovio drops the part that
+differs there.) `result.xml` is the export unchanged.
 
 ## Licence
 
