@@ -130,11 +130,27 @@ function indexByLine(bars: DrawnBar[]): Map<number, DrawnBar[]> {
 	return out;
 }
 
-/** How many bars a line writes: its bars and `%`, not its fermatas, directions or rehearsal marks. */
-const barCells = (l: SystemLine) =>
-	l.kind === "bars"
-		? l.cells.filter((c) => c.kind === "slots" || c.kind === "simile").length
-		: l.written;
+/** How many bars a bar line writes: its bars and `%`, not its fermatas, directions or rehearsal marks. */
+const barCells = (l: BarsLine) =>
+	l.cells.filter((c) => c.kind === "slots" || c.kind === "simile").length;
+
+/**
+ * How many written numbers a line, or a system's lines, take: the rule
+ * barmark's `projectPart` (chart/parts.ts) counts by, since each part's
+ * stream reads one line per system. A system writes what its reference
+ * line writes (`referenceOf`: its first bar line not `dropped`); a part
+ * whose own line is dropped plays a stand-in of the reference. With no
+ * reference, the stand-in is `unread` of its first line: an invalid line's
+ * `written`, else none. A line outside a system counts its own: a bar
+ * line's bars, an invalid line's `written` (as `expand` adds it).
+ */
+function writtenCount(group: SystemLine[]): number {
+	const ref = group.find((l): l is BarsLine => l.kind === "bars" && !l.dropped);
+	if (ref) return barCells(ref);
+	const first = group[0];
+	if (first?.kind === "invalid") return first.written;
+	return first && group.length === 1 ? barCells(first) : 0;
+}
 
 /**
  * Each bar line's first written number. The parser numbers each written bar
@@ -152,7 +168,7 @@ function writtenStarts(
 	const starts = new Map<number, number>();
 	let next = pickup ? 0 : 1;
 	for (const group of barGroups(lines)) {
-		const n = Math.max(...group.map(barCells));
+		const n = writtenCount(group);
 		const start = startWithin(group, bars, n, next);
 		if (start !== null) for (const g of group) starts.set(g.line, start);
 		next = (start ?? next) + n;
@@ -612,7 +628,8 @@ function landingsOn(
 	ctx: Context,
 ): Landing[] {
 	const played = playedOn(l.line, occurrence, ctx);
-	return landings(cellBars(l, played, ctx), sungPasses(l.line, played, occurrence, ctx));
+	const bars = cellBars(l, played, ctx);
+	return landings(bars, sungPasses(l.line, bars, played, occurrence, ctx));
 }
 
 /**
@@ -623,14 +640,17 @@ function landingsOn(
  */
 function sungPasses(
 	line: number,
+	bars: (PlayedBar | undefined)[],
 	played: PlayedBar[],
 	occurrence: SectionOccurrence | undefined,
 	ctx: Context,
 ): PlayedBar[] {
 	if (!played.length) return barsOn(line, ctx);
 	const here = new Set(played.map((b) => b.written));
+	// Only a row a jump leaves early looks further, so a long chart of replays reads each row once.
+	if (bars.every((b) => !b || here.has(b.written))) return played;
 	const later = heardOn(line, occurrence, ctx).filter((b) => !here.has(b.written));
-	return later.length ? [...played, ...later] : played;
+	return [...played, ...later];
 }
 
 /** Each written number's first bar among `bars`. */

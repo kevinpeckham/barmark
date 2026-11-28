@@ -14,8 +14,11 @@ const drawn = (d: Document) =>
 	[...d.querySelectorAll('.bm-bar[part="bar"]')].map((b) =>
 		[...b.querySelectorAll(".bm-chord")].map((c) => c.textContent).join(" "),
 	);
+/** Each gutter's number, after any part label. */
 const gutters = (d: Document) =>
-	[...d.querySelectorAll(".bm-bar-number")].map((g) => g.textContent ?? "");
+	[...d.querySelectorAll(".bm-bar-number")].map((g) =>
+		g.lastChild?.nodeType === 3 ? (g.lastChild.textContent ?? "") : "",
+	);
 
 describe("a bar after a jump in its row draws its own chord (written numbers)", () => {
 	test("the coda bar after To Coda and D.S. al Coda on one row", () => {
@@ -69,6 +72,26 @@ describe("a bar after a jump in its row draws its own chord (written numbers)", 
 			"bar 2",
 			"bar 3",
 		]);
+	});
+	test("a system whose line writes a bar too many counts the bars its reference line writes", () => {
+		// Bs writes three bars where Gtr writes two, so it is dropped: the system writes two (the parser
+		// counts Gtr's), E is 3 and F, the bar the coda plays, 4.
+		const text =
+			"part: Gtr = Guitar\npart: Bs = Bass\nGtr | A | To Coda | B | D.C. al Coda |\nBs | {A1} | To Coda | {B1} | {D1} | D.C. al Coda |\nGtr | E | Coda | F |\nBs | {E1} | Coda | {F1} |";
+		const d = doc(text);
+		expect(gutters(d)).toEqual(["1", "3", ""]);
+		expect(spoken(d).slice(2)).toEqual([
+			"bar 3: E",
+			"bar 4: F",
+			"bar 3: note E one",
+			"bar 4: note F one",
+		]);
+		const p = doc(text, { barNumbers: "played" });
+		expect(
+			spoken(p)
+				.slice(2)
+				.map((s) => s?.split(":")[0]),
+		).toEqual(["bar", "bar 4", "bar", "bar 4"]);
 	});
 	test("a bar no pass plays: the row and the bar keep its written number", () => {
 		// A B (D.S.) A (To Coda) F: E is never played; written, it is bar 3 and F bar 4.
