@@ -38,7 +38,7 @@ import {
 	UNPLAYABLE,
 	VOICING_REPLACED,
 } from "./speech.js";
-import { FIT_STEPS, MIN_BAR, PLAYED_CSS, stylesheet } from "./styles.js";
+import { FIT_STEPS, MIN_BAR, PLAYED_CSS, playedGutterExtra, stylesheet } from "./styles.js";
 import type {
 	BlockItem,
 	CellModel,
@@ -118,8 +118,10 @@ type Row = Extract<BlockItem, { kind: "row" }>;
 /** `gutter`: rows keep the left column, for bar numbers or part labels. */
 type Settings = {
 	barNumbers: boolean;
-	/** With played numbers (`barNumbers: "played"`), the widest gutter drawn so far, in em of its text (`gutterWidth`); else null. */
+	/** With played numbers (`barNumbers: "played"`), the widest gutter, in em of its text (`gutterWidth`); else null. */
 	played: { widest: number } | null;
+	/** The chord em a section needs beyond the written gutter: the played gutter's extra width, else 0. */
+	extra: number;
 	gutter: boolean;
 	numerals: Numerals | null;
 	rows: boolean;
@@ -205,13 +207,14 @@ const layoutOptionsOf = (options: RenderOptions): LayoutOptions => ({
 });
 
 function chartHtml(text: string, options: RenderOptions): string {
-	const played = options.barNumbers === "played" ? { widest: 0 } : null;
 	const model = layoutChart(text, layoutOptionsOf(options));
 	const barNumbers = options.barNumbers !== false;
 	const { parts, widest } = gutterOf(model, options);
+	const played = options.barNumbers === "played" ? { widest: playedWidest(model) } : null;
 	const settings: Settings = {
 		barNumbers,
 		played,
+		extra: played ? playedGutterExtra(played.widest, parts ? widest : null) : 0,
 		gutter: barNumbers || parts,
 		numerals: numeralsOf(options),
 		rows: byRow(options),
@@ -220,6 +223,17 @@ function chartHtml(text: string, options: RenderOptions): string {
 	// Played numbers bring their own rules, so a chart of written numbers is styled as before.
 	const own = played ? `<style>${PLAYED_CSS}</style>` : "";
 	return `${own}<div class="bm-chart" data-theme="${themeOf(options)}"${gutterAttributes(parts ? widest : null, played)}${layoutAttributes(options, settings)}>${headerHtml(model)}${diagramsHtml(model.diagrams, settings.numerals, handOf(options))}${blocks}${copyrightHtml(model)}${options.diagnostics ? diagnosticsHtml(model) : ""}</div>`;
+}
+
+/** The widest played numbers any gutter shows, in em of their text: each row's, a system's first row's. */
+function playedWidest(model: ChartModel): number {
+	let widest = 0;
+	for (const b of model.blocks)
+		for (const i of b.items) {
+			const row = i.kind === "system" ? i.rows.find((p) => p.row.kind === "row")?.row : i;
+			if (row?.kind === "row") widest = Math.max(widest, gutterWidth(playedText(row)));
+		}
+	return widest;
 }
 
 /** What sizes the gutter: the longest part label (null without labels), and the longest played numbers drawn. */
@@ -399,7 +413,7 @@ function metaHtml(d: Directives, beat: TempoBeat, labelled = false): string {
 
 function blockHtml(block: SectionBlock, settings: Settings): string {
 	const label = block.heading === null ? "" : ` aria-label="${escapeHtml(block.heading)}"`;
-	return `<section class="bm-section"${label}>${headingHtml(block)}<div class="bm-grid" style="--bm-cols:${Math.max(1, block.columns)}" data-fit="${fitWidth(block, settings.rows)}">${block.items.map((i) => itemHtml(i, block.columns, settings)).join("")}</div></section>`;
+	return `<section class="bm-section"${label}>${headingHtml(block)}<div class="bm-grid" style="--bm-cols:${Math.max(1, block.columns)}" data-fit="${fitWidth(block, settings)}">${block.items.map((i) => itemHtml(i, block.columns, settings)).join("")}</div></section>`;
 }
 
 /**
@@ -407,11 +421,11 @@ function blockHtml(block: SectionBlock, settings: Settings): string {
  * knows; narrower than that, its rows wrap. With shared columns that is the
  * widest cell of each column, added up; with `rows`, the widest row.
  */
-function fitWidth(block: SectionBlock, rows: boolean): number {
+function fitWidth(block: SectionBlock, { rows, extra }: Settings): number {
 	const lines = block.items.map(rowWidths);
 	const sum = (widths: number[]) => widths.reduce((a, b) => a + b, 0);
 	const needed = rows ? Math.max(0, ...lines.map(sum)) : sum(widest(lines));
-	const total = 5 + needed;
+	const total = 5 + extra + needed;
 	return FIT_STEPS.find((step) => step >= total) ?? FIT_STEPS.at(-1) ?? 0;
 }
 
@@ -515,7 +529,7 @@ function gutterHtml(row: Row, settings: Settings, part?: PartRow): string {
 	if (!settings.gutter) return "";
 	const lead = settings.barNumbers && (!part || part.first);
 	const written = row.barNumber !== 0 ? (row.barNumber ?? "") : "";
-	const number = lead ? (settings.played ? widen(settings.played, playedText(row)) : written) : "";
+	const number = lead ? (settings.played ? playedText(row) : written) : "";
 	const label = part
 		? `<span class="bm-part-label" part="part-label">${escapeHtml(part.label)}</span>`
 		: "";
@@ -529,12 +543,6 @@ function gutterHtml(row: Row, settings: Settings, part?: PartRow): string {
  */
 const GLYPH_EM: Record<string, number> = { " ": 0.33, "·": 0.33, "…": 1.02, "~": 0.86 };
 const gutterWidth = (text: string) => [...text].reduce((w, c) => w + (GLYPH_EM[c] ?? 0.66), 0);
-
-/** The gutter's played numbers, kept as the widest yet when they are. */
-function widen(played: { widest: number }, text: string): string {
-	played.widest = Math.max(played.widest, gutterWidth(text));
-	return text;
-}
 
 /** A row's cells; a tacet row says "tacet" in its first bar. Each bar says its own number, or with `played` its own played numbers. */
 function rowCells(row: Row, numerals: Numerals | null, ending: string, played: boolean): string[] {

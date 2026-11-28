@@ -1298,6 +1298,32 @@ test.describe("played bar numbers", () => {
 			lineUp(await inChart(page, indents, "#played"), "element written");
 		});
 
+	test("every section fits its chart or wraps, at each width a phone or a tablet has", async ({
+		page,
+	}) => {
+		const page16 = encodeURIComponent("body{margin:16px}barmark-chart{margin:0}");
+		for (const chart of ["wrapVamp", "wrapPlain"])
+			for (const numbers of ["", "played"])
+				for (let width = 400; width <= 700; width += 30) {
+					await page.setViewportSize({ width, height: 900 });
+					await page.goto(`/chart?chart=${chart}&numbers=${numbers}&css=${page16}`);
+					await page.evaluate(() => document.fonts.ready);
+					const m = await inChart(page, (root) => {
+						const box = (root.querySelector(".bm-chart") as Element).getBoundingClientRect();
+						const right = Math.max(
+							...[...root.querySelectorAll(".bm-bar")].map((b) => b.getBoundingClientRect().right),
+						);
+						return { past: right - box.right };
+					});
+					const scroll = await page.evaluate(
+						() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+					);
+					const what = `${chart} ${numbers || "written"} at ${width}px`;
+					expect(m.past, what).toBeLessThanOrEqual(0.5);
+					expect(scroll, what).toBe(0);
+				}
+	});
+
 	test("sections and rows start their bars together", async ({ page }) => {
 		await page.setViewportSize({ width: 1000, height: 900 });
 		await page.goto("/chart?chart=played&numbers=played");

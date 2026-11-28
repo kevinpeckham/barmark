@@ -49,6 +49,11 @@ const CHARTS: Record<string, string> = {
 		"# Played\n## Vamp x ...\n| D | A |\nFade on cue\ntempo: 100\n## Long x8\n| C | F | G | A | B | C |\n| D | E | F | G | A | B |\n## Three x3\n| C | F |\n",
 	playedParts:
 		"# Played Parts\npart: Gtr = Guitar\npart: Bs = Bass\n## Vamp x ...\nGtr | D | A |\nBs | {D2} | {A1} |\n## Long x8\n| C | F | G | A | B | C |\n| D | E | F | G | A | B |\n## Three x3\nGtr | C | F |\nBs | {C2} | {F1} |\n",
+	// Plain four-bar rows played three times, with and without a vamp before them: a wide played gutter.
+	wrapVamp:
+		"# Wrap\n## Intro x ...\n| C |\n## A x 3\n| C | F | G | Am |\n| Dm | G | C | C |\n## B x 3\n| F | G | C | Am |\n| F | G | C | C |\n",
+	wrapPlain:
+		"# Wrap\n## A x 3\n| C | F | G | Am |\n| Dm | G | C | C |\n## B x 3\n| F | G | C | Am |\n| F | G | C | C |\n",
 	long: "# Long\n## A\n| A | B | C | D | E | F | G | A | B | C | D | E |\n| A / B / | C / D / | E / F / | G / A / | B / C / | D / E / |",
 };
 const HOSTILE = `*{margin:2em!important;padding:0!important;font-family:"Comic Sans MS",cursive!important;line-height:3!important}
