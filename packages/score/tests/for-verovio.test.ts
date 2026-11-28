@@ -66,3 +66,135 @@ describe("forVerovio: a rhythm staff's slash sits on its line", () => {
 		expect(ledgers(engraved.svg)).toBe(0);
 	});
 });
+
+describe("forVerovio: a measure is numbered as barmark wrote it", () => {
+	test("a measure's number becomes its text, the written bar number", () => {
+		expect(forVerovio('<measure number="27" text="1"><note/></measure>')).toBe(
+			'<measure number="1" text="1"><note/></measure>',
+		);
+	});
+
+	test("a pickup keeps its implicit mark, and every measure of every part is renumbered", () => {
+		const xml =
+			'<part id="P1"><measure number="1" implicit="yes" text="0"/><measure number="2" text="1"/></part>' +
+			'<part id="P2"><measure number="1" implicit="yes" text="0"/><measure number="2" text="1"/></part>';
+		expect(forVerovio(xml)).toBe(
+			'<part id="P1"><measure number="0" implicit="yes" text="0"/><measure number="1" text="1"/></part>' +
+				'<part id="P2"><measure number="0" implicit="yes" text="0"/><measure number="1" text="1"/></part>',
+		);
+	});
+
+	test("attributes are read in order: a value that looks like one is not taken for it", () => {
+		// A text holding ` number="`, single quotes, text before number, and other attributes.
+		expect(forVerovio('<measure text="x number=" number="5" width="90">')).toBe(
+			'<measure text="x number=" number="x number=" width="90">',
+		);
+		expect(forVerovio("<measure number='9' text='3'>")).toBe("<measure number='3' text='3'>");
+		expect(forVerovio('<measure non-controlling="no" number="9" text="3">')).toBe(
+			'<measure non-controlling="no" number="3" text="3">',
+		);
+	});
+
+	test("what is not a measure with a written number is left as it is", () => {
+		for (const xml of [
+			'<measure number="5"><note/></measure>',
+			'<measure number="6" text=""/>',
+			'<measure number="6" text="  "/>',
+			'<measure foo-number="2" text="1">',
+			"<measure>",
+			'<measure-style number="1"><slash type="start"/></measure-style>',
+			'<measure-numbering text="2">system</measure-numbering>',
+			'<measure number="5" text=1>',
+			'<measure number="5" stray text="1">',
+		])
+			expect(forVerovio(xml)).toBe(xml);
+	});
+
+	test("hostile input costs linear time and comes back as it went in", () => {
+		const shapes = [
+			// Openers that never close.
+			'<measure number="1" text="'.repeat(50_000),
+			// A closer inside every value: each tag ends at once, unread.
+			'<measure number="1" text=">'.repeat(50_000),
+			// One enormous tag of many pairs.
+			`<measure ${'width="1" '.repeat(100_000)}>`,
+		];
+		const started = performance.now();
+		for (const xml of shapes) expect(forVerovio(xml)).toBe(xml);
+		// Linear work on three megabytes is a few milliseconds; a rescan per opener is minutes.
+		expect(performance.now() - started).toBeLessThan(5_000);
+	});
+
+	// The numbers Verovio prints: one at the start of each system after the first, and none
+	// where the system's first measure is numbered 0 or 1, which it never prints.
+	const printed = (svg: string) =>
+		[...svg.matchAll(/class="mNum[^"]*"[^>]*>[\s\S]*?<\/text>/g)].map((m) =>
+			Number(
+				m[0]
+					.replace(/<[^>]+>/g, "")
+					.replace(/^[^>]*>/, "")
+					.trim(),
+			),
+		);
+	// How many staves each drawn measure has.
+	const staves = (svg: string) =>
+		svg
+			.split('class="measure"')
+			.slice(1)
+			.map((m) => (m.match(/class="staff"/g) ?? []).length);
+	const engrave = async (chart: string[]) => {
+		const engraved = engraveChart(await loadToolkit(), chart.join("\n"), { width: 375 });
+		if (!engraved.ok) throw new Error(engraved.reason);
+		return engraved;
+	};
+
+	test("a replayed section is numbered as written, as the grid numbers it", async () => {
+		// A is written as bars 1 to 4, B as 5 to 8, A is played again, and End is bars 9 and 10.
+		const engraved = await engrave([
+			"# Replay",
+			"## A",
+			"| C | F | G | C |",
+			"## B",
+			"| Am | Dm | G | G |",
+			"## A",
+			"## End",
+			"| C | C |",
+		]);
+		// Two measures to a system: 3, 5 and 7, then the replay's bar 3, then End's bar 9. The
+		// system that starts the replay begins on bar 1, which Verovio leaves unnumbered. Before,
+		// counting measures: 3, 5, 7, 9, 11, 13.
+		expect(printed(engraved.svg)).toEqual([3, 5, 7, 3, 9]);
+		// The export itself is unchanged: its measures still count 1 to 14.
+		expect(engraved.xml).toContain('<measure number="14" text="10"');
+	});
+
+	test("a repeat inside a repeated section is written out, and numbered as written too", async () => {
+		const engraved = await engrave(["# Nested", "## A x2", "|: C | F :|", "## End", "| G | G |"]);
+		// A's two bars are written four times over, then End is bars 3 and 4.
+		expect(engraved.xml).toContain('<measure number="8" text="2"');
+		expect(engraved.xml).toContain('<measure number="10" text="4"');
+		expect(Math.max(...printed(engraved.svg))).toBeLessThanOrEqual(4);
+	});
+
+	test("with several parts, every part keeps every measure where numbers repeat", async () => {
+		// Verovio matches a later part's measure to the first part's by number, then prefers the
+		// one at the same place; a part whose number differed there would lose its staff.
+		const engraved = await engrave([
+			"# Two parts",
+			"part: Gtr = Guitar",
+			"part: Pno = Piano",
+			"key: C",
+			"## A",
+			"Gtr | C | F | G | C |",
+			"Pno | C | Dm | G7 | C |",
+			"## B",
+			"Gtr | Am | F |",
+			"## A",
+			"## End",
+			"| C | C |",
+		]);
+		// Twelve measures, the guitar's staff and the piano's two in each.
+		expect(staves(engraved.svg)).toEqual(Array(12).fill(3));
+		expect(printed(engraved.svg)).toEqual([2, 4, 6, 2, 4, 8]);
+	});
+});

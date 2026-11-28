@@ -1571,6 +1571,39 @@ and round-trip it through `format`.
 
 ## Tooling
 
+### Verovio prints a measure's `number`, never its `text` (2026-11-28, score)
+
+- **The symptom.** After a replayed section, the Score view's measure
+  numbers ran ahead of the grid's bar numbers: in a test chart the grid's
+  bar 27 was the score's measure 39. Kevin noticed the two views of one
+  chart disagreeing. A repeat inside a repeated section (`## A x2` holding
+  `|: C | F :|`) did the same, with no replay in the chart.
+- **The cause.** The MusicXML export writes each measure with a `number`
+  that counts measures (bars written out again count on) and a `text`
+  holding barmark's written bar number, which is what MusicXML says a
+  reader should display. Verovio 6.4.1 reads `number` into the measure
+  and ignores `text`.
+- **The fix.** `forVerovio` (`packages/score/src/engrave.ts`) gives
+  Verovio each measure's `text` as its `number`. The export is unchanged,
+  so another program still gets unique measure numbers.
+- **Why repeated numbers are safe, and when they are not.** Verovio
+  matches a later part's measure to the first part's by number, but
+  prefers the one at the same place (`iomusxml.cpp`, `AddMeasure`:
+  "measure numbers might be non-unique"); endings, repeats and jumps are
+  keyed by the measure, not its number. With its id seed fixed
+  (`resetXmlIdSeed`), 72 before-and-after engravings differed only in the
+  printed numbers. But a part whose measure carries a number the first
+  part's does not have there loses its staff in that measure
+  ("Mismatching measure number"). The export gives every part the same
+  `text`, and a two-part replay test holds it.
+- **What a reader sees.** Verovio never prints a system-start number of 0
+  or 1 (`view_page.cpp`), so a system that begins on a written-out bar 1
+  shows no number where the grid shows 1.
+- **Not fixed here.** A program that imports the MusicXML and shows
+  `number` (as Verovio does) numbers written-out bars on in the same way.
+- **Where.** `packages/score/src/engrave.ts`,
+  `packages/score/tests/for-verovio.test.ts`.
+
 ### `gh run watch` failed on a GitHub 500 while the run passed (2026-11-26, releases)
 
 - **The symptom.** `gh run watch <id> --exit-status` exited 1 on the

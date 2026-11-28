@@ -6,6 +6,20 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The score's measure numbers are the grid's bar numbers.** Bars the
+  score writes out again (a replayed section, or a repeat inside a
+  repeated section) were numbered on from the bars before them: after a
+  replay, the grid's bar 27 could be the score's measure 39. The score now
+  prints barmark's written bar numbers, each written bar counted once, as
+  the grid and `PlayedBar.written` do. Only the printed numbers change;
+  charts whose bars the score writes once each (plain repeats, endings,
+  jumps, `x N` lines, pickups) were already numbered alike in both views.
+  A system that begins on a written-out bar 1 has no number, since Verovio
+  never prints 1 there. `result.xml` is still the export unchanged, where
+  `number` counts the measures and `text` is the written bar number.
+
 ## [0.9.0] - 2026-11-26
 
 ### Changed
