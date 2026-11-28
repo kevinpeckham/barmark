@@ -22,6 +22,10 @@ type Attributes = {
 
 const HANDS = ["left", "right"] as const;
 
+/** `bar-numbers`: "off" hides them, "played" counts in play order, anything else (none included) is written. */
+const barNumbersOf = (value: string | null): boolean | "played" =>
+	value === "played" ? "played" : value !== "off";
+
 export function optionsFromAttributes(el: Attributes): RenderOptions {
 	const theme = el.getAttribute("theme");
 	const numerals = NUMERALS.find((n) => n === el.getAttribute("numerals"));
@@ -31,7 +35,7 @@ export function optionsFromAttributes(el: Attributes): RenderOptions {
 	const hand = HANDS.find((h) => h === el.getAttribute("diagram-hand"));
 	return {
 		theme: THEMES.find((t) => t === theme) ?? "auto",
-		barNumbers: el.getAttribute("bar-numbers") !== "off",
+		barNumbers: barNumbersOf(el.getAttribute("bar-numbers")),
 		rehearsalLetters: el.hasAttribute("rehearsal-letters"),
 		wrap: el.getAttribute("wrap") !== "off",
 		// Only "off" hides the melody; anything else, or none, leaves it unset.
@@ -140,11 +144,13 @@ function defineElement(): void {
 		set theme(v: string) {
 			this.setAttribute("theme", v);
 		}
-		get barNumbers() {
-			return optionsFromAttributes(this).barNumbers ?? true;
+		/** true for written numbers, "played" for numbers in play order, false for none. */
+		get barNumbers(): boolean | "played" {
+			return barNumbersOf(this.getAttribute("bar-numbers"));
 		}
-		set barNumbers(v: boolean) {
-			if (v) this.removeAttribute("bar-numbers");
+		set barNumbers(v: boolean | "played") {
+			if (v === "played") this.setAttribute("bar-numbers", "played");
+			else if (v) this.removeAttribute("bar-numbers");
 			else this.setAttribute("bar-numbers", "off");
 		}
 		get wrap() {
@@ -258,7 +264,10 @@ function defineElement(): void {
 		#restyle(options: RenderOptions): void {
 			const chart = this.shadowRoot?.querySelector(".bm-chart");
 			chart?.setAttribute("data-theme", options.theme ?? "auto");
+			// Written or played numbers are the music's: shown again, they are the ones drawn.
+			const played = chart?.getAttribute("style")?.includes("--bm-played") === true;
 			if (options.barNumbers === false) chart?.setAttribute("data-bar-numbers", "off");
+			else if (played) chart?.setAttribute("data-bar-numbers", "played");
 			else chart?.removeAttribute("data-bar-numbers");
 			if (options.wrap === false) chart?.setAttribute("data-wrap", "off");
 			else chart?.removeAttribute("data-wrap");

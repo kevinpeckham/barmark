@@ -249,6 +249,23 @@ const minify = (text: string) =>
 export const ROW_COLUMNS_CSS = minify(rowCss);
 
 /**
+ * `barNumbers: "played"`: the gutter is a track that grows to its numbers
+ * (`1 · 5 · 9`, `~101 … ~137`), on one line, and at least as wide as the
+ * chart's longest row of them needs, estimated from `--bm-played-chars`, so
+ * the sections and wrapped rows still start their bars together. Not in
+ * `stylesheet`: played markup carries these rules itself, so a chart of
+ * written numbers is styled byte for byte as before.
+ */
+const IS_PLAYED = '[data-bar-numbers="played"]';
+const PLAYED = `.bm-chart${IS_PLAYED}`;
+const playedCss = `
+${PLAYED} .bm-grid,${ROW}${IS_PLAYED} ${OWN}{grid-template-columns:auto ${CELLS}}
+${PLAYED} .bm-bar-number{width:auto;min-width:max(${at(SIZES.barNumber, GUTTER)},calc(var(--bm-played-chars) * .62em + .5em));padding-right:.5em;white-space:nowrap}
+${PLAYED}[data-parts] .bm-bar-number{min-width:calc((var(--bm-label-chars) + var(--bm-played-chars)) * .62em + 1.4em)}
+`;
+export const PLAYED_CSS = minify(playedCss);
+
+/**
  * A chord diagram, in chord sizes. A viewBox unit is 3.5/78 of a chord size,
  * so strings stand .45em apart in either image. A wide drawing (one with a
  * fret number) moves left by the room its number takes, and its item

@@ -1181,3 +1181,123 @@ test.describe("chord diagrams", () => {
 		});
 	});
 });
+
+/**
+ * Each numbered gutter: whether its text is on one line, and how far it
+ * stops short of the row's first cell (negative where they overlap).
+ */
+const gutterFit = (root: Document | ShadowRoot) =>
+	[...root.querySelectorAll(".bm-bar-number")]
+		.filter((g) => g.lastChild?.nodeType === Node.TEXT_NODE && g.lastChild.textContent)
+		.map((g) => {
+			const range = document.createRange();
+			range.selectNodeContents(g.lastChild as Text);
+			const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+			const text = range.getBoundingClientRect();
+			const cell = (g.nextElementSibling as Element).getBoundingClientRect();
+			const sameLine = cell.top < text.bottom && cell.bottom > text.top;
+			return {
+				label: g.lastChild?.textContent ?? "",
+				lines,
+				gap: sameLine ? cell.left - text.right : Number.POSITIVE_INFINITY,
+				clipped: g.scrollWidth > g.clientWidth + 0.5,
+			};
+		});
+
+test.describe("played bar numbers", () => {
+	const LABELS = ["1", "~3 … ~87", "~9 … ~93", "~99 · ~101 · ~103"];
+
+	for (const width of [375, 1000]) {
+		test(`the gutter fits the longest label on one line, clear of the first bar (${width}px)`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 900 });
+			for (const path of [
+				"/chart?chart=played&numbers=played",
+				"/chart?chart=played&numbers=played&columns=row",
+				"/chart?chart=playedParts&numbers=played",
+			]) {
+				await page.goto(path);
+				await page.evaluate(() => document.fonts.ready);
+				const fit = await inChart(page, gutterFit);
+				if (!path.includes("Parts")) expect(fit.map((f) => f.label)).toEqual(LABELS);
+				else expect(fit.length).toBe(4);
+				for (const f of fit) {
+					expect(f.lines, `${path} ${f.label}`).toBe(1);
+					expect(f.gap, `${path} ${f.label}`).toBeGreaterThan(0);
+					expect(f.clipped, `${path} ${f.label}`).toBe(false);
+				}
+			}
+		});
+
+		test(`in the light DOM and in the element, too (${width}px)`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto("/light?chart=played&numbers=played");
+			await page.evaluate(() => document.fonts.ready);
+			const light = await page.evaluate(
+				`(${gutterFit.toString()})(document.querySelector("#light"))`,
+			);
+			await page.goto("/element");
+			await expect(page.locator("#played .bm-title")).toHaveText("Played");
+			await page.evaluate(() => document.fonts.ready);
+			const element = await inChart(page, gutterFit, "#played");
+			for (const fit of [light, element] as Awaited<ReturnType<typeof gutterFit>>[]) {
+				expect(fit.map((f) => f.label)).toEqual(LABELS);
+				for (const f of fit) {
+					expect(f.lines).toBe(1);
+					expect(f.gap).toBeGreaterThan(0);
+				}
+			}
+		});
+	}
+
+	test("sections and rows start their bars together", async ({ page }) => {
+		await page.setViewportSize({ width: 1000, height: 900 });
+		await page.goto("/chart?chart=played&numbers=played");
+		const lefts = await inChart(page, (root) =>
+			[...root.querySelectorAll(".bm-bar-number")].map((g) =>
+				Math.round((g.nextElementSibling as Element).getBoundingClientRect().left),
+			),
+		);
+		expect(new Set(lefts).size).toBe(1);
+	});
+
+	test("the element's property: played, written, off", async ({ page }) => {
+		await page.goto("/element");
+		await expect(page.locator("#played .bm-chart")).toHaveAttribute("data-bar-numbers", "played");
+		const read = await page.evaluate(() => {
+			const el = document.querySelector("#played") as HTMLElement & { barNumbers: unknown };
+			const seen = [el.barNumbers];
+			el.barNumbers = true;
+			seen.push(el.barNumbers, el.getAttribute("bar-numbers"));
+			el.barNumbers = false;
+			seen.push(el.barNumbers, el.getAttribute("bar-numbers"));
+			el.barNumbers = "played";
+			seen.push(el.barNumbers, el.getAttribute("bar-numbers"));
+			return seen;
+		});
+		expect(read).toEqual(["played", true, null, false, "off", "played", "played"]);
+		await expect(page.locator("#played .bm-bar-number").first()).toHaveText("1");
+	});
+
+	test("a server-rendered chart keeps the numbers it was drawn with when they are hidden and shown", async ({
+		page,
+	}) => {
+		await page.goto("/element");
+		const chart = page.locator("#serverPlayed .bm-chart");
+		await expect(chart).toHaveAttribute("data-bar-numbers", "played");
+		await page.evaluate(() => {
+			(
+				document.querySelector("#serverPlayed") as HTMLElement & { barNumbers: unknown }
+			).barNumbers = false;
+		});
+		await expect(chart).toHaveAttribute("data-bar-numbers", "off");
+		await page.evaluate(() => {
+			(
+				document.querySelector("#serverPlayed") as HTMLElement & { barNumbers: unknown }
+			).barNumbers = true;
+		});
+		await expect(chart).toHaveAttribute("data-bar-numbers", "played");
+		await expect(page.locator("#serverPlayed .bm-bar-number")).toHaveText("1 · 3");
+	});
+});

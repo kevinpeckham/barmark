@@ -30,6 +30,7 @@ import { escapeHtml } from "./escape.js";
 import { fontFaceCss } from "./font.js";
 import { isTacet as isTacetCell, layoutChart, meloffChanged } from "./model.js";
 import {
+	type BarName,
 	barLabel,
 	speakBar,
 	speakDiagram,
@@ -37,12 +38,14 @@ import {
 	UNPLAYABLE,
 	VOICING_REPLACED,
 } from "./speech.js";
-import { FIT_STEPS, MIN_BAR, stylesheet } from "./styles.js";
+import { FIT_STEPS, MIN_BAR, PLAYED_CSS, stylesheet } from "./styles.js";
 import type {
 	BlockItem,
 	CellModel,
 	ChartModel,
 	DiagramEntry,
+	LayoutOptions,
+	PlayedNumber,
 	SectionBlock,
 	TempoBeat,
 	Verse,
@@ -59,7 +62,12 @@ import {
 
 export type RenderOptions = {
 	theme?: "auto" | "light" | "dark";
-	barNumbers?: boolean;
+	/**
+	 * Bar numbers at the start of each row: `true` (the default), written
+	 * numbers; `false`, none; `"played"`, each row's place in play order, a
+	 * number a pass (`1 · 5`), `~` after a vamp. Any other value is written.
+	 */
+	barNumbers?: boolean | "played";
 	/**
 	 * Boxed letters A, B, C… on each section as played. None when any bar
 	 * carries its own rehearsal mark (`@A`, barmark's grammar 2.5): the
@@ -108,7 +116,14 @@ export type Columns = "shared" | "row";
 
 type Row = Extract<BlockItem, { kind: "row" }>;
 /** `gutter`: rows keep the left column, for bar numbers or part labels. */
-type Settings = { barNumbers: boolean; gutter: boolean; numerals: Numerals | null; rows: boolean };
+type Settings = {
+	barNumbers: boolean;
+	/** With played numbers (`barNumbers: "played"`), the longest gutter drawn so far, in characters; else null. */
+	played: { widest: number } | null;
+	gutter: boolean;
+	numerals: Numerals | null;
+	rows: boolean;
+};
 /** A system's row: the part it draws, and whether it is the system's first. */
 type PartRow = { label: string; name: string; first: boolean };
 /**
@@ -132,7 +147,7 @@ function elementAttributes(options: RenderOptions): string {
 	const theme = themeOf(options);
 	return [
 		theme === "auto" ? "" : ` theme="${theme}"`,
-		options.barNumbers === false ? ' bar-numbers="off"' : "",
+		barNumbersAttribute(options),
 		options.rehearsalLetters ? " rehearsal-letters" : "",
 		numeralsOf(options) ? ` numerals="${numeralsOf(options)}"` : "",
 		options.wrap === false ? ' wrap="off"' : "",
@@ -142,6 +157,14 @@ function elementAttributes(options: RenderOptions): string {
 		diagramAttributes(options),
 	].join("");
 }
+
+/** `bar-numbers` as the element reads it: written numbers need none. */
+const barNumbersAttribute = (options: RenderOptions) =>
+	options.barNumbers === false
+		? ' bar-numbers="off"'
+		: options.barNumbers === "played"
+			? ' bar-numbers="played"'
+			: "";
 
 /** The chord diagrams' attributes: only the values the element reads. */
 function diagramAttributes(options: RenderOptions): string {
@@ -172,28 +195,58 @@ export function renderChartUnwrapped(text: string, options: RenderOptions = {}):
 	return `${fontStyle(options)}${chartHtml(text, options)}`;
 }
 
+/** What the model is laid out with: the options that change what is drawn. */
+const layoutOptionsOf = (options: RenderOptions): LayoutOptions => ({
+	rehearsalLetters: options.rehearsalLetters ?? false,
+	...(options.part && { part: options.part }),
+	...(options.melody === false && { melody: false }),
+	...(options.chordDiagrams === "guitar" && { chordDiagrams: "guitar" as const }),
+	...(options.barNumbers === "played" && { barNumbers: "played" as const }),
+});
+
 function chartHtml(text: string, options: RenderOptions): string {
-	const model = layoutChart(text, {
-		rehearsalLetters: options.rehearsalLetters ?? false,
-		...(options.part && { part: options.part }),
-		...(options.melody === false && { melody: false }),
-		...(options.chordDiagrams === "guitar" && { chordDiagrams: "guitar" as const }),
-	});
-	const barNumbers = options.barNumbers ?? true;
+	const played = options.barNumbers === "played" ? { widest: 0 } : null;
+	const model = layoutChart(text, layoutOptionsOf(options));
+	const barNumbers = options.barNumbers !== false;
 	const { parts, widest } = gutterOf(model, options);
 	const settings: Settings = {
 		barNumbers,
+		played,
 		gutter: barNumbers || parts,
 		numerals: numeralsOf(options),
 		rows: byRow(options),
 	};
-	const gutter = parts ? ` data-parts style="--bm-label-chars:${widest}"` : "";
-	return `<div class="bm-chart" data-theme="${themeOf(options)}"${gutter}${layoutAttributes(options, settings)}>${headerHtml(model)}${diagramsHtml(model.diagrams, settings.numerals, handOf(options))}${model.blocks.map((b) => blockHtml(b, settings)).join("")}${copyrightHtml(model)}${options.diagnostics ? diagnosticsHtml(model) : ""}</div>`;
+	const blocks = model.blocks.map((b) => blockHtml(b, settings)).join("");
+	// Played numbers bring their own rules, so a chart of written numbers is styled as before.
+	const own = played ? `<style>${PLAYED_CSS}</style>` : "";
+	return `${own}<div class="bm-chart" data-theme="${themeOf(options)}"${gutterAttributes(parts ? widest : null, played)}${layoutAttributes(options, settings)}>${headerHtml(model)}${diagramsHtml(model.diagrams, settings.numerals, handOf(options))}${blocks}${copyrightHtml(model)}${options.diagnostics ? diagnosticsHtml(model) : ""}</div>`;
+}
+
+/** What sizes the gutter: the longest part label (null without labels), and the longest played numbers drawn. */
+function gutterAttributes(labels: number | null, played: Settings["played"]): string {
+	const label = labels === null ? "" : `--bm-label-chars:${labels}`;
+	const sizes = played
+		? [label, `--bm-played-chars:${played.widest}`].filter(Boolean).join(";")
+		: label;
+	return `${labels === null ? "" : " data-parts"}${sizes ? ` style="${sizes}"` : ""}`;
+}
+
+/**
+ * A row's played numbers as the gutter shows them: up to three passes,
+ * `1 · 5 · 9`; four or more, the first and the last, `9 … 37`; `~` before an
+ * approximate one. None on a pickup row, as with written numbers.
+ */
+function playedText(row: Row): string {
+	const passes = row.playedNumbers ?? [];
+	if (passes[0]?.bar === 0) return "";
+	const shown = passes.length > 3 ? [passes[0], passes.at(-1)] : passes;
+	const text = (p: PlayedNumber | undefined) => (p ? `${p.approximate ? "~" : ""}${p.bar}` : "");
+	return shown.map(text).join(passes.length > 3 ? " … " : " · ");
 }
 
 /** The chart's layout switches the stylesheet reads, each only when it is off its default. */
 const layoutAttributes = (options: RenderOptions, settings: Settings) =>
-	`${settings.barNumbers ? "" : ' data-bar-numbers="off"'}${options.wrap === false ? ' data-wrap="off"' : ""}${settings.rows ? ' data-columns="row"' : ""}`;
+	`${settings.played ? ' data-bar-numbers="played"' : settings.barNumbers ? "" : ' data-bar-numbers="off"'}${options.wrap === false ? ' data-wrap="off"' : ""}${settings.rows ? ' data-columns="row"' : ""}`;
 
 /** Whether systems have labelled rows: several parts, or one part writing lines (barmark's grammar 7.6). */
 const labelled = (model: ChartModel) =>
@@ -460,16 +513,23 @@ function systemHtml(
 /** The left column: the bar number, and in a system the part's label. */
 function gutterHtml(row: Row, settings: Settings, part?: PartRow): string {
 	if (!settings.gutter) return "";
-	const shown = settings.barNumbers && (!part || part.first) && row.barNumber !== 0;
-	const number = shown ? (row.barNumber ?? "") : "";
+	const lead = settings.barNumbers && (!part || part.first);
+	const written = row.barNumber !== 0 ? (row.barNumber ?? "") : "";
+	const number = lead ? (settings.played ? widen(settings.played, playedText(row)) : written) : "";
 	const label = part
 		? `<span class="bm-part-label" part="part-label">${escapeHtml(part.label)}</span>`
 		: "";
 	return `<span class="bm-bar-number" part="bar-number" aria-hidden="true">${label}${number}</span>`;
 }
 
-/** A row's cells; a tacet row says "tacet" in its first bar. */
-function rowCells(row: Row, numerals: Numerals | null, ending: string): string[] {
+/** The gutter's played numbers, kept as the longest yet when they are. */
+function widen(played: { widest: number }, text: string): string {
+	played.widest = Math.max(played.widest, text.length);
+	return text;
+}
+
+/** A row's cells; a tacet row says "tacet" in its first bar. Each bar says its own number, or with `played` its own played numbers. */
+function rowCells(row: Row, numerals: Numerals | null, ending: string, played: boolean): string[] {
 	let n = row.barNumber;
 	const firstTacet = row.cells.findIndex(isTacetCell);
 	const firstBar = row.cells.findIndex((c) => c.kind === "slots");
@@ -484,9 +544,10 @@ function rowCells(row: Row, numerals: Numerals | null, ending: string): string[]
 			first: i === firstBar,
 			beats: beatLinesHtml(row.lyrics, i, i === firstBar),
 		};
+		const name: BarName = played && cell.kind === "slots" ? (cell.playedNumbers ?? []) : n;
 		const html = isTacetCell(cell)
-			? tacetHtml(cell, n, marks, i === firstTacet)
-			: cellHtml(cell, n, marks, numerals, sung);
+			? tacetHtml(cell, name, marks, i === firstTacet)
+			: cellHtml(cell, name, marks, numerals, sung);
 		if (n !== null && cell.kind === "slots") n++;
 		return html;
 	});
@@ -524,7 +585,12 @@ const leads = (part: PartRow | undefined) => !part || part.first;
 
 function rowHtml(row: Row, columns: number, settings: Settings, part?: PartRow): string {
 	const label = row.ending && leads(part) ? endingLabel(row.ending) : null;
-	const cells = rowCells(row, settings.numerals, label ? ` data-ending="${label.shown}"` : "");
+	const cells = rowCells(
+		row,
+		settings.numerals,
+		label ? ` data-ending="${label.shown}"` : "",
+		settings.played !== null,
+	);
 	const goesOn =
 		row.continues && leads(part) ? `${endingLabel(row.continues).spoken}, continued` : "";
 	const empty = `<span class="bm-empty" aria-hidden="true"></span>`.repeat(
@@ -579,7 +645,7 @@ const spokenErrors = (cell: CellModel) =>
 
 function cellHtml(
 	cell: CellModel,
-	barNumber: number | null,
+	barNumber: BarName,
 	marks: string,
 	numerals: Numerals | null,
 	sung: Sung,
@@ -612,7 +678,7 @@ function barBody(cell: Extract<CellModel, { kind: "slots" }>, given: View): [str
 }
 
 /** A bar where the part rests; the first of a row says so, in its body. */
-function tacetHtml(cell: CellModel, n: number | null, marks: string, first: boolean): string {
+function tacetHtml(cell: CellModel, n: BarName, marks: string, first: boolean): string {
 	const cut = cell.kind === "slots" && cell.cut;
 	const spoken = `<span class="bm-sr">${barLabel(n)}: tacet${cut ? ", cut on this pass" : ""}</span>`;
 	return `<div class="bm-bar bm-tacet-bar" part="bar"${marks}${cut ? " data-cut" : ""}>${spoken}<span class="bm-bar-body" aria-hidden="true">${first ? "tacet" : ""}</span></div>`;

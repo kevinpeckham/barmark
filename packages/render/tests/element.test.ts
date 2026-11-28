@@ -22,6 +22,12 @@ describe("attributes → render options", () => {
 			),
 		).toEqual({ theme: "dark", barNumbers: false, rehearsalLetters: true, wrap: false });
 	});
+	test("bar-numbers: off, played, and anything else written", () => {
+		expect(optionsFromAttributes(el({ "bar-numbers": "played" })).barNumbers).toBe("played");
+		expect(optionsFromAttributes(el({ "bar-numbers": "off" })).barNumbers).toBe(false);
+		for (const value of ["", "on", "written", "Played"])
+			expect(optionsFromAttributes(el({ "bar-numbers": value })).barNumbers).toBe(true);
+	});
 	test("show-part names the part to draw", () => {
 		expect(optionsFromAttributes(el({ "show-part": "Pno" })).part).toBe("Pno");
 		expect(optionsFromAttributes(el({})).part).toBeUndefined();

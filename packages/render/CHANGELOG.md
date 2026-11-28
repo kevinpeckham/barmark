@@ -6,6 +6,20 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Played bar numbers**: `barNumbers: "played"` (attribute
+  `bar-numbers="played"`, property `barNumbers`) numbers each row in play
+  order, from the parser's play order, so a chart lines up with a player or
+  a recording that counts bars as played. A row played more than once shows
+  each pass's number (`1 · 5`, up to three; `9 … 37` for four or more), a
+  row no pass plays shows none, and after an open repeat (`x ...`) the
+  numbers are approximate (`~11`). Each bar speaks its own ("bar 1 and bar
+  5", "about bar 11"). The gutter widens to fit, on one line. `layoutChart`
+  takes `barNumbers: "played"` and gives `playedNumbers` on rows and bars.
+  Written numbers stay the default, and a chart drawn with them is byte for
+  byte as before.
+
 ## [0.21.1] - 2026-11-19
 
 ### Changed

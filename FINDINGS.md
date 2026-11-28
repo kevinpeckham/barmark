@@ -1031,6 +1031,22 @@ order, not just the written marks.
 
 ## Design
 
+### A D.S. or D.C. return is a second occurrence of the heading it lands in (2026-11-28, render)
+
+- **The symptom.** With played bar numbers, the rows a `D.S. al Coda`
+  returns to showed only their first pass, and the coda after the return
+  showed no number at all.
+- **The cause.** The parser records the return as another
+  `SectionOccurrence` with the same `line` as the heading (and `replayOf`
+  that line too), not as a replay heading of its own. The grid draws a
+  heading once, from the first occurrence with its line, so the return's
+  bars were outside the occurrence the rows were drawn for. Written
+  numbers never noticed: a row with no bar in its occurrence falls back to
+  the bars its line plays anywhere.
+- **The fix.** Played numbers read every occurrence sharing the drawn
+  heading's line (`heardOn` in `packages/render/src/model.ts`); a replay
+  heading has its own line, so its passes stay its own.
+
 ### First-in-first-out pairing never heals from one unmatched note-on, so a line is tried on both pairings (2026-11-19, @barmark/midi)
 
 - **The symptom.** After a line's notes were paired first in, first out

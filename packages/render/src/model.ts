@@ -6,6 +6,7 @@
  */
 import {
 	type Cell,
+	type ChartEvent,
 	type ChartParse,
 	type DeclaredPart,
 	type Directives,
@@ -28,6 +29,7 @@ import type {
 	ChartModel,
 	ErrorItem,
 	LayoutOptions,
+	PlayedNumber,
 	RowItem,
 	SectionBlock,
 	TempoBeat,
@@ -60,7 +62,43 @@ type Context = {
 	changed: boolean;
 	/** Whether each singing line asked about is all melody, by its line number. */
 	melodies: Map<number, boolean>;
+	/** How played numbers count, with `barNumbers: "played"`; null for written numbers alone. */
+	numbering: Numbering | null;
 };
+
+/**
+ * Played numbers count `PlayedBar.index`, which counts a pickup too: it is 0,
+ * as written. A bar played after the chart's first open repeat (`x ...`, the
+ * parser's `open` event, holding its one pass) is approximate.
+ */
+type Numbering = { pickup: boolean; exactThrough: number };
+
+/** The last bar's index among events, starting from `last`. */
+const lastIndex = (events: ChartEvent[], last: number): number =>
+	events.reduce(
+		(at, e) => (e.kind === "bar" ? e.bar.index : e.kind === "open" ? lastIndex(e.events, at) : at),
+		last,
+	);
+
+/** The index of the last bar of the first open repeat's pass; every bar when there is none. */
+function exactThrough(events: ChartEvent[]): number {
+	let last = 0;
+	for (const e of events) {
+		if (e.kind === "open") return lastIndex(e.events, last);
+		if (e.kind === "bar") last = e.bar.index;
+	}
+	return Number.POSITIVE_INFINITY;
+}
+
+const numberingOf = (parse: ChartParse): Numbering => ({
+	pickup: parse.pickup,
+	exactThrough: exactThrough(parse.events),
+});
+
+const playedNumber = (b: PlayedBar, n: Numbering): PlayedNumber => ({
+	bar: b.index - (n.pickup ? 1 : 0),
+	approximate: b.index > n.exactThrough,
+});
 
 /** Models `melody: false` changed the drawing of: the markup sizes its label gutter from the rows drawn only for these. */
 const meloffModels = new WeakSet<ChartModel>();
@@ -137,6 +175,7 @@ export function layoutChart(text: string, options: LayoutOptions = {}): ChartMod
 		melody: options.melody !== false,
 		changed: false,
 		melodies: new Map(),
+		numbering: options.barNumbers === "played" ? numberingOf(parse) : null,
 	};
 	const blocks = groups.map((g) => layoutGroup(g, ctx));
 	// A chart that writes its own rehearsal marks keeps them alone: letters beside them would mark each place twice.
@@ -581,11 +620,11 @@ function layoutSystem(
 	ctx: Context,
 ): SystemItem {
 	const ref = lines.find((l): l is BarsLine => l.kind === "bars" && !ctx.errors.has(l.line));
-	const reference = ref ? layoutRow(ref, playedOn(ref.line, occurrence, ctx), previous, ctx) : null;
+	const reference = ref ? layoutRow(ref, occurrence, previous, ctx) : null;
 	const ownRow = (own: SystemLine): RowItem | ErrorItem =>
 		ctx.errors.has(own.line) || own.kind !== "bars"
 			? errorItem(own.line, ctx)
-			: layoutRow(own, playedOn(own.line, occurrence, ctx), previous, ctx);
+			: layoutRow(own, occurrence, previous, ctx);
 	const rows = ctx.parse.parts.flatMap((p) => {
 		const own = ownLines(lines, p);
 		// A part whose every line was left out has no row; one with no line written is tacet.
@@ -619,7 +658,16 @@ const NO_ROW: RowItem = {
 function tacetRow(reference: RowItem | null, line: number): RowItem {
 	const base = reference ?? NO_ROW;
 	const cells: CellModel[] = base.cells.map((c) =>
-		c.kind === "slots" ? { kind: "slots", meter: c.meter, slots: [], cut: false, tacet: true } : c,
+		c.kind === "slots"
+			? {
+					kind: "slots",
+					meter: c.meter,
+					slots: [],
+					cut: false,
+					tacet: true,
+					...(c.playedNumbers && { playedNumbers: c.playedNumbers }),
+				}
+			: c,
 	);
 	return { ...base, line, cells };
 }
@@ -632,7 +680,7 @@ function layoutLine(
 ): BlockItem | null {
 	switch (l.kind) {
 		case "bars":
-			return layoutRow(l, playedOn(l.line, occurrence, ctx), previous, ctx);
+			return layoutRow(l, occurrence, previous, ctx);
 		case "text":
 			return textItem(l.text);
 		case "directive":
@@ -691,10 +739,11 @@ function rowMarks(
 
 function layoutRow(
 	l: BarsLine,
-	played: PlayedBar[],
+	occurrence: SectionOccurrence | undefined,
 	previous: SlotsCell | null,
 	ctx: Context,
 ): RowItem {
+	const played = playedOn(l.line, occurrence, ctx);
 	const cells: CellModel[] = [];
 	// A cut bar is not played: what it would play is what the line's bar played when written.
 	const written = barsOn(l.line, ctx);
@@ -706,7 +755,7 @@ function layoutRow(
 		if (model.kind === "slots") prev = model;
 		cells.push(model);
 	}
-	return {
+	const row: RowItem = {
 		kind: "row",
 		line: l.line,
 		// Numbered as written, as a band counts (issue #92): repeats, endings, jumps and replays don't move it.
@@ -714,6 +763,60 @@ function layoutRow(
 		...rowMarks(l),
 		cells: withUnread(cells, l, ctx),
 		...singing(l, cells, played, ctx),
+	};
+	return withPlayedNumbers(row, played, occurrence, ctx);
+}
+
+/**
+ * The bars a line plays in its drawn occurrence: the section occurrence the
+ * heading draws and any a jump makes of it (the parser gives a D.S. or D.C.
+ * return the same heading line), or every bar on the line before any heading.
+ */
+function heardOn(line: number, occurrence: SectionOccurrence | undefined, ctx: Context) {
+	const all = barsOn(line, ctx);
+	if (!occurrence) return all;
+	const drawn = ctx.parse.sections.filter((s) => s.line === occurrence.line);
+	return all.filter((b) =>
+		drawn.some(
+			(s) =>
+				s.firstBar !== null && s.lastBar !== null && b.index >= s.firstBar && b.index <= s.lastBar,
+		),
+	);
+}
+
+/**
+ * Played numbers, from the parser's play order: each bar's, a pass each in
+ * order, and the row's, its first bar's. A bar is known by its written
+ * number, which a line's bars each have once. Written numbers alone leave
+ * the row as it is.
+ */
+function withPlayedNumbers(
+	row: RowItem,
+	played: PlayedBar[],
+	occurrence: SectionOccurrence | undefined,
+	ctx: Context,
+): RowItem {
+	const { numbering } = ctx;
+	if (!numbering) return row;
+	const byWritten = new Map<number, PlayedNumber[]>();
+	for (const b of heardOn(row.line, occurrence, ctx)) {
+		const list = byWritten.get(b.written);
+		if (list) list.push(playedNumber(b, numbering));
+		else byWritten.set(b.written, [playedNumber(b, numbering)]);
+	}
+	const written = barsOn(row.line, ctx);
+	let bar = 0;
+	const cells = row.cells.map((c) => {
+		if (c.kind !== "slots") return c;
+		const at = played[bar] ?? written[bar];
+		bar++;
+		return { ...c, playedNumbers: (at && byWritten.get(at.written)) ?? [] };
+	});
+	const first = cells.find((c) => c.kind === "slots");
+	return {
+		...row,
+		playedNumbers: first?.kind === "slots" ? (first.playedNumbers ?? []) : [],
+		cells,
 	};
 }
 

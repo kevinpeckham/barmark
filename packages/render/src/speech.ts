@@ -12,7 +12,7 @@ import {
 	type Slot,
 	type Syllable,
 } from "barmark";
-import type { CellModel, DiagramEntry } from "./types.js";
+import type { CellModel, DiagramEntry, PlayedNumber } from "./types.js";
 
 const NUMBERS: Record<string, string> = {
 	"1": "one",
@@ -200,14 +200,39 @@ function speakDirection(d: Direction): string {
 	return `${d.to === "start" ? "da capo" : "dal segno"}${d.al ? ` al ${d.al}` : ""}`;
 }
 
-/** What a bar is called aloud: "pickup" for bar 0, "bar" with no number, else "bar 9". */
-export function barLabel(barNumber: number | null): string {
+/** A bar's number: as written (null when it has none), or its played numbers, one a pass. */
+export type BarName = number | null | readonly PlayedNumber[];
+
+const about = (p: PlayedNumber) => `${p.approximate ? "about " : ""}${p.bar}`;
+const aboutBar = (p: PlayedNumber) => `${p.approximate ? "about " : ""}bar ${p.bar}`;
+
+/**
+ * Played numbers aloud: "bar 1", "bar 1 and bar 5", "bars 1, 5 and 9",
+ * "bars 9 to 37, 8 times"; after a vamp "about bar 11"; the pickup first,
+ * "pickup, then bar 2"; "bar" when no pass plays it.
+ */
+function playedLabel(passes: readonly PlayedNumber[]): string {
+	const [first, ...rest] = passes;
+	const last = rest.at(-1);
+	if (!first) return "bar";
+	if (first.bar === 0) return rest.length ? `pickup, then ${playedLabel(rest)}` : "pickup";
+	if (!last) return aboutBar(first);
+	if (rest.length === 1) return `${aboutBar(first)} and ${aboutBar(last)}`;
+	const [second] = rest;
+	if (second && rest.length === 2)
+		return `bars ${about(first)}, ${about(second)} and ${about(last)}`;
+	return `bars ${about(first)} to ${about(last)}, ${passes.length} times`;
+}
+
+/** What a bar is called aloud: "pickup" for bar 0, "bar" with no number, else "bar 9"; played numbers as `playedLabel` says them. */
+export function barLabel(barNumber: BarName): string {
+	if (typeof barNumber === "object" && barNumber !== null) return playedLabel(barNumber);
 	if (barNumber === 0) return "pickup";
 	return barNumber === null ? "bar" : `bar ${barNumber}`;
 }
 
 /** "bar 9: G, hold, D, hold"; a pickup (bar 0) says "pickup"; a fermata is held until cued. With `numerals`, each chord's degree comes first. */
-export function speakBar(barNumber: number | null, cell: CellModel, numerals = false): string {
+export function speakBar(barNumber: BarName, cell: CellModel, numerals = false): string {
 	if (cell.kind === "fermata") return "fermata: hold until cued";
 	if (cell.kind === "direction") return speakDirection(cell.direction);
 	if (cell.kind === "rehearsal") return `rehearsal ${cell.label}`;

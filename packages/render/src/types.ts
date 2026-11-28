@@ -32,7 +32,16 @@ export type LayoutOptions = {
 	melody?: boolean;
 	/** Give the model a diagram entry for each chord, as a guitar plays it; off when absent. */
 	chordDiagrams?: "guitar";
+	/** `"played"`: give each row and bar its played numbers (`playedNumbers`); written numbers stay as they are. */
+	barNumbers?: boolean | "played";
 };
+
+/**
+ * A bar's number in play order (`PlayedBar.index`, a pickup 0 as written):
+ * approximate once play has passed an open repeat (`x ...`), whose passes
+ * are unknown.
+ */
+export type PlayedNumber = { bar: number; approximate: boolean };
 
 /** What to draw, with every musical decision already made. */
 export type ChartModel = {
@@ -97,6 +106,8 @@ export type BlockItem =
 			line: number;
 			/** The written number of the row's first bar (`PlayedBar.written`); a replay shows its section's numbers. Null for a row with no bar. */
 			barNumber: number | null;
+			/** With `barNumbers: "played"`: the played number of the row's first bar on each pass of this drawn occurrence, in order; empty when no pass plays it. */
+			playedNumbers?: PlayedNumber[];
 			opens: boolean;
 			closes: boolean;
 			repeat: Repeat;
@@ -162,6 +173,8 @@ export type CellModel =
 			simile?: true;
 			/** The error message of each slot written here that can't be read, in order (barmark's grammar 2.3); absent when none. */
 			unread?: string[];
+			/** With `barNumbers: "played"`: this bar's played number on each pass, as the row's `playedNumbers`. */
+			playedNumbers?: PlayedNumber[];
 	  }
 	| { kind: "fermata" }
 	/** A segno, coda or jump between bars (barmark's grammar 5.2). */
