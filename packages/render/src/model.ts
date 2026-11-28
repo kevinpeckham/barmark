@@ -54,6 +54,8 @@ type Context = {
 	written: Map<number, Group>;
 	/** The played bars of each line, by the line they are written on: in a chart of several parts, each part's own. */
 	bars: Map<number, DrawnBar[]>;
+	/** Each bar line's first written number, by its line number (`writtenStarts`); none for a line no pass plays. */
+	starts: Map<number, number>;
 	/** The beat a tempo counts at each directive line, by its line number. */
 	beats: Map<number, TempoBeat>;
 	/** Whether a singing line draws in a system that has other lines (`melody: false` leaves it out). */
@@ -128,6 +130,66 @@ function indexByLine(bars: DrawnBar[]): Map<number, DrawnBar[]> {
 	return out;
 }
 
+/** How many bars a line writes: its bars and `%`, not its fermatas, directions or rehearsal marks. */
+const barCells = (l: SystemLine) =>
+	l.kind === "bars"
+		? l.cells.filter((c) => c.kind === "slots" || c.kind === "simile").length
+		: l.written;
+
+/**
+ * Each bar line's first written number. The parser numbers each written bar
+ * once, in written order (`PlayedBar.written`), so a line's bars run on
+ * from its first, a system's lines sharing them; but it gives a number only
+ * to a bar a pass plays. A line's played bars bound where it starts, and
+ * the count of bars written before it settles that when a pass leaves out
+ * its first bars (a jump lands after them). A line no pass plays has none.
+ */
+function writtenStarts(
+	lines: Line[],
+	bars: Map<number, DrawnBar[]>,
+	pickup: boolean,
+): Map<number, number> {
+	const starts = new Map<number, number>();
+	let next = pickup ? 0 : 1;
+	for (const group of barGroups(lines)) {
+		const n = Math.max(...group.map(barCells));
+		const start = startWithin(group, bars, n, next);
+		if (start !== null) for (const g of group) starts.set(g.line, start);
+		next = (start ?? next) + n;
+	}
+	return starts;
+}
+
+/** The lines that write bars, in written order: a line alone, or a system's lines together. */
+function barGroups(lines: Line[]): SystemLine[][] {
+	const groups: SystemLine[][] = [];
+	for (const [i, l] of lines.entries()) {
+		if (l.kind !== "bars" && l.kind !== "invalid") continue;
+		const system = systemOf(l);
+		if (system === null) groups.push([l]);
+		else if (systemOf(lines[i - 1]) !== system) groups.push(systemLines(lines, i));
+	}
+	return groups;
+}
+
+/** Where a line of `n` bars starts: `next` if its played bars allow it, else its first played bar; null when none plays. */
+function startWithin(
+	group: SystemLine[],
+	bars: Map<number, DrawnBar[]>,
+	n: number,
+	next: number,
+): number | null {
+	let low = Number.POSITIVE_INFINITY;
+	let high = Number.NEGATIVE_INFINITY;
+	for (const g of group)
+		for (const b of bars.get(g.line) ?? []) {
+			low = Math.min(low, b.written);
+			high = Math.max(high, b.written);
+		}
+	if (low > high) return null;
+	return next <= low && next >= high - n + 1 ? next : low;
+}
+
 /** Each part's bars on its own lines, and each line's; a tutti bar once (barmark's grammar 7.4, 7.6). */
 function barsByLine(parse: ChartParse): DrawnBar[] {
 	if (parse.parts.length < 2 && !parse.parts.some((p) => p.lines)) return parse.bars;
@@ -165,12 +227,14 @@ export function layoutChart(text: string, options: LayoutOptions = {}): ChartMod
 	const parse = parseFor(text, options.part);
 	const { header, body } = splitHeader(parse.lines);
 	const groups = groupLines(body);
+	const bars = indexByLine(barsByLine(parse));
 	const ctx: Context = {
 		parse,
 		source: text.split(/\r?\n/),
 		...errorsByLine(parse),
 		written: new Map(groups.flatMap((g) => (g.heading ? [[g.heading.line, g] as const] : []))),
-		bars: indexByLine(barsByLine(parse)),
+		bars,
+		starts: writtenStarts(parse.lines, bars, parse.pickup),
 		beats: tempoBeats(parse.lines),
 		melody: options.melody !== false,
 		changed: false,
@@ -543,14 +607,33 @@ function layoutOne(
 
 /** The written bars a bar line draws, as played in the occurrence: a cut bar as written. */
 function landingsOn(l: BarsLine, played: PlayedBar[], ctx: Context): Landing[] {
-	const written = barsOn(l.line, ctx);
-	let bar = 0;
-	const bars = l.cells.map((cell) => {
+	return landings(cellBars(l, played, ctx), played.length ? played : barsOn(l.line, ctx));
+}
+
+/** Each written number's first bar among `bars`. */
+function firstByWritten(bars: PlayedBar[]): Map<number, PlayedBar> {
+	const out = new Map<number, PlayedBar>();
+	for (const b of bars) if (!out.has(b.written)) out.set(b.written, b);
+	return out;
+}
+
+/**
+ * The bar each cell draws, by its written number (a line's bars run on from
+ * its first): its first pass in the occurrence, else the line's first (a
+ * cut bar is not played: it draws what it played when written); none for a
+ * fermata, a direction or a rehearsal mark, or a bar no pass plays.
+ */
+function cellBars(l: BarsLine, played: PlayedBar[], ctx: Context): (PlayedBar | undefined)[] {
+	const start = ctx.starts.get(l.line);
+	if (start === undefined) return l.cells.map(() => undefined);
+	const here = firstByWritten(played);
+	const anywhere = firstByWritten(barsOn(l.line, ctx));
+	let written = start;
+	return l.cells.map((cell) => {
 		if (cell.kind !== "slots" && cell.kind !== "simile") return undefined;
-		const i = bar++;
-		return played[i] ?? written[i];
+		const n = written++;
+		return here.get(n) ?? anywhere.get(n);
 	});
-	return landings(bars, played.length ? played : written);
 }
 
 /**
@@ -744,14 +827,11 @@ function layoutRow(
 	ctx: Context,
 ): RowItem {
 	const played = playedOn(l.line, occurrence, ctx);
+	const bars = cellBars(l, played, ctx);
 	const cells: CellModel[] = [];
-	// A cut bar is not played: what it would play is what the line's bar played when written.
-	const written = barsOn(l.line, ctx);
-	let bar = 0;
 	let prev = previous;
-	for (const cell of l.cells) {
-		const model = layoutCell(cell, played[bar] ?? written[bar], prev);
-		if (cell.kind === "slots" || cell.kind === "simile") bar++;
+	for (const [i, cell] of l.cells.entries()) {
+		const model = layoutCell(cell, bars[i], prev);
 		if (model.kind === "slots") prev = model;
 		cells.push(model);
 	}
@@ -759,7 +839,7 @@ function layoutRow(
 		kind: "row",
 		line: l.line,
 		// Numbered as written, as a band counts (issue #92): repeats, endings, jumps and replays don't move it.
-		barNumber: (played[0] ?? written[0])?.written ?? null,
+		barNumber: ctx.starts.get(l.line) ?? null,
 		...rowMarks(l),
 		cells: withUnread(cells, l, ctx),
 		...singing(l, cells, played, ctx),

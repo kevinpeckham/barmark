@@ -15,11 +15,22 @@ package uses [semantic versioning](https://semver.org/).
   each pass's number (`1 · 5`, up to three; `9 … 37` for four or more), a
   row no pass plays shows none, and after an open repeat (`x ...`) the
   numbers are approximate (`~11`). Each bar speaks its own ("bar 1 and bar
-  5", "about bar 11"). The gutter widens to fit, on one line, and headings, text lines and
-  directives start where the bars do. `layoutChart`
-  takes `barNumbers: "played"` and gives `playedNumbers` on rows and bars.
+  5", "about bar 11"). The gutter widens to fit, on one line, and headings,
+  text lines and directives start where the bars do. `layoutChart` takes
+  `barNumbers: "played"` and gives `playedNumbers` on rows and bars.
   Written numbers stay the default, and a chart drawn with them is byte for
-  byte as before.
+  byte as before, but for the fix below.
+
+### Fixed
+
+- **A bar after a jump in its row draws its own chord.** When a pass left a
+  row early (`To Coda`, a `D.S.` or `D.C.` before the row's end) and a later
+  pass went further, the bars after the jump drew an earlier bar's chords,
+  holds, `%`, syllables and lyrics: `| Segno | A | To Coda | B | D.S. al
+  Coda | Coda | C |` drew its coda bar as A. Each bar now draws the bar
+  written in it. A bar no pass plays before a `Coda` keeps its written
+  number, so the row and the bar after it are numbered as written (`| E |
+  Coda | F |` is 3 and 4 after a two-bar row, not 4 and 5).
 
 ## [0.21.1] - 2026-11-19
 
