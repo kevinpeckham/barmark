@@ -141,15 +141,16 @@ const barCells = (l: BarsLine) =>
  * line writes (`referenceOf`: its first bar line not `dropped`); a part
  * whose own line is dropped plays a stand-in of the reference. With no
  * reference, the stand-in is `unread` of its first line: an invalid line's
- * `written`, else none. A line outside a system counts its own: a bar
- * line's bars, an invalid line's `written` (as `expand` adds it).
+ * `written`, else none (a system of one dropped line writes none). A line
+ * outside a system counts its own: a bar line's bars, an invalid line's
+ * `written` (as `expand` adds it).
  */
 function writtenCount(group: SystemLine[]): number {
 	const ref = group.find((l): l is BarsLine => l.kind === "bars" && !l.dropped);
 	if (ref) return barCells(ref);
 	const first = group[0];
 	if (first?.kind === "invalid") return first.written;
-	return first && group.length === 1 ? barCells(first) : 0;
+	return first && systemOf(first) === null ? barCells(first) : 0;
 }
 
 /**

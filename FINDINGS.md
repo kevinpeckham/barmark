@@ -1031,19 +1031,23 @@ order, not just the written marks.
 
 ## Design
 
-### A bar after a jump inside its row drew an earlier bar's chord (2026-11-28, render)
+### A bar a pass leaves early drew an earlier bar's chord (2026-11-28, render)
 
 - **The symptom.** On the released renderer (`@barmark/render` 0.21),
   `| Segno | A | To Coda | B | D.S. al Coda | Coda | C |` drew its coda
-  bar as A. After a jump inside a row, a later bar drew and spoke an
-  earlier bar's chord, hold, `%`, syllables and lyrics, and a row whose
-  first bar no pass plays (`| E | Coda | F |`) was numbered from the bar
-  after it.
+  bar as A. When one pass left a row early and another played further
+  along it, a later bar drew and spoke an earlier bar's chord, hold, `%`,
+  syllables and lyrics, and a row whose first bar no pass plays
+  (`| E | Coda | F |`) was numbered from the bar after it. Two shapes do
+  this: a jump inside the row, and a `->` cut of a section that a jump
+  skips where it is written (`## Skip` / `| E | G |` skipped, then
+  `## Skip ->` and `## Skip`: the written section drew E twice and the cut
+  bar said "E, cut on this pass").
 - **The cause.** Each cell took the bar at its position among the bars
   its line plays: cell k got the k-th bar played. When a pass leaves a row
-  early (a `To Coda`, or a `D.S.` before the row's end) and a later pass
-  goes further, the line's played bars are no longer one per cell in
-  order, so the later cells took earlier bars.
+  early (a `To Coda`, a `D.S.` before the row's end, or a `->` cut) and
+  another pass goes further, the line's played bars are no longer one per
+  cell in order, so the later cells took earlier bars.
 - **The fix.** A cell is known by its written number. `parseChart` gives a
   written number only to a bar some pass plays, so render now works out
   each line's first written number itself, from `parse.lines`
@@ -1055,7 +1059,10 @@ order, not just the written marks.
   reference line (the first bar line not `dropped`). If the parser's
   counting changes, `writtenCount` must change with it: a line or system
   counted differently moves every later row's number (a system counted by
-  its longest line did, until review).
+  its longest line did, and a one-line system whose only line is
+  `dropped`, until review). One known difference remains: a system whose
+  lines are all invalid, with different pipe counts, is counted by its
+  first line, while the parser's count for it may differ.
 
 ### A D.S. or D.C. return is a second occurrence of the heading it lands in (2026-11-28, render)
 

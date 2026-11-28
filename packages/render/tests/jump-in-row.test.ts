@@ -69,6 +69,36 @@ describe("a bar after a jump in its row draws its own chord (written numbers)", 
 		const after = doc("## A\n| C | Fine |\n## B\n| D | D.C. al Fine |\n## C\n| E | % |");
 		expect(spoken(after).at(-1)).toBe("bar:");
 	});
+	test("a section a jump skips, then cut and played again: each bar draws the bar written in it", () => {
+		// C D (D.S.) C (To Coda) F, then Skip cut (E, G cut) and Skip again (E G). Skip is not played where it is written.
+		const d = doc(
+			"## A\n| Segno | C | To Coda |\n## B\n| D | D.S. al Coda |\n## Skip\n| E | G |\n## Coda\n| Coda | F |\n## Skip ->\n## Skip",
+		);
+		expect(spoken(d)).toEqual([
+			"bar 1: C",
+			"bar 2: D",
+			"bar 3: E",
+			"bar 4: G",
+			"bar 5: F",
+			"bar 3: E",
+			"bar 4: G, cut on this pass",
+			"bar 3: E",
+			"bar 4: G",
+		]);
+	});
+	test("a % no pass plays in a section a jump skips, then cut: the sign in both copies", () => {
+		const d = doc(
+			"## A\n| C | To Coda |\n## B\n| D | D.C. al Coda |\n## Skip\n| F | G | % |\n## Coda\n| Coda | A |\n## Skip ->",
+		);
+		expect([...d.querySelectorAll(".bm-simile")].map((e) => e.textContent)).toEqual(["%", "%"]);
+	});
+	test("a one-line system whose only line is dropped writes no bars", () => {
+		// A part's fifth line is dropped (a part has at most four): the parser counts none for it, so E is 4 and F 5.
+		const d = doc(
+			"part: Pno = Piano\nPno.A | {C4} |\nPno.B | {C3} |\nPno.C | {C2} |\nPno.D | {C1} |\n| Segno | A | To Coda | B | D.S. al Coda |\nPno.E | {C4} | {D4} |\n| E | Coda | F |",
+		);
+		expect(spoken(d).slice(-2)).toEqual(["bar 4: E", "bar 5: F"]);
+	});
 	test("in a system, every part's row", () => {
 		const d = doc(
 			"part: Gtr = Guitar\npart: Bs = Bass\nGtr | Segno | A | To Coda | B | D.S. al Coda | Coda | C |\nBs | Segno | {A2} | To Coda | {B2} | D.S. al Coda | Coda | {C2} |",

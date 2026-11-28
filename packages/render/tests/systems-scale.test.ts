@@ -3,8 +3,13 @@ import { expect, test } from "bun:test";
 import { growth, TIMING_TIMEOUT } from "../../../test-support/growth.js";
 import { layoutChart } from "../src/index.js";
 
-/** Ten times the systems may cost at most 20 times as long: linear measures about 10, quadratic about 100. */
-const LINEAR = 20;
+/**
+ * Ten times the systems may cost at most 15 times as long: linear measures
+ * about 10, quadratic about 100. On this chart, measured on the VM: about 9.3
+ * with systems found by index (9.45, 9.22, 9.25), about 23 with the old
+ * slice put back (22.65, 23.74, 23.81); 15 sits between the two.
+ */
+const LINEAR = 15;
 
 /**
  * An opening section whose repeat reaches the parser's expansion limit, so
