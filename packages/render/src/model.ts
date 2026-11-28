@@ -705,10 +705,9 @@ const systemOf = (l: Line | undefined) =>
 function systemLines(lines: Line[], i: number): SystemLine[] {
 	const system = systemOf(lines[i]);
 	const out: SystemLine[] = [];
-	for (const l of lines.slice(i)) {
-		if (systemOf(l) !== system) break;
-		out.push(l as SystemLine);
-	}
+	// By index: a slice from `i` would copy the rest of the chart for every system.
+	for (let j = i; j < lines.length && systemOf(lines[j]) === system; j++)
+		out.push(lines[j] as SystemLine);
 	return out;
 }
 
