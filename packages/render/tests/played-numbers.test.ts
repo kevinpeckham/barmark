@@ -106,6 +106,17 @@ describe("played numbers: each row's first bar, a number a pass (the model)", ()
 		const skipped = "## A\n|: C |\n|1 D :|\n|2 E |\n## B\n| Segno | G | D.S. |\n## A";
 		expect(rows(skipped)).toEqual(["1 3", "2", "4", "5 6", "7", "", "8"]);
 	});
+	test("a bar after a jump in its row: its own numbers, not an earlier bar's", () => {
+		// A B (D.S.) A (To Coda) C: the coda bar plays once, at 4.
+		const coda = "| Segno | A | To Coda | B | D.S. al Coda | Coda | C |";
+		expect(rows(coda)).toEqual(["1 3"]);
+		expect(bars(coda)).toEqual([["1 3", "2", "4"]]);
+		expect(spoken(doc(coda))).toEqual(["bar 1 and bar 3", "bar 2", "bar 4"]);
+		// A B (D.S.) A B C D: C and D play once each, at 5 and 6.
+		const ds = "| Segno | A | B | D.S. | C | D |";
+		expect(bars(ds)).toEqual([["1 3", "2 4", "5", "6"]]);
+		expect(spoken(doc(ds))).toEqual(["bar 1 and bar 3", "bar 2 and bar 4", "bar 5", "bar 6"]);
+	});
 	test("written mode carries no played numbers", () => {
 		const model = JSON.stringify(layoutChart("| C | x ...\n| G |"));
 		expect(model).not.toContain("playedNumbers");

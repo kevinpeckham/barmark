@@ -764,7 +764,7 @@ function layoutRow(
 		cells: withUnread(cells, l, ctx),
 		...singing(l, cells, played, ctx),
 	};
-	return withPlayedNumbers(row, played, occurrence, ctx);
+	return withPlayedNumbers(row, occurrence, ctx);
 }
 
 /**
@@ -792,7 +792,6 @@ function heardOn(line: number, occurrence: SectionOccurrence | undefined, ctx: C
  */
 function withPlayedNumbers(
 	row: RowItem,
-	played: PlayedBar[],
 	occurrence: SectionOccurrence | undefined,
 	ctx: Context,
 ): RowItem {
@@ -804,13 +803,12 @@ function withPlayedNumbers(
 		if (list) list.push(playedNumber(b, numbering));
 		else byWritten.set(b.written, [playedNumber(b, numbering)]);
 	}
-	const written = barsOn(row.line, ctx);
-	let bar = 0;
+	// Written numbers run on along a line, a bar a cell, whichever bars a pass leaves out.
+	let written = row.barNumber;
 	const cells = row.cells.map((c) => {
 		if (c.kind !== "slots") return c;
-		const at = played[bar] ?? written[bar];
-		bar++;
-		return { ...c, playedNumbers: (at && byWritten.get(at.written)) ?? [] };
+		const at = written === null ? undefined : byWritten.get(written++);
+		return { ...c, playedNumbers: at ?? [] };
 	});
 	const first = cells.find((c) => c.kind === "slots");
 	return {
