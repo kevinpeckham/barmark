@@ -249,6 +249,48 @@ const minify = (text: string) =>
 export const ROW_COLUMNS_CSS = minify(rowCss);
 
 /**
+ * `barNumbers: "played"`: the gutter is a track that grows to its numbers
+ * (`1 · 5 · 9`, `~101 … ~137`), on one line, and at least as wide as the
+ * chart's longest row of them needs, estimated from `--bm-played-width` (em
+ * of the numbers' text, from `html.ts`), so the sections and wrapped rows
+ * still start their bars together. Not in `stylesheet`: played markup
+ * carries these rules itself, so a chart of written numbers is styled byte
+ * for byte as before.
+ *
+ * `playedIndent` is that minimum in the em of text at `size`: headings, text
+ * lines and directives start where the bars do, as they do with written
+ * numbers. Part labels' charts keep the written indent, as they do with
+ * written numbers.
+ */
+const playedIndent = (size: number) =>
+	`calc(max(${at(SIZES.barNumber, GUTTER)},var(--bm-played-width) * 1em + .5em) * ${Number((SIZES.barNumber / size).toFixed(4))})`;
+const IS_PLAYED = '[data-bar-numbers="played"]';
+const PLAYED = `.bm-chart${IS_PLAYED}`;
+const playedCss = `
+${PLAYED} .bm-grid,${ROW}${IS_PLAYED} ${OWN}{grid-template-columns:auto ${CELLS}}
+${PLAYED} .bm-bar-number{width:auto;min-width:max(${at(SIZES.barNumber, GUTTER)},calc(var(--bm-played-width) * 1em + .5em));padding-right:.5em;white-space:nowrap}
+${PLAYED}[data-parts] .bm-bar-number{min-width:calc(var(--bm-label-chars) * .62em + var(--bm-played-width) * 1em + 1.4em)}
+${PLAYED}:not([data-parts]) .bm-heading{margin-left:${playedIndent(SIZES.heading)}}
+${PLAYED}:not([data-parts]) .bm-text{margin-left:${playedIndent(SIZES.text)}}
+${PLAYED}:not([data-parts]) .bm-directive{margin-left:${playedIndent(SIZES.directive)}}
+`;
+export const PLAYED_CSS = minify(playedCss);
+
+/**
+ * How many chord em the played gutter's minimum is wider than the written
+ * gutter, from the numbers' width (`--bm-played-width`) and, with part
+ * labels, the longest label's characters: what a section's fit adds.
+ */
+export function playedGutterExtra(width: number, labels: number | null): number {
+	const played =
+		labels === null
+			? SIZES.barNumber * Math.max(GUTTER / SIZES.barNumber, width + 0.5)
+			: SIZES.barNumber * (labels * 0.62 + width + 1.4);
+	const written = labels === null ? GUTTER : GUTTER + 0.9 + labels * 0.62;
+	return Math.max(0, played - written);
+}
+
+/**
  * A chord diagram, in chord sizes. A viewBox unit is 3.5/78 of a chord size,
  * so strings stand .45em apart in either image. A wide drawing (one with a
  * fret number) moves left by the room its number takes, and its item

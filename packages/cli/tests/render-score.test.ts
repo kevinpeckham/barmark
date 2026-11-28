@@ -115,6 +115,7 @@ describe("barmark render --score", () => {
 	for (const flag of [
 		["--numerals", "roman"],
 		["--no-bar-numbers"],
+		["--bar-numbers", "played"],
 		["--rehearsal-letters"],
 		["--no-wrap"],
 		["--diagnostics"],

@@ -7,7 +7,13 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fontFaceCss, type RenderOptions, renderChart } from "../src/index.js";
+import {
+	fontFaceCss,
+	type RenderOptions,
+	renderChart,
+	renderChartUnwrapped,
+	stylesheet,
+} from "../src/index.js";
 import { AMAZING_GRACE, EXAMPLE } from "../tests/fixtures.js";
 import { MORNING_SONG } from "../tests/morning-song.js";
 
@@ -38,6 +44,20 @@ const CHARTS: Record<string, string> = {
 	peaceful: PEACEFUL_DREAMS,
 	// A note set at the twelfth fret: a fret number, and a barre across it.
 	high: "# High\n| {E3 B3 E4 G#4 B4 E5} |\n",
+	// Played numbers: a vamp, then rows played eight times and three times, past bar 100.
+	played:
+		"# Played\n## Vamp x ...\n| D | A |\nFade on cue\ntempo: 100\n## Long x8\n| C | F | G | A | B | C |\n| D | E | F | G | A | B |\n## Three x3\n| C | F |\n",
+	playedParts:
+		"# Played Parts\npart: Gtr = Guitar\npart: Bs = Bass\n## Vamp x ...\nGtr | D | A |\nBs | {D2} | {A1} |\n## Long x8\n| C | F | G | A | B | C |\n| D | E | F | G | A | B |\n## Three x3\nGtr | C | F |\nBs | {C2} | {F1} |\n",
+	// Plain four-bar rows played three times, with and without a vamp before them: a wide played gutter.
+	wrapVamp:
+		"# Wrap\n## Intro x ...\n| C |\n## A x 3\n| C | F | G | Am |\n| Dm | G | C | C |\n## B x 3\n| F | G | C | Am |\n| F | G | C | C |\n",
+	wrapPlain:
+		"# Wrap\n## A x 3\n| C | F | G | Am |\n| Dm | G | C | C |\n## B x 3\n| F | G | C | Am |\n| F | G | C | C |\n",
+	// The same with part labels: a system in the intro gives every row the label column, and the
+	// sections' tutti rows are measured for their fit (a system's rows are not).
+	wrapParts:
+		"# Wrap\npart: Gtr = Guitar\npart: Bs = Bass\n## Intro x ...\nGtr | C |\nBs | {C2} |\n## A x 3\n| C | F | G | Am |\n| Dm | G | C | C |\n## B x 3\n| F | G | C | Am |\n| F | G | C | C |\n",
 	long: "# Long\n## A\n| A | B | C | D | E | F | G | A | B | C | D | E |\n| A / B / | C / D / | E / F / | G / A / | B / C / | D / E / |",
 };
 const HOSTILE = `*{margin:2em!important;padding:0!important;font-family:"Comic Sans MS",cursive!important;line-height:3!important}
@@ -69,6 +89,9 @@ function placed(charts: string, width: number, hostile: boolean): { css: string;
 }
 
 const param = (p: URLSearchParams, name: string, fallback: string) => p.get(name) ?? fallback;
+/** `numbers=off` hides the bar numbers, `numbers=played` counts in play order. */
+const numbersOf = (p: URLSearchParams): boolean | "played" =>
+	p.get("numbers") === "played" ? "played" : p.get("numbers") !== "off";
 
 function chartPage(url: URL, hostile: boolean): Response {
 	const p = url.searchParams;
@@ -76,7 +99,7 @@ function chartPage(url: URL, hostile: boolean): Response {
 		theme: param(p, "theme", "auto") as NonNullable<RenderOptions["theme"]>,
 		rehearsalLetters: p.has("letters"),
 		diagnostics: p.has("diagnostics"),
-		barNumbers: p.get("numbers") !== "off",
+		barNumbers: numbersOf(p),
 		wrap: p.get("wrap") !== "off",
 		// Passed through as given, so a page can check that an unknown value falls back to shared.
 		columns: p.get("columns") as NonNullable<RenderOptions["columns"]>,
@@ -87,6 +110,20 @@ function chartPage(url: URL, hostile: boolean): Response {
 	const charts = renderChart(chart, options).repeat(Number(param(p, "count", "1")));
 	const { css, body } = placed(charts, Number(param(p, "width", "0")), hostile);
 	return page(`<style>${pageStyle(p, hostile)}${css}</style>`, body);
+}
+
+/** A chart's bare markup in the page's own DOM, under the exported stylesheet, with the chart's options. */
+function lightPage(url: URL): Response {
+	const p = url.searchParams;
+	const chart = CHARTS[param(p, "chart", "example")] ?? "";
+	const options: RenderOptions = {
+		barNumbers: numbersOf(p),
+		columns: p.get("columns") === "row" ? "row" : "shared",
+	};
+	return page(
+		`<style>${stylesheet}body{margin:2em}</style>`,
+		`<div id="light">${renderChartUnwrapped(chart, options)}</div>`,
+	);
 }
 
 const ELEMENT = `<script type="importmap">{"imports":{"barmark":"/barmark/index.js","@barmark/fretboard":"/fretboard/index.js"}}</script>
@@ -104,6 +141,10 @@ function elementPage(): Response {
 		${renderChart("## Verse\n| D | A |").replace("<barmark-chart", '<barmark-chart id="server"')}
 		${renderChart("## Verse\n| D | A |", { theme: "dark", rehearsalLetters: true }).replace("<barmark-chart", '<barmark-chart id="styled"')}
 		${renderChart("## A\n| G7 C6/G Bbmaj7/F Fmaj9 | C |\n| C | F |").replace("<barmark-chart", '<barmark-chart id="columns"')}
+		<barmark-chart id="played" bar-numbers="played"><script type="text/barmark">
+			${CHARTS.played?.replaceAll("\n", "\n\t\t\t")}
+		</script></barmark-chart>
+		${renderChart("|: D | A :|", { barNumbers: "played" }).replace("<barmark-chart", '<barmark-chart id="serverPlayed"')}
 		<barmark-chart id="diagrams"><script type="text/barmark">
 			## Verse
 			| C | Am | G |
@@ -130,6 +171,7 @@ const ROUTES: Record<string, (url: URL) => Response> = {
 	"/chart": (url) => chartPage(url, false),
 	"/hostile": (url) => chartPage(url, true),
 	"/element": () => elementPage(),
+	"/light": (url) => lightPage(url),
 	"/example.chart.md": () => new Response(EXAMPLE),
 };
 

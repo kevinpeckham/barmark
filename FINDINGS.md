@@ -1031,6 +1031,55 @@ order, not just the written marks.
 
 ## Design
 
+### A bar a pass leaves early drew an earlier bar's chord (2026-11-28, render)
+
+- **The symptom.** On the released renderer (`@barmark/render` 0.21),
+  `| Segno | A | To Coda | B | D.S. al Coda | Coda | C |` drew its coda
+  bar as A. When one pass left a row early and another played further
+  along it, a later bar drew and spoke an earlier bar's chord, hold, `%`,
+  syllables and lyrics, and a row whose first bar no pass plays
+  (`| E | Coda | F |`) was numbered from the bar after it. Two shapes do
+  this: a jump inside the row, and a `->` cut of a section that a jump
+  skips where it is written (`## Skip` / `| E | G |` skipped, then
+  `## Skip ->` and `## Skip`: the written section drew E twice and the cut
+  bar said "E, cut on this pass").
+- **The cause.** Each cell took the bar at its position among the bars
+  its line plays: cell k got the k-th bar played. When a pass leaves a row
+  early (a `To Coda`, a `D.S.` before the row's end, or a `->` cut) and
+  another pass goes further, the line's played bars are no longer one per
+  cell in order, so the later cells took earlier bars.
+- **The fix.** A cell is known by its written number. `parseChart` gives a
+  written number only to a bar some pass plays, so render now works out
+  each line's first written number itself, from `parse.lines`
+  (`writtenStarts` in `packages/render/src/model.ts`). It counts the bars
+  written before the line, bounded by the line's own played bars, and
+  `cellBars` takes each cell's bar by that number. The count has to be
+  the parser's rule, which is `expand` counting each written bar once in
+  written order. A system counts what `projectPart` reads for it, its
+  reference line (the first bar line not `dropped`). If the parser's
+  counting changes, `writtenCount` must change with it: a line or system
+  counted differently moves every later row's number (a system counted by
+  its longest line did, and a one-line system whose only line is
+  `dropped`, until review). One known difference remains: a system whose
+  lines are all invalid, with different pipe counts, is counted by its
+  first line, while the parser's count for it may differ.
+
+### A D.S. or D.C. return is a second occurrence of the heading it lands in (2026-11-28, render)
+
+- **The symptom.** With played bar numbers, the rows a `D.S. al Coda`
+  returns to showed only their first pass, and the coda after the return
+  showed no number at all.
+- **The cause.** The parser records the return as another
+  `SectionOccurrence` with the same `line` as the heading (and `replayOf`
+  that line too), not as a replay heading of its own. The grid draws a
+  heading once, from the first occurrence with its line, so the return's
+  bars were outside the occurrence the rows were drawn for. Written
+  numbers never noticed: a row with no bar in its occurrence falls back to
+  the bars its line plays anywhere.
+- **The fix.** Played numbers read every occurrence sharing the drawn
+  heading's line (`heardOn` in `packages/render/src/model.ts`); a replay
+  heading has its own line, so its passes stay its own.
+
 ### First-in-first-out pairing never heals from one unmatched note-on, so a line is tried on both pairings (2026-11-19, @barmark/midi)
 
 - **The symptom.** After a line's notes were paired first in, first out

@@ -338,6 +338,26 @@ describe("<barmark-score>", () => {
 		expect(calls).toHaveLength(1);
 	});
 
+	test('bar-numbers="played": the grid counts in play order, the score is asked for the same chart', async () => {
+		const repeat = "# Song\n\n|: C | G :|\n| F |\n";
+		const gutter = (el: HTMLElement) =>
+			[...parts(el).grid.querySelectorAll(".bm-bar-number")].map((g) => g.textContent);
+		const el = await make({ "bar-numbers": "played", view: "score" }, repeat);
+		expect(gutter(el)).toEqual(["1 · 3", "5"]);
+		expect(parts(el).grid.querySelector(".bm-chart")?.getAttribute("data-bar-numbers")).toBe(
+			"played",
+		);
+		expect(calls.map((c) => c.text)).toEqual([repeat]);
+		calls[0]?.resolve({ id: 1, ok: true, svg: svg("first"), pages: 1 });
+		await flush();
+		const shown = parts(el).pane.firstElementChild;
+		el.removeAttribute("bar-numbers");
+		await flush();
+		expect(gutter(el)).toEqual(["1", "3"]);
+		expect(parts(el).pane.firstElementChild).toBe(shown);
+		expect(calls).toHaveLength(1);
+	});
+
 	test("the grid follows a columns attribute", async () => {
 		const el = await make();
 		const drawn = () => parts(el).grid.querySelector(".bm-chart")?.getAttribute("data-columns");

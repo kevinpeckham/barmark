@@ -14,6 +14,7 @@ import { DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, scoreBody } from "./score.js";
 const THEMES = ["auto", "light", "dark"] as const;
 const NUMERALS = ["nashville", "roman"] as const;
 const COLUMNS = ["shared", "row"] as const;
+const BAR_NUMBERS = ["written", "played", "off"] as const;
 export const DIAGRAMS = ["guitar"] as const;
 
 const escapeHtml = (text: string) =>
@@ -38,6 +39,7 @@ const FLAGS = {
 	out: { type: "string" },
 	theme: { type: "string", default: "auto" },
 	numerals: { type: "string" },
+	"bar-numbers": { type: "string" },
 	"no-bar-numbers": { type: "boolean", default: false },
 	"rehearsal-letters": { type: "boolean", default: false },
 	"no-wrap": { type: "boolean", default: false },
@@ -56,6 +58,7 @@ type Values = ReturnType<typeof parseFlags<typeof FLAGS>>["values"];
 /** The grid's own flags: a score has no numerals, bar-number switch, letters, rows, columns, problem list or Edwin. */
 const GRID_ONLY = [
 	"numerals",
+	"bar-numbers",
 	"no-bar-numbers",
 	"rehearsal-letters",
 	"no-wrap",
@@ -87,12 +90,23 @@ function gridOptions(values: Values, theme: (typeof THEMES)[number], io: Io): Re
 	if (theme !== "auto") options.theme = theme;
 	if (values.numerals !== undefined)
 		options.numerals = oneOf("numerals", values.numerals, NUMERALS);
-	if (values["no-bar-numbers"]) options.barNumbers = false;
+	Object.assign(options, barNumbersOption(values));
 	if (values["rehearsal-letters"]) options.rehearsalLetters = true;
 	if (values["no-wrap"]) options.wrap = false;
 	if (values.diagnostics) options.diagnostics = true;
 	Object.assign(options, diagramOptions(values));
 	return Object.assign(options, columnsOption(values.columns));
+}
+
+/** `--bar-numbers written|played|off`, or `--no-bar-numbers` (off); written, the default, as none. */
+function barNumbersOption(values: Values): Pick<RenderOptions, "barNumbers"> {
+	const given = values["bar-numbers"];
+	if (given !== undefined && values["no-bar-numbers"])
+		throw new UsageError("give --bar-numbers or --no-bar-numbers, not both");
+	if (values["no-bar-numbers"]) return { barNumbers: false };
+	if (given === undefined) return {};
+	const mode = oneOf("bar-numbers", given, BAR_NUMBERS);
+	return mode === "written" ? {} : { barNumbers: mode === "played" ? "played" : false };
 }
 
 /** `--diagrams guitar` as the strip, `--left-handed` as its hand; the hand alone has nothing to turn. */

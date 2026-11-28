@@ -6,6 +6,46 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Played bar numbers**: `barNumbers: "played"` (attribute
+  `bar-numbers="played"`, property `barNumbers`) numbers each row in play
+  order, from the parser's play order, so a chart lines up with a player or
+  a recording that counts bars as played. A row played more than once shows
+  each pass's number (`1 · 5`, up to three; `9 … 37` for four or more), a
+  row no pass plays shows none, and after an open repeat (`x ...`) the
+  numbers are approximate (`~11`). Each bar speaks its own ("bar 1 and bar
+  5", "about bar 11"). A pickup's first pass is never numbered; a later
+  pass of its row is. The gutter widens to fit, on one line, and a section
+  wraps sooner to make room for it; in a chart without part labels,
+  headings, text lines and directives start where the bars do, and with
+  part labels they keep their place over the label column, as in written
+  mode. `layoutChart` takes `barNumbers: "played"` and gives
+  `playedNumbers` on rows and bars. `barNumbers` also takes `"off"`, as
+  the attribute does.
+  Written numbers stay the default, and a chart drawn with them is byte for
+  byte as before but for (a) the bars the fix below describes and (b) a
+  `%` that no pass plays on a line some pass plays, which now draws its
+  `%` sign where it drew an empty bar.
+- **The layout model's `simile` can be `"unplayed"`** as well as `true`: a
+  `%` no pass plays on a line some pass plays. A host reading the model
+  sees the wider type.
+
+### Fixed
+
+- **A bar a pass leaves early draws its own chord.** When a pass left a
+  row early and another pass played further along it, the later bars drew
+  an earlier bar's chords, holds, `%`, syllables and lyrics. A jump inside
+  the row does this (`To Coda`, a `D.S.` or `D.C.` before the row's end):
+  `| Segno | A | To Coda | B | D.S. al Coda | Coda | C |` drew its coda bar
+  as A. So does a `->` cut of a section that a jump skips where it is
+  written: with `| E | G |` skipped, then `## Skip ->` and `## Skip`, the
+  written section drew E twice and the cut bar said "E, cut on this pass".
+  Each bar now draws the bar written in it. A bar no pass plays before a `Coda` keeps its written
+  number, so the row and the bar after it are numbered as written (`| E |
+  Coda | F |` is 3 and 4 after a two-bar row, not 4 and 5), and a `%` no
+  pass plays there draws the `%` sign.
+
 ## [0.21.1] - 2026-11-19
 
 ### Changed

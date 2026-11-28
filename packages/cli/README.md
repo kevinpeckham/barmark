@@ -56,7 +56,10 @@ error: C(b2): "b2" is not a tone a parenthesis can add (write C(b9))`
 (`check`, `export`, `part` and `transpose`; `--format json` gives it as a
 `suggestion` field). `check --format json` prints the diagnostics for other tools. `render`
 takes the renderer's options as flags: `--theme auto|light|dark`,
-`--numerals nashville|roman`, `--no-bar-numbers`, `--rehearsal-letters`,
+`--numerals nashville|roman`, `--bar-numbers written|played|off` (`played`:
+each row's place in play order, `1 · 5`, `~` after a vamp; written, each
+written bar once, is the default; `--no-bar-numbers` is `off`, and giving
+both is a usage error), `--rehearsal-letters`,
 `--no-wrap`, `--columns shared|row`, `--diagrams guitar` (a strip of guitar
 chord diagrams above the grid; `--left-handed` mirrors them),
 `--diagnostics`, `--part <label>` to draw one part, and `--font-url <url>` to link the font
@@ -74,7 +77,7 @@ it does the grid, `--part <label>` engraves that part alone, and
 900, a comfortable reading width: the page scales the score to fit the
 window or the paper, so the width decides how many bars go on a line,
 not how big the page is). The grid's own flags (`--numerals`,
-`--no-bar-numbers`, `--rehearsal-letters`, `--no-wrap`, `--columns`,
+`--bar-numbers`, `--no-bar-numbers`, `--rehearsal-letters`, `--no-wrap`, `--columns`,
 `--diagrams`, `--left-handed`, `--diagnostics`, `--font-url`) are usage errors with `--score`, and `--width` is one
 without it. A chart that won't engrave (one with errors, or no bars)
 writes nothing: the reason goes to stderr as `song.chart.md: Line 5:

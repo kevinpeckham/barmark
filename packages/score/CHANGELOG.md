@@ -6,6 +6,12 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **The grid follows `bar-numbers="played"`** (`barNumbers: "played"` in
+  `renderScoreHtml`), `@barmark/render`'s numbers in play order; the score
+  view always prints written bar numbers.
+
 ### Fixed
 
 - **The score's measure numbers are the grid's bar numbers.** Bars the
