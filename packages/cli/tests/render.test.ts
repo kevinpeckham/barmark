@@ -123,6 +123,28 @@ describe("barmark render", () => {
 			'--numerals must be nashville or roman, not "names"',
 		);
 	});
+	test("--bar-numbers played is renderChart's played numbers; written is the default, off hides them", async () => {
+		const played = await rendered(["pd.chart.md", "--bar-numbers", "played"]);
+		expect(played.code).toBe(0);
+		expect(played.html).toContain(renderChart(PD, { barNumbers: "played", fontUrl: DATA_URL }));
+		const written = await rendered(["pd.chart.md", "--bar-numbers", "written"]);
+		expect(written.html).toContain(renderChart(PD, { fontUrl: DATA_URL }));
+		const off = await rendered(["pd.chart.md", "--bar-numbers=off"]);
+		expect(off.html).toContain(renderChart(PD, { barNumbers: false, fontUrl: DATA_URL }));
+		expect(off.html).toBe((await rendered(["pd.chart.md", "--no-bar-numbers"])).html);
+	});
+	test("--bar-numbers with another value is a usage error", async () => {
+		const io = folder({ "pd.chart.md": PD });
+		await expect(render(["pd.chart.md", "--bar-numbers", "on"], io)).rejects.toThrow(
+			'--bar-numbers must be written, played or off, not "on"',
+		);
+	});
+	test("--bar-numbers with --no-bar-numbers is a usage error", async () => {
+		const io = folder({ "pd.chart.md": PD });
+		await expect(
+			render(["pd.chart.md", "--bar-numbers", "off", "--no-bar-numbers"], io),
+		).rejects.toThrow("give --bar-numbers or --no-bar-numbers, not both");
+	});
 	test("--columns shared is the default", async () => {
 		const { html } = await rendered(["pd.chart.md", "--columns", "shared"]);
 		expect(html).toContain(renderChart(PD, { fontUrl: DATA_URL }));
@@ -145,6 +167,11 @@ describe("render help", () => {
 	test("--rehearsal-letters says it adds none to a chart that marks its own", () => {
 		expect(COMMAND_HELP.render).toMatch(
 			/--rehearsal-letters\s+Letter each section A, B, C… \(none when the chart marks its own\)/,
+		);
+	});
+	test("--bar-numbers names its three values", () => {
+		expect(COMMAND_HELP.render).toMatch(
+			/--bar-numbers written\|played\|off\s+played: each row's place in play order/,
 		);
 	});
 	test("--columns says what row does", () => {

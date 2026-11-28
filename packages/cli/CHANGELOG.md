@@ -6,6 +6,15 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **`render --bar-numbers written|played|off`**: `played` numbers the
+  grid's rows in play order (`@barmark/render`'s `barNumbers: "played"`:
+  `1 · 5` for a row played twice, `~` after a vamp). `written` is the
+  default; `--no-bar-numbers` stays and means `off`. Giving both, or
+  another value, is a usage error, and the flag is one with `--score`,
+  whose engraving keeps written numbers.
+
 ## [0.15.2] - 2026-11-26
 
 ### Changed

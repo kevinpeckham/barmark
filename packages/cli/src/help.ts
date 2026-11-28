@@ -72,7 +72,11 @@ A chart that won't engrave writes nothing; the reason goes to stderr.
 The grid only:
   --numerals nashville|roman
                            Show chords as degrees of the key
-  --no-bar-numbers         Hide bar numbers
+  --bar-numbers written|played|off
+                           played: each row's place in play order, a number
+                           a pass (1 · 5), ~ after a vamp (default written:
+                           each written bar once, as a band counts)
+  --no-bar-numbers         Hide bar numbers (as --bar-numbers off)
   --rehearsal-letters      Letter each section A, B, C… (none when the chart marks its own)
   --no-wrap                Keep each row on one line
   --columns shared|row     row: each row sizes its own bars, so a busy bar widens
