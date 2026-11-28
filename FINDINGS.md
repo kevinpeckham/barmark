@@ -1571,6 +1571,28 @@ and round-trip it through `format`.
 
 ## Tooling
 
+### Verovio prints a measure's `number`, never its `text` (2026-11-28, score)
+
+- **The symptom.** After a replayed section, the Score view's measure
+  numbers ran ahead of the grid's bar numbers: in a test chart the grid's
+  bar 27 was the score's measure 39. Kevin noticed the two views of one
+  chart disagreeing.
+- **The cause.** The MusicXML export writes each measure with a `number`
+  that counts measures (a replay is written out, so it counts on) and a
+  `text` holding barmark's written bar number, which is what MusicXML says
+  a reader should display. Verovio 6.4.1 reads `number` into the measure
+  and ignores `text`.
+- **The fix.** `forVerovio` (`packages/score/src/engrave.ts`) gives
+  Verovio each measure's `text` as its `number`. Verovio accepts numbers
+  that repeat: with its id seed fixed, three charts (a replay, two parts
+  with a replay, Peaceful Dreams' 129 measures) engraved identically apart
+  from the printed numbers. The export is unchanged, so another program
+  still gets unique measure numbers.
+- **Not fixed here.** A program that imports the MusicXML and shows
+  `number` (as Verovio does) numbers a replay on in the same way.
+- **Where.** `packages/score/src/engrave.ts`,
+  `packages/score/tests/for-verovio.test.ts`.
+
 ### `gh run watch` failed on a GitHub 500 while the run passed (2026-11-26, releases)
 
 - **The symptom.** `gh run watch <id> --exit-status` exited 1 on the

@@ -148,9 +148,46 @@ const SLASH_ON_LINE =
  * (`D7sus4(7)`); a degree that is not printed is dropped, which changes nothing it draws.
  * And it draws a one-line staff's line where a treble staff has E4, so a lyric row's
  * slashes, exported at B4, sat two steps above their line on ledger lines: they move to E4.
+ * And it prints a measure's `number`, never its `text`, the number MusicXML says to show:
+ * the export counts measures in `number` and gives barmark's written bar number in `text`,
+ * so a section played again was numbered on from the bars before it, past the grid's numbers.
  */
 export function forVerovio(xml: string): string {
-	return withoutHiddenDegrees(xml).replaceAll(SLASH_AT_MIDDLE, SLASH_ON_LINE);
+	return numberedAsWritten(withoutHiddenDegrees(xml)).replaceAll(SLASH_AT_MIDDLE, SLASH_ON_LINE);
+}
+
+const MEASURE_OPEN = "<measure ";
+
+/** Each measure's `number` replaced by its `text`, when it has one: one pass, as below. */
+function numberedAsWritten(xml: string): string {
+	const parts: string[] = [];
+	let from = 0;
+	for (;;) {
+		const open = xml.indexOf(MEASURE_OPEN, from);
+		if (open < 0) break;
+		const close = xml.indexOf(">", open);
+		if (close < 0) break;
+		parts.push(xml.slice(from, open), numberedByText(xml.slice(open, close)));
+		from = close;
+	}
+	parts.push(xml.slice(from));
+	return parts.join("");
+}
+
+/** Where an attribute's value sits in an opening tag, or undefined when the tag has none. */
+function attributeValue(tag: string, name: string): { start: number; end: number } | undefined {
+	const at = tag.indexOf(` ${name}="`);
+	if (at < 0) return undefined;
+	const start = at + name.length + 3;
+	const end = tag.indexOf('"', start);
+	return end < 0 ? undefined : { start, end };
+}
+
+function numberedByText(tag: string): string {
+	const number = attributeValue(tag, "number");
+	const text = attributeValue(tag, "text");
+	if (!number || !text || text.end === text.start) return tag;
+	return tag.slice(0, number.start) + tag.slice(text.start, text.end) + tag.slice(number.end);
 }
 
 function withoutHiddenDegrees(xml: string): string {

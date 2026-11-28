@@ -66,3 +66,71 @@ describe("forVerovio: a rhythm staff's slash sits on its line", () => {
 		expect(ledgers(engraved.svg)).toBe(0);
 	});
 });
+
+describe("forVerovio: a measure is numbered as barmark wrote it", () => {
+	test("a measure's number becomes its text, the written bar number", () => {
+		expect(forVerovio('<measure number="27" text="1"><note/></measure>')).toBe(
+			'<measure number="1" text="1"><note/></measure>',
+		);
+	});
+
+	test("a pickup keeps its implicit mark, and every measure of every part is renumbered", () => {
+		const xml =
+			'<part id="P1"><measure number="1" implicit="yes" text="0"/><measure number="2" text="1"/></part>' +
+			'<part id="P2"><measure number="1" implicit="yes" text="0"/><measure number="2" text="1"/></part>';
+		expect(forVerovio(xml)).toBe(
+			'<part id="P1"><measure number="0" implicit="yes" text="0"/><measure number="1" text="1"/></part>' +
+				'<part id="P2"><measure number="0" implicit="yes" text="0"/><measure number="1" text="1"/></part>',
+		);
+	});
+
+	test("a measure with no text, or with an empty one, keeps its number", () => {
+		const xml = '<measure number="5"><note/></measure><measure number="6" text=""/>';
+		expect(forVerovio(xml)).toBe(xml);
+	});
+
+	test("an opener that never closes is left as it is, in one pass", () => {
+		const xml = '<measure number="5" text="1'.repeat(3);
+		expect(forVerovio(xml)).toBe(xml);
+		const many = '<measure number="1" text="'.repeat(50_000);
+		const started = performance.now();
+		expect(forVerovio(many)).toBe(many);
+		expect(performance.now() - started).toBeLessThan(2_000);
+	});
+
+	// The numbers Verovio prints at the start of each system after the first.
+	const printed = (svg: string) =>
+		[...svg.matchAll(/class="mNum[^"]*"[^>]*>[\s\S]*?<\/text>/g)].map((m) =>
+			m[0]
+				.replace(/<[^>]+>/g, "")
+				.replace(/^[^>]*>/, "")
+				.trim(),
+		);
+
+	// A is written as bars 1 to 4, B as 5 to 8, A is played again, and End is bars 9 and 10.
+	const REPLAY = [
+		"# Replay",
+		"## A",
+		"| C | F | G | C |",
+		"## B",
+		"| Am | Dm | G | G |",
+		"## A",
+		"## End",
+		"| C | C |",
+	].join("\n");
+
+	test("a replayed section is numbered as written, as the grid numbers it", async () => {
+		const vrv = await loadToolkit();
+		const engraved = engraveChart(vrv, REPLAY, { width: 375 });
+		if (!engraved.ok) throw new Error(engraved.reason);
+		const numbers = printed(engraved.svg).map(Number);
+		// Fourteen measures are drawn; no number is past the last written bar, 10.
+		expect(numbers.length).toBeGreaterThan(3);
+		expect(Math.max(...numbers)).toBeLessThanOrEqual(10);
+		// The replay is drawn after B, so a number from 1 to 4 comes after one from 5 to 8.
+		const lastOfB = numbers.findLastIndex((n) => n >= 5 && n <= 8);
+		expect(numbers.slice(lastOfB + 1).some((n) => n <= 4)).toBe(true);
+		// The export itself is unchanged: its measures still count 1 to 14.
+		expect(engraved.xml).toContain('<measure number="14" text="10"');
+	});
+});

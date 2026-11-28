@@ -448,8 +448,11 @@ The SVG is cleaned with an allow-list (`cleanSvg`) before it is returned;
 `scorePane` and `scoreStyles` wrap it so it follows the grid's light and
 dark palette. `engraveChart` and `engraveXml` drop a chord `<degree>`
 marked `print-object="no"` before Verovio reads the MusicXML, as Verovio
-6.4 prints every degree after the chord's text (`D7sus4(7)`); `result.xml`
-is the export unchanged.
+6.4 prints every degree after the chord's text (`D7sus4(7)`). They also
+give Verovio each measure's `text` as its number, when it has one: Verovio
+prints `number` and never `text`, and the export puts barmark's written bar
+number in `text`, so the score's measure numbers are the grid's, a replayed
+section's included. `result.xml` is the export unchanged.
 
 ## Licence
 

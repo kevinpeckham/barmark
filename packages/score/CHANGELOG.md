@@ -6,6 +6,18 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The score's measure numbers are the grid's bar numbers.** A section
+  played again (a replay) is written out in the score, and its measures
+  were numbered on from the bars before it: after one, the grid's bar 27
+  could be the score's measure 39. The score now prints barmark's written
+  bar numbers, each written bar counted once, as the grid and
+  `PlayedBar.written` do. Only the printed numbers change; charts with no
+  replay were already numbered alike in both views. `result.xml` is still
+  the export unchanged, where `number` counts the measures and `text` is
+  the written bar number.
+
 ## [0.9.0] - 2026-11-26
 
 ### Changed
