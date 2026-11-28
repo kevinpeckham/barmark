@@ -130,8 +130,9 @@ numbers. An open repeat (`x ...`) is counted once, since its passes are
 unknown: every number after it is approximate and shows as `~11`. A screen
 reader hears each bar's own numbers: "bar 1 and bar 5", "bars 1, 5 and 9",
 "bars 9 to 37, 8 times", "about bar 11". The gutter widens to the longest
-numbers on one line, and played markup carries the few rules that do this,
-so a page that includes `stylesheet` needs nothing more. Written numbers
+numbers on one line, and headings, text lines and directives start where
+the bars do, as with written numbers. Played markup carries the few rules
+that do this, so a page that includes `stylesheet` needs nothing more. Written numbers
 stay the default because they are what a printed chart and a band use; the
 model gives played numbers as `playedNumbers` on each row and bar
 (`{ bar, approximate }`, a pass each) only in this mode.

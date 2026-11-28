@@ -46,7 +46,7 @@ const CHARTS: Record<string, string> = {
 	high: "# High\n| {E3 B3 E4 G#4 B4 E5} |\n",
 	// Played numbers: a vamp, then rows played eight times and three times, past bar 100.
 	played:
-		"# Played\n## Vamp x ...\n| D | A |\n## Long x8\n| C | F | G | A | B | C |\n| D | E | F | G | A | B |\n## Three x3\n| C | F |\n",
+		"# Played\n## Vamp x ...\n| D | A |\nFade on cue\ntempo: 100\n## Long x8\n| C | F | G | A | B | C |\n| D | E | F | G | A | B |\n## Three x3\n| C | F |\n",
 	playedParts:
 		"# Played Parts\npart: Gtr = Guitar\npart: Bs = Bass\n## Vamp x ...\nGtr | D | A |\nBs | {D2} | {A1} |\n## Long x8\n| C | F | G | A | B | C |\n| D | E | F | G | A | B |\n## Three x3\nGtr | C | F |\nBs | {C2} | {F1} |\n",
 	long: "# Long\n## A\n| A | B | C | D | E | F | G | A | B | C | D | E |\n| A / B / | C / D / | E / F / | G / A / | B / C / | D / E / |",

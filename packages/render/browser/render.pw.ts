@@ -1251,6 +1251,53 @@ test.describe("played bar numbers", () => {
 		});
 	}
 
+	/**
+	 * The left edges of the headings, text lines and directives, and where
+	 * each row's first bar starts: its margin edge, the gutter's end. A
+	 * wrapped row pulls its bars left by their border (.075em, 1.2px at
+	 * 16px) so neighbours share one line, and the lines sit at the gutter's
+	 * end in written mode, so that is the edge they are held to.
+	 */
+	const indents = (root: Document | ShadowRoot) => {
+		const left = (e: Element) => e.getBoundingClientRect().left;
+		const start = (bar: Element) => left(bar) - Number.parseFloat(getComputedStyle(bar).marginLeft);
+		return {
+			lines: [...root.querySelectorAll(".bm-heading, .bm-text, .bm-directive")].map(left),
+			bars: [...root.querySelectorAll(".bm-row")].map((r) =>
+				start(r.querySelector(".bm-bar") as Element),
+			),
+		};
+	};
+	const lineUp = (m: { lines: number[]; bars: number[] }, what: string) => {
+		expect(m.lines.length, what).toBe(5);
+		for (const x of [...m.lines, ...m.bars])
+			expect(Math.abs(x - (m.bars[0] ?? 0)), what).toBeLessThanOrEqual(1);
+	};
+
+	for (const width of [375, 1000])
+		test(`headings, text lines and directives start at the first bar line, written and played (${width}px)`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 900 });
+			// A phone's page: a 16px side gutter, so the chart is 343px wide at 375.
+			const phone = encodeURIComponent("body{margin:16px}barmark-chart{margin:0}");
+			for (const numbers of ["", "played"]) {
+				await page.goto(`/chart?chart=played&numbers=${numbers}&css=${phone}`);
+				await page.evaluate(() => document.fonts.ready);
+				lineUp(await inChart(page, indents), `renderChart ${numbers || "written"}`);
+			}
+			await page.goto("/element");
+			await expect(page.locator("#played .bm-title")).toHaveText("Played");
+			await page.evaluate(() => document.fonts.ready);
+			lineUp(await inChart(page, indents, "#played"), "element played");
+			await page.evaluate(() => {
+				(document.querySelector("#played") as HTMLElement & { barNumbers: unknown }).barNumbers =
+					true;
+			});
+			await expect(page.locator("#played .bm-chart")).not.toHaveAttribute("data-bar-numbers");
+			lineUp(await inChart(page, indents, "#played"), "element written");
+		});
+
 	test("sections and rows start their bars together", async ({ page }) => {
 		await page.setViewportSize({ width: 1000, height: 900 });
 		await page.goto("/chart?chart=played&numbers=played");

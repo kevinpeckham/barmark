@@ -118,7 +118,7 @@ type Row = Extract<BlockItem, { kind: "row" }>;
 /** `gutter`: rows keep the left column, for bar numbers or part labels. */
 type Settings = {
 	barNumbers: boolean;
-	/** With played numbers (`barNumbers: "played"`), the longest gutter drawn so far, in characters; else null. */
+	/** With played numbers (`barNumbers: "played"`), the widest gutter drawn so far, in em of its text (`gutterWidth`); else null. */
 	played: { widest: number } | null;
 	gutter: boolean;
 	numerals: Numerals | null;
@@ -226,7 +226,7 @@ function chartHtml(text: string, options: RenderOptions): string {
 function gutterAttributes(labels: number | null, played: Settings["played"]): string {
 	const label = labels === null ? "" : `--bm-label-chars:${labels}`;
 	const sizes = played
-		? [label, `--bm-played-chars:${played.widest}`].filter(Boolean).join(";")
+		? [label, `--bm-played-width:${Number(played.widest.toFixed(2))}`].filter(Boolean).join(";")
 		: label;
 	return `${labels === null ? "" : " data-parts"}${sizes ? ` style="${sizes}"` : ""}`;
 }
@@ -522,9 +522,17 @@ function gutterHtml(row: Row, settings: Settings, part?: PartRow): string {
 	return `<span class="bm-bar-number" part="bar-number" aria-hidden="true">${label}${number}</span>`;
 }
 
-/** The gutter's played numbers, kept as the longest yet when they are. */
+/**
+ * The em a gutter character takes in a wide system sans (DejaVu Sans
+ * measured .64 a digit, .84 `~`, .32 a space or `·`, 1 `…`), a little over,
+ * so the estimate is rarely short; when it is, the track still grows.
+ */
+const GLYPH_EM: Record<string, number> = { " ": 0.33, "·": 0.33, "…": 1.02, "~": 0.86 };
+const gutterWidth = (text: string) => [...text].reduce((w, c) => w + (GLYPH_EM[c] ?? 0.66), 0);
+
+/** The gutter's played numbers, kept as the widest yet when they are. */
 function widen(played: { widest: number }, text: string): string {
-	played.widest = Math.max(played.widest, text.length);
+	played.widest = Math.max(played.widest, gutterWidth(text));
 	return text;
 }
 

@@ -15,7 +15,8 @@ package uses [semantic versioning](https://semver.org/).
   each pass's number (`1 · 5`, up to three; `9 … 37` for four or more), a
   row no pass plays shows none, and after an open repeat (`x ...`) the
   numbers are approximate (`~11`). Each bar speaks its own ("bar 1 and bar
-  5", "about bar 11"). The gutter widens to fit, on one line. `layoutChart`
+  5", "about bar 11"). The gutter widens to fit, on one line, and headings, text lines and
+  directives start where the bars do. `layoutChart`
   takes `barNumbers: "played"` and gives `playedNumbers` on rows and bars.
   Written numbers stay the default, and a chart drawn with them is byte for
   byte as before.
