@@ -27,7 +27,7 @@
     },
     "packages/cli": {
       "name": "@barmark/cli",
-      "version": "0.15.2",
+      "version": "0.16.0",
       "bin": {
         "barmark": "./dist/cli.js",
       },
@@ -92,7 +92,7 @@
     },
     "packages/render": {
       "name": "@barmark/render",
-      "version": "0.21.1",
+      "version": "0.22.0",
       "dependencies": {
         "@barmark/fretboard": "workspace:^",
         "barmark": "workspace:^",
@@ -100,7 +100,7 @@
     },
     "packages/score": {
       "name": "@barmark/score",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "dependencies": {
         "@barmark/engraver": "workspace:*",
         "@barmark/musicxml": "workspace:^",
