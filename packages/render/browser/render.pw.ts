@@ -1199,7 +1199,8 @@ const gutterFit = (root: Document | ShadowRoot) =>
 			return {
 				label: g.lastChild?.textContent ?? "",
 				lines,
-				gap: sameLine ? cell.left - text.right : Number.POSITIVE_INFINITY,
+				// A first bar wrapped below its numbers is no fit.
+				gap: sameLine ? cell.left - text.right : Number.NEGATIVE_INFINITY,
 				clipped: g.scrollWidth > g.clientWidth + 0.5,
 			};
 		});
@@ -1212,12 +1213,16 @@ test.describe("played bar numbers", () => {
 			page,
 		}) => {
 			await page.setViewportSize({ width, height: 900 });
+			// A phone's page, 16px each side: the chart is 343px wide at 375. With the
+			// test page's 2em margins (247px) a three-pass label and a bar no longer fit
+			// on one line, and the bar wraps below the numbers.
+			const phone = encodeURIComponent("body{margin:16px}barmark-chart{margin:0}");
 			for (const path of [
 				"/chart?chart=played&numbers=played",
 				"/chart?chart=played&numbers=played&columns=row",
 				"/chart?chart=playedParts&numbers=played",
 			]) {
-				await page.goto(path);
+				await page.goto(`${path}&css=${phone}`);
 				await page.evaluate(() => document.fonts.ready);
 				const fit = await inChart(page, gutterFit);
 				if (!path.includes("Parts")) expect(fit.map((f) => f.label)).toEqual(LABELS);
@@ -1347,10 +1352,45 @@ test.describe("played bar numbers", () => {
 			seen.push(el.barNumbers, el.getAttribute("bar-numbers"));
 			el.barNumbers = "played";
 			seen.push(el.barNumbers, el.getAttribute("bar-numbers"));
+			el.barNumbers = "off";
+			seen.push(el.barNumbers, el.getAttribute("bar-numbers"));
+			// An untyped falsy value hides them, as false does.
+			for (const value of [0, "", null]) {
+				el.barNumbers = "played";
+				el.barNumbers = value;
+				seen.push(el.barNumbers, el.getAttribute("bar-numbers"));
+			}
 			return seen;
 		});
-		expect(read).toEqual(["played", true, null, false, "off", "played", "played"]);
-		await expect(page.locator("#played .bm-bar-number").first()).toHaveText("1");
+		expect(read).toEqual([
+			"played",
+			true,
+			null,
+			false,
+			"off",
+			"played",
+			"played",
+			false,
+			"off",
+			false,
+			"off",
+			false,
+			"off",
+			false,
+			"off",
+		]);
+		// The second row tells the modes apart: written 3, played after the vamp.
+		const second = page.locator("#played .bm-bar-number").nth(1);
+		await page.evaluate(() => {
+			(document.querySelector("#played") as HTMLElement & { barNumbers: unknown }).barNumbers =
+				true;
+		});
+		await expect(second).toHaveText("3");
+		await page.evaluate(() => {
+			(document.querySelector("#played") as HTMLElement & { barNumbers: unknown }).barNumbers =
+				"played";
+		});
+		await expect(second).toHaveText("~3 … ~87");
 	});
 
 	test("a server-rendered chart keeps the numbers it was drawn with when they are hidden and shown", async ({

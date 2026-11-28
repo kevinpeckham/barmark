@@ -117,6 +117,26 @@ describe("played numbers: each row's first bar, a number a pass (the model)", ()
 		expect(bars(ds)).toEqual([["1 3", "2 4", "5", "6"]]);
 		expect(spoken(doc(ds))).toEqual(["bar 1 and bar 3", "bar 2 and bar 4", "bar 5", "bar 6"]);
 	});
+	test("a vamp inside a repeated section: only the first pass is exact", () => {
+		expect(rows("## A x 2\n| C |\n| D | x ...\n| E |")).toEqual(["1 ~4", "2 ~5", "~3 ~6"]);
+	});
+	test("a heading with x 2", () => {
+		expect(bars("## A x 2\n| C | F |\n## B\n| G |")).toEqual([["1 3", "2 4"], ["5"]]);
+	});
+	test("three endings", () => {
+		// C D C E C F G
+		expect(rows("|: C |\n|1 D :|\n|2 E :|\n|3 F |\n| G |")).toEqual(["1 3 5", "2", "4", "6", "7"]);
+	});
+	test("a replayed pickup: the replay numbers its pickup", () => {
+		// G(pickup) C F, then the replay G C.
+		const chart = "time: 4/4\n## A\n| [1/4] G | C |\n## B\n| F |\n## A";
+		expect(bars(chart)).toEqual([["0", "1"], ["2"], ["3", "4"]]);
+	});
+	test("a tacet first part: its tacet row carries the system's numbers", () => {
+		const chart = "part: Gtr = Guitar\npart: Pno = Piano\n## A\nPno |: C | F :|\n| G |";
+		expect(rows(chart)).toEqual(["1 3", "5"]);
+		expect(gutters(doc(chart))).toEqual(["1 · 3", "", "5"]);
+	});
 	test("written mode carries no played numbers", () => {
 		const model = JSON.stringify(layoutChart("| C | x ...\n| G |"));
 		expect(model).not.toContain("playedNumbers");
@@ -167,6 +187,16 @@ const spoken = (d: Document) =>
 	[...d.querySelectorAll('.bm-bar[part="bar"] > .bm-sr')].map((s) => s.textContent?.split(":")[0]);
 
 describe("played numbers in the gutter", () => {
+	test('barNumbers: "off" hides them as false does; an untyped falsy value as on main', () => {
+		const hidden = renderChart("| C | F |", { barNumbers: false });
+		expect(renderChart("| C | F |", { barNumbers: "off" })).toBe(hidden);
+		for (const value of [0, ""])
+			expect(renderChart("| C | F |", { barNumbers: value as never })).toBe(hidden);
+		// None given, or null, is the default: written numbers.
+		const shown = renderChart("| C | F |");
+		for (const value of [undefined, null])
+			expect(renderChart("| C | F |", { barNumbers: value as never })).toBe(shown);
+	});
 	test("the chart and the element say the mode", () => {
 		const html = renderChart("| C |", PLAYED);
 		expect(html).toStartWith('<barmark-chart bar-numbers="played">');
@@ -191,7 +221,7 @@ describe("played numbers in the gutter", () => {
 			"~3 · ~6",
 		]);
 	});
-	test("no number on a row no pass plays, nor on a pickup row", () => {
+	test("no number on a row no pass plays, nor on a pickup's first pass", () => {
 		expect(gutters(doc("## A\n| C |\n| F |\n## B\n| G |\n## A ->"))).toEqual([
 			"1",
 			"2",
@@ -200,7 +230,18 @@ describe("played numbers in the gutter", () => {
 			"",
 		]);
 		expect(gutters(doc("time: 4/4\n| [1/4] G |\n|: C | F :|\n| G |"))).toEqual(["", "1 · 3", "5"]);
-		expect(gutters(doc("time: 4/4\n|: [1/4] G | C :|\n| F |"))).toEqual(["", "4"]);
+	});
+	test("a pickup row played again shows its later passes", () => {
+		// Inside |: :|: G(pickup) C G C F.
+		expect(gutters(doc("time: 4/4\n|: [1/4] G | C :|\n| F |"))).toEqual(["2", "4"]);
+		// A D.C. returns to it: G C F D G C F D.
+		expect(gutters(doc("time: 4/4\n| [1/4] G | C | F |\n| D | D.C. |"))).toEqual(["4", "3 · 7"]);
+		// A replay of its section: G C F G C.
+		expect(gutters(doc("time: 4/4\n## A\n| [1/4] G | C |\n## B\n| F |\n## A"))).toEqual([
+			"",
+			"2",
+			"3",
+		]);
 	});
 	test("the D.S. al Coda: the rows it returns to, and none on rows without bars", () => {
 		expect(gutters(doc(LEAD_SHEET))).toEqual(["1 · 5", "3", "7", "", "9 · 12", "11", "", "14"]);
@@ -231,12 +272,13 @@ describe("played numbers aloud", () => {
 		expect(spoken(doc("| C |\n| D | x ...\n| G | D.C. |"))).toEqual([
 			"bar 1 and about bar 4",
 			"bar 2 and about bar 5",
-			"about bar 3 and about bar 6",
+			"about bars 3 and 6",
 		]);
-		expect(spoken(doc("| C | x ...\n| D | x3\n| E | x4"))).toEqual([
+		expect(spoken(doc("| C | x ...\n| D | x3\n| E | x4\n| F | x2"))).toEqual([
 			"bar 1",
-			"bars about 2, about 3 and about 4",
-			"bars about 5 to about 8, 4 times",
+			"about bars 2, 3 and 4",
+			"about bars 5 to 8, 4 times",
+			"about bars 9 and 10",
 		]);
 	});
 	test("a bar no pass plays says no number; a pickup is the pickup", () => {

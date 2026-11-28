@@ -208,8 +208,9 @@ const aboutBar = (p: PlayedNumber) => `${p.approximate ? "about " : ""}bar ${p.b
 
 /**
  * Played numbers aloud: "bar 1", "bar 1 and bar 5", "bars 1, 5 and 9",
- * "bars 9 to 37, 8 times"; after a vamp "about bar 11"; the pickup first,
- * "pickup, then bar 2"; "bar" when no pass plays it.
+ * "bars 9 to 37, 8 times"; after a vamp "about bar 11", and with every pass
+ * after it "about bars 2, 3 and 4"; the pickup first, "pickup, then bar 2";
+ * "bar" when no pass plays it.
  */
 function playedLabel(passes: readonly PlayedNumber[]): string {
 	const [first, ...rest] = passes;
@@ -217,10 +218,20 @@ function playedLabel(passes: readonly PlayedNumber[]): string {
 	if (!first) return "bar";
 	if (first.bar === 0) return rest.length ? `pickup, then ${playedLabel(rest)}` : "pickup";
 	if (!last) return aboutBar(first);
+	if (passes.every((p) => p.approximate))
+		return `about ${barsLabel(passes.map((p) => ({ bar: p.bar, approximate: false })))}`;
 	if (rest.length === 1) return `${aboutBar(first)} and ${aboutBar(last)}`;
-	const [second] = rest;
-	if (second && rest.length === 2)
-		return `bars ${about(first)}, ${about(second)} and ${about(last)}`;
+	return barsLabel(passes);
+}
+
+/** Two passes or more as one list: "bars 9 and 10", "bars 1, 5 and 9", "bars 9 to 37, 8 times". */
+function barsLabel(passes: readonly PlayedNumber[]): string {
+	const [first, second, third] = passes;
+	const last = passes.at(-1);
+	if (!first || !second || !last) return "bar";
+	if (passes.length === 2) return `bars ${about(first)} and ${about(last)}`;
+	if (third && passes.length === 3)
+		return `bars ${about(first)}, ${about(second)} and ${about(third)}`;
 	return `bars ${about(first)} to ${about(last)}, ${passes.length} times`;
 }
 

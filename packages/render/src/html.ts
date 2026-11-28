@@ -64,10 +64,11 @@ export type RenderOptions = {
 	theme?: "auto" | "light" | "dark";
 	/**
 	 * Bar numbers at the start of each row: `true` (the default), written
-	 * numbers; `false`, none; `"played"`, each row's place in play order, a
-	 * number a pass (`1 · 5`), `~` after a vamp. Any other value is written.
+	 * numbers; `false` or `"off"`, none; `"played"`, each row's place in play
+	 * order, a number a pass (`1 · 5`), `~` after a vamp. Any other value is
+	 * written, but for a falsy one, which hides them as `false` does.
 	 */
-	barNumbers?: boolean | "played";
+	barNumbers?: boolean | "played" | "off";
 	/**
 	 * Boxed letters A, B, C… on each section as played. None when any bar
 	 * carries its own rehearsal mark (`@A`, barmark's grammar 2.5): the
@@ -160,13 +161,21 @@ function elementAttributes(options: RenderOptions): string {
 	].join("");
 }
 
+/** `barNumbers` as drawn: played, written (true) or none; `"off"` and any falsy value but null are none, as `false` is. */
+const numbersOf = (options: RenderOptions): boolean | "played" => {
+	const value = options.barNumbers ?? true;
+	return value === "played" ? value : value !== "off" && Boolean(value);
+};
+
 /** `bar-numbers` as the element reads it: written numbers need none. */
-const barNumbersAttribute = (options: RenderOptions) =>
-	options.barNumbers === false
+const barNumbersAttribute = (options: RenderOptions) => {
+	const numbers = numbersOf(options);
+	return numbers === false
 		? ' bar-numbers="off"'
-		: options.barNumbers === "played"
+		: numbers === "played"
 			? ' bar-numbers="played"'
 			: "";
+};
 
 /** The chord diagrams' attributes: only the values the element reads. */
 function diagramAttributes(options: RenderOptions): string {
@@ -208,7 +217,7 @@ const layoutOptionsOf = (options: RenderOptions): LayoutOptions => ({
 
 function chartHtml(text: string, options: RenderOptions): string {
 	const model = layoutChart(text, layoutOptionsOf(options));
-	const barNumbers = options.barNumbers !== false;
+	const barNumbers = numbersOf(options) !== false;
 	const { parts, widest } = gutterOf(model, options);
 	const played = options.barNumbers === "played" ? { widest: playedWidest(model) } : null;
 	const settings: Settings = {
@@ -248,11 +257,11 @@ function gutterAttributes(labels: number | null, played: Settings["played"]): st
 /**
  * A row's played numbers as the gutter shows them: up to three passes,
  * `1 · 5 · 9`; four or more, the first and the last, `9 … 37`; `~` before an
- * approximate one. None on a pickup row, as with written numbers.
+ * approximate one. None for a pickup's first pass, as with written numbers.
  */
 function playedText(row: Row): string {
-	const passes = row.playedNumbers ?? [];
-	if (passes[0]?.bar === 0) return "";
+	// A pickup's first pass is 0, never shown; a later pass is.
+	const passes = (row.playedNumbers ?? []).filter((p) => p.bar !== 0);
 	const shown = passes.length > 3 ? [passes[0], passes.at(-1)] : passes;
 	const text = (p: PlayedNumber | undefined) => (p ? `${p.approximate ? "~" : ""}${p.bar}` : "");
 	return shown.map(text).join(passes.length > 3 ? " … " : " · ");

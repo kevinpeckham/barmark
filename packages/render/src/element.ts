@@ -144,13 +144,13 @@ function defineElement(): void {
 		set theme(v: string) {
 			this.setAttribute("theme", v);
 		}
-		/** true for written numbers, "played" for numbers in play order, false for none. */
+		/** true for written numbers, "played" for numbers in play order, false for none (set `false`, `"off"` or any falsy value). */
 		get barNumbers(): boolean | "played" {
 			return barNumbersOf(this.getAttribute("bar-numbers"));
 		}
-		set barNumbers(v: boolean | "played") {
+		set barNumbers(v: boolean | "played" | "off") {
 			if (v === "played") this.setAttribute("bar-numbers", "played");
-			else if (v) this.removeAttribute("bar-numbers");
+			else if (v && v !== "off") this.removeAttribute("bar-numbers");
 			else this.setAttribute("bar-numbers", "off");
 		}
 		get wrap() {

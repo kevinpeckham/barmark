@@ -81,7 +81,7 @@ the element loads, with `<style data-barmark-font>` holding
 | `renderChart` option | Element attribute (property) | Default | |
 |---|---|---|---|
 | `theme` | `theme` (`theme`) | `"auto"` | `"auto"` follows the system; `"light"` or `"dark"` force one |
-| `barNumbers` | `bar-numbers="off"` or `"played"` (`barNumbers`) | `true` | bar numbers at the start of each row: `true` written numbers, `false` none, `"played"` numbers in play order (below). Any other attribute value is written |
+| `barNumbers` | `bar-numbers="off"` or `"played"` (`barNumbers`) | `true` | bar numbers at the start of each row: `true` written numbers, `false` or `"off"` none, `"played"` numbers in play order (below). Any other attribute value is written |
 | `rehearsalLetters` | `rehearsal-letters` (`rehearsalLetters`) | `false` | boxed A, B, C… on each section as played; none when the chart writes a rehearsal mark of its own (below) |
 | `numerals` | `numerals` (`numerals`) | none | `"nashville"` (6m⁷) or `"roman"` (vi⁷): each chord as its degree in its bar's key |
 | `wrap` | `wrap="off"` (`wrap`) | `true` | wrap a section's rows when it is wider than the chart's box; off, rows keep their columns and the chart overflows, for its page to scroll |
@@ -125,17 +125,30 @@ grid expands nothing itself. A row played once shows one number. A row
 played more than once where it is drawn (inside `|: :|`, under `x N`, or
 where a `D.S.` or `D.C.` returns) shows its first bar's number on each pass,
 `1 · 5`, up to three; four or more show the first and the last, `9 … 37`.
-A row no pass plays shows none, and a pickup row none, as with written
-numbers. An open repeat (`x ...`) is counted once, since its passes are
-unknown: every number after it is approximate and shows as `~11`. A screen
-reader hears each bar's own numbers: "bar 1 and bar 5", "bars 1, 5 and 9",
-"bars 9 to 37, 8 times", "about bar 11". The gutter widens to the longest
-numbers on one line, and headings, text lines and directives start where
-the bars do, as with written numbers. Played markup carries the few rules
-that do this, so a page that includes `stylesheet` needs nothing more. Written numbers
-stay the default because they are what a printed chart and a band use; the
-model gives played numbers as `playedNumbers` on each row and bar
-(`{ bar, approximate }`, a pass each) only in this mode.
+A row no pass plays shows none. A pickup's first pass is 0 and never
+shown, as with written numbers; a later pass of its row (inside `|: :|`,
+or where a `D.C.` returns) shows its number. An open repeat (`x ...`) is
+counted once, since its passes are unknown: every number after it is
+approximate and shows as `~11`. A screen reader hears each bar's own
+numbers: "bar 1 and bar 5", "bars 1, 5 and 9", "bars 9 to 37, 8 times",
+"about bar 11", "about bars 12, 14 and 16". The gutter widens to the
+longest numbers on one line, and a section wraps sooner to make room for
+it. In a chart without part labels, headings, text lines and directives
+start where the bars do, as with written numbers; with part labels they
+keep their place over the label column, as in written mode. Played markup
+carries the few rules that do this, so a page that includes `stylesheet`
+needs nothing more. Written numbers stay the default because they are
+what a printed chart and a band use; the model gives played numbers as
+`playedNumbers` on each row and bar (`{ bar, approximate }`, a pass each)
+only in this mode.
+
+A played number is `PlayedBar.index`, less one when `parse.pickup` (the
+pickup's first pass is 0). `@barmark/sync`'s timing map numbers bars by
+`PlayedBar.index`, so its pickup is map bar 1: a host showing `barAt().bar`
+beside a played chart subtracts one on a pickup chart to match. A chart
+rendered on the server is drawn in one mode: `bar-numbers` can hide its
+numbers and show them again, but changing between written and played
+renders it again from its text.
 
 ### Numerals
 
