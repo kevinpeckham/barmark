@@ -248,7 +248,7 @@ export function speakBar(barNumber: BarName, cell: CellModel, numerals = false):
 	if (cell.kind === "direction") return speakDirection(cell.direction);
 	if (cell.kind === "rehearsal") return `rehearsal ${cell.label}`;
 	const bar = barLabel(barNumber);
-	if (cell.simile) return `${bar}: each part repeats its bar before`;
+	if (cell.simile === true) return `${bar}: each part repeats its bar before`;
 	const meter = cell.meter ? `, in ${cell.meter.n}/${cell.meter.d}` : "";
 	const cut = cell.cut ? ", cut on this pass" : "";
 	const words = (at: number) =>

@@ -895,8 +895,10 @@ function layoutRow(
 	const bars = cellBars(l, played, ctx);
 	const cells: CellModel[] = [];
 	let prev = previous;
+	const partly = ctx.starts.has(l.line);
 	for (const [i, cell] of l.cells.entries()) {
-		const model = layoutCell(cell, bars[i], prev);
+		const drawn = layoutCell(cell, bars[i], prev);
+		const model = partly && cell.kind === "simile" && !bars[i] ? unplayedSimile(drawn) : drawn;
 		if (model.kind === "slots") prev = model;
 		cells.push(model);
 	}
@@ -990,6 +992,14 @@ function layoutCell(
 		return withPlayed(asWritten(cell, previous), played);
 	return withPlayed(layoutBar(cell, played, previous), played);
 }
+
+/**
+ * A `%` no pass plays on a line a pass does play (a jump lands past it):
+ * the parser resolves `%` only where it plays, so it draws as written, the
+ * sign itself, and is spoken as a bar with nothing resolved in it.
+ */
+const unplayedSimile = (cell: CellModel): CellModel =>
+	cell.kind === "slots" ? { ...cell, slots: [], simile: "unplayed" } : cell;
 
 /** A tutti bar as written: its own slots, holds as holds, or `%` itself. */
 function asWritten(

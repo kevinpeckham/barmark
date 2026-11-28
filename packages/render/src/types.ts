@@ -169,8 +169,12 @@ export type CellModel =
 			words?: Words[];
 			/** A bar where the part rests, in a system (barmark's grammar 7.4). */
 			tacet?: true;
-			/** `%` on a tutti line whose parts each copy a different bar: drawn as `%`, its slots empty (barmark's grammar 7.4). */
-			simile?: true;
+			/**
+			 * Drawn as `%`, its slots empty: `true` on a tutti line whose parts each
+			 * copy a different bar (barmark's grammar 7.4); `"unplayed"` where no
+			 * pass plays it, on a line a pass does play.
+			 */
+			simile?: true | "unplayed";
 			/** The error message of each slot written here that can't be read, in order (barmark's grammar 2.3); absent when none. */
 			unread?: string[];
 			/** With `barNumbers: "played"`: this bar's played number on each pass, as the row's `playedNumbers`. */

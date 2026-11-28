@@ -66,7 +66,8 @@ export type RenderOptions = {
 	 * Bar numbers at the start of each row: `true` (the default), written
 	 * numbers; `false` or `"off"`, none; `"played"`, each row's place in play
 	 * order, a number a pass (`1 · 5`), `~` after a vamp. Any other value is
-	 * written, but for a falsy one, which hides them as `false` does.
+	 * written, but for `0` or `""`, which hide them as `false` does; `null`,
+	 * like none, is the default.
 	 */
 	barNumbers?: boolean | "played" | "off";
 	/**

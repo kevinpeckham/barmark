@@ -59,6 +59,16 @@ describe("a bar after a jump in its row draws its own chord (written numbers)", 
 			]);
 		}
 	});
+	test("a % no pass plays, on a line a pass does play: the sign, spoken as an unplayed bar", () => {
+		// A B (D.S.) A (To Coda) D7: the % before the Coda is never played.
+		const d = doc("| Segno | A | To Coda | B | D.S. al Coda |\n| % | Coda | D7 |");
+		const bars = [...d.querySelectorAll('.bm-bar[part="bar"]')];
+		expect(bars[2]?.querySelector(".bm-simile")?.textContent).toBe("%");
+		expect(spoken(d)).toEqual(["bar 1: A", "bar 2: B", "bar 3:", "bar 4: D seven"]);
+		// As on a line no pass plays, which main speaks the same way.
+		const after = doc("## A\n| C | Fine |\n## B\n| D | D.C. al Fine |\n## C\n| E | % |");
+		expect(spoken(after).at(-1)).toBe("bar:");
+	});
 	test("in a system, every part's row", () => {
 		const d = doc(
 			"part: Gtr = Guitar\npart: Bs = Bass\nGtr | Segno | A | To Coda | B | D.S. al Coda | Coda | C |\nBs | Segno | {A2} | To Coda | {B2} | D.S. al Coda | Coda | {C2} |",

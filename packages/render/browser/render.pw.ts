@@ -1307,7 +1307,7 @@ test.describe("played bar numbers", () => {
 		page,
 	}) => {
 		const page16 = encodeURIComponent("body{margin:16px}barmark-chart{margin:0}");
-		for (const chart of ["wrapVamp", "wrapPlain"])
+		for (const chart of ["wrapVamp", "wrapPlain", "wrapParts"])
 			for (const numbers of ["", "played"])
 				for (let width = 400; width <= 700; width += 30) {
 					await page.setViewportSize({ width, height: 900 });

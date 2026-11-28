@@ -35,7 +35,8 @@ package uses [semantic versioning](https://semver.org/).
   Coda | Coda | C |` drew its coda bar as A. Each bar now draws the bar
   written in it. A bar no pass plays before a `Coda` keeps its written
   number, so the row and the bar after it are numbered as written (`| E |
-  Coda | F |` is 3 and 4 after a two-bar row, not 4 and 5).
+  Coda | F |` is 3 and 4 after a two-bar row, not 4 and 5), and a `%` no
+  pass plays there draws the `%` sign.
 
 ## [0.21.1] - 2026-11-19
 

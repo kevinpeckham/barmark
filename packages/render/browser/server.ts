@@ -54,6 +54,10 @@ const CHARTS: Record<string, string> = {
 		"# Wrap\n## Intro x ...\n| C |\n## A x 3\n| C | F | G | Am |\n| Dm | G | C | C |\n## B x 3\n| F | G | C | Am |\n| F | G | C | C |\n",
 	wrapPlain:
 		"# Wrap\n## A x 3\n| C | F | G | Am |\n| Dm | G | C | C |\n## B x 3\n| F | G | C | Am |\n| F | G | C | C |\n",
+	// The same with part labels: a system in the intro gives every row the label column, and the
+	// sections' tutti rows are measured for their fit (a system's rows are not).
+	wrapParts:
+		"# Wrap\npart: Gtr = Guitar\npart: Bs = Bass\n## Intro x ...\nGtr | C |\nBs | {C2} |\n## A x 3\n| C | F | G | Am |\n| Dm | G | C | C |\n## B x 3\n| F | G | C | Am |\n| F | G | C | C |\n",
 	long: "# Long\n## A\n| A | B | C | D | E | F | G | A | B | C | D | E |\n| A / B / | C / D / | E / F / | G / A / | B / C / | D / E / |",
 };
 const HOSTILE = `*{margin:2em!important;padding:0!important;font-family:"Comic Sans MS",cursive!important;line-height:3!important}
