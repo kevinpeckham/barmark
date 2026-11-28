@@ -6,11 +6,18 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-28
+
 ### Added
 
 - **The grid follows `bar-numbers="played"`** (`barNumbers: "played"` in
   `renderScoreHtml`), `@barmark/render`'s numbers in play order; the score
   view always prints written bar numbers.
+
+### Changed
+
+- **Requires `@barmark/render` 0.22.0**, for the played numbers and for
+  its fix to a bar a pass leaves early, which the grid here draws too.
 
 ### Fixed
 
@@ -390,7 +397,8 @@ First release.
   needs no config; Vite 7 needs `optimizeDeps.exclude` and
   `worker.format: "es"`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.9.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.0...HEAD
+[0.10.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.9.0...score-v0.10.0
 [0.9.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.8.0...score-v0.9.0
 [0.8.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.7.0...score-v0.8.0
 [0.7.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.6.3...score-v0.7.0

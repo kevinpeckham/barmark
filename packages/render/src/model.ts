@@ -140,8 +140,10 @@ const barCells = (l: BarsLine) =>
  * stream reads one line per system. A system writes what its reference
  * line writes (`referenceOf`: its first bar line not `dropped`); a part
  * whose own line is dropped plays a stand-in of the reference. With no
- * reference, the stand-in is `unread` of its first line: an invalid line's
- * `written`, else none (a system of one dropped line writes none). A line
+ * reference, this counts `unread` of the system's first line: an invalid
+ * line's `written`, else none (a system of one dropped line writes none).
+ * The parser counts its first stream's own line there, which can differ
+ * (FINDINGS, "Known difference left alone"). A line
  * outside a system counts its own: a bar line's bars, an invalid line's
  * `written` (as `expand` adds it).
  */

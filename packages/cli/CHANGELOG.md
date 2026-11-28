@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-11-28
+
 ### Added
 
 - **`render --bar-numbers written|played|off`**: `played` numbers the
@@ -14,6 +16,13 @@ package uses [semantic versioning](https://semver.org/).
   default; `--no-bar-numbers` stays and means `off`. Giving both, or
   another value, is a usage error, and the flag is one with `--score`,
   whose engraving keeps written numbers.
+
+### Changed
+
+- **Uses** @barmark/render 0.22.0 and @barmark/score 0.10.0. `render`
+  draws the bar written in each cell after a jump inside a row (it drew an
+  earlier bar's chord), and `render --score` numbers its measures as the
+  grid numbers its bars, a replayed section's included.
 
 ## [0.15.2] - 2026-11-26
 
@@ -489,7 +498,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.15.2...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.16.0...HEAD
+[0.16.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.15.2...cli-v0.16.0
 [0.15.2]: https://github.com/kevinpeckham/barmark/compare/cli-v0.15.1...cli-v0.15.2
 [0.15.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.15.0...cli-v0.15.1
 [0.15.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.14.1...cli-v0.15.0

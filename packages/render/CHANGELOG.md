@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-11-28
+
 ### Added
 
 - **Played bar numbers**: `barNumbers: "played"` (attribute
@@ -41,8 +43,9 @@ package uses [semantic versioning](https://semver.org/).
   as A. So does a `->` cut of a section that a jump skips where it is
   written: with `| E | G |` skipped, then `## Skip ->` and `## Skip`, the
   written section drew E twice and the cut bar said "E, cut on this pass".
-  Each bar now draws the bar written in it. A bar no pass plays before a `Coda` keeps its written
-  number, so the row and the bar after it are numbered as written (`| E |
+  Each bar now draws the bar written in it. A bar no pass plays before a
+  `Coda` keeps its written number, so the row and the bar after it are
+  numbered as written (`| E |
   Coda | F |` is 3 and 4 after a two-bar row, not 4 and 5), and a `%` no
   pass plays there draws the `%` sign.
 
@@ -639,7 +642,8 @@ that needs no script or as the `<barmark-chart>` web component. Requires
   zoom without sideways scrolling, the element renders and re-renders, and
   a screen reader hears "bar 9: D". Run them with `bun run test:browser`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.21.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.22.0...HEAD
+[0.22.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.21.1...render-v0.22.0
 [0.21.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.21.0...render-v0.21.1
 [0.21.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.20.2...render-v0.21.0
 [0.20.2]: https://github.com/kevinpeckham/barmark/compare/render-v0.20.1...render-v0.20.2

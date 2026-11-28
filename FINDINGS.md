@@ -1060,9 +1060,17 @@ order, not just the written marks.
   counting changes, `writtenCount` must change with it: a line or system
   counted differently moves every later row's number (a system counted by
   its longest line did, and a one-line system whose only line is
-  `dropped`, until review). One known difference remains: a system whose
-  lines are all invalid, with different pipe counts, is counted by its
-  first line, while the parser's count for it may differ.
+  `dropped`, until review). Known difference left alone: in a system with
+  no reference line (every line `invalid` or `dropped`), render counts the
+  system's first line (`written` if it is invalid, none if it is a dropped
+  bar line), while `parseChart` numbers by its first stream (the first
+  declared part, or that part's first line), which counts its own line in
+  the system when it has one and the system's first line only when it has
+  none. Where those are two lines that count differently (two invalid
+  lines with different pipe counts, the first declared part's written
+  second; or a dropped bar line first and that part's invalid line after
+  it), a later row whose first bar no pass plays is numbered and drawn one
+  count off, as on `main`.
 
 ### A D.S. or D.C. return is a second occurrence of the heading it lands in (2026-11-28, render)
 
