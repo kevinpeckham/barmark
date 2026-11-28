@@ -65,6 +65,22 @@ describe("renderScoreHtml", () => {
 		expect(host.getAttribute("bar-numbers")).toBe("off");
 	});
 
+	test('barNumbers: "played" is on the element, and the grid counts in play order', () => {
+		const repeat = "# Song\n\n|: C | G :|\n| F |\n";
+		const { host, inner } = parse(renderScoreHtml(repeat, { barNumbers: "played" }));
+		expect(host.getAttribute("bar-numbers")).toBe("played");
+		const grid = parseHTML(
+			`<!doctype html><body><div>${renderChartUnwrapped(repeat, { barNumbers: "played" })}</div>`,
+		);
+		expect(inner.querySelector(".bms-grid")?.innerHTML).toBe(
+			grid.document.querySelector("div")?.innerHTML,
+		);
+		expect([...inner.querySelectorAll(".bm-bar-number")].map((g) => g.textContent)).toEqual([
+			"1 · 3",
+			"5",
+		]);
+	});
+
 	test("melody: false is on the element, and the grid has no melody row", () => {
 		const song = `part: Vox = Voice, instrument: voice
 time: 4/4
