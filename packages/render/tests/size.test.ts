@@ -33,10 +33,11 @@ const ROOT = join(import.meta.dir, "../../..");
  * keeps its words under a heading (38 more); then 55,482 once a system
  * counts its reference line's bars and a row looks past its occurrence only
  * when a jump leaves it early (49 more); then 55,484 once a system's lines
- * are found by index (2 more). The limit is set to exactly that measurement,
- * with no headroom on purpose, so BEFORE_DIAGRAMS (48,734) is a re-anchored
- * limit: the measured size less the diagrams' 6,750, not a measurement of
- * the bundle before diagrams.
+ * are found by index (2 more); then 55,537 once a section a jump skips has
+ * no played number where it is written (53 more). The limit is set to
+ * exactly that measurement, with no headroom on purpose, so BEFORE_DIAGRAMS
+ * (48,787) is a re-anchored limit: the measured size less the diagrams'
+ * 6,750, not a measurement of the bundle before diagrams.
  *
  * The method: copy the sources the element needs (`packages/*\/src`) and the
  * root `tsconfig.json` into a temp directory with no `package.json`, and
@@ -57,7 +58,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 48_734;
+const BEFORE_DIAGRAMS = 48_787;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -124,7 +125,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 55,484 bytes gzipped (a limit re-anchored at 48,734 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 55,537 bytes gzipped (a limit re-anchored at 48,787 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);

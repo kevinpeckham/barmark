@@ -137,6 +137,14 @@ describe("played numbers: each row's first bar, a number a pass (the model)", ()
 		expect(rows(chart)).toEqual(["1 3", "5"]);
 		expect(gutters(doc(chart))).toEqual(["1 · 3", "", "5"]);
 	});
+	test("a section a jump skips, played later by a replay: none where it is written", () => {
+		// C D (D.S.) C (To Coda) F, then the replay of Skip: E. Skip is never played where it is written.
+		const chart =
+			"## A\n| Segno | C | To Coda |\n## B\n| D | D.S. al Coda |\n## Skip\n| E |\n## Coda\n| Coda | F |\n## Skip";
+		expect(rows(chart)).toEqual(["1 3", "2", "", "4", "5"]);
+		expect(gutters(doc(chart))).toEqual(["1 · 3", "2", "", "4", "5"]);
+		expect(spoken(doc(chart))).toEqual(["bar 1 and bar 3", "bar 2", "bar", "bar 4", "bar 5"]);
+	});
 	test("written mode carries no played numbers", () => {
 		const model = JSON.stringify(layoutChart("| C | x ...\n| G |"));
 		expect(model).not.toContain("playedNumbers");

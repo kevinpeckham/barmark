@@ -366,10 +366,33 @@ function layoutGroup(group: Group, ctx: Context): SectionBlock {
 		...(broken ? [errorItem(h.line, ctx)] : []),
 		...(written && occurrence
 			? layoutReplay(written, group, occurrence, ctx)
-			: layoutLines(group.lines, occurrence, ctx)),
+			: layoutLines(group.lines, drawnOccurrence(h, occurrence, broken), ctx)),
 	];
 	return blockOf(broken ? null : h, occurrence, items);
 }
+
+/** The occurrence a section's rows are laid out in: its heading's, or one that plays nothing when no pass plays the heading. */
+const drawnOccurrence = (
+	h: SectionLine | null,
+	occurrence: SectionOccurrence | undefined,
+	broken: boolean,
+) => occurrence ?? (h && !broken ? unplayed(h) : undefined);
+
+/**
+ * A section no pass plays where it is written (a jump passes over it; a
+ * replay may play it later): its bars draw as written, from every pass on
+ * their lines (no range), and no occurrence of its heading plays them, so
+ * they have no played number.
+ */
+const unplayed = (h: SectionLine): SectionOccurrence => ({
+	name: h.name,
+	line: h.line,
+	replayOf: null,
+	firstBar: null,
+	lastBar: null,
+	elided: false,
+	form: 0,
+});
 
 /**
  * A replay draws its written section with its own bar numbers. Its own
