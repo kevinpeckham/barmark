@@ -606,8 +606,31 @@ function layoutOne(
 }
 
 /** The written bars a bar line draws, as played in the occurrence: a cut bar as written. */
-function landingsOn(l: BarsLine, played: PlayedBar[], ctx: Context): Landing[] {
-	return landings(cellBars(l, played, ctx), played.length ? played : barsOn(l.line, ctx));
+function landingsOn(
+	l: BarsLine,
+	occurrence: SectionOccurrence | undefined,
+	ctx: Context,
+): Landing[] {
+	const played = playedOn(l.line, occurrence, ctx);
+	return landings(cellBars(l, played, ctx), sungPasses(l.line, played, occurrence, ctx));
+}
+
+/**
+ * The passes whose words a line draws: its occurrence's, and for a bar no
+ * pass there plays, the passes of the occurrences a jump makes of it (a
+ * `D.S.` return reaching past a `To Coda` in the row); every pass on the
+ * line when its occurrence plays none.
+ */
+function sungPasses(
+	line: number,
+	played: PlayedBar[],
+	occurrence: SectionOccurrence | undefined,
+	ctx: Context,
+): PlayedBar[] {
+	if (!played.length) return barsOn(line, ctx);
+	const here = new Set(played.map((b) => b.written));
+	const later = heardOn(line, occurrence, ctx).filter((b) => !here.has(b.written));
+	return later.length ? [...played, ...later] : played;
 }
 
 /** Each written number's first bar among `bars`. */
@@ -650,7 +673,7 @@ function lyricRows(
 	const ref = drawn[0];
 	if (!ref) return [];
 	const sung = new Set(drawn.flatMap((l) => singerOf(l, ctx.parse) ?? []));
-	const lands = landingsOn(ref, playedOn(ref.line, occurrence, ctx), ctx);
+	const lands = landingsOn(ref, occurrence, ctx);
 	return rowVerses(lands, sung, leftOut);
 }
 
@@ -842,7 +865,7 @@ function layoutRow(
 		barNumber: ctx.starts.get(l.line) ?? null,
 		...rowMarks(l),
 		cells: withUnread(cells, l, ctx),
-		...singing(l, cells, played, ctx),
+		...singing(l, cells, occurrence, ctx),
 	};
 	return withPlayedNumbers(row, occurrence, ctx);
 }
@@ -899,10 +922,15 @@ function withPlayedNumbers(
 }
 
 /** A singing line's fields: its note sets as pitch names, and the verses under its slots (barmark's grammar 7.7). */
-function singing(l: BarsLine, cells: CellModel[], played: PlayedBar[], ctx: Context) {
+function singing(
+	l: BarsLine,
+	cells: CellModel[],
+	occurrence: SectionOccurrence | undefined,
+	ctx: Context,
+) {
 	const singer = singerOf(l, ctx.parse);
 	if (singer === null) return {};
-	const verses = sungVerses(cells, landingsOn(l, played, ctx), singer);
+	const verses = sungVerses(cells, landingsOn(l, occurrence, ctx), singer);
 	// A line with no words draws as any part line does.
 	return verses.length ? { sings: true as const, verses } : {};
 }

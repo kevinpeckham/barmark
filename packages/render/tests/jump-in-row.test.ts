@@ -37,22 +37,24 @@ describe("a bar after a jump in its row draws its own chord (written numbers)", 
 	test("a hold, a singing line and a lyric row after the jump: the bar's own", () => {
 		const hold = doc("| Segno | Am | To Coda | D / | D.S. al Coda | Coda | / G |");
 		expect(spoken(hold)).toEqual(["bar 1: A minor", "bar 2: D, hold", "bar 3: hold, G"]);
-		const sung = doc(
-			"part: V = Voice, instrument: voice\n| Segno | {C4}:la | To Coda | {D4}:di | D.S. al Coda | Coda | {E4}:oh |",
-		);
-		expect([...sung.querySelectorAll(".bm-syllable")].map((s) => s.textContent)).toEqual([
-			"la",
-			"di",
-			"oh",
-		]);
-		const lyrics = doc(
-			"| Segno | Am | To Coda | D | D.S. al Coda | Coda | G |\nlyrics: | one | two | three |",
-		);
-		expect(spoken(lyrics)).toEqual([
-			"bar 1: A minor, words “one”",
-			"bar 2: D, words “two”",
-			"bar 3: G, words “three”",
-		]);
+		// With and without a heading: the D.S. return is another occurrence of the heading's section.
+		for (const heading of ["", "## A\n"]) {
+			const sung = doc(
+				`part: V = Voice, instrument: voice\n${heading}| Segno | {C4}:la | To Coda | {D4}:di | D.S. al Coda | Coda | {E4}:oh |`,
+			);
+			expect(
+				[...sung.querySelectorAll(".bm-syllable")].map((s) => s.textContent),
+				heading,
+			).toEqual(["la", "di", "oh"]);
+			const lyrics = doc(
+				`${heading}| Segno | Am | To Coda | D | D.S. al Coda | Coda | G |\nlyrics: | one | two | three |`,
+			);
+			expect(spoken(lyrics), heading).toEqual([
+				"bar 1: A minor, words “one”",
+				"bar 2: D, words “two”",
+				"bar 3: G, words “three”",
+			]);
+		}
 	});
 	test("in a system, every part's row", () => {
 		const d = doc(

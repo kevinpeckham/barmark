@@ -19,21 +19,21 @@ const ROOT = join(import.meta.dir, "../../..");
  * the flat sixth's Harte spelling, refused tones after a bare `add`, aliased
  * qualities): the element measured 53,581 bytes, 260 more, so the base is
  * 53,581 - 6,558 = 47,023. Re-anchored again for `melody: false` (the layout
- * rule, the attribute and the property): 53,631 on main, 54,154 with it; then
- * 54,261 once a left-out melody's melisma takes no held place. Re-anchored
- * 2026-11-28 for played bar numbers (`barNumbers: "played"`: the model's
- * play-order numbers, their gutter text and speech, the attribute and the
- * property, and the rules played markup carries): 53,767 on main, 54,760
- * with them, 993 more; then 54,901 once headings, text lines and
- * directives follow the played gutter (141 more); then 55,172 once each
- * cell draws the bar written in it after a jump in its row (271 more: the
- * written starts of each line); then 55,292 once a section's fit counts
- * the played gutter (120 more); then 55,395 with a pickup's later passes,
- * "about bars …" and `barNumbers: "off"` (103 more). The limit is set to
- * exactly that measurement, with no headroom on purpose, so
- * BEFORE_DIAGRAMS (48,645) is a re-anchored limit:
- * the measured size less the diagrams' 6,750, not a measurement of the
- * bundle before diagrams.
+ * rule, the attribute and the property): 53,631 on main, 54,154 with it;
+ * then 54,261 once a left-out melody's melisma takes no held place.
+ * Re-anchored 2026-11-28 for played bar numbers (`barNumbers: "played"`: the
+ * model's play-order numbers, their gutter text and speech, the attribute
+ * and the property, and the rules played markup carries): 53,767 on main,
+ * 54,760 with them, 993 more; then 54,901 once headings, text lines and
+ * directives follow the played gutter (141 more); then 55,172 once each cell
+ * draws the bar written in it after a jump in its row (271 more: the written
+ * starts of each line); then 55,292 once a section's fit counts the played
+ * gutter (120 more); then 55,395 with a pickup's later passes, "about bars
+ * …" and `barNumbers: "off"` (103 more); then 55,433 once a bar after a jump
+ * keeps its words under a heading (38 more). The limit is set to exactly
+ * that measurement, with no headroom on purpose, so BEFORE_DIAGRAMS (48,683)
+ * is a re-anchored limit: the measured size less the diagrams' 6,750, not a
+ * measurement of the bundle before diagrams.
  *
  * The method: copy the sources the element needs (`packages/*\/src`) and the
  * root `tsconfig.json` into a temp directory with no `package.json`, and
@@ -54,7 +54,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 48_645;
+const BEFORE_DIAGRAMS = 48_683;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -121,7 +121,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 55,395 bytes gzipped (a limit re-anchored at 48,645 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 55,433 bytes gzipped (a limit re-anchored at 48,683 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);
