@@ -183,3 +183,34 @@ describe("a repeat's passes do not walk the lines that play nothing", () => {
 			TIMING_TIMEOUT,
 		);
 });
+
+describe("a replay with -> finds its section's last written bar once", () => {
+	// Whether `->` cuts a bar asked for the section's last written bar on every replay, walking each of
+	// its lines, so N `->` replays of a section of N lines cost N squared, whatever the lines are.
+	// Four times both: linear is four times as long. Measured at 1,000 and 4,000 (2026-11-29): before
+	// the fix 9.3 to 12.3; after it 3.7 to 3.9. The limit of 6.5 sits between.
+	const elided = (line: string) => (n: number) =>
+		`## A\n| C | G |\n${`${line}\n`.repeat(n)}${"## A ->\n".repeat(n)}`;
+	for (const [shape, chart] of [
+		["text lines", elided("a note")],
+		["lyric rows", elided("lyrics: | la |")],
+		["bar lines that play nothing", elided("| |")],
+	] as const)
+		test(
+			shape,
+			() => {
+				const [small, large] = [chart(1000), chart(4000)];
+				const parsed = parseChart(large);
+				expect(parsed.bars).toHaveLength(4002);
+				expect(parsed.sections.filter((s) => s.elided)).toHaveLength(4000);
+				expect(
+					growth(
+						() => parseChart(small),
+						() => parseChart(large),
+						{ balance: 4, under: 6.5 },
+					),
+				).toBeLessThan(6.5);
+			},
+			TIMING_TIMEOUT,
+		);
+});

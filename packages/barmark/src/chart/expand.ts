@@ -668,11 +668,19 @@ export function expand(
 		times(h.repeat, h.line, out, (into) => playItems(itemsOf.get(s) ?? [], into));
 		return { replayOf: null, elided: false };
 	};
-	/** Whether `out` ends with the last bar written in `s` (grammar 6: what `->` cuts). */
-	const reachesEnd = (s: Section, out: ChartEvent[]) => {
+	/** The written number of the last bar written in each section, found once: every `->` replay asks. */
+	const lastWritten = new Map<Section, number | undefined>();
+	const lastIn = (s: Section) => {
+		if (lastWritten.has(s)) return lastWritten.get(s);
 		const bars = s.lines.flatMap((l) => (l.kind === "bars" ? (resolved.get(l) ?? []) : []));
 		const last = bars.findLast((p) => p.kind === "bar");
-		return last?.kind === "bar" && flattenBars(out).at(-1)?.written === last.written;
+		lastWritten.set(s, last?.kind === "bar" ? last.written : undefined);
+		return lastWritten.get(s);
+	};
+	/** Whether `out` ends with the last bar written in `s` (grammar 6: what `->` cuts). */
+	const reachesEnd = (s: Section, out: ChartEvent[]) => {
+		const last = lastIn(s);
+		return last !== undefined && flattenBars(out).at(-1)?.written === last;
 	};
 	/** A replay's bars into `out`, then its own lines; null when it replays nothing. */
 	const playReplay = (s: Section, h: SectionLine, out: ChartEvent[]): Heading | null => {
