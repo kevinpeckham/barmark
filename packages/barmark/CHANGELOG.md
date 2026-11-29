@@ -22,10 +22,14 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
   Whether a bar follows the Coda asked every later heading whether it is a
   replay, each from the top of the chart: 32,000 sections after the Coda
   took about 1.5 s, and now take about 0.4 s, growing linearly.
-- **A replay no longer walks the lines of its section that play nothing.**
-  N replays of a section holding N text lines, lyric rows, credits or
-  breaks took time quadratic in N (8,000 of each: about 1 s); they now
-  take about 40 ms. Directive lines are still applied on every replay.
+- **Lines that play nothing are no longer walked on every pass.** Text
+  lines, lyric rows, credits and breaks were walked each time their
+  section was replayed and each time a repeat around them played a pass,
+  so N replays of N such lines, or `|: … :| x N` around them, took time
+  quadratic in N (8,000 replays of 8,000 lines: about 1 s; 1 MB of either
+  shape: over 30 s). They are now left out of what plays, at the top of a
+  section and inside its repeats: 8,000 replays take about 40 ms, and
+  1 MB under a second. Directive lines are still applied every time.
 
 No chart reads differently: the same bars, events and sections, and the
 same diagnostics at the same lines in the same order.

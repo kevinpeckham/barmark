@@ -697,21 +697,39 @@ showed the rule needed refining.
 - **Two more of the kind, found in review.** (1) `isReplay`
   (`direction.ts`) ran a `findIndex` from the top of the chart for each
   heading after an `al Coda`'s Coda; it now looks ahead from the heading.
-  (2) A replay walked every line of its section, and a line that plays
-  nothing costs no work, so N replays of N text lines, lyric rows,
-  credits or breaks were quadratic; such lines are now left out of what a
-  section plays. Both are fixed with no output change.
-- **Still open: replays of a section of directives.** N replays of a
-  section of N directive lines (`key:`, `tempo: rit. to 60`, …) still
-  take time quadratic in N: 2,000 take about 0.1 s, 8,000 about 1.5 s,
-  16,000 about 3 s. A directive changes what is in force and can warn
-  (`a tempo` with nothing in force, a `rit. to` not slower), and both
-  depend on what is in force when the replay starts, so the lines cannot
-  be skipped; and the work budget counts a replay's passes, not its lines,
-  so charging the lines would stop some long charts earlier. Which way to
-  go is the owner's decision.
+  (2) Every pass and every replay walked each line of what it played, and
+  a line that plays nothing costs no work, so N replays of N text lines,
+  lyric rows, credits or breaks, or `|: … :| x N` around N of them, were
+  quadratic (1 MB of either: 31 to 34 s). Such lines are now left out of
+  what a section plays at every depth: its top-level lines and the lines
+  inside each `|: … :|` (an ending holds only bar lines). 1 MB now parses
+  in under a second. Both are fixed with no output change.
+- **Still open: repetition over directive lines.** Any repetition of a
+  run of directive lines (`key:`, `tempo: rit. to 60`, …) applies each line
+  every time, with no work charged: N replays of N `key: D` lines take
+  0.10 s at 2,000, 1.6 to 2.2 s at 8,000 and 4.3 to 4.5 s at 16,000; no
+  replay is needed, `## A x N` over N directive lines takes 0.12 s at 2,000
+  and 2.3 s at 8,000. 100 kB (10,000 replays of 7,100 directives) takes
+  1.8 to 2.0 s; 1 MB takes 108 s when the section plays one bar and 507 s
+  when its only bar line is `| |`. The bound is the cap times the lines:
+  replays stop at the bar cap (10,000) only if the section plays a bar,
+  otherwise at the work cap (100,000), so each directive line can cost up
+  to 100,000 applications. A directive changes what is in force and can
+  warn (`a tempo` with nothing in force, a `rit. to` not slower), both
+  depending on what is in force when the repetition starts, so the lines
+  cannot simply be skipped. The options: (a) charge work per directive
+  applied, which stops some long charts earlier with "its repeats play
+  too many times" and fewer bars; (b) a separate, much larger budget for
+  directive applications, which would stop only charts that already take
+  seconds but adds a new stop message; (c) remember the outcome per
+  section and incoming state, output-neutral but defeated by a `tempo:`
+  written between replays; (d) summarise each run once: only maximal runs
+  of consecutive directive lines are free of work, and a run's effect on
+  tempo can be summarised exactly, each line warning at most once per
+  parse, output-neutral but a redesign. It is open, and the owner's
+  decision.
 - **Where it lives.** `packages/barmark/src/chart/expand.ts`
-  (`writtenLater`, `unmatchedReplay`, `plays`),
+  (`writtenLater`, `unmatchedReplay`, `plays`, `playing`),
   `packages/barmark/src/chart/direction.ts` (`isReplay`),
   `packages/barmark/tests/chart/headings-scale.test.ts`.
 - **What the sweep covered, and what it missed.** We timed about 100
@@ -720,9 +738,12 @@ showed the rule needed refining.
   Four error kinds were not triggered (a push too long, a push first, a
   lyric row too many under a replay, `%` with nothing before); the review
   has since timed them, and they are linear. The sweep varied one
-  quantity at a time, so it missed both shapes the review found, each the
+  quantity at a time, so it missed every shape the reviews found, each the
   product of two quantities (sections after a Coda times the chart; the
-  replays times their section's lines).
+  replays or a repeat's passes times the lines they walk). Its own
+  generated charts also wrote endings (`|1.`) and `Segno` cells invalidly,
+  so they never played an ending or a D.S. jump; the fuzzers now write
+  them validly.
 - **The rule for next time.** A scan of the whole document inside a loop
   over the document is quadratic, however rare the case it serves (here
   only an error message's wording): build the lookup once per parse. The
