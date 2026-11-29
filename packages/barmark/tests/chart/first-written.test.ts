@@ -334,6 +334,44 @@ describe("each bar line's first written bar number (grammar 2.4, A.7)", () => {
 		expect(firsts(p)).toEqual({ 1: 1, 3: 2 });
 		expect(p.lines[1]).not.toHaveProperty("firstWritten");
 	});
+	test("a dropped line that writes bars, in a system whose reference writes none: none", () => {
+		// Gtr, the reference, writes no bar, so the numbering counts none for the system.
+		const p = parseChart(
+			"part: Gtr = Guitar\npart: Bs = Bass\n| A |\nGtr | ... |\nBs | {C2} | {D2} |\n| B |",
+		);
+		expect(p.lines[4]).toMatchObject({ dropped: true });
+		expect(p.lines[4]).not.toHaveProperty("firstWritten");
+		expect(firsts(p)).toEqual({ 3: 1, 6: 2 });
+	});
+	test("a line that writes no bar, in a system whose reference writes bars: none", () => {
+		// The `writesBar` guard: Bs's line has no bar or `%` cell, so it has none, though its system has 2.
+		const p = parseChart(
+			"part: Gtr = Guitar\npart: Bs = Bass\n| A |\nGtr | C | D |\nBs | ... |\n| B |",
+		);
+		expect(p.lines[4]).not.toHaveProperty("firstWritten");
+		expect(firsts(p)).toEqual({ 3: 1, 4: 2, 6: 4 });
+	});
+	test("a system with no reference whose counted line is a dropped bar line: none", () => {
+		// Gtr, the parse's part, has no line; the system's first, Pno's fifth line, is dropped.
+		const text =
+			"part: Gtr = Guitar\npart: Pno = Piano\npart: Bs = Bass\n| A |\nPno.A | {C4} |\nPno.B | {C3} |\nPno.C | {C2} |\nPno.D | {C1} |\n---\nPno.E | {C4} | {D4} |\nBs | E :| F |\n| G |";
+		const p = parseChart(text);
+		expect(p.lines.slice(9, 11)).toMatchObject([
+			{ dropped: true },
+			{ kind: "invalid", written: 2 },
+		]);
+		expect(p.lines[9]).not.toHaveProperty("firstWritten");
+		expect(p.lines[10]).not.toHaveProperty("firstWritten");
+		expect(firsts(p)).toEqual({ 4: 1, 5: 2, 6: 2, 7: 2, 8: 2, 12: 3 });
+	});
+	test("a line past a part's share of the lines: none", () => {
+		// 1,000 parts each read at most 100 lines; the bar line is the 151st.
+		const chart = `${Array.from({ length: 1000 }, (_, i) => `part: P${i} = Piano`).join("\n")}\n| C |\n${"words\n".repeat(150)}| D |`;
+		const p = parseChart(chart);
+		expect(firsts(p)).toEqual({ 1001: 1 });
+		expect(p.lines.at(-1)).toMatchObject({ kind: "bars" });
+		expect(p.lines.at(-1)).not.toHaveProperty("firstWritten");
+	});
 	test("an empty chart has no bar lines", () => {
 		expect(parseChart("").lines.filter(isBarLine)).toEqual([]);
 	});

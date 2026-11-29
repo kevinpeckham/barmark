@@ -242,9 +242,11 @@ export function expand(
 	/** Whether play stopped at a limit: what follows from that alone goes unreported. */
 	stopped: boolean;
 	/**
-	 * Each bar line's first written number, counting from 1, by its line
-	 * number: the number its bars run on from, played or not. None for a
-	 * line that writes no bar, and for a line past a part's share of lines.
+	 * The first written number of each line this expansion reads that writes
+	 * a bar, by its line number: counting from 1 with no pickup shift, over
+	 * the lines given (one stream's, in a chart of parts: no system sharing),
+	 * played or not. None for a line that writes no bar, and for a line past
+	 * a part's share of lines. `withFirstWritten` makes the bar lines' field.
 	 */
 	firsts: Map<number, number>;
 } {

@@ -171,16 +171,20 @@ export type Line =
 			 * The written number of the line's first bar (grammar 2.4, A.7): what
 			 * `PlayedBar.written` is for that bar when a pass plays it, and the number
 			 * it would have when none does. 0 when that bar is the chart's pickup.
-			 * Every line of a system has the system's, a `dropped` line included.
-			 * Absent when the line writes no bar (no bar or `%` cell), and when the
-			 * parse's numbering counts no bars for it. The parse numbers by the
-			 * chart's first part (its first line, when it writes lines), which in a
-			 * system reads its own line, else the system's first; with no line in
-			 * the system that reads (every line excluded or dropped) it counts that
-			 * line's own bars: an excluded line's `written`, and none for a dropped
-			 * bar line, so such a system (a dropped line that is a system of its
-			 * own, say) has no `firstWritten`. A line past a part's share of the lines
-			 * (`expand`'s limit for a chart of several parts) has none either.
+			 * Every line of a system that writes a bar has the system's, a `dropped`
+			 * line included.
+			 * Absent when the line writes no bar (no bar or `%` cell), and on a line
+			 * of a system whose bars the numbering does not count. The numbering is
+			 * the first part's (its first line, when it writes lines): the chart's
+			 * first declared part, or in an extract the extracted part. In a system
+			 * that part reads its own line, else the reference line (the first not
+			 * `dropped`), else, with no reference, the system's first line, and the
+			 * system counts what that line writes: none when it writes no bar (a
+			 * reference of only `...`, say), an excluded line's `written`, and none
+			 * for a `dropped` bar line (a one-line system whose line is dropped, or
+			 * a system of a dropped line and excluded ones that the part has no line
+			 * in). A line past a part's share of the lines (`expand`'s limit for a
+			 * chart of several parts) has none either.
 			 */
 			firstWritten?: number;
 	  }
