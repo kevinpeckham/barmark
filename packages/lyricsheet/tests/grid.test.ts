@@ -54,6 +54,23 @@ describe("grid cells (spec 4.3, the grid column)", () => {
 		]);
 	});
 
+	test("a row whose first bar no pass plays keeps its own chords", () => {
+		// Plays A B A, then the coda: the `%` (E's chords; E itself is never played) and G.
+		const chart = "| Segno | A | To Coda | B | D.S. al Coda |\n| E | Coda | % | G |\n";
+		expect(body(chart)).toEqual(
+			grid(null, "1+2x4+1", "| A . . . | B . . . |", "| A . . . |", "| E . . . | G . . . |"),
+		);
+		expect(readBack(sheet(chart).text)).toEqual(yardstick(chart).map(({ records: _, ...r }) => r));
+	});
+
+	test("a coda section entered after its first bar: the `%` as its chords, then the bars written", () => {
+		const chart = "| A | To Coda | D.C. al Coda |\n## Coda\n| Dm | Coda | % | G7 | C |\n";
+		expect(body(chart).slice(-3)).toEqual(
+			grid("Coda", "1+3x4+1", "| Dm . . . | G7 . . . | C . . . |"),
+		);
+		expect(readBack(sheet(chart).text)).toEqual(yardstick(chart).map(({ records: _, ...r }) => r));
+	});
+
 	test("N.C. as a cell, a stop as *Stop, ? as *?; a repeated N.C. or stop has no attack", () => {
 		expect(body("| N.C. | -- | ? | N.C. N.C. -- -- |\n")).toEqual(
 			grid(null, "1+4x4+1", "| N.C. . . . | *Stop . . . | *? . . . | N.C. . *Stop . |"),

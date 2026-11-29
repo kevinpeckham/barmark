@@ -1128,29 +1128,98 @@ order, not just the written marks.
   early (a `To Coda`, a `D.S.` before the row's end, or a `->` cut) and
   another pass goes further, the line's played bars are no longer one per
   cell in order, so the later cells took earlier bars.
-- **The fix.** A cell is known by its written number. `parseChart` gives a
-  written number only to a bar some pass plays, so render now works out
-  each line's first written number itself, from `parse.lines`
-  (`writtenStarts` in `packages/render/src/model.ts`). It counts the bars
-  written before the line, bounded by the line's own played bars, and
-  `cellBars` takes each cell's bar by that number. The count has to be
-  the parser's rule, which is `expand` counting each written bar once in
-  written order. A system counts what `projectPart` reads for it, its
-  reference line (the first bar line not `dropped`). If the parser's
-  counting changes, `writtenCount` must change with it: a line or system
-  counted differently moves every later row's number (a system counted by
-  its longest line did, and a one-line system whose only line is
-  `dropped`, until review). Known difference left alone: in a system with
-  no reference line (every line `invalid` or `dropped`), render counts the
-  system's first line (`written` if it is invalid, none if it is a dropped
-  bar line), while `parseChart` numbers by its first stream (the first
-  declared part, or that part's first line), which counts its own line in
-  the system when it has one and the system's first line only when it has
-  none. Where those are two lines that count differently (two invalid
-  lines with different pipe counts, the first declared part's written
-  second; or a dropped bar line first and that part's invalid line after
-  it), a later row whose first bar no pass plays is numbered and drawn one
-  count off, as on `main`.
+- **The fix.** A cell is known by its written number. `parseChart` gave a
+  written number only to a bar some pass plays, so render at first worked
+  out each line's first written number itself, recounting `parse.lines`
+  with a copy of the parser's rules for systems, dropped lines and excluded
+  lines (`writtenStarts`). That copy was wrong twice in review (a system
+  counted by its longest line, and a one-line system whose only line is
+  `dropped`), and two more classes were still wrong when it was removed:
+  - a system with no reference line (every line `invalid` or `dropped`),
+    counted by the system's first line where the parser counts its first
+    stream's own line: two excluded lines with different pipe counts, the
+    first declared part's written second, or a dropped bar line first and
+    that part's excluded line after it;
+  - a part's own view where that part's lines in a system are left out or
+    excluded and another part's line is the reference: with `part: "Pno"`,
+    `Gtr | C | D |` over `Pno.RH | G |` (Pno.RH's one bar, so `dropped`)
+    was counted by main's recount (`writtenCount`) from Pno.RH's line,
+    which as a dropped bar line it counted as writing no bars, not by
+    Gtr's line, the system's reference, with its two; so the next row, `| E | Coda | F |`, drew `6: F | F` for
+    `5: E | 6: F`.
+
+  In both, a later row whose first bar no pass plays was numbered off by
+  the difference and its cells drew other bars. Render is not meant to
+  derive anything musical, so the recount is gone (2026-11-29): the parse
+  gives each bar line its `firstWritten` (barmark's grammar A.7), the
+  number its first bar has in the parser's own numbering, played or not,
+  and `cellBars` takes each cell's bar by that number plus the cell's
+  place among the line's bars. Those charts now draw the parser's numbers.
+  A row no pass plays still shows no number in written mode, as before.
+  Where an extract and the chart number differently, an extract's
+  `firstWritten`s are its own bars' numbers, so a part drawn alone still
+  pairs each cell with its bar (the places they differ are the next
+  entry's open questions).
+
+### Where an extract numbers its bars apart from the chart (2026-11-29, barmark)
+
+- **The symptom.** Checking every part's and line's extract against the
+  whole chart, `firstWritten` by `firstWritten`, four kinds of chart give
+  an extract numbers the chart does not have (three of count, one of
+  presence). They are recorded here, not
+  endorsed: each is an open question for Kevin.
+- **The cause.** The chart numbers its bars by its first part's stream
+  (its first line, when it writes lines); `extractPart` numbers by the
+  extracted part's own stream. Mostly the two agree, because in a system
+  every stream counts the same reference line. Where they need not:
+  1. **A system with no reference line** (every line excluded or
+     dropped): each stream counts its own line there, an excluded line's
+     `written` or none for a dropped bar line, so two parts whose lines
+     write different numbers of bars number the bars after the system
+     apart.
+  2. **A `%` straight after a pickup in one part's line.** In
+     `Pno.RH | [1/4] Fm |` / `| % | Gm |` / `Pno.RH | Am |` /
+     `Pno.LH | {C3} |` (4/4), RH's `%` copies its short first bar, so RH,
+     and the chart, have no pickup and count 1, 2, 3, 4;
+     `extractPart(text, "Pno", "LH")` reads a short bar then a full one, a
+     pickup, and counts 0, 1, 2, 3. The chart and the extract disagree on
+     `pickup` itself.
+  3. **Lines past a part's share** in a very long chart of many parts
+     (`expand`'s limit): the chart's parts stop reading there and those
+     lines have no `firstWritten`, while an extract, one part, reads on
+     and numbers them.
+  4. **A part's dropped line that writes no bar, under a reference that
+     writes bars**: a difference of presence, not of count. In
+     `part: Gtr = Guitar` / `part: Bs = Bass` / `| A |` / `Gtr | C | D |` /
+     `Bs | ... |` / `| B |`, the chart's line 5 has no `firstWritten` (it
+     writes no bar), while `extractPart(text, "Bs")` reads a stand-in there
+     with the reference's two bars and gives line 5 `firstWritten: 2`. The
+     numbers after the system agree (`| B |` is 4 in both).
+
+  A related corner, kept as it is (the rule is "absent on a line that
+  writes no bar"): when that dropped line is the first part's, written
+  after the reference (`Bs | {C2} | {D2} |` then `Gtr | ... |`), the
+  chart's played bars 2 and 3 are tacet bars on line 5, which has no
+  `firstWritten`. So a played bar's `line` can name a line with no
+  `firstWritten`: a host pairing played bars with lines must take a bar's
+  number from `PlayedBar.written`, which is always there, and not assume
+  its line carries one.
+- **The questions.** Should every stream count a system with no reference
+  line the same way (the first part's, say), so an extract always numbers
+  as the chart does? Should an extract take the chart's `pickup`, rather
+  than decide its own from its own first two bars? No change until Kevin
+  decides.
+- **Where it lives.** `packages/barmark/tests/chart/first-written.test.ts`
+  pins cases 2 and 4 and the related corner as they are today, and its
+  generated-chart check skips the chart-to-extract comparison for cases 1
+  and 2 and allows case 4's difference of presence and nothing else.
+  Case 3 needs a thousand parts: "a line past a part's share of the
+  lines" pins both sides, the chart's line with none and the extract's
+  numbered.
+  Render draws a part's own view from `extractPart`, so there a part's
+  bar numbers are the extract's: in these charts a part drawn alone can
+  number its bars apart from the full chart, each cell still paired with
+  its own bar.
 
 ### A D.S. or D.C. return is a second occurrence of the heading it lands in (2026-11-28, render)
 

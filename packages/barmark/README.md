@@ -191,7 +191,14 @@ an object. It has two kinds of field:
 - **The chart as written:** `title`, `parts`, `credits` and `lines`, one
   entry per source line in order (the title, a bar line, a heading, a
   directive, a `part:` line, a credit, a lyric row, text, a break, or an
-  invalid bar line kept as written), each with its line number.
+  invalid bar line kept as written), each with its line number. A bar
+  line, and an invalid one, carries `firstWritten`: the written number of its
+  first bar (0 for a pickup), played or not; absent on a line that writes
+  no bar, and on a line of a system whose bars the numbering does not
+  count (a one-line system whose line is dropped, say), and on a line past
+  a part's share of the lines in a very long chart of many parts (the
+  grammar's A.7 row lists every case). A pickup's line has
+  `firstWritten: 0`, which is falsy: test it with `!== undefined`.
 - **The chart as played**, worked out from the written lines:
   - `events` is play order with fermatas and an open repeat kept as
     events.

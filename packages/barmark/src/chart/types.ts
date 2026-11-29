@@ -167,6 +167,27 @@ export type Line =
 			system?: number;
 			/** Set when the line's bars or structure differ from its system's (an error): its part is tacet there. */
 			dropped?: true;
+			/**
+			 * The written number of the line's first bar (grammar 2.4, A.7): what
+			 * `PlayedBar.written` is for that bar when a pass plays it, and the number
+			 * it would have when none does. 0 when that bar is the chart's pickup.
+			 * Every line of a system that writes a bar has the system's, a `dropped`
+			 * line included.
+			 * Absent when the line writes no bar (no bar or `%` cell), and on a line
+			 * of a system whose bars the numbering does not count. The numbering is
+			 * the first part's (its first line, when it writes lines): the chart's
+			 * first declared part, or in an extract the extracted part. A system
+			 * counts what its reference line (its first bar line not `dropped`)
+			 * writes, whatever that part's own line there is: none when it writes no
+			 * bar (a reference of only `...`, say). With no reference, it counts
+			 * that part's own line there, else the system's first line: an excluded
+			 * line's `written`, and none for a `dropped` bar line (a one-line system
+			 * whose line is dropped, say). A line past a part's share of the lines
+			 * (`expand`'s limit for a chart of several parts) has none either. A
+			 * played bar's `line` may be a line with none (a tacet bar on a dropped
+			 * line that writes no bar): `PlayedBar.written` is the bar's number.
+			 */
+			firstWritten?: number;
 	  }
 	/** A text line; `escaped` when written with a leading `\` (grammar 1), which `text` leaves off. */
 	| { kind: "text"; line: number; text: string; escaped?: true }
@@ -200,6 +221,13 @@ export type Line =
 			part?: string;
 			lineName?: string;
 			system?: number;
+			/**
+			 * The written number its first bar would have (grammar 2.4, A.7), as on
+			 * a bar line: in a system, the system's. Absent when `written` is 0, and
+			 * when the parse's numbering counts no bars for it, by the rule on a bar
+			 * line's `firstWritten`.
+			 */
+			firstWritten?: number;
 	  };
 
 export type PlayedBar = {
