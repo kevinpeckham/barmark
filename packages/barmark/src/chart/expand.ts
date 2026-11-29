@@ -63,7 +63,7 @@ export const workFor = (share: number) => barsFor(share) * 10;
  * repetitions of N lines would cost N squared with no bound but the
  * file's size. An application costs about 30 ns, so a million bound it at
  * tens of milliseconds; real charts apply a handful (the examples and
- * fixtures at most 10).
+ * fixtures at most 10, the owner's songs at most 2).
  */
 export const directivesFor = (share: number) => workFor(share) * 10;
 

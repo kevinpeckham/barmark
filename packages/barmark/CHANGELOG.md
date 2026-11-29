@@ -9,6 +9,32 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Directive lines applied too many times stop the expansion.** Every
+  repetition of a section (a replay, `## A x N`, `|: … :| x N`, the
+  return after a jump) applies each of its directive lines again, and
+  applying one charged no work, so N repetitions of N `key:` lines took
+  time quadratic in N: 8,000 replays of 8,000 lines about 2 s, 100 kB
+  (10,000 replays of 7,100 lines) 1.3 to 2 s, 1 MB 62 to 108 s when the
+  section plays a bar and 309 to 507 s when its only bar line is `| |`;
+  and `## A x ...` replays of such a section met no limit at all (1.8 MB:
+  98 s). Play now applies at most ten times its work budget in directive
+  lines (1,000,000 for one part, each part of several its share), and a
+  chart past it stops with an error on the directive line it reached
+  ("expansion stopped after 278 bars: its directive lines are applied too
+  many times (1,000,000)"), which, as at every other limit, is then the
+  only report of what it cut short: each of those shapes now takes under
+  0.4 s. Real charts are far from it: the examples and fixtures apply at
+  most 10 of 1,000,000, the owner's songs at most 2. A chart under the
+  budget reads exactly as before.
+- **A replay with `->` no longer walks its section's lines again.**
+  Whether `->` cuts a bar looked for the section's last written bar on
+  every replay, walking each of its lines, so N `->` replays of a section
+  of N lines of any kind took time quadratic in N (4,000 of 4,000 text
+  lines took 9 to 12 times as long as 1,000 of 1,000). The bar is now
+  found once per section, and nothing in the parse changes.
+
 ## [0.26.0] - 2026-11-29
 
 ### Added
