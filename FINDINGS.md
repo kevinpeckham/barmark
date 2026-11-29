@@ -680,32 +680,55 @@ showed the rule needed refining.
 - **The symptom.** `parseChart` on N headings that play no bars (`## E1`,
   `## E2`, …, each an error) took 61 ms at 1,000, 612 ms at 4,000 and
   about 2.3 s at 8,000; 8,000 of them followed by 8,000 one-row sections
-  took about 13 s. A chart is user input, so a few hundred kilobytes could
-  hold a server. Every scale test passed: they time valid charts, and
-  this is an error path.
+  took 10 to 13 s (two machines). A chart is user input, so a few hundred
+  kilobytes could hold a server. Every scale test passed: they time valid
+  charts, and this is an error path.
 - **The cause.** For each such heading, `unmatchedReplay` ran
   `sections.find(...)` over every section of the chart, normalizing each
   name again, only to choose between two wordings of the message (whether
   a section of that name is written later). A CPU profile put 86% of the
   time in `normalize`.
 - **The fix.** Each section's name is normalized once, as the sections are
-  built (`Section.key`), and the first error of the kind builds, in one
-  pass from the end, each section's next written section of its name
-  (`writtenLater`); a message then looks it up. 4,000 empty headings now
-  parse about 4 times as long as 1,000 (15 to 16 times before); 8,000
-  take about 15 ms, and 0.4 s with 8,000 sections after them. The
-  diagnostics are byte for byte the same over the repository's charts,
-  1,907 test literals and 4,000 generated charts.
+  built (`Section.key`), and every `expand` call builds, in one pass from
+  the end, each section's nearest later written section of its name
+  (`writtenLater`); a message looks it up. 4,000 empty headings now parse
+  about 4 times as long as 1,000 (13 to 19 times before). The review's
+  differential fuzz (70,000 charts) and ours found no output changed.
+- **Two more of the kind, found in review.** (1) `isReplay`
+  (`direction.ts`) ran a `findIndex` from the top of the chart for each
+  heading after an `al Coda`'s Coda; it now looks ahead from the heading.
+  (2) A replay walked every line of its section, and a line that plays
+  nothing costs no work, so N replays of N text lines, lyric rows,
+  credits or breaks were quadratic; such lines are now left out of what a
+  section plays. Both are fixed with no output change.
+- **Still open: replays of a section of directives.** N replays of a
+  section of N directive lines (`key:`, `tempo: rit. to 60`, …) still
+  take time quadratic in N: 2,000 take about 0.1 s, 8,000 about 1.5 s,
+  16,000 about 3 s. A directive changes what is in force and can warn
+  (`a tempo` with nothing in force, a `rit. to` not slower), and both
+  depend on what is in force when the replay starts, so the lines cannot
+  be skipped; and the work budget counts a replay's passes, not its lines,
+  so charging the lines would stop some long charts earlier. Which way to
+  go is the owner's decision.
 - **Where it lives.** `packages/barmark/src/chart/expand.ts`
-  (`writtenLater`, `unmatchedReplay`),
+  (`writtenLater`, `unmatchedReplay`, `plays`),
+  `packages/barmark/src/chart/direction.ts` (`isReplay`),
   `packages/barmark/tests/chart/headings-scale.test.ts`.
+- **What the sweep covered, and what it missed.** We timed about 100
+  shapes at N and 4N: errors of most kinds in section 9 of the grammar,
+  directives, marks, jumps, parts, lyrics, repeats and the 10,000-bar cap.
+  Four error kinds were not triggered (a push too long, a push first, a
+  lyric row too many under a replay, `%` with nothing before); the review
+  has since timed them, and they are linear. The sweep varied one
+  quantity at a time, so it missed both shapes the review found, each the
+  product of two quantities (sections after a Coda times the chart; the
+  replays times their section's lines).
 - **The rule for next time.** A scan of the whole document inside a loop
   over the document is quadratic, however rare the case it serves (here
-  only an error message's wording): build the lookup once per parse. And
-  the scale tests must time erroring input, not only valid charts: a
-  hostile file is mostly errors. A sweep of some 100 other shapes (errors
-  of each kind in section 9 of the grammar, directives, marks, jumps,
-  parts, lyrics, repeats, the 10,000-bar cap) found no other.
+  only an error message's wording): build the lookup once per parse. The
+  scale tests must time erroring input, not only valid charts: a hostile
+  file is mostly errors. And a sweep must grow two quantities together
+  where one loops over the other.
 
 ### A queue drained with `Array.shift` was quadratic under Node and linear under Bun (2026-11-20, @barmark/midi)
 
