@@ -15,11 +15,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Fixed
 
-- **A system whose every line is excluded or dropped numbers the rows
-  after it as the parser does**: where its lines write different numbers
-  of bars, a later row whose first bar no pass plays was numbered from the
-  system's first line's count, not the parser's, and could draw and speak
-  another bar's chord in its cells.
+- **Bar numbers after a system come from the parser in two more cases**,
+  where a later row whose first bar no pass plays was numbered off and
+  could draw and speak another bar's chord in its cells:
+  - a system whose every line is excluded or dropped, with lines writing
+    different numbers of bars: it was counted by the system's first line,
+    not the parser's;
+  - a part's own view where that part's lines in a system are left out
+    or excluded and another part's line is the reference: with
+    `part: "Pno"`, `Gtr | C | D |` over `Pno.RH | G |`, then
+    `| E | Coda | F |`, drew that row as `6: F | F`; it is `5: E | 6: F`.
 
 ## [0.22.0] - 2026-11-28
 

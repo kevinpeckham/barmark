@@ -151,6 +151,17 @@ describe("a bar after a jump in its row draws its own chord (written numbers)", 
 		expect(drawn(d).slice(-2)).toEqual(["E", "F"]);
 		expect(spoken(d).slice(-2)).toEqual(["bar 6: E", "bar 7: F"]);
 	});
+	test("a part's own view, its lines left out of a system: the parser's numbers", () => {
+		// In Pno's view the first system's reference is still Gtr's line (bars 3
+		// and 4), not Pno.RH's one bar, so E is 5 and F 6; main drew "6: F | F".
+		const d = doc(
+			"part: Gtr = Guitar\npart: Pno = Piano\n| Segno | A | To Coda | B | D.S. al Coda |\nGtr | C | D |\nPno.RH | G |\n| E | Coda | F |\nPno.RH | Am |\nPno.LH | {A2} |",
+			{ part: "Pno" },
+		);
+		expect(gutters(d).slice(0, 2)).toEqual(["1", "5"]);
+		expect(drawn(d).slice(0, 4)).toEqual(["A", "B", "E", "F"]);
+		expect(spoken(d).slice(0, 4)).toEqual(["bar 1: A", "bar 2: B", "bar 5: E", "bar 6: F"]);
+	});
 	test("a bar no pass plays: the row and the bar keep its written number", () => {
 		// A B (D.S.) A (To Coda) F: E is never played; written, it is bar 3 and F bar 4.
 		const text = "| Segno | A | To Coda | B | D.S. al Coda |\n| E | Coda | F |";

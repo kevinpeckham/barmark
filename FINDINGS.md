@@ -1132,25 +1132,32 @@ order, not just the written marks.
   written number only to a bar some pass plays, so render at first worked
   out each line's first written number itself, recounting `parse.lines`
   with a copy of the parser's rules for systems, dropped lines and excluded
-  lines (`writtenStarts`). That copy was wrong three times in review (a
-  system counted by its longest line, a one-line system whose only line is
-  `dropped`), and it still counted a system with no reference line (every
-  line `invalid` or `dropped`) by the system's first line, where the parser
-  numbers by its first stream's own line there: two excluded lines with
-  different pipe counts, the first declared part's written second, or a
-  dropped bar line first and that part's excluded line after it, numbered
-  a later row whose first bar no pass plays off by the difference, and its
-  cells drew other bars. Render is not meant to derive anything musical,
-  so the recount is gone (2026-11-29): the parse gives each bar line its
-  `firstWritten` (barmark's grammar A.7), the number its first bar has in the
-  parser's own numbering, played or not, and `cellBars` takes each cell's
-  bar by that number plus the cell's place among the line's bars. Those
-  two charts now draw the parser's numbers. A row no pass plays still
-  shows no number in written mode, as before. The same corner remains in
-  the parser itself: `extractPart` numbers by the part's own stream, so in
-  such a system an extract can number the bars after it apart from the
-  whole chart. Its `firstWritten`s are its own bars' numbers, so a part drawn
-  alone still pairs each cell with its bar.
+  lines (`writtenStarts`). That copy was wrong twice in review (a system
+  counted by its longest line, and a one-line system whose only line is
+  `dropped`), and two more classes were still wrong when it was removed:
+  - a system with no reference line (every line `invalid` or `dropped`),
+    counted by the system's first line where the parser counts its first
+    stream's own line: two excluded lines with different pipe counts, the
+    first declared part's written second, or a dropped bar line first and
+    that part's excluded line after it;
+  - a part's own view where that part's lines in a system are left out or
+    excluded and another part's line is the reference: with `part: "Pno"`,
+    `Gtr | C | D |` over `Pno.RH | G |` was counted by Pno's one bar, not
+    Gtr's two, so the next row, `| E | Coda | F |`, drew `6: F | F` for
+    `5: E | 6: F`.
+
+  In both, a later row whose first bar no pass plays was numbered off by
+  the difference and its cells drew other bars. Render is not meant to
+  derive anything musical, so the recount is gone (2026-11-29): the parse
+  gives each bar line its `firstWritten` (barmark's grammar A.7), the
+  number its first bar has in the parser's own numbering, played or not,
+  and `cellBars` takes each cell's bar by that number plus the cell's
+  place among the line's bars. Those charts now draw the parser's numbers.
+  A row no pass plays still shows no number in written mode, as before.
+  Where an extract and the chart number differently, an extract's
+  `firstWritten`s are its own bars' numbers, so a part drawn alone still
+  pairs each cell with its bar (the places they differ are the next
+  entry's open questions).
 
 ### A D.S. or D.C. return is a second occurrence of the heading it lands in (2026-11-28, render)
 
