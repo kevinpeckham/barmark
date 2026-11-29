@@ -14,14 +14,19 @@ const headings = (n: number, under = "") =>
 
 describe("a heading that plays no bars costs constant time to report", () => {
 	// Four times the headings: linear is four times as long, the old scan of every section sixteen.
-	// Measured at 1,000 and 4,000 headings (2026-11-29): before the fix 15.0 to 16.3 for every shape (13.1 to
-	// 18.8 over single runs); after it 3.7 to 5.0. The limit of 8 sits between them, near their geometric mean.
+	// Measured at 1,000 and 4,000 headings on two machines (2026-11-29): before the fix 13.0 to 18.8 over
+	// single runs, every shape; after it 3.6 to 5.5 (6.3 once under heavy load). The limit of 8 sits between.
 	for (const [shape, chart] of [
 		["headings only", (n: number) => headings(n)],
 		["headings then one row", (n: number) => `${headings(n)}| C |\n`],
 		["one row then headings", (n: number) => `| C |\n${headings(n)}`],
 		["headings each with a text line", (n: number) => headings(n, "a note\n")],
 		["headings that share one name", (n: number) => "## E\n".repeat(n)],
+		// The only shape whose every message names the line where its section is written later.
+		[
+			"headings, then the same names written",
+			(n: number) => `${headings(n)}${headings(n, "| C |\n")}`,
+		],
 	] as const)
 		test(
 			shape,
@@ -38,6 +43,20 @@ describe("a heading that plays no bars costs constant time to report", () => {
 			},
 			TIMING_TIMEOUT,
 		);
+
+	test("the message names the nearest section written later, as before", () => {
+		// origin/main's own output for these charts: the nearest wins, not the farthest.
+		const lines = (text: string) =>
+			parseChart(text).diagnostics.map((d) => [d.line, d.message.replace(/.*; /, "")]);
+		expect(lines("## A\n## A\n| C |\n## A\n| G |\n")).toEqual([
+			[1, "replays use only earlier sections (it is written at line 2)"],
+		]);
+		expect(lines("## A\n## B\n## a\n## A\n| C |\n## A\n| G |\n")).toEqual([
+			[1, "replays use only earlier sections (it is written at line 4)"],
+			[2, "write its bars under it, or remove the heading"],
+			[3, "replays use only earlier sections (it is written at line 4)"],
+		]);
+	});
 
 	test("the message still says when the section is written later", () => {
 		const messages = parseChart("## A\n## B\n## A\n| C |\n## B\n").diagnostics.map((d) => [
