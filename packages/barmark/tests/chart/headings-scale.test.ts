@@ -60,3 +60,31 @@ describe("a heading that plays no bars costs constant time to report", () => {
 		]);
 	});
 });
+
+describe("a heading after the Coda of an al Coda looks ahead from itself", () => {
+	// Whether a bar follows the Coda asks each heading after it whether it is a replay; each asked
+	// from the top of the chart, so N sections after the Coda cost N times the chart.
+	// Four times the sections: linear is four times as long. Measured at 8,000 and 32,000 sections
+	// (2026-11-29): before the fix 9.8 to 10.6; after it 4.2 to 4.8. The limit of 6.5 sits near their geometric mean.
+	const coda = (body: (i: number) => string) => (n: number) =>
+		`| C | To Coda | G | D.C. al Coda |\n| Coda |\n${Array.from({ length: n }, (_, i) => `## S${i}\n${body(i)}\n`).join("")}## End\n| C |\n`;
+	for (const [shape, chart] of [
+		["sections of | ... | after the Coda", coda(() => "| ... |")],
+		["sections of a lone rehearsal mark after the Coda", coda((i) => `| @A${i} |`)],
+	] as const)
+		test(
+			shape,
+			() => {
+				const [small, large] = [chart(8000), chart(32000)];
+				expect(parseChart(small).bars.length).toBeGreaterThan(0);
+				expect(
+					growth(
+						() => parseChart(small),
+						() => parseChart(large),
+						{ balance: 4, under: 6.5 },
+					),
+				).toBeLessThan(6.5);
+			},
+			TIMING_TIMEOUT,
+		);
+});
