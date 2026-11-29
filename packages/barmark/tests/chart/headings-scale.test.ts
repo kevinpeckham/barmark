@@ -185,6 +185,14 @@ describe("a repeat's passes do not walk the lines that play nothing", () => {
 });
 
 describe("a replay with -> finds its section's last written bar once", () => {
+	test("each written section of a name has its own last bar", () => {
+		// A replay plays the latest section written with its name: the second `->` cuts the second A's
+		// last bar, not the first's, though both are named A.
+		const p = parseChart("## A\n| C | G |\n## A ->\n## A\n| D | E |\n## A ->\n");
+		expect(p.bars.map((b) => b.written)).toEqual([1, 2, 1, 3, 4, 3]);
+		expect(p.sections.map((s) => s.elided)).toEqual([false, true, false, true]);
+	});
+
 	// Whether `->` cuts a bar asked for the section's last written bar on every replay, walking each of
 	// its lines, so N `->` replays of a section of N lines cost N squared, whatever the lines are.
 	// Four times both: linear is four times as long. Measured at 1,000 and 4,000 (2026-11-29): before
