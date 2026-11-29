@@ -711,10 +711,14 @@ showed the rule needed refining.
   replay is needed, `## A x N` over N directive lines takes 0.12 s at 2,000
   and 2.3 s at 8,000. 100 kB (10,000 replays of 7,100 directives) takes
   1.8 to 2.0 s; 1 MB takes 108 s when the section plays one bar and 507 s
-  when its only bar line is `| |`. The bound is the cap times the lines:
-  replays stop at the bar cap (10,000) only if the section plays a bar,
-  otherwise at the work cap (100,000), so each directive line can cost up
-  to 100,000 applications. A directive changes what is in force and can
+  when its only bar line is `| |`. There is no bound but the file's
+  size. Replays stop at the bar cap (10,000) if the section plays a bar,
+  and at the work cap (100,000) if it has a readable bar line that plays
+  none; but a pass of an open repeat charges no work, and only a readable
+  bar line or a bar charges any, so `## A x ...` replays of a section
+  whose only bar line is unreadable (`| |`) are never stopped: 150,000 of
+  them over 20,000 `key: D` lines (1.8 MB) took 98 s, 150,000
+  applications a line. A directive changes what is in force and can
   warn (`a tempo` with nothing in force, a `rit. to` not slower), both
   depending on what is in force when the repetition starts, so the lines
   cannot simply be skipped. The options: (a) charge work per directive

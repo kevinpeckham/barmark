@@ -144,30 +144,41 @@ describe("a replay does not walk the lines of its section that play nothing", ()
 
 describe("a repeat's passes do not walk the lines that play nothing", () => {
 	// The lines inside |: … :| were walked on every pass and on every replay. Four times both:
-	// linear is four times as long. Measured at 1,000 and 4,000 (2026-11-29): before the fix 8.8 to
-	// 9.9 (replays) and 10.8 to 12.2 (passes); after it 2.9 to 4.9. The limit of 6.5 sits between.
-	// Past 1,250 the large chart reaches the 10,000-bar cap and stops, which would hide the growth.
+	// linear is four times as long. Measured 2026-11-29 on two machines, with the fix reverted and
+	// with it: replays at 600 and 2,400, 9.4 to 10.3 and 4.1 to 4.2, so the limit is 6.5; passes
+	// at 1,000 and 4,000, 10.8 to 12.2 and 3.7 to 4.9, so the limit is 8. The replays are sized so
+	// the large chart stays under the 10,000-bar cap (2,400 replays of 4 bars): a chart the cap
+	// cuts short stops early and hides the growth, as this test did at 1,000 and 4,000.
 	const inside = (n: number) => `|: C |\n${"a note\n".repeat(n)}| G :|`;
-	for (const [shape, chart, n] of [
+	for (const [shape, chart, n, limit] of [
 		[
 			"replays of a repeat around text lines",
 			(k: number) => `## A\n${inside(k)}\n${"## A\n".repeat(k)}`,
-			1000,
+			600,
+			6.5,
 		],
-		["a repeat played N times around N text lines", (k: number) => `${inside(k)} x ${k}\n`, 1000],
+		[
+			"a repeat played N times around N text lines",
+			(k: number) => `${inside(k)} x ${k}\n`,
+			1000,
+			8,
+		],
 	] as const)
 		test(
 			shape,
 			() => {
 				const [small, large] = [chart(n), chart(4 * n)];
-				expect(parseChart(large).bars.length).toBeGreaterThan(4 * n);
+				const parsed = parseChart(large);
+				expect(parsed.bars.length).toBeGreaterThan(4 * n);
+				// Not cut short: every pass asked for was played.
+				expect(parsed.diagnostics.filter((d) => d.message.includes("stopped"))).toEqual([]);
 				expect(
 					growth(
 						() => parseChart(small),
 						() => parseChart(large),
-						{ balance: 4, under: 8 },
+						{ balance: 4, under: limit },
 					),
-				).toBeLessThan(8);
+				).toBeLessThan(limit);
 			},
 			TIMING_TIMEOUT,
 		);

@@ -29,7 +29,9 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
   quadratic in N (8,000 replays of 8,000 lines: about 1 s; 1 MB of either
   shape: over 30 s). They are now left out of what plays, at the top of a
   section and inside its repeats: 8,000 replays take about 40 ms, and
-  1 MB under a second. Directive lines are still applied every time.
+  1 MB under a second. Directive lines are still applied every time, so
+  repeating a run of them is still quadratic (seconds at 100 kB, a minute
+  or more at 1 MB): that is open.
 
 No chart reads differently: the same bars, events and sections, and the
 same diagnostics at the same lines in the same order.
