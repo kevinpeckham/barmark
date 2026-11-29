@@ -42,9 +42,10 @@ const ROOT = join(import.meta.dir, "../../..");
  * section's normalized name, and the map of later written sections); then
  * 55,687 once a heading after a Coda looks ahead from itself, a replay
  * leaves out the lines that play nothing and the map is built without
- * `toReversed` (56 more). The
+ * `toReversed` (56 more); then 55,739 once a repeat leaves out its lines
+ * that play nothing too (52 more). The
  * limit is set to exactly that
- * measurement, with no headroom on purpose, so BEFORE_DIAGRAMS (48,937) is a
+ * measurement, with no headroom on purpose, so BEFORE_DIAGRAMS (48,989) is a
  * re-anchored limit: the measured size less the diagrams' 6,750, not a
  * measurement of the bundle before diagrams.
  *
@@ -67,7 +68,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 48_937;
+const BEFORE_DIAGRAMS = 48_989;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -134,7 +135,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 55,687 bytes gzipped (a limit re-anchored at 48,937 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 55,739 bytes gzipped (a limit re-anchored at 48,989 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);
