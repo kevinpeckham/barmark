@@ -675,6 +675,38 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### A per-heading scan of every section made empty headings quadratic (2026-11-29, barmark)
+
+- **The symptom.** `parseChart` on N headings that play no bars (`## E1`,
+  `## E2`, …, each an error) took 61 ms at 1,000, 612 ms at 4,000 and
+  about 2.3 s at 8,000; 8,000 of them followed by 8,000 one-row sections
+  took about 13 s. A chart is user input, so a few hundred kilobytes could
+  hold a server. Every scale test passed: they time valid charts, and
+  this is an error path.
+- **The cause.** For each such heading, `unmatchedReplay` ran
+  `sections.find(...)` over every section of the chart, normalizing each
+  name again, only to choose between two wordings of the message (whether
+  a section of that name is written later). A CPU profile put 86% of the
+  time in `normalize`.
+- **The fix.** Each section's name is normalized once, as the sections are
+  built (`Section.key`), and the first error of the kind builds, in one
+  pass from the end, each section's next written section of its name
+  (`writtenLater`); a message then looks it up. 4,000 empty headings now
+  parse about 4 times as long as 1,000 (15 to 16 times before); 8,000
+  take about 15 ms, and 0.4 s with 8,000 sections after them. The
+  diagnostics are byte for byte the same over the repository's charts,
+  1,907 test literals and 4,000 generated charts.
+- **Where it lives.** `packages/barmark/src/chart/expand.ts`
+  (`writtenLater`, `unmatchedReplay`),
+  `packages/barmark/tests/chart/headings-scale.test.ts`.
+- **The rule for next time.** A scan of the whole document inside a loop
+  over the document is quadratic, however rare the case it serves (here
+  only an error message's wording): build the lookup once per parse. And
+  the scale tests must time erroring input, not only valid charts: a
+  hostile file is mostly errors. A sweep of some 100 other shapes (errors
+  of each kind in section 9 of the grammar, directives, marks, jumps,
+  parts, lyrics, repeats, the 10,000-bar cap) found no other.
+
 ### A queue drained with `Array.shift` was quadratic under Node and linear under Bun (2026-11-20, @barmark/midi)
 
 - **The symptom.** The final review of the note-line import timed a

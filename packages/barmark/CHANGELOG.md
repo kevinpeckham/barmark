@@ -9,6 +9,17 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A heading that plays no bars no longer costs a scan of the chart.**
+  Each such heading's error (it names the line where a section of that
+  name is written later, if one is) searched every section of the chart,
+  so the parse took time quadratic in their number: 8,000 empty headings
+  took over 2 s, and 8,000 more sections after them about 13 s. The parse
+  now finds that line in constant time: 8,000 empty headings take about
+  15 ms, and 0.4 s with the 8,000 sections after them. No chart reads differently: the same diagnostics, at the
+  same lines, in the same order.
+
 ## [0.25.0] - 2026-11-19
 
 Grammar changes: more spellings of the major seventh (Kevin, 2026-11-18).
