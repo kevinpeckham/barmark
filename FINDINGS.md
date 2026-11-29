@@ -1128,29 +1128,29 @@ order, not just the written marks.
   early (a `To Coda`, a `D.S.` before the row's end, or a `->` cut) and
   another pass goes further, the line's played bars are no longer one per
   cell in order, so the later cells took earlier bars.
-- **The fix.** A cell is known by its written number. `parseChart` gives a
-  written number only to a bar some pass plays, so render now works out
-  each line's first written number itself, from `parse.lines`
-  (`writtenStarts` in `packages/render/src/model.ts`). It counts the bars
-  written before the line, bounded by the line's own played bars, and
-  `cellBars` takes each cell's bar by that number. The count has to be
-  the parser's rule, which is `expand` counting each written bar once in
-  written order. A system counts what `projectPart` reads for it, its
-  reference line (the first bar line not `dropped`). If the parser's
-  counting changes, `writtenCount` must change with it: a line or system
-  counted differently moves every later row's number (a system counted by
-  its longest line did, and a one-line system whose only line is
-  `dropped`, until review). Known difference left alone: in a system with
-  no reference line (every line `invalid` or `dropped`), render counts the
-  system's first line (`written` if it is invalid, none if it is a dropped
-  bar line), while `parseChart` numbers by its first stream (the first
-  declared part, or that part's first line), which counts its own line in
-  the system when it has one and the system's first line only when it has
-  none. Where those are two lines that count differently (two invalid
-  lines with different pipe counts, the first declared part's written
-  second; or a dropped bar line first and that part's invalid line after
-  it), a later row whose first bar no pass plays is numbered and drawn one
-  count off, as on `main`.
+- **The fix.** A cell is known by its written number. `parseChart` gave a
+  written number only to a bar some pass plays, so render at first worked
+  out each line's first written number itself, recounting `parse.lines`
+  with a copy of the parser's rules for systems, dropped lines and excluded
+  lines (`writtenStarts`). That copy was wrong three times in review (a
+  system counted by its longest line, a one-line system whose only line is
+  `dropped`), and it still counted a system with no reference line (every
+  line `invalid` or `dropped`) by the system's first line, where the parser
+  numbers by its first stream's own line there: two excluded lines with
+  different pipe counts, the first declared part's written second, or a
+  dropped bar line first and that part's excluded line after it, numbered
+  a later row whose first bar no pass plays off by the difference, and its
+  cells drew other bars. Render is not meant to derive anything musical,
+  so the recount is gone (2026-11-29): the parse gives each bar line its
+  `firstBar` (barmark's grammar A.7), the number its first bar has in the
+  parser's own numbering, played or not, and `cellBars` takes each cell's
+  bar by that number plus the cell's place among the line's bars. Those
+  two charts now draw the parser's numbers. A row no pass plays still
+  shows no number in written mode, as before. The same corner remains in
+  the parser itself: `extractPart` numbers by the part's own stream, so in
+  such a system an extract can number the bars after it apart from the
+  whole chart. Its `firstBar`s are its own bars' numbers, so a part drawn
+  alone still pairs each cell with its bar.
 
 ### A D.S. or D.C. return is a second occurrence of the heading it lands in (2026-11-28, render)
 

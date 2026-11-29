@@ -6,6 +6,21 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Requires `barmark` 0.26.0**, for the parse's `firstBar` (each bar
+  line's first written bar number), which the grid now reads where it
+  recounted the written lines itself; a caret range would not reach that
+  minor release.
+
+### Fixed
+
+- **A system whose every line is excluded or dropped numbers the rows
+  after it as the parser does**: where its lines write different numbers
+  of bars, a later row whose first bar no pass plays was numbered from the
+  system's first line's count, not the parser's, and could draw and speak
+  another bar's chord in its cells.
+
 ## [0.22.0] - 2026-11-28
 
 ### Added

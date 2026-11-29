@@ -54,7 +54,7 @@ type Context = {
 	written: Map<number, Group>;
 	/** The played bars of each line, by the line they are written on: in a chart of several parts, each part's own. */
 	bars: Map<number, DrawnBar[]>;
-	/** Each bar line's first written number, by its line number (`writtenStarts`); none for a line no pass plays. */
+	/** Each bar line's first written number, by its line number (`playedStarts`); none for a row no pass plays. */
 	starts: Map<number, number>;
 	/** The beat a tempo counts at each directive line, by its line number. */
 	beats: Map<number, TempoBeat>;
@@ -130,83 +130,30 @@ function indexByLine(bars: DrawnBar[]): Map<number, DrawnBar[]> {
 	return out;
 }
 
-/** How many bars a bar line writes: its bars and `%`, not its fermatas, directions or rehearsal marks. */
-const barCells = (l: BarsLine) =>
-	l.cells.filter((c) => c.kind === "slots" || c.kind === "simile").length;
-
-/**
- * How many written numbers a line, or a system's lines, take: the rule
- * barmark's `projectPart` (chart/parts.ts) counts by, since each part's
- * stream reads one line per system. A system writes what its reference
- * line writes (`referenceOf`: its first bar line not `dropped`); a part
- * whose own line is dropped plays a stand-in of the reference. With no
- * reference, this counts `unread` of the system's first line: an invalid
- * line's `written`, else none (a system of one dropped line writes none).
- * The parser counts its first stream's own line there, which can differ
- * (FINDINGS, "Known difference left alone"). A line
- * outside a system counts its own: a bar line's bars, an invalid line's
- * `written` (as `expand` adds it).
- */
-function writtenCount(group: SystemLine[]): number {
-	const ref = group.find((l): l is BarsLine => l.kind === "bars" && !l.dropped);
-	if (ref) return barCells(ref);
-	const first = group[0];
-	if (first?.kind === "invalid") return first.written;
-	return first && systemOf(first) === null ? barCells(first) : 0;
+/** The systems some pass plays a line of. */
+function heardSystems(lines: Line[], bars: Map<number, DrawnBar[]>): Set<number> {
+	const heard = new Set<number>();
+	for (const l of lines) {
+		const system = systemOf(l);
+		if (system !== null && bars.has(l.line)) heard.add(system);
+	}
+	return heard;
 }
 
 /**
- * Each bar line's first written number. The parser numbers each written bar
- * once, in written order (`PlayedBar.written`), so a line's bars run on
- * from its first, a system's lines sharing them; but it gives a number only
- * to a bar a pass plays. A line's played bars bound where it starts, and
- * the count of bars written before it settles that when a pass leaves out
- * its first bars (a jump lands after them). A line no pass plays has none.
+ * Each bar line's first written number, the parse's `firstBar`, for a line
+ * whose row, or whose system, some pass plays: a row none plays shows no
+ * number. A drawn cell's number runs on from its line's first.
  */
-function writtenStarts(
-	lines: Line[],
-	bars: Map<number, DrawnBar[]>,
-	pickup: boolean,
-): Map<number, number> {
+function playedStarts(lines: Line[], bars: Map<number, DrawnBar[]>): Map<number, number> {
+	const heard = heardSystems(lines, bars);
+	const plays = (l: Line) => bars.has(l.line) || heard.has(systemOf(l) ?? -1);
 	const starts = new Map<number, number>();
-	let next = pickup ? 0 : 1;
-	for (const group of barGroups(lines)) {
-		const n = writtenCount(group);
-		const start = startWithin(group, bars, n, next);
-		if (start !== null) for (const g of group) starts.set(g.line, start);
-		next = (start ?? next) + n;
+	for (const l of lines.filter(plays)) {
+		const first = l.kind === "bars" || l.kind === "invalid" ? l.firstBar : undefined;
+		if (first !== undefined) starts.set(l.line, first);
 	}
 	return starts;
-}
-
-/** The lines that write bars, in written order: a line alone, or a system's lines together. */
-function barGroups(lines: Line[]): SystemLine[][] {
-	const groups: SystemLine[][] = [];
-	for (const [i, l] of lines.entries()) {
-		if (l.kind !== "bars" && l.kind !== "invalid") continue;
-		const system = systemOf(l);
-		if (system === null) groups.push([l]);
-		else if (systemOf(lines[i - 1]) !== system) groups.push(systemLines(lines, i));
-	}
-	return groups;
-}
-
-/** Where a line of `n` bars starts: `next` if its played bars allow it, else its first played bar; null when none plays. */
-function startWithin(
-	group: SystemLine[],
-	bars: Map<number, DrawnBar[]>,
-	n: number,
-	next: number,
-): number | null {
-	let low = Number.POSITIVE_INFINITY;
-	let high = Number.NEGATIVE_INFINITY;
-	for (const g of group)
-		for (const b of bars.get(g.line) ?? []) {
-			low = Math.min(low, b.written);
-			high = Math.max(high, b.written);
-		}
-	if (low > high) return null;
-	return next <= low && next >= high - n + 1 ? next : low;
 }
 
 /** Each part's bars on its own lines, and each line's; a tutti bar once (barmark's grammar 7.4, 7.6). */
@@ -253,7 +200,7 @@ export function layoutChart(text: string, options: LayoutOptions = {}): ChartMod
 		...errorsByLine(parse),
 		written: new Map(groups.flatMap((g) => (g.heading ? [[g.heading.line, g] as const] : []))),
 		bars,
-		starts: writtenStarts(parse.lines, bars, parse.pickup),
+		starts: playedStarts(parse.lines, bars),
 		beats: tempoBeats(parse.lines),
 		melody: options.melody !== false,
 		changed: false,
