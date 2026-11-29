@@ -59,8 +59,11 @@ const barsFor = (share: number) => Math.max(1, Math.floor(MAX_EXPANDED_BARS / sh
  */
 export const workFor = (share: number) => barsFor(share) * 10;
 /**
- * The directive lines one of `share` parts may apply: ten times its work.
- * Every repetition of a section applies its directive lines again, so N
+ * The directive lines one of `share` streams may apply: ten times its
+ * work. A stream is a part, or one line of a part that writes lines, so a
+ * chart's two-line part has two and each applies 500,000; `extractPart`
+ * plays a part of no lines, or one named line, as one stream. Every
+ * repetition of a section applies its directive lines again, so N
  * repetitions of N lines would cost N squared with no bound but the
  * file's size. An application costs about 30 ns, so a million bound it at
  * tens of milliseconds; real charts apply a handful (the examples and

@@ -20,14 +20,44 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
   section plays a bar and 309 to 507 s when its only bar line is `| |`;
   and `## A x ...` replays of such a section met no limit at all (1.8 MB:
   98 s). Play now applies at most ten times its work budget in directive
-  lines (1,000,000 for one part, each part of several its share), and a
-  chart past it stops with an error on the directive line it reached
+  lines: 1,000,000 for one stream, and its share for each of several (a
+  stream is a part, or one line of a part that writes lines; `extractPart`
+  of a two-line part shares it between them, and of a part without lines,
+  or of one named line, has it all). A chart past it stops with an error
+  on the directive line it reached
   ("expansion stopped after 278 bars: its directive lines are applied too
   many times (1,000,000)"), which, as at every other limit, is then the
   only report of what it cut short: each of those shapes now takes under
-  0.4 s. Real charts are far from it: the examples and fixtures apply at
-  most 10 of 1,000,000, the owner's songs at most 2. A chart under the
-  budget reads exactly as before.
+  0.4 s. The budget is far above real charts, not only above slow ones:
+  the examples and fixtures apply at most 10 of 1,000,000, the owner's
+  songs at most 2, while a chart that applies just over 1,000,000 took
+  under 0.1 s (2,000 replays of 2,000 `key: D` lines, 24 kB, now stops
+  after 501 bars). A chart under the budget reads exactly as before.
+- **The parser no longer throws on a long chart.** It passed some of its
+  lists to a call one argument per element (`events.push(...out)`, and
+  the same for diagnostics, repeats' lines and `Math.max`), and an engine
+  takes only so many, so `parseChart` threw a `RangeError` on charts as
+  small as a few kilobytes of a particular shape: `## A x 355` over 355
+  lines of `| @A | x ...` (4.6 kB) under Node, `## A x 800` (10.4 kB)
+  under Bun; and under Node a directive line of 150,000 settings
+  (900 kB), an unclosed `|:` before 150,000 lines (1 MB), or a section of
+  99,000 fermatas on a small stack. Each list is now appended to one
+  element at a time, with the same result in the same order; a test
+  parses those charts under Node and Bun, and another keeps the pattern
+  out of the parser's source.
+- **A pass of an open repeat counts toward the expansion's work.** A
+  counted pass (`x 3`, a section's pass) cost one unit of the work budget
+  and a pass of `x ...` cost nothing, so a bar line with its own `x ...`
+  that plays no bar and no fermata (`| @A | x ...`, `| Segno | x ...`)
+  could be repeated without limit: N replays of N such lines took time
+  and memory quadratic in N (36 kB: 1.5 s, 4 million events, 1.8 GB;
+  72 kB: 5 to 7 s, 16 million, 6.8 GB; `## A x ...` replays at 768 kB:
+  52 to 85 s). Each open pass now costs one unit, as a counted one does,
+  so such a chart stops with "expansion stopped after N bars: its repeats
+  play too many times", as repeats of fermatas do: each of those shapes
+  now takes under 0.3 s and 200 MB, and no chart makes more than 100,000
+  open events. A chart whose work stays within the budget reads exactly
+  as before.
 - **A replay with `->` no longer walks its section's lines again.**
   Whether `->` cuts a bar looked for the section's last written bar on
   every replay, walking each of its lines, so N `->` replays of a section
