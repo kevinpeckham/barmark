@@ -1159,6 +1159,46 @@ order, not just the written marks.
   pairs each cell with its bar (the places they differ are the next
   entry's open questions).
 
+### Where an extract numbers its bars apart from the chart (2026-11-29, barmark)
+
+- **The symptom.** Checking every part's and line's extract against the
+  whole chart, `firstWritten` by `firstWritten`, three kinds of chart give
+  an extract numbers the chart does not have. They are recorded here, not
+  endorsed: each is an open question for Kevin.
+- **The cause.** The chart numbers its bars by its first part's stream
+  (its first line, when it writes lines); `extractPart` numbers by the
+  extracted part's own stream. Mostly the two agree, because in a system
+  every stream counts the same reference line. Where they need not:
+  1. **A system with no reference line** (every line excluded or
+     dropped): each stream counts its own line there, an excluded line's
+     `written` or none for a dropped bar line, so two parts whose lines
+     write different numbers of bars number the bars after the system
+     apart.
+  2. **A `%` straight after a pickup in one part's line.** In
+     `Pno.RH | [1/4] Fm |` / `| % | Gm |` / `Pno.RH | Am |` /
+     `Pno.LH | {C3} |` (4/4), RH's `%` copies its short first bar, so RH,
+     and the chart, have no pickup and count 1, 2, 3, 4;
+     `extractPart(text, "Pno", "LH")` reads a short bar then a full one, a
+     pickup, and counts 0, 1, 2, 3. The chart and the extract disagree on
+     `pickup` itself.
+  3. **Lines past a part's share** in a very long chart of many parts
+     (`expand`'s limit): the chart's parts stop reading there and those
+     lines have no `firstWritten`, while an extract, one part, reads on
+     and numbers them.
+- **The questions.** Should every stream count a system with no reference
+  line the same way (the first part's, say), so an extract always numbers
+  as the chart does? Should an extract take the chart's `pickup`, rather
+  than decide its own from its own first two bars? No change until Kevin
+  decides.
+- **Where it lives.** `packages/barmark/tests/chart/first-written.test.ts`
+  pins case 2 as it is today, and its generated-chart check skips the
+  chart-to-extract comparison for cases 1 and 2 (case 3 needs a thousand
+  parts and is pinned by "a line past a part's share of the lines").
+  Render draws a part's own view from `extractPart`, so there a part's
+  bar numbers are the extract's: in these charts a part drawn alone can
+  number its bars apart from the full chart, each cell still paired with
+  its own bar.
+
 ### A D.S. or D.C. return is a second occurrence of the heading it lands in (2026-11-28, render)
 
 - **The symptom.** With played bar numbers, the rows a `D.S. al Coda`
