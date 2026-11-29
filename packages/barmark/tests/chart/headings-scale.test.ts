@@ -16,16 +16,18 @@ describe("a heading that plays no bars costs constant time to report", () => {
 	// Four times the headings: linear is four times as long, the old scan of every section sixteen.
 	// Measured at 1,000 and 4,000 headings on two machines (2026-11-29): before the fix 13.0 to 18.8 over
 	// single runs, every shape; after it 3.6 to 5.5 (6.3 once under heavy load). The limit of 8 sits between.
-	for (const [shape, chart] of [
-		["headings only", (n: number) => headings(n)],
-		["headings then one row", (n: number) => `${headings(n)}| C |\n`],
-		["one row then headings", (n: number) => `| C |\n${headings(n)}`],
-		["headings each with a text line", (n: number) => headings(n, "a note\n")],
-		["headings that share one name", (n: number) => "## E\n".repeat(n)],
+	// `repeat` keeps each small run well over growth's 5 ms floor; written sections cost more, so need none.
+	for (const [shape, chart, repeat] of [
+		["headings only", (n: number) => headings(n), 4],
+		["headings then one row", (n: number) => `${headings(n)}| C |\n`, 4],
+		["one row then headings", (n: number) => `| C |\n${headings(n)}`, 4],
+		["headings each with a text line", (n: number) => headings(n, "a note\n"), 4],
+		["headings that share one name", (n: number) => "## E\n".repeat(n), 4],
 		// The only shape whose every message names the line where its section is written later.
 		[
 			"headings, then the same names written",
 			(n: number) => `${headings(n)}${headings(n, "| C |\n")}`,
+			1,
 		],
 	] as const)
 		test(
@@ -37,7 +39,7 @@ describe("a heading that plays no bars costs constant time to report", () => {
 					growth(
 						() => parseChart(small),
 						() => parseChart(large),
-						{ balance: 4, repeat: 4, under: 8 },
+						{ balance: 4, repeat, under: 8 },
 					),
 				).toBeLessThan(8);
 			},
@@ -83,8 +85,9 @@ describe("a heading that plays no bars costs constant time to report", () => {
 describe("a heading after the Coda of an al Coda looks ahead from itself", () => {
 	// Whether a bar follows the Coda asks each heading after it whether it is a replay; each asked
 	// from the top of the chart, so N sections after the Coda cost N times the chart.
-	// Four times the sections: linear is four times as long. Measured at 8,000 and 32,000 sections
-	// (2026-11-29): before the fix 9.8 to 10.6; after it 4.2 to 4.8. The limit of 6.5 sits near their geometric mean.
+	// Four times the sections: linear is four times as long. At 8,000 the quadratic part was only about
+	// as large as the linear one (6.8 to 13.2 before the fix), so the sizes are 16,000 and 64,000
+	// (2026-11-29): before the fix 11.5 to 12.5; after it 4.1 to 5.7. The limit of 8 sits between.
 	const coda = (body: (i: number) => string) => (n: number) =>
 		`| C | To Coda | G | D.C. al Coda |\n| Coda |\n${Array.from({ length: n }, (_, i) => `## S${i}\n${body(i)}\n`).join("")}## End\n| C |\n`;
 	for (const [shape, chart] of [
@@ -94,15 +97,15 @@ describe("a heading after the Coda of an al Coda looks ahead from itself", () =>
 		test(
 			shape,
 			() => {
-				const [small, large] = [chart(8000), chart(32000)];
+				const [small, large] = [chart(16000), chart(64000)];
 				expect(parseChart(small).bars.length).toBeGreaterThan(0);
 				expect(
 					growth(
 						() => parseChart(small),
 						() => parseChart(large),
-						{ balance: 4, under: 6.5 },
+						{ balance: 4, under: 8 },
 					),
-				).toBeLessThan(6.5);
+				).toBeLessThan(8);
 			},
 			TIMING_TIMEOUT,
 		);
