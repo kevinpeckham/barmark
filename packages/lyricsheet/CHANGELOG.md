@@ -6,6 +6,22 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Requires `barmark` 0.26.0**, for the parse's `firstWritten` (each bar
+  line's first written bar number), which the grids now read; a caret
+  range would not reach that minor release.
+
+### Fixed
+
+- **A grid row whose first bar no pass plays keeps its own chords.** The
+  export took a line's first written number from the lowest bar played on
+  it, so when a jump entered a line after its first bar, each later cell
+  was paired with the bar before it. `| Dm | Coda | % | G7 | C |`, as the
+  coda after a `D.C. al Coda`, was written `| Dm | % | C |`: G7 was lost
+  and the `%` read as Dm twice, with no loss reported. Each line's first
+  number now comes from the parse.
+
 ## [0.1.1] - 2026-11-19
 
 ### Changed

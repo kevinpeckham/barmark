@@ -15,7 +15,7 @@ export type Written = {
 	lines: Map<number, BarsLine>;
 	/** Each played bar line's bar cells (slots and `%`, not marks or fermatas), by its line number. */
 	bars: Map<number, BarsLine["cells"]>;
-	/** The written number of each bar line's first bar. */
+	/** The written number of each played bar line's first bar, played or not (the parse's `firstWritten`). */
 	first: Map<number, number>;
 	/** Each section's played bar lines in written order, by its heading's line (-1 before the first heading). */
 	sections: Map<number, BarsLine[]>;
@@ -25,9 +25,8 @@ const isBar = (c: BarsLine["cells"][number]) => c.kind === "slots" || c.kind ===
 
 /** The bar lines the sheet's bars are played from, and where each section's are written. */
 export function writtenOf(parse: ChartParse): Written {
+	const played = new Set(parse.bars.map((b) => b.line));
 	const first = new Map<number, number>();
-	for (const b of parse.bars)
-		first.set(b.line, Math.min(first.get(b.line) ?? b.written, b.written));
 	const lines = new Map<number, BarsLine>();
 	const bars = new Map<number, BarsLine["cells"]>();
 	const sections = new Map<number, BarsLine[]>();
@@ -35,7 +34,8 @@ export function writtenOf(parse: ChartParse): Written {
 	for (const l of parse.lines) {
 		if (l.kind === "section") heading = l.line;
 		// A part's other lines (7.6) and a part's lines in other systems are not played from.
-		if (l.kind !== "bars" || !first.has(l.line)) continue;
+		if (l.kind !== "bars" || !played.has(l.line) || l.firstWritten === undefined) continue;
+		first.set(l.line, l.firstWritten);
 		lines.set(l.line, l);
 		bars.set(l.line, l.cells.filter(isBar));
 		const section = sections.get(heading) ?? [];
