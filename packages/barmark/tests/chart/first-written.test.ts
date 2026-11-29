@@ -137,10 +137,16 @@ const unreferenced = (p: ChartParse) => {
 
 /** An extract's lines numbered as the chart's: every part's bar 9 is the same bar (grammar 7.4). */
 function sameAsChart(extract: ChartParse, chart: ChartParse): string[] {
-	const whole = new Map(chart.lines.filter(isBarLine).map((l) => [l.line, l.firstWritten]));
+	const lines = chart.lines.filter(isBarLine);
+	const whole = new Map(lines.map((l) => [l.line, l.firstWritten]));
+	// Recorded, not endorsed (FINDINGS 2026-11-29, case 4): a dropped line that writes no bar has
+	// none in the chart, and its extract's stand-in there has one. A difference of presence only.
+	const absent = new Set(
+		lines.filter((l) => l.kind === "bars" && l.dropped && !writes(l)).map((l) => l.line),
+	);
 	return extract.lines
 		.filter(isBarLine)
-		.filter((l) => whole.has(l.line) && l.firstWritten !== whole.get(l.line))
+		.filter((l) => whole.has(l.line) && !absent.has(l.line) && l.firstWritten !== whole.get(l.line))
 		.map(
 			(l) =>
 				`extract line ${l.line}: firstWritten ${l.firstWritten}, the chart's ${whole.get(l.line)}`,
@@ -251,6 +257,18 @@ function charts(seed0: number) {
 		lined: ["part: Pno = Piano", "part: Bs = Bass"],
 		alone: ["part: Pno = Piano"],
 	};
+	/** Now and then one line wrong: a bar too many, a stray `:|`, a break, or a dropped line of `...`. */
+	const spoil = (kind: Kind, parts: [string, () => string][], lines: string[]) => {
+		const at = rnd(lines.length);
+		const wrong = rnd(12);
+		if (wrong === 0) lines[at] = `${lines[at]} D |`;
+		if (wrong === 1) lines[at] = (lines[at] ?? "").replace(/\| ([^|]*)\|/, "| $1:| ");
+		if (wrong === 2 && kind !== "one") lines.push("---");
+		// A part's dropped line that writes no bar, under a reference that writes bars.
+		const [, second] = parts;
+		if (wrong === 3 && second && lines.length === 2) lines[1] = `${second[0]}| ... |`;
+		return lines;
+	};
 	/** A row as a system's lines, or a tutti line; now and then a part tacet, or one line wrong. */
 	const system = (kind: Kind, r: Row) => {
 		const tutti = kind !== "one" && rnd(4) === 0;
@@ -258,12 +276,7 @@ function charts(seed0: number) {
 		const lines = (parts.length ? parts : [["", chord] as [string, () => string]]).flatMap(
 			([label, c]) => lineOf(r, label, c),
 		);
-		const at = rnd(lines.length);
-		const wrong = rnd(12);
-		if (wrong === 0) lines[at] = `${lines[at]} D |`;
-		if (wrong === 1) lines[at] = (lines[at] ?? "").replace(/\| ([^|]*)\|/, "| $1:| ");
-		if (wrong === 2 && kind !== "one") lines.push("---");
-		return lines;
+		return spoil(kind, parts, lines);
 	};
 	const JUMPS = [
 		["D.S.", "Segno"],
@@ -418,6 +431,34 @@ describe("each bar line's first written bar number (grammar 2.4, A.7)", () => {
 		expect(firsts(p)).toEqual({ 1001: 1 });
 		expect(p.lines.at(-1)).toMatchObject({ kind: "bars" });
 		expect(p.lines.at(-1)).not.toHaveProperty("firstWritten");
+		// Recorded, not endorsed (FINDINGS 2026-11-29, case 3): an extract, one part, reads on.
+		expect(firsts(extractPart(chart, "P0"))).toEqual({ 1001: 1, 1152: 2 });
+	});
+	test("a system counts its reference line, though the part's own line there is excluded", () => {
+		// Gtr's line is excluded (`written` 3); the system counts Bs's, its reference: 2, so B is 4.
+		const p = parseChart(
+			"part: Gtr = Guitar\npart: Bs = Bass\n| A |\nGtr | C :| D | E |\nBs | {C2} | {D2} |\n| B |",
+		);
+		expect(p.lines[3]).toMatchObject({ kind: "invalid", written: 3, firstWritten: 2 });
+		expect(firsts(p)).toEqual({ 3: 1, 4: 2, 5: 2, 6: 4 });
+	});
+	test("a part's dropped line that writes no bar: none in the chart, its extract's stand-in has one", () => {
+		// Recorded, not endorsed (FINDINGS 2026-11-29, case 4): a difference of presence, not of count.
+		const text = "part: Gtr = Guitar\npart: Bs = Bass\n| A |\nGtr | C | D |\nBs | ... |\n| B |";
+		expect(parseChart(text).lines[4]).not.toHaveProperty("firstWritten");
+		expect(firsts(parseChart(text))).toEqual({ 3: 1, 4: 2, 6: 4 });
+		expect(firsts(extractPart(text, "Bs"))).toEqual({ 3: 1, 5: 2, 6: 4 });
+		expect(check(text)).toEqual([]);
+	});
+	test("the first part's dropped line that writes no bar: its played tacet bars' line has none", () => {
+		// Recorded, not endorsed (FINDINGS 2026-11-29): a played bar's line can lack a firstWritten;
+		// the bar's number is its own `written`.
+		const p = parseChart(
+			"part: Gtr = Guitar\npart: Bs = Bass\n| A |\nBs | {C2} | {D2} |\nGtr | ... |\n| B |",
+		);
+		expect(p.lines[4]).toMatchObject({ kind: "bars", dropped: true });
+		expect(p.lines[4]).not.toHaveProperty("firstWritten");
+		expect(p.bars.map((b) => `${b.written}@${b.line}`)).toEqual(["1@3", "2@5", "3@5", "4@6"]);
 	});
 	test("an empty chart has no bar lines", () => {
 		expect(parseChart("").lines.filter(isBarLine)).toEqual([]);

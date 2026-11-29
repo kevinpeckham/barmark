@@ -176,15 +176,16 @@ export type Line =
 			 * Absent when the line writes no bar (no bar or `%` cell), and on a line
 			 * of a system whose bars the numbering does not count. The numbering is
 			 * the first part's (its first line, when it writes lines): the chart's
-			 * first declared part, or in an extract the extracted part. In a system
-			 * that part reads its own line, else the reference line (the first not
-			 * `dropped`), else, with no reference, the system's first line, and the
-			 * system counts what that line writes: none when it writes no bar (a
-			 * reference of only `...`, say), an excluded line's `written`, and none
-			 * for a `dropped` bar line (a one-line system whose line is dropped, or
-			 * a system of a dropped line and excluded ones that the part has no line
-			 * in). A line past a part's share of the lines (`expand`'s limit for a
-			 * chart of several parts) has none either.
+			 * first declared part, or in an extract the extracted part. A system
+			 * counts what its reference line (its first bar line not `dropped`)
+			 * writes, whatever that part's own line there is: none when it writes no
+			 * bar (a reference of only `...`, say). With no reference, it counts
+			 * that part's own line there, else the system's first line: an excluded
+			 * line's `written`, and none for a `dropped` bar line (a one-line system
+			 * whose line is dropped, say). A line past a part's share of the lines
+			 * (`expand`'s limit for a chart of several parts) has none either. A
+			 * played bar's `line` may be a line with none (a tacet bar on a dropped
+			 * line that writes no bar): `PlayedBar.written` is the bar's number.
 			 */
 			firstWritten?: number;
 	  }

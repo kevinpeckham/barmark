@@ -1142,8 +1142,10 @@ order, not just the written marks.
     that part's excluded line after it;
   - a part's own view where that part's lines in a system are left out or
     excluded and another part's line is the reference: with `part: "Pno"`,
-    `Gtr | C | D |` over `Pno.RH | G |` was counted by Pno's one bar, not
-    Gtr's two, so the next row, `| E | Coda | F |`, drew `6: F | F` for
+    `Gtr | C | D |` over `Pno.RH | G |` (Pno.RH's one bar, so `dropped`)
+    was counted by main's recount (`writtenCount`) from Pno.RH's line,
+    which as a dropped bar line it counted as writing no bars, not by
+    Gtr's line, the system's reference, with its two; so the next row, `| E | Coda | F |`, drew `6: F | F` for
     `5: E | 6: F`.
 
   In both, a later row whose first bar no pass plays was numbered off by
@@ -1162,8 +1164,9 @@ order, not just the written marks.
 ### Where an extract numbers its bars apart from the chart (2026-11-29, barmark)
 
 - **The symptom.** Checking every part's and line's extract against the
-  whole chart, `firstWritten` by `firstWritten`, three kinds of chart give
-  an extract numbers the chart does not have. They are recorded here, not
+  whole chart, `firstWritten` by `firstWritten`, four kinds of chart give
+  an extract numbers the chart does not have (three of count, one of
+  presence). They are recorded here, not
   endorsed: each is an open question for Kevin.
 - **The cause.** The chart numbers its bars by its first part's stream
   (its first line, when it writes lines); `extractPart` numbers by the
@@ -1185,15 +1188,34 @@ order, not just the written marks.
      (`expand`'s limit): the chart's parts stop reading there and those
      lines have no `firstWritten`, while an extract, one part, reads on
      and numbers them.
+  4. **A part's dropped line that writes no bar, under a reference that
+     writes bars**: a difference of presence, not of count. In
+     `part: Gtr = Guitar` / `part: Bs = Bass` / `| A |` / `Gtr | C | D |` /
+     `Bs | ... |` / `| B |`, the chart's line 5 has no `firstWritten` (it
+     writes no bar), while `extractPart(text, "Bs")` reads a stand-in there
+     with the reference's two bars and gives line 5 `firstWritten: 2`. The
+     numbers after the system agree (`| B |` is 4 in both).
+
+  A related corner, kept as it is (the rule is "absent on a line that
+  writes no bar"): when that dropped line is the first part's, written
+  after the reference (`Bs | {C2} | {D2} |` then `Gtr | ... |`), the
+  chart's played bars 2 and 3 are tacet bars on line 5, which has no
+  `firstWritten`. So a played bar's `line` can name a line with no
+  `firstWritten`: a host pairing played bars with lines must take a bar's
+  number from `PlayedBar.written`, which is always there, and not assume
+  its line carries one.
 - **The questions.** Should every stream count a system with no reference
   line the same way (the first part's, say), so an extract always numbers
   as the chart does? Should an extract take the chart's `pickup`, rather
   than decide its own from its own first two bars? No change until Kevin
   decides.
 - **Where it lives.** `packages/barmark/tests/chart/first-written.test.ts`
-  pins case 2 as it is today, and its generated-chart check skips the
-  chart-to-extract comparison for cases 1 and 2 (case 3 needs a thousand
-  parts and is pinned by "a line past a part's share of the lines").
+  pins cases 2 and 4 and the related corner as they are today, and its
+  generated-chart check skips the chart-to-extract comparison for cases 1
+  and 2 and allows case 4's difference of presence and nothing else.
+  Case 3 needs a thousand parts: "a line past a part's share of the
+  lines" pins both sides, the chart's line with none and the extract's
+  numbered.
   Render draws a part's own view from `extractPart`, so there a part's
   bar numbers are the extract's: in these charts a part drawn alone can
   number its bars apart from the full chart, each cell still paired with
