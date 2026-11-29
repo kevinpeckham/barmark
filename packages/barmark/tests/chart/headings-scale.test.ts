@@ -88,3 +88,34 @@ describe("a heading after the Coda of an al Coda looks ahead from itself", () =>
 			TIMING_TIMEOUT,
 		);
 });
+
+describe("a replay does not walk the lines of its section that play nothing", () => {
+	// Each replay played every line of its section, and lines that play nothing (text, lyric rows,
+	// credits, breaks) cost no work, so N replays of N such lines cost N squared. Four times both:
+	// linear is four times as long. Measured at 1,000 and 4,000 (2026-11-29): before the fix
+	// 10.8 to 13.2; after it 3.5 to 4.8. The limit of 7 sits near their geometric mean.
+	// Directive lines change what is in force, so a replay still applies each (FINDINGS.md).
+	const replayed = (line: string) => (n: number) =>
+		`## A\n| C |\n${`${line}\n`.repeat(n)}${"## A\n".repeat(n)}`;
+	for (const [shape, chart] of [
+		["text lines", replayed("a note")],
+		["lyric rows", replayed("lyrics: | la |")],
+		["credits", replayed("composer: Somebody")],
+		["breaks", replayed("---")],
+	] as const)
+		test(
+			shape,
+			() => {
+				const [small, large] = [chart(1000), chart(4000)];
+				expect(parseChart(large).bars).toHaveLength(4001);
+				expect(
+					growth(
+						() => parseChart(small),
+						() => parseChart(large),
+						{ balance: 4, under: 7 },
+					),
+				).toBeLessThan(7);
+			},
+			TIMING_TIMEOUT,
+		);
+});

@@ -335,8 +335,11 @@ export function expand(
 	if (unused)
 		error(unused.line, "a rehearsal mark marks the bar after it; none follows", `@${unused.label}`);
 
-	// Pair |: and :| within each section, with any endings.
-	const itemsOf = new Map(sections.map((s) => [s, pairRepeats(s.lines, error)]));
+	// Pair |: and :| within each section, with any endings. A line that is neither bars nor a
+	// directive plays nothing, so it is left out: a replay walks only what it plays.
+	const plays = (it: Item) =>
+		it.kind !== "line" || it.line.kind === "bars" || it.line.kind === "directive";
+	const itemsOf = new Map(sections.map((s) => [s, pairRepeats(s.lines, error).filter(plays)]));
 	const plan: JumpPlan | null = planJump(readable, error);
 
 	const start = (): {
