@@ -6,6 +6,13 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-11-29
+
+### Changed
+
+- **Requires `barmark` 0.26.0**, whose minor release a caret range
+  would not reach.
+
 ## [0.10.0] - 2026-11-28
 
 ### Added
@@ -397,7 +404,8 @@ First release.
   needs no config; Vite 7 needs `optimizeDeps.exclude` and
   `worker.format: "es"`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.1...HEAD
+[0.10.1]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.0...score-v0.10.1
 [0.10.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.9.0...score-v0.10.0
 [0.9.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.8.0...score-v0.9.0
 [0.8.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.7.0...score-v0.8.0
