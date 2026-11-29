@@ -9,6 +9,33 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A heading that plays no bars no longer costs a scan of the chart.**
+  Each such heading's error (it names the line where a section of that
+  name is written later, if one is) searched every section of the chart,
+  so the parse took time quadratic in their number: 8,000 empty headings
+  took over 2 s, and 8,000 more sections after them some 10 to 13 s. The
+  parse now finds that line in constant time: 8,000 empty headings take
+  about 15 ms, and about 0.4 s with the 8,000 sections after them.
+- **The sections after an `al Coda`'s Coda no longer cost a scan each.**
+  Whether a bar follows the Coda asked every later heading whether it is a
+  replay, each from the top of the chart: 32,000 sections after the Coda
+  took about 1.5 s, and now take about 0.4 s, growing linearly.
+- **Lines that play nothing are no longer walked on every pass.** Text
+  lines, lyric rows, credits and breaks were walked each time their
+  section was replayed and each time a repeat around them played a pass,
+  so N replays of N such lines, or `|: … :| x N` around them, took time
+  quadratic in N (8,000 replays of 8,000 lines: about 1 s; 1 MB of either
+  shape: over 30 s). They are now left out of what plays, at the top of a
+  section and inside its repeats: 8,000 replays take about 40 ms, and
+  1 MB under a second. Directive lines are still applied every time, so
+  repeating a run of them is still quadratic (seconds at 100 kB, a minute
+  or more at 1 MB): that is open.
+
+No chart reads differently: the same bars, events and sections, and the
+same diagnostics at the same lines in the same order.
+
 ## [0.25.0] - 2026-11-19
 
 Grammar changes: more spellings of the major seventh (Kevin, 2026-11-18).

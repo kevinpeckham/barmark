@@ -675,6 +675,86 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### A per-heading scan of every section made empty headings quadratic (2026-11-29, barmark)
+
+- **The symptom.** `parseChart` on N headings that play no bars (`## E1`,
+  `## E2`, …, each an error) took 61 ms at 1,000, 612 ms at 4,000 and
+  about 2.3 s at 8,000; 8,000 of them followed by 8,000 one-row sections
+  took 10 to 13 s (two machines). A chart is user input, so a few hundred
+  kilobytes could hold a server. Every scale test passed: they time valid
+  charts, and this is an error path.
+- **The cause.** For each such heading, `unmatchedReplay` ran
+  `sections.find(...)` over every section of the chart, normalizing each
+  name again, only to choose between two wordings of the message (whether
+  a section of that name is written later). A CPU profile put 86% of the
+  time in `normalize`.
+- **The fix.** Each section's name is normalized once, as the sections are
+  built (`Section.key`), and every `expand` call builds, in one pass from
+  the end, each section's nearest later written section of its name
+  (`writtenLater`); a message looks it up. 4,000 empty headings now parse
+  about 4 times as long as 1,000 (13 to 19 times before). The review's
+  differential fuzz (70,000 charts) and ours found no output changed.
+- **Two more of the kind, found in review.** (1) `isReplay`
+  (`direction.ts`) ran a `findIndex` from the top of the chart for each
+  heading after an `al Coda`'s Coda; it now looks ahead from the heading.
+  (2) Every pass and every replay walked each line of what it played, and
+  a line that plays nothing costs no work, so N replays of N text lines,
+  lyric rows, credits or breaks, or `|: … :| x N` around N of them, were
+  quadratic (1 MB of either: 31 to 34 s). Such lines are now left out of
+  what a section plays at every depth: its top-level lines and the lines
+  inside each `|: … :|` (an ending holds only bar lines). 1 MB now parses
+  in under a second. Both are fixed with no output change.
+- **Still open: repetition over directive lines.** Any repetition of a
+  run of directive lines (`key:`, `tempo: rit. to 60`, …) applies each line
+  every time, with no work charged: N replays of N `key: D` lines take
+  0.10 s at 2,000, 1.6 to 2.2 s at 8,000 and 4.3 to 4.5 s at 16,000; no
+  replay is needed, `## A x N` over N directive lines takes 0.12 s at 2,000
+  and 2.3 s at 8,000. 100 kB (10,000 replays of 7,100 directives) takes
+  1.8 to 2.0 s; 1 MB takes 108 s when the section plays one bar and 507 s
+  when its only bar line is `| |`. There is no bound but the file's
+  size. Replays stop at the bar cap (10,000) if the section plays a bar,
+  and at the work cap (100,000) if it has a readable bar line that plays
+  none; but a pass of an open repeat charges no work, and only a readable
+  bar line or a bar charges any, so `## A x ...` replays of a section
+  whose only bar line is unreadable (`| |`) are never stopped: 150,000 of
+  them over 20,000 `key: D` lines (1.8 MB) took 98 s, 150,000
+  applications a line. A directive changes what is in force and can
+  warn (`a tempo` with nothing in force, a `rit. to` not slower), both
+  depending on what is in force when the repetition starts, so the lines
+  cannot simply be skipped. The options: (a) charge work per directive
+  applied, which stops some long charts earlier with "its repeats play
+  too many times" and fewer bars; (b) a separate, much larger budget for
+  directive applications, which would stop only charts that already take
+  seconds but adds a new stop message; (c) remember the outcome per
+  section and incoming state, output-neutral but defeated by a `tempo:`
+  written between replays; (d) summarise each run once: only maximal runs
+  of consecutive directive lines are free of work, and a run's effect on
+  tempo can be summarised exactly, each line warning at most once per
+  parse, output-neutral but a redesign. It is open, and the owner's
+  decision.
+- **Where it lives.** `packages/barmark/src/chart/expand.ts`
+  (`writtenLater`, `unmatchedReplay`, `plays`, `playing`),
+  `packages/barmark/src/chart/direction.ts` (`isReplay`),
+  `packages/barmark/tests/chart/headings-scale.test.ts`.
+- **What the sweep covered, and what it missed.** We timed about 100
+  shapes at N and 4N: errors of most kinds in section 9 of the grammar,
+  directives, marks, jumps, parts, lyrics, repeats and the 10,000-bar cap.
+  Four error kinds were not triggered (a push too long, a push first, a
+  lyric row too many under a replay, `%` with nothing before); the review
+  has since timed them, and they are linear. The sweep varied one
+  quantity at a time, so it missed every shape the reviews found, each the
+  product of two quantities (sections after a Coda times the chart; the
+  replays or a repeat's passes times the lines they walk). Its own
+  generated charts also wrote endings (`|1.`) and `Segno` cells invalidly,
+  so they never played an ending or a D.S. jump; the fuzzers now write
+  them validly.
+- **The rule for next time.** A scan of the whole document inside a loop
+  over the document is quadratic, however rare the case it serves (here
+  only an error message's wording): build the lookup once per parse. The
+  scale tests must time erroring input, not only valid charts: a hostile
+  file is mostly errors. And a sweep must grow two quantities together
+  where one loops over the other.
+
 ### A queue drained with `Array.shift` was quadratic under Node and linear under Bun (2026-11-20, @barmark/midi)
 
 - **The symptom.** The final review of the note-line import timed a

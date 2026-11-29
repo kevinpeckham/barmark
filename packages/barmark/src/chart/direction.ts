@@ -89,8 +89,13 @@ const writes = (l: Line) => l.kind === "bars" || l.kind === "invalid";
 
 /** Whether the section heading at `i` is a replay: no bar line before the next heading. */
 function isReplay(lines: Line[], i: number): boolean {
-	const next = lines.findIndex((l, k) => k > i && l.kind === "section");
-	return !lines.slice(i + 1, next < 0 ? undefined : next).some(writes);
+	// It looks ahead from the heading, not from the top: barAfter asks every heading after a Coda.
+	for (let k = i + 1; k < lines.length; k++) {
+		const l = lines[k] as Line;
+		if (l.kind === "section") return true;
+		if (writes(l)) return false;
+	}
+	return true;
 }
 
 /** Whether a bar follows `m`: on its line, on a later one, or in a later replay (grammar 5.2). */

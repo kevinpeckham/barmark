@@ -79,7 +79,8 @@ const unsungSimple = (s: SimpleSlot): SimpleSlot => {
 const unsung = (s: Slot): Slot =>
 	s.kind === "group" ? { ...s, members: s.members.map(unsungSimple) } : unsungSimple(s);
 type SectionLine = Extract<Line, { kind: "section" }>;
-type Section = { heading: SectionLine | null; lines: Line[] };
+/** A heading and the lines under it; `key` is its name normalized, once ("" before the first heading). */
+type Section = { heading: SectionLine | null; key: string; lines: Line[] };
 /** A cell with `%` already resolved to the slots it copies. */
 type Played =
 	| {
@@ -166,16 +167,25 @@ const normalize = (name: string) => name.toLowerCase().replace(/\s+/g, " ").trim
 
 const isWritten = (s: Section) => s.lines.some((l) => l.kind === "bars" || l.kind === "invalid");
 
-/** Grammar §6: an empty section that matches nothing, and how to fix it. */
-function unmatchedReplay(heading: SectionLine, sections: Section[]): string {
-	const name = normalize(heading.name);
-	const later = sections.find(
-		(s) =>
-			s.heading &&
-			s.heading.line > heading.line &&
-			normalize(s.heading.name) === name &&
-			isWritten(s),
-	)?.heading;
+/**
+ * For each section, the first written section after it with its name, when
+ * there is one: one pass from the end, so an empty heading's message costs
+ * constant time, not a scan of the chart.
+ */
+function writtenLater(sections: Section[]): Map<Section, SectionLine | undefined> {
+	const next = new Map<string, SectionLine>();
+	const later = new Map<Section, SectionLine | undefined>();
+	for (let i = sections.length - 1; i >= 0; i--) {
+		const s = sections[i] as Section;
+		if (!s.heading) continue;
+		later.set(s, next.get(s.key));
+		if (isWritten(s)) next.set(s.key, s.heading);
+	}
+	return later;
+}
+
+/** Grammar §6: an empty section that matches nothing, and how to fix it; `later` is where it is written, if it is. */
+function unmatchedReplay(heading: SectionLine, later: SectionLine | undefined): string {
 	const fix = later
 		? `replays use only earlier sections (it is written at line ${later.line})`
 		: "write its bars under it, or remove the heading";
@@ -247,9 +257,9 @@ export function expand(
 		diagnostics.push({ line, severity: "error", message, token });
 	};
 
-	const sections: Section[] = [{ heading: null, lines: [] }];
+	const sections: Section[] = [{ heading: null, key: "", lines: [] }];
 	for (const l of readable) {
-		if (l.kind === "section") sections.push({ heading: l, lines: [] });
+		if (l.kind === "section") sections.push({ heading: l, key: normalize(l.name), lines: [] });
 		else if (l.kind !== "title") sections.at(-1)?.lines.push(l);
 	}
 
@@ -326,8 +336,16 @@ export function expand(
 	if (unused)
 		error(unused.line, "a rehearsal mark marks the bar after it; none follows", `@${unused.label}`);
 
-	// Pair |: and :| within each section, with any endings.
-	const itemsOf = new Map(sections.map((s) => [s, pairRepeats(s.lines, error)]));
+	// Pair |: and :| within each section, with any endings. A line that is neither bars nor a
+	// directive plays nothing, so it is left out, at the top and inside a repeat (an ending holds
+	// only bar lines): each pass and each replay walks only what it plays.
+	const plays = (e: Entry) => e.line.kind === "bars" || e.line.kind === "directive";
+	const playing = (items: Item[]) =>
+		items.flatMap((it): Item[] => {
+			if (it.kind === "line") return plays(it) ? [it] : [];
+			return [{ ...it, entries: it.entries.filter(plays) }];
+		});
+	const itemsOf = new Map(sections.map((s) => [s, playing(pairRepeats(s.lines, error))]));
 	const plan: JumpPlan | null = planJump(readable, error);
 
 	const start = (): {
@@ -599,6 +617,7 @@ export function expand(
 	const events: ChartEvent[] = [];
 	const occurrences: [Omit<SectionOccurrence, "form">, ChartEvent[]][] = [];
 	const definitions = new Map<string, Section>();
+	const later = writtenLater(sections);
 	/** Headings already played, so a written section played again by the jump is a replay. */
 	const heard = new Set<number>();
 	const playSections = () => {
@@ -610,7 +629,7 @@ export function expand(
 	type Heading = { replayOf: number | null; elided: boolean };
 	/** A written section's bars into `out`. */
 	const playWritten = (s: Section, h: SectionLine, out: ChartEvent[]): Heading => {
-		definitions.set(normalize(h.name), s);
+		definitions.set(s.key, s);
 		if (h.elided) error(h.line, "-> is only for a replay; leave the bar out instead", "->");
 		times(h.repeat, h.line, out, (into) => playItems(itemsOf.get(s) ?? [], into));
 		return { replayOf: null, elided: false };
@@ -625,9 +644,9 @@ export function expand(
 	const playReplay = (s: Section, h: SectionLine, out: ChartEvent[]): Heading | null => {
 		// A nameless heading is already an error; it has nothing to replay.
 		if (!h.name) return null;
-		const source = definitions.get(normalize(h.name));
+		const source = definitions.get(s.key);
 		if (!source?.heading) {
-			error(h.line, unmatchedReplay(h, sections), h.name);
+			error(h.line, unmatchedReplay(h, later.get(s)), h.name);
 			return null;
 		}
 		where.replay = h.line;
