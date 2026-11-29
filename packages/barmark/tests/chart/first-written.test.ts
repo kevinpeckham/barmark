@@ -12,11 +12,11 @@ const barCells = (l: BarLine) =>
 /** How many bars a line writes: its bars and `%`, or an excluded line's pipes. */
 const writes = (l: BarLine) => (l.kind === "invalid" ? l.written : barCells(l).length);
 
-/** Each bar line's `firstBar`, by its line number; a line without one is left out. */
+/** Each bar line's `firstWritten`, by its line number; a line without one is left out. */
 const firsts = (p: ChartParse | null) =>
 	Object.fromEntries(
 		(p?.lines ?? []).flatMap((l) =>
-			isBarLine(l) && l.firstBar !== undefined ? [[l.line, l.firstBar]] : [],
+			isBarLine(l) && l.firstWritten !== undefined ? [[l.line, l.firstWritten]] : [],
 		),
 	);
 
@@ -28,13 +28,13 @@ function sharesOf(b: PlayedBar): Share[] {
 	return [{ line: b.line, slots: b.slots }];
 }
 
-/** One played bar against its line's `firstBar`: its own cell's place exactly, a `%` within the line. */
+/** One played bar against its line's `firstWritten`: its own cell's place exactly, a `%` within the line. */
 function barProblems(b: PlayedBar, byLine: Map<number, BarLine>): string[] {
 	return sharesOf(b).flatMap(({ line, slots }) => {
 		const l = byLine.get(line);
 		if (l?.kind !== "bars") return [`bar ${b.index} is on line ${line}, no bar line`];
-		const first = l.firstBar;
-		if (first === undefined) return [`line ${line} plays bar ${b.written} and has no firstBar`];
+		const first = l.firstWritten;
+		if (first === undefined) return [`line ${line} plays bar ${b.written} and has no firstWritten`];
 		const cells = barCells(l);
 		const k = cells.findIndex((c) => c.kind === "slots" && c.slots === slots);
 		if (k >= 0)
@@ -47,18 +47,18 @@ function barProblems(b: PlayedBar, byLine: Map<number, BarLine>): string[] {
 	});
 }
 
-/** Every line of a system has its system's `firstBar`, or none when it writes no bar. */
+/** Every line of a system has its system's `firstWritten`, or none when it writes no bar. */
 function systemProblems(lines: BarLine[]): string[] {
 	const bySystem = new Map<number, Set<number | undefined>>();
 	for (const l of lines) {
 		if (l.system === undefined || !writes(l)) continue;
 		const seen = bySystem.get(l.system) ?? new Set();
-		seen.add(l.firstBar);
+		seen.add(l.firstWritten);
 		bySystem.set(l.system, seen);
 	}
 	return [...bySystem]
 		.filter(([, seen]) => seen.size > 1)
-		.map(([s, seen]) => `system ${s} has firstBars ${[...seen].join(", ")}`);
+		.map(([s, seen]) => `system ${s} has firstWritten values ${[...seen].join(", ")}`);
 }
 
 /** A chart of one part counts its lines' bars in order, the pickup 0, a line writing none without a number. */
@@ -69,11 +69,13 @@ function orderProblems(p: ChartParse, lines: BarLine[]): string[] {
 		const n = writes(l);
 		const want = n ? next : undefined;
 		next += n;
-		return l.firstBar === want ? [] : [`line ${l.line}: firstBar ${l.firstBar}, want ${want}`];
+		return l.firstWritten === want
+			? []
+			: [`line ${l.line}: firstWritten ${l.firstWritten}, want ${want}`];
 	});
 }
 
-/** Everything wrong with a parse's `firstBar`s; none when right. */
+/** Everything wrong with a parse's `firstWritten`s; none when right. */
 function problems(p: ChartParse): string[] {
 	const lines = p.lines.filter(isBarLine);
 	const byLine = new Map(lines.map((l) => [l.line, l]));
@@ -82,8 +84,8 @@ function problems(p: ChartParse): string[] {
 		...systemProblems(lines),
 		...orderProblems(p, lines),
 		...lines.flatMap((l) =>
-			l.firstBar !== undefined && !writes(l)
-				? [`line ${l.line} writes no bar, has a firstBar`]
+			l.firstWritten !== undefined && !writes(l)
+				? [`line ${l.line} writes no bar, has a firstWritten`]
 				: [],
 		),
 	];
@@ -104,11 +106,14 @@ const unreferenced = (p: ChartParse) => {
 
 /** An extract's lines numbered as the chart's: every part's bar 9 is the same bar (grammar 7.4). */
 function sameAsChart(extract: ChartParse, chart: ChartParse): string[] {
-	const whole = new Map(chart.lines.filter(isBarLine).map((l) => [l.line, l.firstBar]));
+	const whole = new Map(chart.lines.filter(isBarLine).map((l) => [l.line, l.firstWritten]));
 	return extract.lines
 		.filter(isBarLine)
-		.filter((l) => whole.has(l.line) && l.firstBar !== whole.get(l.line))
-		.map((l) => `extract line ${l.line}: firstBar ${l.firstBar}, the chart's ${whole.get(l.line)}`);
+		.filter((l) => whole.has(l.line) && l.firstWritten !== whole.get(l.line))
+		.map(
+			(l) =>
+				`extract line ${l.line}: firstWritten ${l.firstWritten}, the chart's ${whole.get(l.line)}`,
+		);
 }
 
 /** The parse and each declared part's extract, each with its problems. */
@@ -281,7 +286,7 @@ describe("each bar line's first written bar number (grammar 2.4, A.7)", () => {
 	test("a line after an excluded line: the excluded line counts its pipes", () => {
 		const text = "| C |\n| D :| F |\n| E |";
 		const p = parseChart(text);
-		expect(p.lines[1]).toMatchObject({ kind: "invalid", written: 2, firstBar: 2 });
+		expect(p.lines[1]).toMatchObject({ kind: "invalid", written: 2, firstWritten: 2 });
 		expect(firsts(p)).toEqual({ 1: 1, 2: 2, 3: 4 });
 		expect(p.bars.map((b) => b.written)).toEqual([1, 4]);
 	});
@@ -307,8 +312,8 @@ describe("each bar line's first written bar number (grammar 2.4, A.7)", () => {
 			"part: Gtr = Guitar\npart: Bs = Bass\n| A |\nBs | C | D :| E | F |\nGtr | F :| G |\n| H | I |";
 		const p = parseChart(text);
 		expect(p.lines.slice(3, 5)).toMatchObject([
-			{ kind: "invalid", written: 4, firstBar: 2 },
-			{ kind: "invalid", written: 2, firstBar: 2 },
+			{ kind: "invalid", written: 4, firstWritten: 2 },
+			{ kind: "invalid", written: 2, firstWritten: 2 },
 		]);
 		expect(firsts(p)).toEqual({ 3: 1, 4: 2, 5: 2, 6: 4 });
 		expect(p.bars.map((b) => `${b.written}@${b.line}`)).toEqual(["1@3", "4@6", "5@6"]);
@@ -327,7 +332,7 @@ describe("each bar line's first written bar number (grammar 2.4, A.7)", () => {
 	test("a line of only fermatas, marks and directions writes no bar and has none", () => {
 		const p = parseChart("| C |\n| ... | @A |\n| G |");
 		expect(firsts(p)).toEqual({ 1: 1, 3: 2 });
-		expect(p.lines[1]).not.toHaveProperty("firstBar");
+		expect(p.lines[1]).not.toHaveProperty("firstWritten");
 	});
 	test("an empty chart has no bar lines", () => {
 		expect(parseChart("").lines.filter(isBarLine)).toEqual([]);
@@ -347,7 +352,7 @@ describe("each bar line's first written bar number (grammar 2.4, A.7)", () => {
 		expect(firsts(extractPart(text, "Gtr"))).toEqual({ 3: 1, 4: 3, 6: 6, 7: 7, 8: 8 });
 	});
 
-	test("every played bar is its line's firstBar plus its place, over the repository's charts", () => {
+	test("every played bar is its line's firstWritten plus its place, over the repository's charts", () => {
 		expect(FIXTURES.length).toBeGreaterThan(40);
 		const texts = [AT_A_GLANCE, ...FIXTURES.map((p) => readFileSync(p, "utf8"))];
 		for (const text of texts) expect(check(text)).toEqual([]);

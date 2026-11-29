@@ -192,7 +192,7 @@ an object. It has two kinds of field:
   entry per source line in order (the title, a bar line, a heading, a
   directive, a `part:` line, a credit, a lyric row, text, a break, or an
   invalid bar line kept as written), each with its line number. A bar
-  line, and an invalid one, carries `firstBar`: the written number of its
+  line, and an invalid one, carries `firstWritten`: the written number of its
   first bar (0 for a pickup), played or not; absent on a line that writes
   no bar.
 - **The chart as played**, worked out from the written lines:

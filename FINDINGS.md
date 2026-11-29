@@ -1142,14 +1142,14 @@ order, not just the written marks.
   a later row whose first bar no pass plays off by the difference, and its
   cells drew other bars. Render is not meant to derive anything musical,
   so the recount is gone (2026-11-29): the parse gives each bar line its
-  `firstBar` (barmark's grammar A.7), the number its first bar has in the
+  `firstWritten` (barmark's grammar A.7), the number its first bar has in the
   parser's own numbering, played or not, and `cellBars` takes each cell's
   bar by that number plus the cell's place among the line's bars. Those
   two charts now draw the parser's numbers. A row no pass plays still
   shows no number in written mode, as before. The same corner remains in
   the parser itself: `extractPart` numbers by the part's own stream, so in
   such a system an extract can number the bars after it apart from the
-  whole chart. Its `firstBar`s are its own bars' numbers, so a part drawn
+  whole chart. Its `firstWritten`s are its own bars' numbers, so a part drawn
   alone still pairs each cell with its bar.
 
 ### A D.S. or D.C. return is a second occurrence of the heading it lands in (2026-11-28, render)

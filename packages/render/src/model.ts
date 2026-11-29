@@ -141,7 +141,7 @@ function heardSystems(lines: Line[], bars: Map<number, DrawnBar[]>): Set<number>
 }
 
 /**
- * Each bar line's first written number, the parse's `firstBar`, for a line
+ * Each bar line's first written number, the parse's `firstWritten`, for a line
  * whose row, or whose system, some pass plays: a row none plays shows no
  * number. A drawn cell's number runs on from its line's first.
  */
@@ -150,7 +150,7 @@ function playedStarts(lines: Line[], bars: Map<number, DrawnBar[]>): Map<number,
 	const plays = (l: Line) => bars.has(l.line) || heard.has(systemOf(l) ?? -1);
 	const starts = new Map<number, number>();
 	for (const l of lines.filter(plays)) {
-		const first = l.kind === "bars" || l.kind === "invalid" ? l.firstBar : undefined;
+		const first = l.kind === "bars" || l.kind === "invalid" ? l.firstWritten : undefined;
 		if (first !== undefined) starts.set(l.line, first);
 	}
 	return starts;

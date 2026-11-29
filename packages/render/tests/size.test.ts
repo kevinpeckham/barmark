@@ -46,10 +46,11 @@ const ROOT = join(import.meta.dir, "../../..");
  * that play nothing too (52 more); then 55,950 once the parse gives each bar
  * line its first written bar number (as `firstBar`, 211 more, all of it
  * barmark's); then 55,761 once the grid reads it in place of its own recount
- * of each line's first written number (189 fewer). The limit is set to
- * exactly that measurement, with no headroom on purpose, so BEFORE_DIAGRAMS
- * (49,011) is a re-anchored limit: the measured size less the diagrams'
- * 6,750, not a measurement of the bundle before diagrams.
+ * of each line's first written number (189 fewer); then 55,771 once that
+ * field is renamed `firstWritten` (10 more). The limit is set to exactly
+ * that measurement, with no headroom on purpose, so BEFORE_DIAGRAMS (49,021)
+ * is a re-anchored limit: the measured size less the diagrams' 6,750, not a
+ * measurement of the bundle before diagrams.
  *
  * The method: copy the sources the element needs (`packages/*\/src`) and the
  * root `tsconfig.json` into a temp directory with no `package.json`, and
@@ -70,7 +71,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 49_011;
+const BEFORE_DIAGRAMS = 49_021;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -137,7 +138,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 55,761 bytes gzipped (a limit re-anchored at 49,011 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 55,771 bytes gzipped (a limit re-anchored at 49,021 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);

@@ -179,10 +179,10 @@ export type Line =
 			 * the system that reads (every line excluded or dropped) it counts that
 			 * line's own bars: an excluded line's `written`, and none for a dropped
 			 * bar line, so such a system (a dropped line that is a system of its
-			 * own, say) has no `firstBar`. A line past a part's share of the lines
+			 * own, say) has no `firstWritten`. A line past a part's share of the lines
 			 * (`expand`'s limit for a chart of several parts) has none either.
 			 */
-			firstBar?: number;
+			firstWritten?: number;
 	  }
 	/** A text line; `escaped` when written with a leading `\` (grammar 1), which `text` leaves off. */
 	| { kind: "text"; line: number; text: string; escaped?: true }
@@ -220,9 +220,9 @@ export type Line =
 			 * The written number its first bar would have (grammar 2.4, A.7), as on
 			 * a bar line: in a system, the system's. Absent when `written` is 0, and
 			 * when the parse's numbering counts no bars for it, by the rule on a bar
-			 * line's `firstBar`.
+			 * line's `firstWritten`.
 			 */
-			firstBar?: number;
+			firstWritten?: number;
 	  };
 
 export type PlayedBar = {

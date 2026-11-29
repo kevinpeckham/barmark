@@ -1,6 +1,6 @@
 import { readDocument } from "./document.js";
 import { expand, flattenBars, type Sing, workFor } from "./expand.js";
-import { withFirstBars } from "./firstBar.js";
+import { withFirstWritten } from "./firstWritten.js";
 import { projectPart, projectPartLines } from "./parts.js";
 import { pedalWarnings } from "./pedal.js";
 import { numberFromPickup } from "./pickup.js";
@@ -315,7 +315,7 @@ export function parseChart(text: string): ChartParse {
 		part,
 		parts: withSings(doc.parts, voice.all),
 		credits: doc.credits,
-		lines: withFirstBars(doc.lines, doc.lines, played.firsts, pickup),
+		lines: withFirstWritten(doc.lines, doc.lines, played.firsts, pickup),
 		events: played.events,
 		bars,
 		pickup,
@@ -365,7 +365,7 @@ function extractOf(
  * line: the part's first line also plays its bare and tutti lines, and a
  * line rests where it isn't written. A part that writes its bare line
  * beside its named lines makes it a line of its own (`lineName` `""`), and
- * the named lines no longer play it. Its bar lines' `firstBar` are the
+ * the named lines no longer play it. Its bar lines' `firstWritten` are the
  * numbers its bars are played with. Null when the chart declares no part
  * with that label, or the part no line of that name. Never throws.
  */
@@ -381,7 +381,7 @@ export function extractPart(text: string, label: string, lineName?: string): Cha
 	const pickup = numberFromPickup(bars);
 	// The lyric rows are their owner's, or the chart's when no part sings (grammar 7.7).
 	const rows = voices.some((v) => v.singer === voice.owner);
-	const numbered = withFirstBars(extract.lines, doc.lines, played.firsts, pickup);
+	const numbered = withFirstWritten(extract.lines, doc.lines, played.firsts, pickup);
 	const lines = rows ? numbered : numbered.filter((l) => l.kind !== "lyrics");
 	const kept = new Set(lines.map((l) => l.line));
 	// A stand-in may sit on another part's line; that part's problems are not this one's.

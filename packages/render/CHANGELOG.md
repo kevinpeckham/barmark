@@ -8,7 +8,7 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
-- **Requires `barmark` 0.26.0**, for the parse's `firstBar` (each bar
+- **Requires `barmark` 0.26.0**, for the parse's `firstWritten` (each bar
   line's first written bar number), which the grid now reads where it
   recounted the written lines itself; a caret range would not reach that
   minor release.
