@@ -175,11 +175,12 @@ const isWritten = (s: Section) => s.lines.some((l) => l.kind === "bars" || l.kin
 function writtenLater(sections: Section[]): Map<Section, SectionLine | undefined> {
 	const next = new Map<string, SectionLine>();
 	const later = new Map<Section, SectionLine | undefined>();
-	for (const s of sections.toReversed())
-		if (s.heading) {
-			later.set(s, next.get(s.key));
-			if (isWritten(s)) next.set(s.key, s.heading);
-		}
+	for (let i = sections.length - 1; i >= 0; i--) {
+		const s = sections[i] as Section;
+		if (!s.heading) continue;
+		later.set(s, next.get(s.key));
+		if (isWritten(s)) next.set(s.key, s.heading);
+	}
 	return later;
 }
 
