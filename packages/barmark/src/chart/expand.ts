@@ -572,7 +572,11 @@ export function expand(
 		count++;
 		out.push({ kind: "bar", bar: played });
 	};
-	/** Play `body` `repeat` times into `out`; an open repeat plays one pass inside an open event. */
+	/**
+	 * Play `body` `repeat` times into `out`; an open repeat plays one pass
+	 * inside an open event. Its pass is work, as a counted pass is: a pass
+	 * that plays nothing would otherwise repeat for free.
+	 */
 	const times = (
 		repeat: Repeat,
 		line: number,
@@ -580,6 +584,7 @@ export function expand(
 		body: (into: ChartEvent[]) => void,
 	) => {
 		if (repeat === "open") {
+			if (++work > maxWork) return stop(line);
 			if (openDepth > 0) {
 				if (!nestedOpen.has(line))
 					error(line, "an open repeat inside another open repeat", "x ...");
