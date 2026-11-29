@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-29
+
 ### Changed
 
 - **Requires `barmark` 0.26.0**, for the parse's `firstWritten` (each bar
@@ -98,6 +100,7 @@ package uses [semantic versioning](https://semver.org/).
   quadratic fails, the large shapes also under Node; and every chart of
   the corpus, with and without diagrams.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.2...HEAD
+[0.1.2]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.1...lyricsheet-v0.1.2
 [0.1.1]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.0...lyricsheet-v0.1.1
 [0.1.0]: https://github.com/kevinpeckham/barmark/releases/tag/lyricsheet-v0.1.0

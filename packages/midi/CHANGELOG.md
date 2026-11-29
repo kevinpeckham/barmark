@@ -6,6 +6,13 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-29
+
+### Changed
+
+- **Requires `barmark` 0.26.0**, whose minor release a caret range
+  would not reach.
+
 ## [0.4.0] - 2026-11-20
 
 ### Changed
@@ -221,7 +228,8 @@ package uses [semantic versioning](https://semver.org/).
   bar, shorter than one, from its downbeat). Needs barmark 0.21.0
   (`PlayedBar.time`).
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.1...HEAD
+[0.4.1]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.0...midi-v0.4.1
 [0.4.0]: https://github.com/kevinpeckham/barmark/compare/midi-v0.3.5...midi-v0.4.0
 [0.3.5]: https://github.com/kevinpeckham/barmark/compare/midi-v0.3.4...midi-v0.3.5
 [0.3.4]: https://github.com/kevinpeckham/barmark/compare/midi-v0.3.3...midi-v0.3.4
