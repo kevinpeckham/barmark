@@ -1,5 +1,6 @@
 import { type JumpPlan, planJump } from "./direction.js";
 import { beatsOf } from "./directives.js";
+import { append } from "./many.js";
 import { pedalWarnings } from "./pedal.js";
 import { type Entry, type Item, pairRepeats } from "./repeats.js";
 import { perWritten, slotTimes } from "./shares.js";
@@ -724,7 +725,7 @@ export function expand(
 		const out: ChartEvent[] = [];
 		const played = isWritten(s) ? playWritten(s, h, out) : playReplay(s, h, out);
 		if (!played) return;
-		events.push(...out);
+		append(events, out);
 		record(h, out, played.replayOf, played.elided);
 	};
 	playSections();
@@ -752,6 +753,6 @@ export function expand(
 			form: forms.get(written) ?? 0,
 		};
 	});
-	if (pedal) diagnostics.push(...pedalWarnings(flattenBars(events)));
+	if (pedal) append(diagnostics, pedalWarnings(flattenBars(events)));
 	return { events, sections: sectionsOut, diagnostics, stopped: capped, firsts };
 }

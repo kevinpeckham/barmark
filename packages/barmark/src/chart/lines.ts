@@ -1,3 +1,4 @@
+import { append } from "./many.js";
 import type { ChartDiagnostic, DeclaredPart, Line, Part, SimpleSlot, Slot } from "./types.js";
 
 type Labelled = Extract<Line, { kind: "bars" | "invalid" }>;
@@ -50,8 +51,12 @@ function nameLines(
 
 /** Push `item` onto the list at `key`, starting it if new: a copy per item would cost the list squared. */
 function pushAt<K, T>(map: Map<K, T[]>, key: K, ...items: T[]) {
+	pushAllAt(map, key, items);
+}
+/** Push `items` onto the list at `key` in order, starting it if new: one push per item, never a spread. */
+function pushAllAt<K, T>(map: Map<K, T[]>, key: K, items: T[]) {
 	const known = map.get(key);
-	if (known) known.push(...items);
+	if (known) append(known, items);
 	else map.set(key, items);
 }
 
@@ -95,7 +100,7 @@ function bareBeside(systems: Map<string, Labelled[]>[]): Map<string, Labelled[]>
 	for (const system of systems)
 		for (const [part, own] of system) {
 			const bare = own.filter((l) => l.lineName === undefined);
-			if (bare.length && bare.length < own.length) pushAt(out, part, ...bare);
+			if (bare.length && bare.length < own.length) pushAllAt(out, part, bare);
 		}
 	return out;
 }

@@ -51,10 +51,12 @@ const ROOT = join(import.meta.dir, "../../..");
  * `heardSystems`, which changed no layout, is gone (64 fewer); then 55,799
  * once the parser stops at a budget of directive applications (92 more: the
  * count, its stop and its message); then 55,855 once a `->` replay finds
- * its section's last written bar once (56 more). The limit is set to
- * exactly that measurement, with no headroom on purpose, so
- * BEFORE_DIAGRAMS (49,105) is a re-anchored limit: the measured size less
- * the diagrams' 6,750, not a measurement of the bundle before diagrams.
+ * its section's last written bar once (56 more); then 55,922 once the
+ * parser appends a long list in a loop rather than spread into one call
+ * (67 more). The limit is set to exactly that measurement, with no
+ * headroom on purpose, so BEFORE_DIAGRAMS (49,172) is a re-anchored limit:
+ * the measured size less the diagrams' 6,750, not a measurement of the
+ * bundle before diagrams.
  *
  * The method: copy the sources the element needs (`packages/*\/src`) and the
  * root `tsconfig.json` into a temp directory with no `package.json`, and
@@ -75,7 +77,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 49_105;
+const BEFORE_DIAGRAMS = 49_172;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -142,7 +144,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 55,855 bytes gzipped (a limit re-anchored at 49,105 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 55,922 bytes gzipped (a limit re-anchored at 49,172 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);

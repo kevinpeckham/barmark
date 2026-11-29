@@ -1,4 +1,5 @@
 import { BETWEEN_ENDINGS } from "./endingLines.js";
+import { append, largest } from "./many.js";
 import type { Line, Repeat } from "./types.js";
 
 type BarsLine = Extract<Line, { kind: "bars" }>;
@@ -25,7 +26,7 @@ type State = {
 
 const passesToken = (b: BarsLine) => `|${(b.ending ?? []).join(",")}`;
 const asLine = (line: Line): Item => ({ kind: "line", line, repeat: null });
-const highestPass = (endings: BarsLine[]) => Math.max(...endings.flatMap((b) => b.ending ?? []));
+const highestPass = (endings: BarsLine[]) => largest(endings.flatMap((b) => b.ending ?? []));
 
 /** Every pass from 1 to the highest has exactly one ending, and the highest is at least 2. */
 function passProblems(endings: BarsLine[], last: BarsLine): [BarsLine, string][] {
@@ -133,7 +134,7 @@ function continueEnding(e: Endings, bars: BarsLine, error: Report): void {
 export function pairRepeats(lines: Line[], error: Report): Item[] {
 	const st: State = { items: [], open: null, endings: null };
 	const finish = () => {
-		if (st.endings) st.items.push(...closeEndings(st.endings, error));
+		if (st.endings) append(st.items, closeEndings(st.endings, error));
 		st.endings = null;
 	};
 	for (const l of lines) {
@@ -149,7 +150,10 @@ export function pairRepeats(lines: Line[], error: Report): Item[] {
 	finish();
 	if (st.open) {
 		error(st.open.line, "|: is never closed in this section", "|:");
-		st.items.push(...st.open.entries.map((e): Item => ({ kind: "line", ...e })));
+		append(
+			st.items,
+			st.open.entries.map((e): Item => ({ kind: "line", ...e })),
+		);
 	}
 	return st.items;
 }

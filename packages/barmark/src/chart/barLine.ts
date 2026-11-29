@@ -682,6 +682,7 @@ export function parseBarLine(
 	if (closes) body = `${body.slice(0, -2)}|`;
 	const written = barsWritten(body);
 	const stray = strayEnding(body);
+	// bounded: a message and its token.
 	if (stray) error(...stray);
 	if (body.includes(":|") || body.includes("|:"))
 		error("|: must open a bar line and :| must close one", body.includes(":|") ? ":|" : "|:");

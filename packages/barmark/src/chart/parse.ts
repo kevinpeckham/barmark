@@ -1,6 +1,7 @@
 import { readDocument } from "./document.js";
 import { expand, flattenBars, type Sing, workFor } from "./expand.js";
 import { withFirstWritten } from "./firstWritten.js";
+import { append, largest } from "./many.js";
 import { projectPart, projectPartLines } from "./parts.js";
 import { pedalWarnings } from "./pedal.js";
 import { numberFromPickup } from "./pickup.js";
@@ -83,7 +84,7 @@ const lineOf = (e: ChartEvent) => (e.kind === "bar" ? e.bar.line : e.line);
 /** The first event at which some part's timeline differs in shape from the lead's, or -1. */
 function stepAt(each: ChartEvent[][]): number {
 	const [lead = []] = each;
-	const longest = Math.max(...each.map((events) => events.length));
+	const longest = largest(each.map((events) => events.length));
 	for (let i = 0; i < longest; i++)
 		if (each.some((events) => events[i]?.kind !== lead[i]?.kind)) return i;
 	return -1;
@@ -275,7 +276,7 @@ function playStreams(lines: Line[], parts: DeclaredPart[], shown: DeclaredPart[]
 		stopped,
 	);
 	const events = foldEvents(zipped, byPart(streams, shown), shown);
-	diagnostics.push(...linedPedalWarnings(events, shown));
+	append(diagnostics, linedPedalWarnings(events, shown));
 	// The bars carry the first stream's numbers (`zipBar`), so its lines' numbers are the chart's.
 	const lead = played[0];
 	return {
