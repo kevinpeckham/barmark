@@ -138,3 +138,34 @@ describe("a replay does not walk the lines of its section that play nothing", ()
 			TIMING_TIMEOUT,
 		);
 });
+
+describe("a repeat's passes do not walk the lines that play nothing", () => {
+	// The lines inside |: … :| were walked on every pass and on every replay. Four times both:
+	// linear is four times as long. Measured at 1,000 and 4,000 (2026-11-29): before the fix 8.8 to
+	// 9.9 (replays) and 10.8 to 12.2 (passes); after it 2.9 to 4.9. The limit of 6.5 sits between.
+	// Past 1,250 the large chart reaches the 10,000-bar cap and stops, which would hide the growth.
+	const inside = (n: number) => `|: C |\n${"a note\n".repeat(n)}| G :|`;
+	for (const [shape, chart, n] of [
+		[
+			"replays of a repeat around text lines",
+			(k: number) => `## A\n${inside(k)}\n${"## A\n".repeat(k)}`,
+			1000,
+		],
+		["a repeat played N times around N text lines", (k: number) => `${inside(k)} x ${k}\n`, 1000],
+	] as const)
+		test(
+			shape,
+			() => {
+				const [small, large] = [chart(n), chart(4 * n)];
+				expect(parseChart(large).bars.length).toBeGreaterThan(4 * n);
+				expect(
+					growth(
+						() => parseChart(small),
+						() => parseChart(large),
+						{ balance: 4, under: 8 },
+					),
+				).toBeLessThan(8);
+			},
+			TIMING_TIMEOUT,
+		);
+});
