@@ -1,5 +1,6 @@
 import { readDocument } from "./document.js";
 import { expand, flattenBars, type Sing, workFor } from "./expand.js";
+import { withFirstBars } from "./firstBar.js";
 import { projectPart, projectPartLines } from "./parts.js";
 import { pedalWarnings } from "./pedal.js";
 import { numberFromPickup } from "./pickup.js";
@@ -275,7 +276,15 @@ function playStreams(lines: Line[], parts: DeclaredPart[], shown: DeclaredPart[]
 	);
 	const events = foldEvents(zipped, byPart(streams, shown), shown);
 	diagnostics.push(...linedPedalWarnings(events, shown));
-	return { events, sections: played[0]?.sections ?? [], diagnostics, stopped };
+	// The bars carry the first stream's numbers (`zipBar`), so its lines' numbers are the chart's.
+	const lead = played[0];
+	return {
+		events,
+		sections: lead?.sections ?? [],
+		diagnostics,
+		stopped,
+		firsts: lead?.firsts ?? new Map<number, number>(),
+	};
 }
 
 const lined = (parts: DeclaredPart[]) => parts.some((p) => p.lines?.length);
@@ -306,7 +315,7 @@ export function parseChart(text: string): ChartParse {
 		part,
 		parts: withSings(doc.parts, voice.all),
 		credits: doc.credits,
-		lines: doc.lines,
+		lines: withFirstBars(doc.lines, doc.lines, played.firsts, pickup),
 		events: played.events,
 		bars,
 		pickup,
@@ -320,7 +329,10 @@ export function parseChart(text: string): ChartParse {
 	};
 }
 
-type Played = Pick<ReturnType<typeof expand>, "events" | "sections" | "diagnostics" | "stopped">;
+type Played = Pick<
+	ReturnType<typeof expand>,
+	"events" | "sections" | "diagnostics" | "stopped" | "firsts"
+>;
 
 /** What an extract holds and plays: one of the part's lines, the part with its lines, or the part. */
 function extractOf(
@@ -353,7 +365,8 @@ function extractOf(
  * line: the part's first line also plays its bare and tutti lines, and a
  * line rests where it isn't written. A part that writes its bare line
  * beside its named lines makes it a line of its own (`lineName` `""`), and
- * the named lines no longer play it. Null when the chart declares no part
+ * the named lines no longer play it. Its bar lines' `firstBar` are the
+ * numbers its bars are played with. Null when the chart declares no part
  * with that label, or the part no line of that name. Never throws.
  */
 export function extractPart(text: string, label: string, lineName?: string): ChartParse | null {
@@ -368,7 +381,8 @@ export function extractPart(text: string, label: string, lineName?: string): Cha
 	const pickup = numberFromPickup(bars);
 	// The lyric rows are their owner's, or the chart's when no part sings (grammar 7.7).
 	const rows = voices.some((v) => v.singer === voice.owner);
-	const lines = rows ? extract.lines : extract.lines.filter((l) => l.kind !== "lyrics");
+	const numbered = withFirstBars(extract.lines, doc.lines, played.firsts, pickup);
+	const lines = rows ? numbered : numbered.filter((l) => l.kind !== "lyrics");
 	const kept = new Set(lines.map((l) => l.line));
 	// A stand-in may sit on another part's line; that part's problems are not this one's.
 	for (const l of doc.lines)

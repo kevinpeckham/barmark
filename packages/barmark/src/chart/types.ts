@@ -167,6 +167,22 @@ export type Line =
 			system?: number;
 			/** Set when the line's bars or structure differ from its system's (an error): its part is tacet there. */
 			dropped?: true;
+			/**
+			 * The written number of the line's first bar (grammar 2.4, A.7): what
+			 * `PlayedBar.written` is for that bar when a pass plays it, and the number
+			 * it would have when none does. 0 when that bar is the chart's pickup.
+			 * Every line of a system has the system's, a `dropped` line included.
+			 * Absent when the line writes no bar (no bar or `%` cell), and when the
+			 * parse's numbering counts no bars for it. The parse numbers by the
+			 * chart's first part (its first line, when it writes lines), which in a
+			 * system reads its own line, else the system's first; with no line in
+			 * the system that reads (every line excluded or dropped) it counts that
+			 * line's own bars: an excluded line's `written`, and none for a dropped
+			 * bar line, so such a system (a dropped line that is a system of its
+			 * own, say) has no `firstBar`. A line past a part's share of the lines
+			 * (`expand`'s limit for a chart of several parts) has none either.
+			 */
+			firstBar?: number;
 	  }
 	/** A text line; `escaped` when written with a leading `\` (grammar 1), which `text` leaves off. */
 	| { kind: "text"; line: number; text: string; escaped?: true }
@@ -200,6 +216,13 @@ export type Line =
 			part?: string;
 			lineName?: string;
 			system?: number;
+			/**
+			 * The written number its first bar would have (grammar 2.4, A.7), as on
+			 * a bar line: in a system, the system's. Absent when `written` is 0, and
+			 * when the parse's numbering counts no bars for it, by the rule on a bar
+			 * line's `firstBar`.
+			 */
+			firstBar?: number;
 	  };
 
 export type PlayedBar = {

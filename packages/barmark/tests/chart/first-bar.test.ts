@@ -1,0 +1,363 @@
+import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { extractPart, parseChart } from "../../src/chart/parse.js";
+import type { ChartParse, Line, PlayedBar, Slot } from "../../src/chart/types.js";
+import { AT_A_GLANCE, ROOT } from "./fixtures.js";
+
+type BarLine = Extract<Line, { kind: "bars" | "invalid" }>;
+const isBarLine = (l: Line): l is BarLine => l.kind === "bars" || l.kind === "invalid";
+const barCells = (l: BarLine) =>
+	l.kind === "bars" ? l.cells.filter((c) => c.kind === "slots" || c.kind === "simile") : [];
+/** How many bars a line writes: its bars and `%`, or an excluded line's pipes. */
+const writes = (l: BarLine) => (l.kind === "invalid" ? l.written : barCells(l).length);
+
+/** Each bar line's `firstBar`, by its line number; a line without one is left out. */
+const firsts = (p: ChartParse | null) =>
+	Object.fromEntries(
+		(p?.lines ?? []).flatMap((l) =>
+			isBarLine(l) && l.firstBar !== undefined ? [[l.line, l.firstBar]] : [],
+		),
+	);
+
+/** What each line written plays in a bar: the bar itself, or each part's and each line's share. */
+type Share = { line: number; slots: Slot[] };
+function sharesOf(b: PlayedBar): Share[] {
+	if (b.lines) return b.lines;
+	if (b.parts) return b.parts.flatMap((p): Share[] => (p ? (p.lines ?? [p]) : []));
+	return [{ line: b.line, slots: b.slots }];
+}
+
+/** One played bar against its line's `firstBar`: its own cell's place exactly, a `%` within the line. */
+function barProblems(b: PlayedBar, byLine: Map<number, BarLine>): string[] {
+	return sharesOf(b).flatMap(({ line, slots }) => {
+		const l = byLine.get(line);
+		if (l?.kind !== "bars") return [`bar ${b.index} is on line ${line}, no bar line`];
+		const first = l.firstBar;
+		if (first === undefined) return [`line ${line} plays bar ${b.written} and has no firstBar`];
+		const cells = barCells(l);
+		const k = cells.findIndex((c) => c.kind === "slots" && c.slots === slots);
+		if (k >= 0)
+			return b.written === first + k
+				? []
+				: [`line ${line}: bar ${k} is ${b.written}, not ${first + k}`];
+		return b.written >= first && b.written < first + cells.length
+			? []
+			: [`line ${line}: bar ${b.written} outside ${first}..${first + cells.length - 1}`];
+	});
+}
+
+/** Every line of a system has its system's `firstBar`, or none when it writes no bar. */
+function systemProblems(lines: BarLine[]): string[] {
+	const bySystem = new Map<number, Set<number | undefined>>();
+	for (const l of lines) {
+		if (l.system === undefined || !writes(l)) continue;
+		const seen = bySystem.get(l.system) ?? new Set();
+		seen.add(l.firstBar);
+		bySystem.set(l.system, seen);
+	}
+	return [...bySystem]
+		.filter(([, seen]) => seen.size > 1)
+		.map(([s, seen]) => `system ${s} has firstBars ${[...seen].join(", ")}`);
+}
+
+/** A chart of one part counts its lines' bars in order, the pickup 0, a line writing none without a number. */
+function orderProblems(p: ChartParse, lines: BarLine[]): string[] {
+	if (lines.some((l) => l.system !== undefined) || p.parts.length > 1) return [];
+	let next = p.pickup ? 0 : 1;
+	return lines.flatMap((l) => {
+		const n = writes(l);
+		const want = n ? next : undefined;
+		next += n;
+		return l.firstBar === want ? [] : [`line ${l.line}: firstBar ${l.firstBar}, want ${want}`];
+	});
+}
+
+/** Everything wrong with a parse's `firstBar`s; none when right. */
+function problems(p: ChartParse): string[] {
+	const lines = p.lines.filter(isBarLine);
+	const byLine = new Map(lines.map((l) => [l.line, l]));
+	return [
+		...p.bars.flatMap((b) => barProblems(b, byLine)),
+		...systemProblems(lines),
+		...orderProblems(p, lines),
+		...lines.flatMap((l) =>
+			l.firstBar !== undefined && !writes(l)
+				? [`line ${l.line} writes no bar, has a firstBar`]
+				: [],
+		),
+	];
+}
+
+/**
+ * A system with no reference line (every line excluded or dropped): each
+ * part's stream counts its own line there, so an extract can number the
+ * bars after it apart from the chart.
+ */
+const unreferenced = (p: ChartParse) => {
+	const read = new Map<number, boolean>();
+	for (const l of p.lines.filter(isBarLine))
+		if (l.system !== undefined)
+			read.set(l.system, (read.get(l.system) ?? false) || (l.kind === "bars" && !l.dropped));
+	return [...read.values()].includes(false);
+};
+
+/** An extract's lines numbered as the chart's: every part's bar 9 is the same bar (grammar 7.4). */
+function sameAsChart(extract: ChartParse, chart: ChartParse): string[] {
+	const whole = new Map(chart.lines.filter(isBarLine).map((l) => [l.line, l.firstBar]));
+	return extract.lines
+		.filter(isBarLine)
+		.filter((l) => whole.has(l.line) && l.firstBar !== whole.get(l.line))
+		.map((l) => `extract line ${l.line}: firstBar ${l.firstBar}, the chart's ${whole.get(l.line)}`);
+}
+
+/** The parse and each declared part's extract, each with its problems. */
+function check(text: string): string[] {
+	const parse = parseChart(text);
+	const extracts = parse.parts.flatMap((part) => {
+		const label = part.label ?? "";
+		return [
+			extractPart(text, label),
+			...(part.lines ?? []).map((n) => extractPart(text, label, n)),
+		];
+	});
+	const same = unreferenced(parse) ? () => [] : (e: ChartParse) => sameAsChart(e, parse);
+	return [...problems(parse), ...extracts.flatMap((e) => (e ? [...problems(e), ...same(e)] : []))];
+}
+
+const walk = (dir: string): string[] =>
+	readdirSync(dir).flatMap((f) => {
+		const p = join(dir, f);
+		if (f === "node_modules" || f === "dist" || f.startsWith(".")) return [];
+		return statSync(p).isDirectory() ? walk(p) : [p];
+	});
+
+/** Every chart in the repository the tests can reach: the examples and each package's fixtures. */
+const FIXTURES = [
+	...walk(join(ROOT, "examples")),
+	...readdirSync(join(ROOT, "packages")).flatMap((pkg) => {
+		const dir = join(ROOT, "packages", pkg, "tests");
+		return statSync(dir, { throwIfNoEntry: false })?.isDirectory() ? walk(dir) : [];
+	}),
+].filter((p) => p.endsWith(".chart.md"));
+
+/** A seeded chart generator: repeats, endings, jumps, replays, pickups, parts and their errors. */
+function charts(seed0: number) {
+	let seed = seed0 | 0;
+	const rnd = (n: number) => {
+		seed = (seed + 0x6d2b79f5) | 0;
+		let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) % n;
+	};
+	const pick = <T>(a: T[]): T => a[rnd(a.length)] as T;
+	const ROOTS = ["C", "D", "E", "F", "G", "A", "B", "Bb", "F#"];
+	let n = 0;
+	const chord = () => `${ROOTS[n++ % ROOTS.length]}${pick(["", "m", "7", "maj7"])}`;
+	const note = () => `{${pick(["C", "D", "E", "G"])}${pick(["3", "4"])}}`;
+	const bar = (c: () => string, first: boolean) =>
+		first
+			? c()
+			: pick([c(), c(), c(), `${c()} ${c()}`, "%", `[3/4] ${c()}`, `"w" ${c()}`, `/ ${c()}`]);
+	/** A row: its cells, `BAR` for each bar, with the marks between them; and its repeat shape. */
+	type Row = { cells: string[]; shape: number; first: boolean };
+	const row = (count: number, first: boolean): Row => {
+		const cells: string[] = [];
+		for (let i = 0; i < count; i++) {
+			if (rnd(12) === 0) cells.push(`@${pick(["A", "B"])}`);
+			cells.push("BAR");
+			if (rnd(14) === 0) cells.push("...");
+		}
+		return { cells, shape: rnd(8), first };
+	};
+	const SHAPES: ((cells: string) => string[])[] = [
+		(c) => [`|: ${c} :|`],
+		(c) => [`| ${c} | x2`],
+		(c) => [`| ${c} | x ...`],
+		(c) => [`|: ${c} |`, "|1 BAR :|", "|2 BAR |"],
+	];
+	const shaped = (r: Row, cells: string[]) =>
+		(SHAPES[r.shape] ?? ((c: string) => [`| ${c} |`]))(cells.join(" | "));
+	/** One part's line of a row: each `BAR` its own bar. */
+	const lineOf = (r: Row, label: string, c: () => string) => {
+		let first = r.first;
+		const own = () => {
+			const b = bar(c, first);
+			first = false;
+			return b;
+		};
+		return shaped(r, r.cells).map((l) => `${label}${l.replace(/BAR/g, own)}`);
+	};
+	type Kind = "one" | "two" | "lined";
+	const LABELS: Record<Kind, [string, () => string][]> = {
+		one: [["", chord]],
+		two: [
+			["Gtr ", chord],
+			["Bs ", note],
+		],
+		lined: [
+			["Pno.RH ", chord],
+			["Pno.LH ", note],
+		],
+	};
+	const HEADER: Record<Kind, string[]> = {
+		one: [],
+		two: ["part: Gtr = Guitar", "part: Bs = Bass"],
+		lined: ["part: Pno = Piano", "part: Bs = Bass"],
+	};
+	/** A row as a system's lines, or a tutti line; now and then a part tacet, or one line wrong. */
+	const system = (kind: Kind, r: Row) => {
+		const tutti = kind !== "one" && rnd(4) === 0;
+		const parts = tutti ? [] : LABELS[kind].filter(() => kind === "one" || rnd(3) > 0);
+		const lines = (parts.length ? parts : [["", chord] as [string, () => string]]).flatMap(
+			([label, c]) => lineOf(r, label, c),
+		);
+		const at = rnd(lines.length);
+		const wrong = rnd(12);
+		if (wrong === 0) lines[at] = `${lines[at]} D |`;
+		if (wrong === 1) lines[at] = (lines[at] ?? "").replace(/\| ([^|]*)\|/, "| $1:| ");
+		if (wrong === 2 && kind !== "one") lines.push("---");
+		return lines;
+	};
+	const JUMPS = [
+		["D.S.", "Segno"],
+		["D.C."],
+		["D.S. al Fine", "Segno", "Fine"],
+		["D.C. al Fine", "Fine"],
+		["D.C. al Coda", "To Coda"],
+		["D.S. al Coda", "Segno", "To Coda"],
+	];
+	const insert = (r: Row, mark: string) => r.cells.splice(rnd(r.cells.length + 1), 0, mark);
+	/** A jump in one row, its marks in rows up to it, and a coda after it. */
+	const jump = (rows: Row[]) => {
+		const j = rnd(rows.length);
+		const [mark = "D.C.", ...marks] = pick(JUMPS);
+		for (const m of marks) insert(rows[rnd(j + 1)] as Row, m);
+		const at = rows[j] as Row;
+		insert(at, mark);
+		if (!mark.endsWith("Coda")) return;
+		const later = rows.slice(j + 1);
+		if (later.length && rnd(3) > 0) insert(pick(later), "Coda");
+		else at.cells.push("Coda", "BAR");
+	};
+	return (): string => {
+		const kind = pick<Kind>(["one", "one", "two", "lined"]);
+		const out: (string | Row)[] = [...HEADER[kind], "key: C"];
+		const pickup = rnd(5) === 0;
+		if (pickup) out.push("time: 4/4", `| [1/4] ${chord()} | ${chord()} |`);
+		const rows: Row[] = [];
+		const add = (count: number) => {
+			const r = row(count, !pickup && !rows.length);
+			rows.push(r);
+			out.push(r);
+		};
+		if (rnd(3) === 0) add(1 + rnd(3));
+		const names: string[] = [];
+		for (let s = 0; s < 1 + rnd(4); s++) {
+			out.push(`## S${s}${pick(["", "", " x2"])}`);
+			names.push(`S${s}`);
+			for (let r = 0; r < 1 + rnd(3); r++) add(1 + rnd(4));
+			if (rnd(3) === 0) out.push(`## ${pick(names)}${pick(["", " ->"])}`);
+			if (rnd(6) === 0) out.push(pick(["tempo: 90", "time: 3/4", "Some words"]));
+		}
+		if (rnd(3) > 0) jump(rows);
+		return out.flatMap((l) => (typeof l === "string" ? [l] : system(kind, l))).join("\n");
+	};
+}
+
+describe("each bar line's first written bar number (grammar 2.4, A.7)", () => {
+	test("a bar a jump skips: the line's first bar keeps its number", () => {
+		const text = "| Segno | A | To Coda | B | D.S. al Coda |\n| E | Coda | F |";
+		expect(parseChart(text).bars.map((b) => b.written)).toEqual([1, 2, 1, 4]);
+		expect(firsts(parseChart(text))).toEqual({ 1: 1, 2: 3 });
+		expect(problems(parseChart(text))).toEqual([]);
+	});
+	test("bars after a Fine and its jump: numbered as written, though no pass plays them", () => {
+		const text = "| A | Fine | B |\n| C | D.C. al Fine |\n| E | F |";
+		const p = parseChart(text);
+		expect(p.bars.map((b) => b.written)).toEqual([1, 2, 3, 1]);
+		expect(firsts(p)).toEqual({ 1: 1, 2: 3, 3: 4 });
+	});
+	test("a line after an excluded line: the excluded line counts its pipes", () => {
+		const text = "| C |\n| D :| F |\n| E |";
+		const p = parseChart(text);
+		expect(p.lines[1]).toMatchObject({ kind: "invalid", written: 2, firstBar: 2 });
+		expect(firsts(p)).toEqual({ 1: 1, 2: 2, 3: 4 });
+		expect(p.bars.map((b) => b.written)).toEqual([1, 4]);
+	});
+	test("a system with a dropped line that writes more bars than its reference", () => {
+		const text =
+			"part: Gtr = Guitar\npart: Pno = Piano\npart: Bs = Bass\n| A |\nGtr | G | C | D |\nPno | Em | C |\nBs | E | C |\n| F |";
+		const p = parseChart(text);
+		expect(p.lines[4]).toMatchObject({ dropped: true });
+		expect(firsts(p)).toEqual({ 4: 1, 5: 2, 6: 2, 7: 2, 8: 4 });
+		expect(problems(p)).toEqual([]);
+	});
+	test("a one-line system whose only line is dropped writes no bar the parse counts", () => {
+		const text =
+			"part: Pno = Piano\npart: Bs = Bass\n| A |\nPno.A | {G4} |\nPno.B | {G4} |\nPno.C | {G4} |\nPno.D | {G4} |\n---\nPno.E | {C4} | {D4} |\n| B |";
+		const p = parseChart(text);
+		expect(p.lines[8]).toMatchObject({ dropped: true });
+		expect(firsts(p)).toEqual({ 3: 1, 4: 2, 5: 2, 6: 2, 7: 2, 10: 3 });
+		expect(p.bars.map((b) => `${b.written}@${b.line}`)).toEqual(["1@3", "2@4", "3@10"]);
+	});
+	test("a system of excluded lines, a later part written first: the parse's own numbers", () => {
+		// The parse numbers by its first part (Gtr), whose line writes 2; Bs's writes 4.
+		const text =
+			"part: Gtr = Guitar\npart: Bs = Bass\n| A |\nBs | C | D :| E | F |\nGtr | F :| G |\n| H | I |";
+		const p = parseChart(text);
+		expect(p.lines.slice(3, 5)).toMatchObject([
+			{ kind: "invalid", written: 4, firstBar: 2 },
+			{ kind: "invalid", written: 2, firstBar: 2 },
+		]);
+		expect(firsts(p)).toEqual({ 3: 1, 4: 2, 5: 2, 6: 4 });
+		expect(p.bars.map((b) => `${b.written}@${b.line}`)).toEqual(["1@3", "4@6", "5@6"]);
+		expect(problems(p)).toEqual([]);
+	});
+	test("a pickup alone on its line is 0, and the next line starts at 1", () => {
+		const p = parseChart("time: 4/4\n| [1/4] G |\n| C | F |");
+		expect(p.pickup).toBe(true);
+		expect(firsts(p)).toEqual({ 2: 0, 3: 1 });
+	});
+	test("a pickup sharing its line: the line is 0", () => {
+		const p = parseChart("time: 4/4\n| [1/4] G | C | F |\n| G |");
+		expect(firsts(p)).toEqual({ 2: 0, 3: 3 });
+		expect(problems(p)).toEqual([]);
+	});
+	test("a line of only fermatas, marks and directions writes no bar and has none", () => {
+		const p = parseChart("| C |\n| ... | @A |\n| G |");
+		expect(firsts(p)).toEqual({ 1: 1, 3: 2 });
+		expect(p.lines[1]).not.toHaveProperty("firstBar");
+	});
+	test("an empty chart has no bar lines", () => {
+		expect(parseChart("").lines.filter(isBarLine)).toEqual([]);
+	});
+	test("a replay heading has no lines: its bars carry the section's numbers", () => {
+		const p = parseChart("## A\n| C | D |\n## B\n| E |\n## A");
+		expect(firsts(p)).toEqual({ 2: 1, 4: 3 });
+		expect(p.bars.map((b) => b.written)).toEqual([1, 2, 3, 1, 2]);
+	});
+	test("an extracted part's lines carry the same numbers", () => {
+		const text =
+			"part: Gtr = Guitar\npart: Pno = Piano\n| A | B |\nGtr | C | D | E |\nPno | F | G | A |\n| B |\nPno | C |\n| D |";
+		const whole = firsts(parseChart(text));
+		expect(whole).toEqual({ 3: 1, 4: 3, 5: 3, 6: 6, 7: 7, 8: 8 });
+		expect(firsts(extractPart(text, "Pno"))).toEqual({ 3: 1, 5: 3, 6: 6, 7: 7, 8: 8 });
+		// Gtr rests where Pno alone plays: its stand-in sits on Pno's line.
+		expect(firsts(extractPart(text, "Gtr"))).toEqual({ 3: 1, 4: 3, 6: 6, 7: 7, 8: 8 });
+	});
+
+	test("every played bar is its line's firstBar plus its place, over the repository's charts", () => {
+		expect(FIXTURES.length).toBeGreaterThan(40);
+		const texts = [AT_A_GLANCE, ...FIXTURES.map((p) => readFileSync(p, "utf8"))];
+		for (const text of texts) expect(check(text)).toEqual([]);
+	});
+	test("and over generated charts", () => {
+		const next = charts(20261129);
+		for (let i = 0; i < 1000; i++) {
+			const text = next();
+			const found = check(text);
+			if (found.length) throw new Error(`${found.join("; ")}\n${text}`);
+		}
+	}, 30_000);
+});

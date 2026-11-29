@@ -9,6 +9,19 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Each bar line's first written bar number** (Kevin, 2026-11-28; grammar
+  A.7 and decisions log): a bar line in `lines`, and a bar line excluded for
+  an error, carries `firstBar`, the written number of its first bar (0 for
+  the pickup), as `PlayedBar.written` counts, whether or not any pass plays
+  it. Every line of a system has the same; a line that writes no bar has
+  none. So a host can number and pair every written bar, played or not,
+  without recounting from the lines. `extractPart` gives its lines the
+  numbers its bars are played with, and `expand` returns the same numbers
+  by line as `firsts`. No chart changes meaning, and nothing else in the
+  parse changes.
+
 ## [0.25.1] - 2026-11-29
 
 ### Fixed

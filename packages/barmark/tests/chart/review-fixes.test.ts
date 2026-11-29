@@ -53,7 +53,7 @@ describe("a section whose bar lines all fail stays a definition", () => {
 	});
 	test("the dropped line is kept as written", () => {
 		expect(parseChart("| D :| A |").lines).toEqual([
-			{ kind: "invalid", line: 1, text: "| D :| A |", written: 2 },
+			{ kind: "invalid", line: 1, text: "| D :| A |", written: 2, firstBar: 1 },
 		]);
 	});
 });

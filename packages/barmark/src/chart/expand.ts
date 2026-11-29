@@ -241,6 +241,12 @@ export function expand(
 	diagnostics: ChartDiagnostic[];
 	/** Whether play stopped at a limit: what follows from that alone goes unreported. */
 	stopped: boolean;
+	/**
+	 * Each bar line's first written number, counting from 1, by its line
+	 * number: the number its bars run on from, played or not. None for a
+	 * line that writes no bar, and for a line past a part's share of lines.
+	 */
+	firsts: Map<number, number>;
 } {
 	const diagnostics: ChartDiagnostic[] = [];
 	const maxBars = barsFor(share);
@@ -320,18 +326,23 @@ export function expand(
 		if (c.kind === "rehearsal") return markBar(c, line);
 		return c.kind === "simile" ? simile(c, line) : ownBar(c, line);
 	};
-	for (const l of sections.flatMap((s) => s.lines)) {
-		if (l.kind === "invalid") written += l.written;
-		if (l.kind !== "bars") continue;
+	/** Each bar line's first written number, by its line number; none for a line that writes no bar. */
+	const firsts = new Map<number, number>();
+	const resolveLine = (l: BarsLine): Played[] => {
 		let bar = 0;
-		resolved.set(
-			l,
-			l.cells
-				.map((c) => resolveCell(c, l.line))
-				.filter((p): p is Played => p !== null)
-				.map((p) => (p.kind === "bar" ? { ...p, bar: bar++ } : p)),
-		);
-	}
+		return l.cells
+			.map((c) => resolveCell(c, l.line))
+			.filter((p): p is Played => p !== null)
+			.map((p) => (p.kind === "bar" ? { ...p, bar: bar++ } : p));
+	};
+	/** A line's bars take the numbers after those written before it; an excluded line's too. */
+	const readLine = (l: Line) => {
+		const first = written + 1;
+		if (l.kind === "invalid") written += l.written;
+		if (l.kind === "bars") resolved.set(l, resolveLine(l));
+		if (written >= first) firsts.set(l.line, first);
+	};
+	for (const l of sections.flatMap((s) => s.lines)) readLine(l);
 	const unused = pending.mark;
 	if (unused)
 		error(unused.line, "a rehearsal mark marks the bar after it; none follows", `@${unused.label}`);
@@ -711,5 +722,5 @@ export function expand(
 		};
 	});
 	if (pedal) diagnostics.push(...pedalWarnings(flattenBars(events)));
-	return { events, sections: sectionsOut, diagnostics, stopped: capped };
+	return { events, sections: sectionsOut, diagnostics, stopped: capped, firsts };
 }
