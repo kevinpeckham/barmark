@@ -286,14 +286,17 @@ function charts(seed0: number) {
 		if (later.length && rnd(3) > 0) insert(pick(later), "Coda");
 		else at.cells.push("Coda", "BAR");
 	};
+	/** Now and then a pickup: on a tutti line, or a row of the parts' lines (its second bar now and then a `%`). */
+	const pickupLines = (): (string | Row)[] => {
+		if (rnd(5) !== 0) return [];
+		if (rnd(2) === 0) return ["time: 4/4", `| [1/4] ${chord()} | ${chord()} |`];
+		return ["time: 4/4", { ...row(2, false), shape: 7, pickup: true }];
+	};
 	return (): string => {
 		const kind = pick<Kind>(["one", "one", "two", "lined", "alone"]);
-		const out: (string | Row)[] = [...HEADER[kind], "key: C"];
-		const pickup = rnd(5) === 0;
-		// A pickup on a tutti line, or a row of the parts' lines (its second bar now and then a `%`).
-		if (pickup) out.push("time: 4/4");
-		if (pickup && rnd(2) === 0) out.push(`| [1/4] ${chord()} | ${chord()} |`);
-		else if (pickup) out.push({ ...row(2, false), shape: 7, pickup: true });
+		const lead = pickupLines();
+		const out: (string | Row)[] = [...HEADER[kind], "key: C", ...lead];
+		const pickup = lead.length > 0;
 		const rows: Row[] = [];
 		const add = (count: number) => {
 			const r = row(count, !pickup && !rows.length);
