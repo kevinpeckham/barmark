@@ -20,51 +20,19 @@
  *
  * Exits 1 on any difference. The pickup is not compared: the app has none.
  */
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gridFromBeats } from "../packages/listen/src/beats/grid.js";
 import { snapDownbeats } from "../packages/listen/src/beats/snap.js";
 import { BEATS_CASES, type BeatsCase } from "../packages/listen/tests/helpers/beats-cases.js";
 import { toGoldenJson } from "../packages/listen/tests/helpers/equivalence.js";
+import { appFiles, fail, git, givenCommit } from "./stem-shovel.js";
 
-const SHOVEL = join(homedir(), "projects", "stem-shovel");
-const FIRST = "011cee44";
 const OUT = fileURLToPath(
 	new URL("../packages/listen/tests/fixtures/beats/equivalence.json", import.meta.url),
 );
 const FILES = ["beatThisBeats", "beatThisGrid", "trackerBarGrid"];
-
-const fail = (message: string): never => {
-	throw new Error(message);
-};
-
-/** A read-only git command on the app, its output or the failure named. */
-function git(message: string, ...args: string[]): string {
-	const p = Bun.spawnSync(["git", "-C", SHOVEL, ...args], { stdout: "pipe", stderr: "pipe" });
-	if (p.exitCode !== 0) fail(`${message} ${p.stderr.toString().trim()}`.trim());
-	return p.stdout.toString();
-}
-
-/** The commit, checked to be at or after the app's tracker grid. */
-function resolveCommit(given: string): string {
-	if (!existsSync(SHOVEL)) fail(`${SHOVEL} not found (this script runs on the VM)`);
-	const commit = git(
-		`stem-shovel has no commit ${given}.`,
-		"rev-parse",
-		"--verify",
-		`${given}^{commit}`,
-	);
-	git(
-		`${given} is not at or after ${FIRST} (the app's tracker grid).`,
-		"merge-base",
-		"--is-ancestor",
-		FIRST,
-		commit.trim(),
-	);
-	return commit.trim();
-}
 
 type AppGrid = { bars: number[]; meter: string; barSeconds: number };
 type AppLabel = {
@@ -77,19 +45,16 @@ type AppLabel = {
 type Reading = BeatsCase["input"];
 type Run = { grid: AppGrid | null; label: AppLabel };
 
-const given = process.argv[2];
-if (!given) {
-	console.error("usage: bun scripts/listen-beats-equivalence.ts <stem-shovel commit>");
-	process.exit(2);
-}
-const commit = resolveCommit(given);
-const dir = join(homedir(), ".cache", "barmark", `stem-shovel-beats-${commit.slice(0, 8)}`);
-mkdirSync(dir, { recursive: true });
-for (const name of FILES)
-	writeFileSync(
-		join(dir, `${name}.ts`),
-		git(`git show failed for ${name}.`, "show", `${commit}:src/lib/utils/${name}.ts`),
-	);
+const commit = givenCommit(
+	"bun scripts/listen-beats-equivalence.ts <stem-shovel commit>",
+	"011cee44",
+	"the app's tracker grid",
+);
+const dir = appFiles(
+	commit,
+	"stem-shovel-beats",
+	FILES.map((name) => `src/lib/utils/${name}.ts`),
+);
 const { trackerBarGrid } = await import(join(dir, "trackerBarGrid.ts"));
 const { beatThisGrid } = await import(join(dir, "beatThisGrid.ts"));
 
