@@ -36,9 +36,10 @@ describe("layoutChart: written sections", () => {
 		]);
 	});
 
-	test("written rows carry their written bar numbers, after an open repeat too", () => {
+	test("written rows carry their written bar numbers, after an open repeat too, and the replays' after them", () => {
 		const written = writtenRows(m).map((r) => r.barNumber);
-		expect(written).toEqual([1, 5, 9, 13, 17, 21, 25]);
+		// The Outro (21 and 25 as written) comes after the Verse and Chorus replayed, 16 bars on the page.
+		expect(written).toEqual([1, 5, 9, 13, 17, 37, 41]);
 	});
 
 	test("% is drawn as the bar it copies", () => {

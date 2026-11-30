@@ -71,6 +71,7 @@ describe("a bar after a jump in its row draws its own chord (written numbers)", 
 	});
 	test("a section a jump skips, then cut and played again: each bar draws the bar written in it", () => {
 		// C D (D.S.) C (To Coda) F, then Skip cut (E, G cut) and Skip again (E G). Skip is not played where it is written.
+		// Each replay is numbered on down the page (barmark's grammar A.7): 6 and 7, then 8 and 9.
 		const d = doc(
 			"## A\n| Segno | C | To Coda |\n## B\n| D | D.S. al Coda |\n## Skip\n| E | G |\n## Coda\n| Coda | F |\n## Skip ->\n## Skip",
 		);
@@ -80,10 +81,10 @@ describe("a bar after a jump in its row draws its own chord (written numbers)", 
 			"bar 3: E",
 			"bar 4: G",
 			"bar 5: F",
-			"bar 3: E",
-			"bar 4: G, cut on this pass",
-			"bar 3: E",
-			"bar 4: G",
+			"bar 6: E",
+			"bar 7: G, cut on this pass",
+			"bar 8: E",
+			"bar 9: G",
 		]);
 	});
 	test("a % no pass plays in a section a jump skips, then cut: the sign in both copies", () => {

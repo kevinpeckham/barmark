@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseChart } from "barmark";
 import { type RenderOptions, renderChart, stylesheet } from "../src/index.js";
 import { DIAGRAMS_CSS, ROW_COLUMNS_CSS } from "../src/styles.js";
 import { AMAZING_GRACE, EXAMPLE } from "./fixtures.js";
@@ -16,6 +17,14 @@ import { AMAZING_GRACE, EXAMPLE } from "./fixtures.js";
 // held then). It is a record of that renderer: regenerate it only against
 // main's, never from this branch's code, and a new fixture elsewhere in the
 // repository does not join it.
+//
+// Since Kevin's decision of 2026-11-30 (barmark's grammar A.7) the default
+// bar numbers count the bars on the page: a chart with a replay that a pass
+// plays draws other numbers, seen and spoken, on and after it, under every
+// option set but played numbers. Those charts, and only those, are left out
+// of the comparison (`PAGE_NUMBERED` names them); page-numbers.test.ts holds
+// their numbers, and when the change was made the rest of their markup was
+// compared with main's and found the same.
 
 const ROOT = join(import.meta.dir, "../../..");
 const SNAPSHOT = join(import.meta.dir, "shared-columns.snapshot.json");
@@ -87,10 +96,26 @@ const hash = (html: string) => createHash("sha256").update(html).digest("hex");
 const asBefore = (html: string) =>
 	html.replace(stylesheet, () => stylesheet.replace(DIAGRAMS_CSS + ROW_COLUMNS_CSS, ""));
 
+/** Whether a pass plays a replay in the chart: its numbers then count the bars on the page. */
+const pageNumbered = (text: string) =>
+	parseChart(text).lines.some((l) => l.kind === "section" && l.pageShift !== undefined);
+
+/** The pinned charts whose numbers the decision of 2026-11-30 changed. */
+const PAGE_NUMBERED = [
+	"examples/peaceful-dreams.chart.md",
+	"packages/barmark/tests/conformance/fixtures/eat-all-the-clocks.chart.md",
+	"packages/barmark/tests/conformance/fixtures/letter-lands.chart.md",
+	"packages/barmark/tests/conformance/fixtures/mop-heart.chart.md",
+	"packages/barmark/tests/conformance/fixtures/peaceful-dreams.chart.md",
+	"render:example",
+	"site/src/lib/examples/peaceful-dreams.chart.md",
+];
+const compared = (name: string) => !PAGE_NUMBERED.includes(name);
+
 /** Every chart's hash under one option set, keyed as the snapshot keys them. */
 function hashes(key: string, options: RenderOptions): Record<string, string> {
 	const out: Record<string, string> = {};
-	for (const name of Object.keys(charts).sort())
+	for (const name of Object.keys(charts).sort().filter(compared))
 		out[`${name} ${key}`] = hash(asBefore(renderChart(charts[name] ?? "", options)));
 	return out;
 }
@@ -119,10 +144,17 @@ describe('columns: "shared" draws as before', () => {
 		expect(Object.keys(recorded).sort()).toEqual(keys.sort());
 	});
 
+	test("the charts left out are exactly those with a replay a pass plays", () => {
+		const names = Object.keys(charts).sort();
+		expect(names.filter((n) => pageNumbered(charts[n] ?? ""))).toEqual(PAGE_NUMBERED);
+	});
+
 	for (const [key, options] of Object.entries(OPTIONS))
 		test(`every chart matches the snapshot taken before columns: ${key}`, () => {
 			const expected = Object.fromEntries(
-				Object.entries(recorded).filter(([name]) => name.endsWith(` ${key}`)),
+				Object.entries(recorded).filter(
+					([name]) => name.endsWith(` ${key}`) && compared(name.slice(0, -key.length - 1)),
+				),
 			);
 			expect(hashes(key, options)).toEqual(expected);
 		});

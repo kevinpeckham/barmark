@@ -66,6 +66,8 @@ type Context = {
 	melodies: Map<number, boolean>;
 	/** How played numbers count, with `barNumbers: "played"`; null for written numbers alone. */
 	numbering: Numbering | null;
+	/** The section being laid out's `pageShift`: what its rows add to their written numbers for the page's. */
+	pageShift: number;
 };
 
 /**
@@ -194,6 +196,7 @@ export function layoutChart(text: string, options: LayoutOptions = {}): ChartMod
 		changed: false,
 		melodies: new Map(),
 		numbering: options.barNumbers === "played" ? numberingOf(parse) : null,
+		pageShift: 0,
 	};
 	const blocks = groups.map((g) => layoutGroup(g, ctx));
 	// A chart that writes its own rehearsal marks keeps them alone: letters beside them would mark each place twice.
@@ -294,12 +297,16 @@ function groupLines(lines: Line[]): Group[] {
 	return groups;
 }
 
+/** What a section's rows add to their written numbers: the parser counts the bars on the page, a replay's going on from the count (barmark's grammar A.7). */
+const pageShiftOf = (h: SectionLine | null) => h?.pageShift ?? 0;
+
 function layoutGroup(group: Group, ctx: Context): SectionBlock {
 	const h = group.heading;
 	const occurrence = h ? ctx.parse.sections.find((s) => s.line === h.line) : undefined;
 	// A heading with an error is drawn as written, like any line with an error.
 	const broken = h !== null && ctx.errors.has(h.line);
 	const written = occurrence?.replayOf != null ? ctx.written.get(occurrence.replayOf) : undefined;
+	ctx.pageShift = pageShiftOf(h);
 	const items = [
 		...(broken ? [errorItem(h.line, ctx)] : []),
 		...(written && occurrence
@@ -333,7 +340,7 @@ const unplayed = (h: SectionLine): SectionOccurrence => ({
 });
 
 /**
- * A replay draws its written section with its own bar numbers. Its own
+ * A replay draws its written section, its bars numbered on down the page. Its own
  * text lines replace the written section's in order (extra ones follow the
  * last row); its other lines follow. `->` marks the bar the parser cut.
  */
@@ -843,13 +850,20 @@ function layoutRow(
 	const row: RowItem = {
 		kind: "row",
 		line: l.line,
-		// Numbered as written, as a band counts (issue #92): repeats, endings, jumps and replays don't move it.
-		barNumber: ctx.starts.get(l.line) ?? null,
+		// Numbered down the page (issue #92, barmark's grammar A.7): each written bar once, repeats,
+		// endings and jumps not moving it, a replayed section counted as written again.
+		barNumber: pageNumber(l.line, ctx),
 		...rowMarks(l),
 		cells: withUnread(cells, l, ctx),
 		...singing(l, cells, occurrence, ctx),
 	};
 	return withPlayedNumbers(row, occurrence, ctx);
+}
+
+/** A row's number on the page: its line's written first, shifted by its section's place; none for a row no pass plays. */
+function pageNumber(line: number, ctx: Context): number | null {
+	const start = ctx.starts.get(line);
+	return start === undefined ? null : start + ctx.pageShift;
 }
 
 /**
@@ -889,7 +903,7 @@ function withPlayedNumbers(
 		else byWritten.set(b.written, [playedNumber(b, numbering)]);
 	}
 	// Written numbers run on along a line, a bar a cell, whichever bars a pass leaves out.
-	let written = row.barNumber;
+	let written = ctx.starts.get(row.line) ?? null;
 	const cells = row.cells.map((c) => {
 		if (c.kind !== "slots") return c;
 		const at = written === null ? undefined : byWritten.get(written++);

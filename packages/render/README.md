@@ -81,7 +81,7 @@ the element loads, with `<style data-barmark-font>` holding
 | `renderChart` option | Element attribute (property) | Default | |
 |---|---|---|---|
 | `theme` | `theme` (`theme`) | `"auto"` | `"auto"` follows the system; `"light"` or `"dark"` force one |
-| `barNumbers` | `bar-numbers="off"` or `"played"` (`barNumbers`) | `true` | bar numbers at the start of each row: `true` written numbers, `false` or `"off"` none, `"played"` numbers in play order (below). Any other attribute value is written |
+| `barNumbers` | `bar-numbers="off"` or `"played"` (`barNumbers`) | `true` | bar numbers at the start of each row: `true` the bars counted down the page, a replayed section counted as written again; `false` or `"off"` none; `"played"` numbers in play order (below). Any other attribute value is the default |
 | `rehearsalLetters` | `rehearsal-letters` (`rehearsalLetters`) | `false` | boxed A, B, C… on each section as played; none when the chart writes a rehearsal mark of its own (below) |
 | `numerals` | `numerals` (`numerals`) | none | `"nashville"` (6m⁷) or `"roman"` (vi⁷): each chord as its degree in its bar's key |
 | `wrap` | `wrap="off"` (`wrap`) | `true` | wrap a section's rows when it is wider than the chart's box; off, rows keep their columns and the chart overflows, for its page to scroll |
@@ -126,7 +126,7 @@ played more than once where it is drawn (inside `|: :|`, under `x N`, or
 where a `D.S.` or `D.C.` returns) shows its first bar's number on each pass,
 `1 · 5`, up to three; four or more show the first and the last, `9 … 37`.
 A row no pass plays shows none. A pickup's first pass is 0 and never
-shown, as with written numbers; a later pass of its row (inside `|: :|`,
+shown, as in the default; a later pass of its row (inside `|: :|`,
 or where a `D.C.` returns) shows its number. An open repeat (`x ...`) is
 counted once, since its passes are unknown: every number after it is
 approximate and shows as `~11`. A screen reader hears each bar's own
@@ -134,11 +134,11 @@ numbers: "bar 1 and bar 5", "bars 1, 5 and 9", "bars 9 to 37, 8 times",
 "about bar 11", "about bars 12, 14 and 16". The gutter widens to the
 longest numbers on one line, and a section wraps sooner to make room for
 it. In a chart without part labels, headings, text lines and directives
-start where the bars do, as with written numbers; with part labels they
-keep their place over the label column, as in written mode. Played markup
+start where the bars do, as in the default; with part labels they
+keep their place over the label column, as in the default. Played markup
 carries the few rules that do this, so a page that includes `stylesheet`
-needs nothing more. Written numbers stay the default because they are
-what a printed chart and a band use; the model gives played numbers as
+needs nothing more. The bars counted down the page stay the default
+because they are what a printed chart and a band use; the model gives played numbers as
 `playedNumbers` on each row and bar (`{ bar, approximate }`, a pass each)
 only in this mode.
 
@@ -298,11 +298,12 @@ Chords appear in their canonical form whatever the author typed (`Cø`
 shows as Cm⁷(♭5)). `%` is drawn as the bar it copies (as the `%` sign
 where no pass plays it); a replayed section
 is drawn in full, and its own lyrics replace the written section's. Bar
-numbers count the bars as written, each once, as a band counts them: a
-repeat, an ending, a jump or a replay doesn't move them, so a replayed
-section shows the numbers it was written with. A pickup is bar 0: its
+numbers count the bars down the page, each once, as a band counts them: a
+repeat, an ending or a jump doesn't move them, and a replayed section
+counts as written again where its heading is, so its rows go on from the
+count and the numbers after it never repeat (the parser's `pageShift`). A pickup is bar 0: its
 row shows no number in the gutter (`barNumber` is `0` in the model) and
-is spoken as "pickup", and the bars after it are 1, 2, and so on. A line with an error shows as written, underlined,
+is spoken as "pickup", and the bars after it are 1, 2, and so on; drawn again by a replay, the pickup's row is a bar like any other, numbered and spoken with its place in the count. A line with an error shows as written, underlined,
 with its message, unless its only errors are slots that can't be read
 (`CM7`): that line draws as usual, each such slot as written in the
 error colour with its message as a tooltip and in the bar's spoken name. `layoutChart(text)` returns all of this as data, if

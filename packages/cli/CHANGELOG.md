@@ -6,6 +6,12 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **`--help` says what the default bar numbers count**: each bar on the
+  page once, since a replayed section now goes on counting in the grid
+  (`@barmark/render`'s default).
+
 ## [0.17.0] - 2026-11-30
 
 ### Added

@@ -22,7 +22,7 @@ type Attributes = {
 
 const HANDS = ["left", "right"] as const;
 
-/** `bar-numbers`: "off" hides them, "played" counts in play order, anything else (none included) is written. */
+/** `bar-numbers`: "off" hides them, "played" counts in play order, anything else (none included) counts down the page. */
 const barNumbersOf = (value: string | null): boolean | "played" =>
 	value === "played" ? "played" : value !== "off";
 
@@ -144,7 +144,7 @@ function defineElement(): void {
 		set theme(v: string) {
 			this.setAttribute("theme", v);
 		}
-		/** true for written numbers, "played" for numbers in play order, false for none (set `false`, `"off"` or any falsy value). */
+		/** true for the bars counted down the page, "played" for numbers in play order, false for none (set `false`, `"off"` or any falsy value). */
 		get barNumbers(): boolean | "played" {
 			return barNumbersOf(this.getAttribute("bar-numbers"));
 		}

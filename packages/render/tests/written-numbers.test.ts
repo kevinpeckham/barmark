@@ -28,18 +28,19 @@ const LEAD_SHEET = `key: G
 | D | G |
 ## Verse`;
 
-describe("the margin numbers bars as written (issue #92)", () => {
+describe("the margin numbers bars as written, down the page (issue #92)", () => {
 	test("endings, a jump and a coda: each written bar once", () => {
-		expect(numbers(layoutChart(LEAD_SHEET))).toEqual([1, 3, 5, null, 7, 9, null, 10, 12, 14, 12]);
+		// The Verse replayed at the end goes on from the count (barmark's grammar A.7): 16, not 12 again.
+		expect(numbers(layoutChart(LEAD_SHEET))).toEqual([1, 3, 5, null, 7, 9, null, 10, 12, 14, 16]);
 	});
 	test("a screen reader hears the written number of each bar", () => {
 		const doc = parseHTML(`<body>${renderChartUnwrapped(LEAD_SHEET)}</body>`).document;
 		const spoken = [...doc.querySelectorAll(".bm-bar .bm-sr")].map((e) => e.textContent);
 		expect(spoken.slice(4, 6)).toEqual(["bar 5: E minor", "bar 6: D"]);
 	});
-	test("a replay shows the numbers its section was written with", () => {
+	test("a replay goes on counting, as its section written again (barmark's grammar A.7)", () => {
 		const m = layoutChart("## Verse\n| G | C |\n## Chorus\n| D |\n## Verse");
-		expect(numbers(m)).toEqual([1, 3, 1]);
+		expect(numbers(m)).toEqual([1, 3, 4]);
 	});
 	test("bars after an open repeat keep their numbers", () => {
 		expect(numbers(layoutChart("## Vamp x ...\n| D | A |\n## Next\n| G |"))).toEqual([1, 3]);

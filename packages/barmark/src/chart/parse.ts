@@ -2,6 +2,7 @@ import { readDocument } from "./document.js";
 import { expand, flattenBars, type Sing, workFor } from "./expand.js";
 import { withFirstWritten } from "./firstWritten.js";
 import { append, largest } from "./many.js";
+import { withPageShift } from "./pageShift.js";
 import { projectPart, projectPartLines } from "./parts.js";
 import { pedalWarnings } from "./pedal.js";
 import { numberFromPickup } from "./pickup.js";
@@ -285,6 +286,7 @@ function playStreams(lines: Line[], parts: DeclaredPart[], shown: DeclaredPart[]
 		diagnostics,
 		stopped,
 		firsts: lead?.firsts ?? new Map<number, number>(),
+		spans: lead?.spans ?? new Map<number, number[]>(),
 	};
 }
 
@@ -299,6 +301,14 @@ function sungChecks(voices: Voice[], stopped: boolean): ChartDiagnostic[] {
 		return v.diagnostics;
 	});
 }
+
+type Played = Pick<
+	ReturnType<typeof expand>,
+	"events" | "sections" | "diagnostics" | "stopped" | "firsts" | "spans"
+>;
+/** The lines with their numbers: each bar line's written first (grammar 2.4), each heading's shift on the page (A.7). */
+const numbered = (lines: Line[], written: Line[], played: Played, pickup: boolean) =>
+	withPageShift(withFirstWritten(lines, written, played.firsts, pickup), played);
 
 /** Read a whole barmark chart: the document as written and the bars in play order. Never throws. */
 export function parseChart(text: string): ChartParse {
@@ -316,7 +326,7 @@ export function parseChart(text: string): ChartParse {
 		part,
 		parts: withSings(doc.parts, voice.all),
 		credits: doc.credits,
-		lines: withFirstWritten(doc.lines, doc.lines, played.firsts, pickup),
+		lines: numbered(doc.lines, doc.lines, played, pickup),
 		events: played.events,
 		bars,
 		pickup,
@@ -329,11 +339,6 @@ export function parseChart(text: string): ChartParse {
 		]),
 	};
 }
-
-type Played = Pick<
-	ReturnType<typeof expand>,
-	"events" | "sections" | "diagnostics" | "stopped" | "firsts"
->;
 
 /** What an extract holds and plays: one of the part's lines, the part with its lines, or the part. */
 function extractOf(
@@ -382,8 +387,8 @@ export function extractPart(text: string, label: string, lineName?: string): Cha
 	const pickup = numberFromPickup(bars);
 	// The lyric rows are their owner's, or the chart's when no part sings (grammar 7.7).
 	const rows = voices.some((v) => v.singer === voice.owner);
-	const numbered = withFirstWritten(extract.lines, doc.lines, played.firsts, pickup);
-	const lines = rows ? numbered : numbered.filter((l) => l.kind !== "lyrics");
+	const all = numbered(extract.lines, doc.lines, played, pickup);
+	const lines = rows ? all : all.filter((l) => l.kind !== "lyrics");
 	const kept = new Set(lines.map((l) => l.line));
 	// A stand-in may sit on another part's line; that part's problems are not this one's.
 	for (const l of doc.lines)

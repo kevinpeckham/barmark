@@ -57,8 +57,8 @@ error: C(b2): "b2" is not a tone a parenthesis can add (write C(b9))`
 `suggestion` field). `check --format json` prints the diagnostics for other tools. `render`
 takes the renderer's options as flags: `--theme auto|light|dark`,
 `--numerals nashville|roman`, `--bar-numbers written|played|off` (`played`:
-each row's place in play order, `1 · 5`, `~` after a vamp; written, each
-written bar once, is the default; `--no-bar-numbers` is `off`, and giving
+each row's place in play order, `1 · 5`, `~` after a vamp; written, each bar
+down the page once (a replayed section counted again), is the default; `--no-bar-numbers` is `off`, and giving
 both is a usage error), `--rehearsal-letters`,
 `--no-wrap`, `--columns shared|row`, `--diagrams guitar` (a strip of guitar
 chord diagrams above the grid; `--left-handed` mirrors them),

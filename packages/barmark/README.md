@@ -199,6 +199,12 @@ an object. It has two kinds of field:
   a part's share of the lines in a very long chart of many parts (the
   grammar's A.7 row lists every case). A pickup's line has
   `firstWritten: 0`, which is falsy: test it with `!== undefined`.
+  A section heading carries `pageShift` when a replay that plays comes
+  before it, or is it: add it to the `firstWritten` of the bar lines drawn
+  under that heading (for a replay, its section's) to number the bars down
+  the page, a replayed section counted as written again there. It is absent
+  when 0, and on a heading with no bar line drawn under it, so a chart
+  with no replay that plays has none.
 - **The chart as played**, worked out from the written lines:
   - `events` is play order with fermatas and an open repeat kept as
     events.

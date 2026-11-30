@@ -43,3 +43,33 @@ Vox       | [1/4] N.C.    | G                           | G          / G7       
 Vox.Mel   | [1/4] {D4}:A- | {G4}:maz- / {B4}:ing_{G4}:/ | {B4}:grace / {A4}:how | {G4}:sweet / {E4}:the | {D4}:sound / / |
 lyrics 2: | 'Twas         | grace / that                | taught / my           | heart / to            | fear / /       |
 `;
+
+/** Kevin's chart (2026-11-30): a Verse and two Choruses replayed after the Bridge. */
+export const EAT_ALL_THE_CLOCKS = `# Eat All the Clocks
+
+key: Em, time: 4/4, tempo:120
+
+## Part 1
+|: Em Am :| x14
+
+## Part 2
+| D5 | A7 | Em7 | % |
+| C | D | A | A |
+
+## Verse
+|: E5(7) | Am7 Am7 Am7  G5(7) :| x3
+
+## Chorus
+| D5 | A7 | E5(7) | E5(7) | x2
+
+## Bridge
+| E5(7) | % | A5(7) | % | x2
+| N.C. | N.C. | A5(7) | % |
+
+## Verse
+## Chorus
+## Chorus
+
+
+## Outro
+| Em | ... |`;

@@ -63,8 +63,9 @@ import {
 export type RenderOptions = {
 	theme?: "auto" | "light" | "dark";
 	/**
-	 * Bar numbers at the start of each row: `true` (the default), written
-	 * numbers; `false` or `"off"`, none; `"played"`, each row's place in play
+	 * Bar numbers at the start of each row: `true` (the default), the bars
+	 * counted down the page, each written bar once and a replayed section
+	 * counted as written again; `false` or `"off"`, none; `"played"`, each row's place in play
 	 * order, a number a pass (`1 · 5`), `~` after a vamp. Any other value is
 	 * written, but for `0` or `""`, which hide them as `false` does; `null`,
 	 * like none, is the default.
@@ -538,8 +539,8 @@ function systemHtml(
 function gutterHtml(row: Row, settings: Settings, part?: PartRow): string {
 	if (!settings.gutter) return "";
 	const lead = settings.barNumbers && (!part || part.first);
-	const written = row.barNumber !== 0 ? (row.barNumber ?? "") : "";
-	const number = lead ? (settings.played ? playedText(row) : written) : "";
+	const page = row.barNumber !== 0 ? (row.barNumber ?? "") : "";
+	const number = lead ? (settings.played ? playedText(row) : page) : "";
 	const label = part
 		? `<span class="bm-part-label" part="part-label">${escapeHtml(part.label)}</span>`
 		: "";
