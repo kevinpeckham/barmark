@@ -148,7 +148,9 @@ describe("the package's tarball", () => {
 		expect(packed.status).toBe(0);
 		const [info] = JSON.parse(packed.stdout) as { files: { path: string }[] }[];
 		check((info?.files ?? []).map((f) => f.path));
-	});
+		// npm starts in under a second, but once took over five on a CI runner, and the test's
+		// default timeout killed it (status null, 2026-11-30).
+	}, 30_000);
 
 	// the release packs with `bun pm pack` (release.yml, scripts/verify-package.ts)
 	test("bun pm pack lists nothing under tests/ and nothing of the real file", () => {
