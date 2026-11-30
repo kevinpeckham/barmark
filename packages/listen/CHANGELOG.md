@@ -209,7 +209,8 @@ package uses [semantic versioning](https://semver.org/).
   its own, or which throws when read (`features-invalid`). The entry imports nothing from `barmark` or
   `@barmark/sync`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.4...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.5...HEAD
+[0.2.5]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.4...listen-v0.2.5
 [0.2.4]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.3...listen-v0.2.4
 [0.2.3]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.2...listen-v0.2.3
 [0.2.2]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.1...listen-v0.2.2

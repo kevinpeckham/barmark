@@ -120,7 +120,8 @@ package uses [semantic versioning](https://semver.org/).
   quadratic fails, the large shapes also under Node; and every chart of
   the corpus, with and without diagrams.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.3...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.4...HEAD
+[0.1.4]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.3...lyricsheet-v0.1.4
 [0.1.3]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.2...lyricsheet-v0.1.3
 [0.1.2]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.1...lyricsheet-v0.1.2
 [0.1.1]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.0...lyricsheet-v0.1.1

@@ -98,6 +98,7 @@ describe("every library's range on another of our packages", () => {
 	});
 
 	test.each(pairs)("$dir takes any $dep 0.x from its floor", ({ dep, spec, version }) => {
+		expect(spec.startsWith("workspace:")).toBe(true);
 		const range = packedRange(spec, version);
 		const next = `0.${Number(version.split(".")[1]) + 1}.0`;
 		expect(packedProblem(dep, range, version, "open")).toBeNull();

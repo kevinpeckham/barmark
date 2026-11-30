@@ -248,7 +248,8 @@ package uses [semantic versioning](https://semver.org/).
   bar, shorter than one, from its downbeat). Needs barmark 0.21.0
   (`PlayedBar.time`).
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.2...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.3...HEAD
+[0.4.3]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.2...midi-v0.4.3
 [0.4.2]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.1...midi-v0.4.2
 [0.4.1]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.0...midi-v0.4.1
 [0.4.0]: https://github.com/kevinpeckham/barmark/compare/midi-v0.3.5...midi-v0.4.0

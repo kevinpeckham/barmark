@@ -426,7 +426,8 @@ First release.
   needs no config; Vite 7 needs `optimizeDeps.exclude` and
   `worker.format: "es"`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.2...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.3...HEAD
+[0.10.3]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.2...score-v0.10.3
 [0.10.2]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.1...score-v0.10.2
 [0.10.1]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.0...score-v0.10.1
 [0.10.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.9.0...score-v0.10.0
