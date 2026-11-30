@@ -203,7 +203,8 @@ an object. It has two kinds of field:
   before it, or is it: add it to the `firstWritten` of the bar lines drawn
   under that heading (for a replay, its section's) to number the bars down
   the page, a replayed section counted as written again there. It is absent
-  when 0, so a chart with no replay that plays has none.
+  when 0, and on a heading with no bar line drawn under it, so a chart
+  with no replay that plays has none.
 - **The chart as played**, worked out from the written lines:
   - `events` is play order with fermatas and an open repeat kept as
     events.

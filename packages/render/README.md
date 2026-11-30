@@ -303,7 +303,7 @@ repeat, an ending or a jump doesn't move them, and a replayed section
 counts as written again where its heading is, so its rows go on from the
 count and the numbers after it never repeat (the parser's `pageShift`). A pickup is bar 0: its
 row shows no number in the gutter (`barNumber` is `0` in the model) and
-is spoken as "pickup", and the bars after it are 1, 2, and so on. A line with an error shows as written, underlined,
+is spoken as "pickup", and the bars after it are 1, 2, and so on; drawn again by a replay, the pickup's row is a bar like any other, numbered and spoken with its place in the count. A line with an error shows as written, underlined,
 with its message, unless its only errors are slots that can't be read
 (`CM7`): that line draws as usual, each such slot as written in the
 error colour with its message as a tooltip and in the bar's spoken name. `layoutChart(text)` returns all of this as data, if

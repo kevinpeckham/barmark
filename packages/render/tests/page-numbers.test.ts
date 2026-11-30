@@ -26,6 +26,12 @@ describe("bar numbers count the bars on the page", () => {
 	test("and the gutter shows those numbers", () => {
 		expect(gutters(renderChartUnwrapped(EAT_ALL_THE_CLOCKS))).toEqual(PAGE.map(String));
 	});
+	test("with the numbers hidden, a screen reader still hears the page's", () => {
+		const chart = "## A\n| C | D |\n## B\n| E |\n## A\n## C\n| F |\n";
+		const html = renderChartUnwrapped(chart, { barNumbers: false });
+		expect(gutters(html)).toEqual([]);
+		expect(spoken(html)).toEqual(["bar 1", "bar 2", "bar 3", "bar 4", "bar 5", "bar 6"]);
+	});
 	test("a redrawn bar is spoken with its number on the page", () => {
 		const said = spoken(renderChartUnwrapped(EAT_ALL_THE_CLOCKS));
 		// Bars 24 and 25 are the Verse again; 26 to 33 the Chorus twice; 34 the Outro.

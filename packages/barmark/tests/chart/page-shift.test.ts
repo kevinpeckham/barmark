@@ -97,7 +97,7 @@ function check(text: string): string[] {
 	const parse = parseChart(text);
 	const extracts = parse.parts.map((part) => extractPart(text, part.label ?? ""));
 	const same = (e: ChartParse) =>
-		e.pickup === parse.pickup && JSON.stringify(shifts(e)) !== JSON.stringify(shifts(parse))
+		JSON.stringify(shifts(e)) !== JSON.stringify(shifts(parse))
 			? [
 					`an extract's shifts ${JSON.stringify(shifts(e))}, the chart's ${JSON.stringify(shifts(parse))}`,
 				]
