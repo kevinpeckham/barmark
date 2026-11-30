@@ -9,6 +9,8 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-11-30
+
 ### Added
 
 - **`keyFromChart` and `keyFromChords`: the key read from the chords.**
@@ -1059,7 +1061,8 @@ The first working release: the reference parser and printer for the
 
 - **A placeholder package that holds the `barmark` name** while the spec and parser are written.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.26.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.27.0...HEAD
+[0.27.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.26.1...barmark-v0.27.0
 [0.26.1]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.26.0...barmark-v0.26.1
 [0.26.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.25.1...barmark-v0.26.0
 [0.25.1]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.25.0...barmark-v0.25.1
