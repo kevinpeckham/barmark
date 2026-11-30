@@ -27,16 +27,18 @@
     },
     "packages/cli": {
       "name": "@barmark/cli",
-      "version": "0.16.1",
+      "version": "0.17.0",
       "bin": {
         "barmark": "./dist/cli.js",
       },
       "dependencies": {
+        "@barmark/fretboard": "workspace:*",
         "@barmark/lyricsheet": "workspace:*",
         "@barmark/midi": "workspace:*",
         "@barmark/musicxml": "workspace:*",
         "@barmark/render": "workspace:*",
         "@barmark/score": "workspace:*",
+        "@barmark/sync": "workspace:*",
         "barmark": "workspace:*",
         "verovio": "6.4.1",
       },

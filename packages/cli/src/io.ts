@@ -12,6 +12,10 @@ export type Versions = {
 	score: string;
 	midi: string;
 	lyricsheet: string;
+	/** Reached through midi; pinned so an install runs the version the binaries bundle. */
+	sync: string;
+	/** Reached through render and lyricsheet; pinned for the same reason. */
+	fretboard: string;
 	verovio: string;
 };
 

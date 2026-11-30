@@ -7,12 +7,14 @@
 // in, it would be parsed at every start.
 import verovioModule from "verovio/wasm" with { type: "file" };
 import barmark from "../../barmark/package.json" with { type: "json" };
+import fretboard from "../../fretboard/package.json" with { type: "json" };
 import lyricsheet from "../../lyricsheet/package.json" with { type: "json" };
 import midi from "../../midi/package.json" with { type: "json" };
 import musicxml from "../../musicxml/package.json" with { type: "json" };
 import fontPath from "../../render/fonts/Edwin-Roman.otf" with { type: "file" };
 import render from "../../render/package.json" with { type: "json" };
 import score from "../../score/package.json" with { type: "json" };
+import sync from "../../sync/package.json" with { type: "json" };
 import cli from "../package.json" with { type: "json" };
 import type { VerovioFactory } from "./io.js";
 import { main } from "./main.js";
@@ -32,6 +34,8 @@ const io = {
 		score: score.version,
 		midi: midi.version,
 		lyricsheet: lyricsheet.version,
+		sync: sync.version,
+		fretboard: fretboard.version,
 		// Exact by policy (verify:release checks it against @barmark/score); its own package.json is outside verovio's exports.
 		verovio: cli.dependencies.verovio,
 	},

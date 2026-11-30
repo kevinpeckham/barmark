@@ -3,9 +3,13 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Io, Versions } from "./io.js";
 
-/** The version in the package.json two folders above a package's entry (`dist/index.js`). */
+/**
+ * The version in the package.json two folders above a package's resolved entry
+ * (`dist/index.js`). Each caller resolves its own specifier, written out, so a
+ * library this package only pins (sync, fretboard) is a dependency a tool can see in use.
+ */
 function versionAt(entry: string): string {
-	const manifest = fileURLToPath(new URL("../package.json", import.meta.resolve(entry)));
+	const manifest = fileURLToPath(new URL("../package.json", entry));
 	return (JSON.parse(readFileSync(manifest, "utf8")) as { version: string }).version;
 }
 
@@ -15,13 +19,15 @@ function versions(): Versions {
 	};
 	return {
 		cli: own.version,
-		barmark: versionAt("barmark"),
-		render: versionAt("@barmark/render"),
-		musicxml: versionAt("@barmark/musicxml"),
-		score: versionAt("@barmark/score"),
-		midi: versionAt("@barmark/midi"),
-		lyricsheet: versionAt("@barmark/lyricsheet"),
-		verovio: versionAt("verovio"),
+		barmark: versionAt(import.meta.resolve("barmark")),
+		render: versionAt(import.meta.resolve("@barmark/render")),
+		musicxml: versionAt(import.meta.resolve("@barmark/musicxml")),
+		score: versionAt(import.meta.resolve("@barmark/score")),
+		midi: versionAt(import.meta.resolve("@barmark/midi")),
+		lyricsheet: versionAt(import.meta.resolve("@barmark/lyricsheet")),
+		sync: versionAt(import.meta.resolve("@barmark/sync")),
+		fretboard: versionAt(import.meta.resolve("@barmark/fretboard")),
+		verovio: versionAt(import.meta.resolve("verovio")),
 	};
 }
 

@@ -105,6 +105,34 @@ describe("every library's range on another of our packages", () => {
 		expect(Bun.semver.satisfies(next, range)).toBe(true);
 		expect(Bun.semver.satisfies("1.0.0", range)).toBe(false);
 	});
+
+	// An open range lets npm choose: the CLI's own exact pin is what makes an
+	// install of it resolve to the version its binaries bundle.
+	test("the CLI pins every library it reaches through an open range", () => {
+		const cli = manifest("cli").dependencies ?? {};
+		const dirOf = new Map(readdirSync(root).map((dir) => [manifest(dir).name, dir]));
+		const reached = new Set<string>();
+		const open = new Set<string>();
+		const walk = (dir: string) => {
+			for (const [dep, spec] of Object.entries(manifest(dir).dependencies ?? {})) {
+				const next = dirOf.get(dep);
+				if (next === undefined) continue;
+				if (spec !== "workspace:*") open.add(dep);
+				if (reached.has(dep)) continue;
+				reached.add(dep);
+				walk(next);
+			}
+		};
+		walk("cli");
+		expect([...open].sort()).toEqual([
+			"@barmark/fretboard",
+			"@barmark/musicxml",
+			"@barmark/render",
+			"@barmark/sync",
+			"barmark",
+		]);
+		for (const dep of open) expect([dep, cli[dep]]).toEqual([dep, "workspace:*"]);
+	});
 });
 
 describe("staleRange: npm users of the library get the bundled version", () => {

@@ -36,7 +36,7 @@ const lyricsheet = sheet.status === 0 && sheet.stdout.startsWith("{title: ");
 const result = { version, check, render, score, lyricsheet };
 console.log(JSON.stringify(result));
 const ok =
-	/^@barmark\/cli \d+\.\d+\.\d+ \(barmark \d+\.\d+\.\d+, @barmark\/render \d+\.\d+\.\d+, @barmark\/musicxml \d+\.\d+\.\d+, @barmark\/score \d+\.\d+\.\d+, @barmark\/midi \d+\.\d+\.\d+, @barmark\/lyricsheet \d+\.\d+\.\d+, verovio \d+\.\d+\.\d+\)$/.test(
+	/^@barmark\/cli \d+\.\d+\.\d+ \(barmark \d+\.\d+\.\d+, @barmark\/render \d+\.\d+\.\d+, @barmark\/musicxml \d+\.\d+\.\d+, @barmark\/score \d+\.\d+\.\d+, @barmark\/midi \d+\.\d+\.\d+, @barmark\/lyricsheet \d+\.\d+\.\d+, @barmark\/sync \d+\.\d+\.\d+, @barmark\/fretboard \d+\.\d+\.\d+, verovio \d+\.\d+\.\d+\)$/.test(
 		version,
 	) &&
 	check === 0 &&
