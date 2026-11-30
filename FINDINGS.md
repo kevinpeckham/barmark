@@ -9,6 +9,33 @@ not here.
 
 ## Testing
 
+### A chart's key read in sixteen-beat windows invented key changes; ten seconds by the tempo did not (2026-11-30, barmark, `keyFromChart`)
+
+**Symptom:** the first `keyFromChart` timed a chart in quarter notes and
+read it in windows of sixteen. Six of eight real charts came out as their
+declared key. Peaceful Dreams (declared D) read "E minor, then D from
+bar 81", and Eat All the Clocks (declared E minor) "E minor, then A from
+bar 21", both at margins under 0.05. At eight beats Eat All the Clocks
+had four keys.
+
+**Cause:** both charts are written mostly in power chords and suspended
+chords, which have no third and fit several keys alike, so each window
+is close to a tie and a short window tips to whatever its few chords
+favour. The rule's cost of a change is one window's worth of chords: the
+shorter the window, the cheaper a change. Stem Shovel's rule, and
+stem-bench's Study 53 that measured it, use ten seconds; sixteen beats at
+120 to 132 is seven or eight.
+
+**Fix:** `keyFromChart` times the chart in seconds by its tempo (120
+where it gives none), so its window is the measured ten seconds. All
+eight charts then read as one key, the declared one, and the two
+thirdless charts keep a margin near 0, which is the honest answer. From
+24 beats up the result did not change on any of the eight. The window
+was not tuned on these charts: it is the bench's.
+
+**Where it lives:** `packages/barmark/src/chart/keyFromChords.ts`
+(`barSeconds`, `keyFromChart`); the README's "The key from the chords".
+
 ### Sizes measured on a spike were not the product's (2026-11-26, score)
 
 - **The symptom.** The README first said Vite's worker was about 8 kB.

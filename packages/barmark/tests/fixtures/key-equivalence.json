@@ -1,0 +1,2028 @@
+{
+	"app": {
+		"commit": "3d76b5cf727b3f7dc8d5bf32219820ec849d4f24"
+	},
+	"cases": [
+		{
+			"name": "no runs",
+			"app": {
+				"keys": [],
+				"margin": 0
+			}
+		},
+		{
+			"name": "only N and X",
+			"app": {
+				"keys": [],
+				"margin": 0
+			}
+		},
+		{
+			"name": "a label that is not a chord",
+			"app": {
+				"keys": [],
+				"margin": 0
+			}
+		},
+		{
+			"name": "one short chord",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A minor"
+					}
+				],
+				"margin": 0.49999999999999994
+			}
+		},
+		{
+			"name": "under fifteen seconds is one window",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C major"
+					}
+				],
+				"margin": 0.24999999999999997
+			}
+		},
+		{
+			"name": "just over fifteen seconds is two",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C major"
+					}
+				],
+				"margin": 0.25
+			}
+		},
+		{
+			"name": "a relative tie",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ minor"
+					}
+				],
+				"margin": 0
+			}
+		},
+		{
+			"name": "a relative tie, low key",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C major"
+					}
+				],
+				"margin": 1.9125326322644298e-16
+			}
+		},
+		{
+			"name": "one four vamp",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C major"
+					}
+				],
+				"margin": 0
+			}
+		},
+		{
+			"name": "minor with its major five",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A minor"
+					}
+				],
+				"margin": 0.37499999999999983
+			}
+		},
+		{
+			"name": "a change that lasts",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C major"
+					},
+					{
+						"start": 150,
+						"value": "D major"
+					}
+				],
+				"margin": 0.2476356242876069
+			}
+		},
+		{
+			"name": "one window elsewhere",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C major"
+					}
+				],
+				"margin": 0.23584905660377353
+			}
+		},
+		{
+			"name": "an intro in the parallel major",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "D minor"
+					}
+				],
+				"margin": 0.34523809523809545
+			}
+		},
+		{
+			"name": "suspended chords only",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C major"
+					}
+				],
+				"margin": 0
+			}
+		},
+		{
+			"name": "a long silence then chords",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E major"
+					}
+				],
+				"margin": 0.24999999999999994
+			}
+		},
+		{
+			"name": "a second a frame",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B♭ major"
+					}
+				],
+				"margin": 0.25
+			}
+		},
+		{
+			"name": "a frame of a third of a second",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ minor"
+					}
+				],
+				"margin": 0.37500000000000006
+			}
+		},
+		{
+			"name": "seed 1",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B♭ major"
+					}
+				],
+				"margin": 0.03179190751445086
+			}
+		},
+		{
+			"name": "seed 2",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A minor"
+					}
+				],
+				"margin": 0.10306334371754924
+			}
+		},
+		{
+			"name": "seed 3",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A♭ major"
+					}
+				],
+				"margin": 0.07644824311491
+			}
+		},
+		{
+			"name": "seed 4",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G major"
+					}
+				],
+				"margin": 0.18307426597582047
+			}
+		},
+		{
+			"name": "seed 5",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A♭ major"
+					}
+				],
+				"margin": 0.09180327868852471
+			}
+		},
+		{
+			"name": "seed 6",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E major"
+					}
+				],
+				"margin": 0.10927152317880773
+			}
+		},
+		{
+			"name": "seed 7",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A♭ major"
+					},
+					{
+						"start": 20,
+						"value": "F♯ major"
+					}
+				],
+				"margin": 0.0458937198067633
+			}
+		},
+		{
+			"name": "seed 8",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A minor"
+					},
+					{
+						"start": 40,
+						"value": "C♯ major"
+					}
+				],
+				"margin": 0.09007741027445451
+			}
+		},
+		{
+			"name": "seed 9",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C♯ major"
+					},
+					{
+						"start": 140,
+						"value": "B minor"
+					}
+				],
+				"margin": 0.13248766737138865
+			}
+		},
+		{
+			"name": "seed 10",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B major"
+					},
+					{
+						"start": 60,
+						"value": "G minor"
+					}
+				],
+				"margin": 0.04687455984675585
+			}
+		},
+		{
+			"name": "seed 11",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C♯ major"
+					}
+				],
+				"margin": 0.10434782608695638
+			}
+		},
+		{
+			"name": "seed 12",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A major"
+					}
+				],
+				"margin": 0.016447368421052714
+			}
+		},
+		{
+			"name": "seed 13",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A♭ major"
+					}
+				],
+				"margin": 0.13877005347593557
+			}
+		},
+		{
+			"name": "seed 14",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G minor"
+					}
+				],
+				"margin": 0.2415384615384614
+			}
+		},
+		{
+			"name": "seed 15",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F major"
+					}
+				],
+				"margin": 0.13902439024390248
+			}
+		},
+		{
+			"name": "seed 16",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E major"
+					}
+				],
+				"margin": 0.08647540983606537
+			}
+		},
+		{
+			"name": "seed 17",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B major"
+					}
+				],
+				"margin": 0.3235294117647057
+			}
+		},
+		{
+			"name": "seed 18",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "D major"
+					},
+					{
+						"start": 50,
+						"value": "F♯ minor"
+					}
+				],
+				"margin": 0.14796937205072425
+			}
+		},
+		{
+			"name": "seed 19",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C♯ major"
+					},
+					{
+						"start": 10,
+						"value": "A minor"
+					}
+				],
+				"margin": 0.20843571438956657
+			}
+		},
+		{
+			"name": "seed 20",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B minor"
+					},
+					{
+						"start": 80,
+						"value": "B♭ major"
+					}
+				],
+				"margin": 0.14923108240649904
+			}
+		},
+		{
+			"name": "seed 21",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B♭ major"
+					}
+				],
+				"margin": 0.36619718309859134
+			}
+		},
+		{
+			"name": "seed 22",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A minor"
+					}
+				],
+				"margin": 0.034897713598074684
+			}
+		},
+		{
+			"name": "seed 23",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B♭ major"
+					},
+					{
+						"start": 20,
+						"value": "A♭ minor"
+					}
+				],
+				"margin": 0.1025423728813555
+			}
+		},
+		{
+			"name": "seed 24",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G major"
+					}
+				],
+				"margin": 0.16037735849056625
+			}
+		},
+		{
+			"name": "seed 25",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F minor"
+					}
+				],
+				"margin": 0.09276206322795343
+			}
+		},
+		{
+			"name": "seed 26",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E major"
+					}
+				],
+				"margin": 0.142
+			}
+		},
+		{
+			"name": "seed 27",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C minor"
+					}
+				],
+				"margin": 0.4244186046511628
+			}
+		},
+		{
+			"name": "seed 28",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "D minor"
+					},
+					{
+						"start": 80,
+						"value": "A major"
+					}
+				],
+				"margin": 0.12033186765086258
+			}
+		},
+		{
+			"name": "seed 29",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C♯ major"
+					},
+					{
+						"start": 60,
+						"value": "G minor"
+					}
+				],
+				"margin": 0.08716993254095722
+			}
+		},
+		{
+			"name": "seed 30",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B major"
+					},
+					{
+						"start": 180,
+						"value": "A♭ major"
+					}
+				],
+				"margin": 0.14289374804633112
+			}
+		},
+		{
+			"name": "seed 31",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B♭ minor"
+					}
+				],
+				"margin": 0.37121212121212127
+			}
+		},
+		{
+			"name": "seed 32",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A major"
+					},
+					{
+						"start": 110,
+						"value": "F major"
+					}
+				],
+				"margin": 0.12006874537108164
+			}
+		},
+		{
+			"name": "seed 33",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A♭ major"
+					}
+				],
+				"margin": 0.404564315352697
+			}
+		},
+		{
+			"name": "seed 34",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ minor"
+					}
+				],
+				"margin": 0.10323886639676108
+			}
+		},
+		{
+			"name": "seed 35",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F major"
+					}
+				],
+				"margin": 0.16011042097998632
+			}
+		},
+		{
+			"name": "seed 36",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E major"
+					}
+				],
+				"margin": 0.21787148594377506
+			}
+		},
+		{
+			"name": "seed 37",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E♭ minor"
+					},
+					{
+						"start": 290,
+						"value": "G major"
+					}
+				],
+				"margin": 0.13964453335786717
+			}
+		},
+		{
+			"name": "seed 38",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G major"
+					}
+				],
+				"margin": 0.06598984771573603
+			}
+		},
+		{
+			"name": "seed 39",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C major"
+					}
+				],
+				"margin": 0.14542483660130726
+			}
+		},
+		{
+			"name": "seed 40",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G major"
+					}
+				],
+				"margin": 0.35969387755102034
+			}
+		},
+		{
+			"name": "seed 41",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G minor"
+					}
+				],
+				"margin": 0.10101010101010105
+			}
+		},
+		{
+			"name": "seed 42",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A major"
+					}
+				],
+				"margin": 0.1709601873536299
+			}
+		},
+		{
+			"name": "seed 43",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A♭ minor"
+					}
+				],
+				"margin": 0.213658536585366
+			}
+		},
+		{
+			"name": "seed 44",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ major"
+					}
+				],
+				"margin": 0.22433460076045622
+			}
+		},
+		{
+			"name": "seed 45",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F minor"
+					}
+				],
+				"margin": 0.15240641711229952
+			}
+		},
+		{
+			"name": "seed 46",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F major"
+					},
+					{
+						"start": 20,
+						"value": "E minor"
+					}
+				],
+				"margin": 0.18885503900326503
+			}
+		},
+		{
+			"name": "seed 47",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C minor"
+					}
+				],
+				"margin": 0
+			}
+		},
+		{
+			"name": "seed 48",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G minor"
+					},
+					{
+						"start": 20,
+						"value": "A major"
+					}
+				],
+				"margin": 0.009879211206730165
+			}
+		},
+		{
+			"name": "seed 49",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G major"
+					},
+					{
+						"start": 70,
+						"value": "A♭ major"
+					}
+				],
+				"margin": 0.035738245273872975
+			}
+		},
+		{
+			"name": "seed 50",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ major"
+					},
+					{
+						"start": 40,
+						"value": "B♭ major"
+					}
+				],
+				"margin": 0.1577297073069556
+			}
+		},
+		{
+			"name": "seed 51",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C♯ major"
+					}
+				],
+				"margin": 0.008620689655172261
+			}
+		},
+		{
+			"name": "seed 52",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A major"
+					}
+				],
+				"margin": 0.23575949367088606
+			}
+		},
+		{
+			"name": "seed 53",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A♭ major"
+					}
+				],
+				"margin": 0.30675526024363237
+			}
+		},
+		{
+			"name": "seed 54",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C♯ minor"
+					}
+				],
+				"margin": 0.5
+			}
+		},
+		{
+			"name": "seed 55",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F major"
+					}
+				],
+				"margin": 0.20846394984326025
+			}
+		},
+		{
+			"name": "seed 56",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E major"
+					}
+				],
+				"margin": 0.11601597160603361
+			}
+		},
+		{
+			"name": "seed 57",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E♭ minor"
+					}
+				],
+				"margin": 0.1068376068376068
+			}
+		},
+		{
+			"name": "seed 58",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G major"
+					},
+					{
+						"start": 40,
+						"value": "B minor"
+					}
+				],
+				"margin": 0.14361702127659584
+			}
+		},
+		{
+			"name": "seed 59",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E minor"
+					}
+				],
+				"margin": 0.07122093023255804
+			}
+		},
+		{
+			"name": "seed 60",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B minor"
+					},
+					{
+						"start": 120,
+						"value": "A major"
+					}
+				],
+				"margin": 0.03670278212464008
+			}
+		},
+		{
+			"name": "seed 61",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B♭ major"
+					}
+				],
+				"margin": 0.16382575757575765
+			}
+		},
+		{
+			"name": "seed 62",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A major"
+					}
+				],
+				"margin": 0.24594594594594602
+			}
+		},
+		{
+			"name": "seed 63",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A♭ minor"
+					}
+				],
+				"margin": 0.11134278565471215
+			}
+		},
+		{
+			"name": "seed 64",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ major"
+					}
+				],
+				"margin": 0.5
+			}
+		},
+		{
+			"name": "seed 65",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F major"
+					}
+				],
+				"margin": 0.11152614727854866
+			}
+		},
+		{
+			"name": "seed 66",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E minor"
+					}
+				],
+				"margin": 0.09797297297297304
+			}
+		},
+		{
+			"name": "seed 67",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E♭ major"
+					}
+				],
+				"margin": 0.116757560733763
+			}
+		},
+		{
+			"name": "seed 68",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C♯ major"
+					},
+					{
+						"start": 50,
+						"value": "E♭ major"
+					}
+				],
+				"margin": 0.10331192642750446
+			}
+		},
+		{
+			"name": "seed 69",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C minor"
+					}
+				],
+				"margin": 0.006432748538011693
+			}
+		},
+		{
+			"name": "seed 70",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B major"
+					},
+					{
+						"start": 110,
+						"value": "F major"
+					}
+				],
+				"margin": 0.06015779092702165
+			}
+		},
+		{
+			"name": "seed 71",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B major"
+					}
+				],
+				"margin": 0.11231884057971023
+			}
+		},
+		{
+			"name": "seed 72",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A minor"
+					}
+				],
+				"margin": 0.233488372093023
+			}
+		},
+		{
+			"name": "seed 73",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G major"
+					}
+				],
+				"margin": 0.24539877300613508
+			}
+		},
+		{
+			"name": "seed 74",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ minor"
+					}
+				],
+				"margin": 0.21148892323544566
+			}
+		},
+		{
+			"name": "seed 75",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F major"
+					}
+				],
+				"margin": 0.1275924256086566
+			}
+		},
+		{
+			"name": "seed 76",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E major"
+					}
+				],
+				"margin": 0.14787946428571416
+			}
+		},
+		{
+			"name": "seed 77",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E♭ minor"
+					}
+				],
+				"margin": 0.22051666042680643
+			}
+		},
+		{
+			"name": "seed 78",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ minor"
+					}
+				],
+				"margin": 0.0023923444976077044
+			}
+		},
+		{
+			"name": "seed 79",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C major"
+					},
+					{
+						"start": 80,
+						"value": "F♯ major"
+					}
+				],
+				"margin": 0.13705428464597705
+			}
+		},
+		{
+			"name": "seed 80",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B minor"
+					}
+				],
+				"margin": 0.09157509157509162
+			}
+		},
+		{
+			"name": "seed 81",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G minor"
+					}
+				],
+				"margin": 0.14333333333333323
+			}
+		},
+		{
+			"name": "seed 82",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A major"
+					}
+				],
+				"margin": 0.09206586826347317
+			}
+		},
+		{
+			"name": "seed 83",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G minor"
+					}
+				],
+				"margin": 0.0852390852390854
+			}
+		},
+		{
+			"name": "seed 84",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ major"
+					}
+				],
+				"margin": 0.1326002587322122
+			}
+		},
+		{
+			"name": "seed 85",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E♭ major"
+					}
+				],
+				"margin": 0.02083333333333312
+			}
+		},
+		{
+			"name": "seed 86",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E minor"
+					}
+				],
+				"margin": 0.31885593220338987
+			}
+		},
+		{
+			"name": "seed 87",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C minor"
+					}
+				],
+				"margin": 0.27717391304347827
+			}
+		},
+		{
+			"name": "seed 88",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F minor"
+					}
+				],
+				"margin": 0.10551948051948055
+			}
+		},
+		{
+			"name": "seed 89",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C minor"
+					},
+					{
+						"start": 90,
+						"value": "A♭ major"
+					}
+				],
+				"margin": 0.045358930142385706
+			}
+		},
+		{
+			"name": "seed 90",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B major"
+					},
+					{
+						"start": 60,
+						"value": "F minor"
+					}
+				],
+				"margin": 0.13595247738625613
+			}
+		},
+		{
+			"name": "seed 91",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G minor"
+					}
+				],
+				"margin": 0.09872611464968148
+			}
+		},
+		{
+			"name": "seed 92",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A minor"
+					}
+				],
+				"margin": 0.2641196013289037
+			}
+		},
+		{
+			"name": "seed 93",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G major"
+					}
+				],
+				"margin": 0.021767810026385018
+			}
+		},
+		{
+			"name": "seed 94",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ minor"
+					}
+				],
+				"margin": 0.34750000000000003
+			}
+		},
+		{
+			"name": "seed 95",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F minor"
+					}
+				],
+				"margin": 0.2396514161220046
+			}
+		},
+		{
+			"name": "seed 96",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E major"
+					}
+				],
+				"margin": 0.16753926701570637
+			}
+		},
+		{
+			"name": "seed 97",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ major"
+					}
+				],
+				"margin": 0.02316213494461207
+			}
+		},
+		{
+			"name": "seed 98",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C♯ major"
+					}
+				],
+				"margin": 0.23822714681440435
+			}
+		},
+		{
+			"name": "seed 99",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C major"
+					},
+					{
+						"start": 10,
+						"value": "B minor"
+					}
+				],
+				"margin": 0.29999908447545026
+			}
+		},
+		{
+			"name": "seed 100",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B minor"
+					},
+					{
+						"start": 60,
+						"value": "E major"
+					}
+				],
+				"margin": 0.10063453740675389
+			}
+		},
+		{
+			"name": "seed 101",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B♭ major"
+					}
+				],
+				"margin": 0.5000000000000001
+			}
+		},
+		{
+			"name": "seed 102",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A♭ major"
+					}
+				],
+				"margin": 0.18309859154929584
+			}
+		},
+		{
+			"name": "seed 103",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G minor"
+					}
+				],
+				"margin": 0.12589073634204268
+			}
+		},
+		{
+			"name": "seed 104",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ major"
+					}
+				],
+				"margin": 0.11205357142857171
+			}
+		},
+		{
+			"name": "seed 105",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F major"
+					}
+				],
+				"margin": 0.1633499170812601
+			}
+		},
+		{
+			"name": "seed 106",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E minor"
+					}
+				],
+				"margin": 0.11898395721925142
+			}
+		},
+		{
+			"name": "seed 107",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "D major"
+					}
+				],
+				"margin": 0.19759097898513622
+			}
+		},
+		{
+			"name": "seed 108",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F minor"
+					}
+				],
+				"margin": 0.5
+			}
+		},
+		{
+			"name": "seed 109",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C minor"
+					},
+					{
+						"start": 40,
+						"value": "D minor"
+					}
+				],
+				"margin": 0.28444444444444433
+			}
+		},
+		{
+			"name": "seed 110",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B major"
+					},
+					{
+						"start": 140,
+						"value": "C♯ major"
+					}
+				],
+				"margin": 0.04494151391323373
+			}
+		},
+		{
+			"name": "seed 111",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B♭ major"
+					},
+					{
+						"start": 70,
+						"value": "F major"
+					}
+				],
+				"margin": 0.2673213830790895
+			}
+		},
+		{
+			"name": "seed 112",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A♭ minor"
+					}
+				],
+				"margin": 0.17874109263657953
+			}
+		},
+		{
+			"name": "seed 113",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E minor"
+					}
+				],
+				"margin": 0.0955414012738856
+			}
+		},
+		{
+			"name": "seed 114",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ major"
+					}
+				],
+				"margin": 0.20315581854043402
+			}
+		},
+		{
+			"name": "seed 115",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F minor"
+					}
+				],
+				"margin": 0.10014306151645193
+			}
+		},
+		{
+			"name": "seed 116",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E major"
+					}
+				],
+				"margin": 0.03488372093023277
+			}
+		},
+		{
+			"name": "seed 117",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "D major"
+					}
+				],
+				"margin": 0.17348154029376725
+			}
+		},
+		{
+			"name": "seed 118",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C♯ minor"
+					}
+				],
+				"margin": 0.1428571428571428
+			}
+		},
+		{
+			"name": "seed 119",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C major"
+					},
+					{
+						"start": 40,
+						"value": "G minor"
+					}
+				],
+				"margin": 0.13498622589531684
+			}
+		},
+		{
+			"name": "seed 120",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ minor"
+					}
+				],
+				"margin": 0.24010554089709757
+			}
+		},
+		{
+			"name": "seed 121",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C♯ major"
+					},
+					{
+						"start": 40,
+						"value": "B♭ minor"
+					},
+					{
+						"start": 90,
+						"value": "B minor"
+					}
+				],
+				"margin": 0.2203811101905548
+			}
+		},
+		{
+			"name": "seed 122",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "A♭ major"
+					}
+				],
+				"margin": 0.12004175365344436
+			}
+		},
+		{
+			"name": "seed 123",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G minor"
+					}
+				],
+				"margin": 0.1183162684869171
+			}
+		},
+		{
+			"name": "seed 124",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ major"
+					}
+				],
+				"margin": 0.1231128684399713
+			}
+		},
+		{
+			"name": "seed 125",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "D minor"
+					}
+				],
+				"margin": 0
+			}
+		},
+		{
+			"name": "seed 126",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E minor"
+					}
+				],
+				"margin": 0.13546160483175143
+			}
+		},
+		{
+			"name": "seed 127",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C♯ major"
+					}
+				],
+				"margin": 0
+			}
+		},
+		{
+			"name": "seed 128",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E♭ minor"
+					}
+				],
+				"margin": 0.3217821782178219
+			}
+		},
+		{
+			"name": "seed 129",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C minor"
+					},
+					{
+						"start": 40,
+						"value": "B♭ minor"
+					}
+				],
+				"margin": 0.2265373462653735
+			}
+		},
+		{
+			"name": "seed 130",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B major"
+					},
+					{
+						"start": 70,
+						"value": "G major"
+					},
+					{
+						"start": 80,
+						"value": "F major"
+					}
+				],
+				"margin": 0.09730476270193351
+			}
+		},
+		{
+			"name": "seed 131",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B♭ major"
+					},
+					{
+						"start": 210,
+						"value": "A minor"
+					}
+				],
+				"margin": 0.1318493613046526
+			}
+		},
+		{
+			"name": "seed 132",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ major"
+					}
+				],
+				"margin": 0.011627906976744127
+			}
+		},
+		{
+			"name": "seed 133",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "G major"
+					}
+				],
+				"margin": 0.20357686453576845
+			}
+		},
+		{
+			"name": "seed 134",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F♯ major"
+					}
+				],
+				"margin": 0.16762177650429802
+			}
+		},
+		{
+			"name": "seed 135",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "F minor"
+					}
+				],
+				"margin": 0.1576086956521738
+			}
+		},
+		{
+			"name": "seed 136",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "E♭ major"
+					}
+				],
+				"margin": 0.12403846153846144
+			}
+		},
+		{
+			"name": "seed 137",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "D major"
+					}
+				],
+				"margin": 0.1984346224677716
+			}
+		},
+		{
+			"name": "seed 138",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C♯ minor"
+					}
+				],
+				"margin": 0.5000000000000001
+			}
+		},
+		{
+			"name": "seed 139",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "C major"
+					}
+				],
+				"margin": 0.14612676056338028
+			}
+		},
+		{
+			"name": "seed 140",
+			"app": {
+				"keys": [
+					{
+						"start": 0,
+						"value": "B major"
+					},
+					{
+						"start": 90,
+						"value": "D minor"
+					}
+				],
+				"margin": 0.17977359011094723
+			}
+		}
+	]
+}

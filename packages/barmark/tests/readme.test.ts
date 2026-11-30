@@ -5,10 +5,14 @@ import {
 	conventionalKey,
 	degreeOf,
 	harteToBarmark,
+	KEY_SURE,
+	keyFromChart,
+	keyFromChords,
 	keyFromText,
 	nameNotes,
 	parseChart,
 	parseChord,
+	parseHarte,
 	printKey,
 	spellPitch,
 	transposeChart,
@@ -17,6 +21,24 @@ import {
 const readme = readFileSync(join(import.meta.dir, "../README.md"), "utf8");
 
 describe("the README's claims hold", () => {
+	test("its key from the chords", () => {
+		const read = keyFromChart(parseChart("tempo: 96\n| G | G | C | D |\n"));
+		expect(read.keys).toEqual([{ bar: 1, key: { tonic: "G", mode: "major" } }]);
+		expect(read.margin).toBe(0.25);
+		expect(read.margin).toBeGreaterThanOrEqual(KEY_SURE);
+		const runs = [
+			["A:min7", 0, 12],
+			["D:min", 12, 18],
+			["E:7", 18, 24],
+			["A:min", 24, 36],
+		] as const;
+		const spans = runs.flatMap(([label, start, end]) => {
+			const chord = parseHarte(label);
+			return chord && chord !== "N" && chord !== "X" ? [{ chord, start, end }] : [];
+		});
+		expect(keyFromChords(spans).keys).toEqual([{ start: 0, key: { tonic: "A", mode: "minor" } }]);
+		expect(readme).toContain("47 of 49 songs");
+	});
 	test("its example chart reads cleanly", () => {
 		const chart = /```\n(# Example Song[\s\S]*?)```/.exec(readme)?.[1] ?? "";
 		const r = parseChart(chart);
