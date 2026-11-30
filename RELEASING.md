@@ -109,13 +109,14 @@ What still follows a library release is the site (step 12) and the CLI
 `@barmark/render`, `@barmark/musicxml`, `@barmark/midi`,
 `@barmark/lyricsheet` and `@barmark/score` directly, `@barmark/sync`
 through `@barmark/midi`, and `@barmark/fretboard` through
-`@barmark/render` and `@barmark/lyricsheet`. The CLI pins the six it
-imports exactly. It does not name `@barmark/sync` or
-`@barmark/fretboard`, so an npm install of the CLI takes the newest 0.x
-of each that is on npm, while a binary holds the one in the repository
-when it was built: the two agree once the CLI release that follows a
-`sync` or `fretboard` release is out, which is one more reason not to
-leave it waiting. `verify:release cli` checks that each bundled
+`@barmark/render` and `@barmark/lyricsheet`. The CLI pins all eight
+exactly, `@barmark/sync` and `@barmark/fretboard` included though it
+imports neither: the libraries' ranges on them are open, so without the
+CLI's own pin an npm install would take the newest 0.x of each while a
+binary holds the one in the repository when it was built. `barmark
+--version` names all eight, and a test holds the CLI to a pin of every
+library it reaches through an open range
+(`packages/cli/tests/release-ranges.test.ts`). `verify:release cli` checks that each bundled
 library's dependency ranges, as packed at its tag, admit the versions
 the binaries bundle beside it (a floor raised past one of them fails).
 The CLI does not bundle `@barmark/listen`: a listen release needs no CLI
@@ -189,7 +190,7 @@ credential from barmark's 1Password environment; `.env.local`
 which turns `workspace:` ranges into versions, and fails if one is left.
 The libraries pack `barmark` and each other as `>=0.N.0 <1.0.0`
 (`@barmark/score` packs `@barmark/engraver` exactly); `@barmark/cli`
-pins the libraries it imports exactly (`0.7.0`), so `barmark --version`
+pins every library it runs exactly (`0.7.0`), so `barmark --version`
 names what actually runs, and `verify:package` fails on anything else.
 
 ## Steps

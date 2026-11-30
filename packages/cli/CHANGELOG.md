@@ -6,6 +6,27 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-11-30
+
+### Added
+
+- **`barmark --version` names `@barmark/sync` and `@barmark/fretboard`.**
+  The command runs both (`sync` behind MIDI import, `fretboard` behind
+  chord diagrams and `{define}`), and the line now says which versions.
+
+### Changed
+
+- **An npm install runs the `@barmark/sync` and `@barmark/fretboard` the
+  binaries bundle.** The package now pins both exactly, as it pins the
+  libraries it imports. It reached them only through `@barmark/midi`,
+  `@barmark/render` and `@barmark/lyricsheet`, whose ranges now take any
+  0.x, so an install could have run a newer minor than the binaries of
+  the same version.
+- Uses @barmark/render 0.22.3, @barmark/musicxml 0.9.5, @barmark/score
+  0.10.3, @barmark/midi 0.4.3 and @barmark/lyricsheet 0.1.4, with
+  @barmark/sync 0.4.5 and @barmark/fretboard 0.1.4. Their code is
+  unchanged: each widened a dependency range.
+
 ## [0.16.1] - 2026-11-30
 
 ### Changed
@@ -509,7 +530,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.16.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.17.0...HEAD
+[0.17.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.16.1...cli-v0.17.0
 [0.16.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.16.0...cli-v0.16.1
 [0.16.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.15.2...cli-v0.16.0
 [0.15.2]: https://github.com/kevinpeckham/barmark/compare/cli-v0.15.1...cli-v0.15.2

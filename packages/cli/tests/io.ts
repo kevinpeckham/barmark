@@ -26,6 +26,8 @@ export function fakeIo(
 			score: "5.5.5",
 			midi: "6.6.6",
 			lyricsheet: "3.3.3",
+			sync: "2.2.2",
+			fretboard: "1.1.1",
 			verovio: "4.4.4",
 		},
 		...rest,
