@@ -7,7 +7,10 @@ const pkg = JSON.parse(readFileSync(join(import.meta.dir, "../package.json"), "u
 
 test("the package depends on barmark and @barmark/fretboard, with carets", () => {
 	expect(pkg.name).toBe("@barmark/lyricsheet");
-	expect(pkg.dependencies).toEqual({ "@barmark/fretboard": "workspace:^", barmark: "workspace:^" });
+	expect(pkg.dependencies).toEqual({
+		"@barmark/fretboard": "workspace:^",
+		barmark: "workspace:>=0.26.0 <1.0.0",
+	});
 	expect(pkg.sideEffects).toBe(false);
 	expect(pkg.license).toBe("MIT");
 });

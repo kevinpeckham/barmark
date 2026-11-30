@@ -371,24 +371,25 @@ user level for this project's sake.
   bundles `sync` through `midi`, `fretboard` through `render` and
   `lyricsheet`, and `score` with Verovio). After
   a `sync` minor, a `midi` patch ("Requires `@barmark/sync` X.Y.0") comes
-  first, then the CLI, as a `barmark` minor's caret dependants do.
-  `score` depends on `barmark`, `@barmark/render` and `@barmark/musicxml`
+  first, then the CLI. A `barmark` minor needs no release of its
+  dependants: each depends on it as `workspace:>=0.N.0 <1.0.0` (Kevin,
+  2026-11-30), and raises that floor in the pull request that first uses
+  something newer.
+  `score` depends on `@barmark/render` and `@barmark/musicxml`
   with carets, so a release of any of them may need a `score` patch
   raising that dependency, as `midi` follows `sync`, and then the CLI.
   It also depends on `@barmark/engraver` and `verovio`, each pinned
   exactly (`workspace:*` for the engraver in the repo), not with a caret.
   `listen` is not bundled by the CLI: a listen release needs no CLI
-  release, and after a `sync` or `barmark` minor, a `listen` patch
-  raises the dependency.
+  release, and after a `sync` minor, a `listen` patch raises the
+  dependency.
   `@barmark/render` and `@barmark/lyricsheet` import `fretboard` with a
   caret and the CLI bundles it through both: a fretboard release is
   followed by a CLI release (and first a render patch and a lyricsheet
-  patch when their ranges must rise), and after a `barmark` minor a
-  `fretboard` patch raises the dependency before render's and
-  lyricsheet's.
-  `lyricsheet` depends on `barmark` and `@barmark/fretboard` with carets
+  patch when their ranges must rise).
+  `lyricsheet` depends on `@barmark/fretboard` with a caret
   and the CLI bundles it: a lyricsheet release is followed by a CLI
-  release, and after a `barmark` or `fretboard` minor a `lyricsheet`
+  release, and after a `fretboard` minor a `lyricsheet`
   patch raises the dependency. `musicxml`, `midi` and `lyricsheet` have a
   `src/version.ts` that a version bump changes too (a test holds it to
   `package.json`).

@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { PACKAGES, type PackageKey, packageArg, root, run } from "./lib.js";
 import { COMMON, CONTENTS } from "./package-contents.js";
+import { packedProblem } from "./packed-range.js";
 
 const json = process.argv.includes("--json");
 const noBuild = process.argv.includes("--no-build");
@@ -62,7 +63,8 @@ if (unresolved.length)
 	problems.push(`dependencies left as workspace ranges: ${unresolved.map(([n]) => n).join(", ")}`);
 // bun pm pack takes a workspace package's version from bun.lock, which a version bump does not update.
 // The CLI pins its libraries exactly, so --version names what runs; the libraries take a caret,
-// except that score pins the engraver exactly (its CDN literals are held to that build's info.ts).
+// except that score pins the engraver exactly (its CDN literals are held to that build's info.ts)
+// and that every library takes any barmark 0.x from its floor (packed-range.ts).
 const PINNED = new Set(["score:engraver"]);
 for (const dep of Object.values(PACKAGES)) {
 	const range = dependencies[dep.name];
@@ -70,11 +72,9 @@ for (const dep of Object.values(PACKAGES)) {
 		version: string;
 	};
 	const exact = pkg.key === "cli" || PINNED.has(`${pkg.key}:${dep.name.replace("@barmark/", "")}`);
-	const expected = exact ? local : `^${local}`;
-	if (range && range !== expected)
-		problems.push(
-			`${dep.name} packs as ${range}, but its version is ${local}: update its "version" in bun.lock`,
-		);
+	const kind = exact ? "exact" : dep.name === "barmark" ? "open" : "caret";
+	const problem = range && packedProblem(dep.name, range, local, kind);
+	if (problem) problems.push(problem);
 }
 
 // The built package, imported (or, for the CLI, run) by Node rather than Bun: what an npm user gets.

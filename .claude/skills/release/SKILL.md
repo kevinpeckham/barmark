@@ -30,21 +30,20 @@ Points that are easy to miss:
   and `lyricsheet`, `lyricsheet` itself, and `score` with Verovio):
   a CLI patch on the new versions, then a PR in `kevinpeckham/songs`
   raising its pinned CLI version. After a `sync` minor, release a `midi`
-  patch ("Requires `@barmark/sync` X.Y.0") first, then the CLI, as a
-  `barmark` minor needs its caret dependants' patches first;
-  `verify:release cli` fails until it is done.
+  patch ("Requires `@barmark/sync` X.Y.0") first, then the CLI;
+  `verify:release cli` fails until it is done. A `barmark` minor needs
+  no release of its dependants (each takes any `barmark` 0.x from its
+  floor, `workspace:>=0.N.0 <1.0.0`): only the site bump and the CLI.
 - `listen`: a listen release needs no CLI release (the CLI does not
-  bundle it). After a `sync` or `barmark` minor, release a `listen` patch
+  bundle it). After a `sync` minor, release a `listen` patch
   raising the dependency ("Requires `@barmark/sync` X.Y.0").
 - `fretboard`: render and lyricsheet import it with a caret and the CLI
   bundles it through both, so a fretboard release is followed by a CLI
   release (and first a `render` patch and a `lyricsheet` patch when their
-  ranges must rise, "Requires `@barmark/fretboard` X.Y.0"). After a
-  `barmark` minor, release a `fretboard` patch raising the dependency
-  before render's and lyricsheet's.
+  ranges must rise, "Requires `@barmark/fretboard` X.Y.0").
 - `lyricsheet`: the CLI bundles it, so a lyricsheet release is followed by
-  a CLI release. It depends on `barmark` and `@barmark/fretboard` with
-  carets: after a `barmark` or `fretboard` minor, release a `lyricsheet`
+  a CLI release. It depends on `@barmark/fretboard` with a
+  caret: after a `fretboard` minor, release a `lyricsheet`
   patch raising the dependency ("Requires `@barmark/fretboard` X.Y.0").
   The site installs it for Get Started's snippet, so step 12 bumps it.
 - When `@barmark/render` needs unreleased `barmark` changes, release

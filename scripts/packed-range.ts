@@ -12,6 +12,36 @@ export function packedRange(spec: string, depVersion: string): string {
 	return range === "*" || range === "" ? depVersion : range;
 }
 
+/**
+ * What a packed dependency on a workspace package must be: the CLI's exact
+ * pin; a library's caret on another library; or, for a library's `barmark`,
+ * any 0.x from a floor (`>=0.N.0 <1.0.0`), so a `barmark` minor needs no
+ * release of the library (decided 2026-11-30, RELEASING.md).
+ */
+export type RangeKind = "exact" | "caret" | "open";
+
+const OPEN = /^>=0\.\d+\.0 <1\.0\.0$/;
+
+/** A problem line when `range`, as packed, is not what its kind must be for the dependency's `local` version, or null. */
+export function packedProblem(
+	dep: string,
+	range: string,
+	local: string,
+	kind: RangeKind,
+): string | null {
+	if (kind === "open") {
+		if (!OPEN.test(range))
+			return `${dep} packs as ${range}: a library depends on it as ">=0.N.0 <1.0.0" (RELEASING.md)`;
+		return Bun.semver.satisfies(local, range)
+			? null
+			: `${dep} packs as ${range}, which does not admit its version ${local}: release ${dep} first, or lower the floor`;
+	}
+	const expected = kind === "exact" ? local : `^${local}`;
+	return range === expected
+		? null
+		: `${dep} packs as ${range}, but its version is ${local}: update its "version" in bun.lock`;
+}
+
 /** A problem line when `range` (what `lib` packed at its tag) does not admit `local`, or null. */
 export function staleRange(
 	lib: { name: string; tag: string },

@@ -6,6 +6,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-11-30
+
+### Changed
+
+- **Works with any `barmark` 0.x from 0.26.0.** The dependency was a
+  caret range, which in 0.x stops at the next minor, so every `barmark`
+  minor needed a release of this package before the two could be
+  installed together as one copy. It is now `>=0.26.0 <1.0.0`. Nothing
+  else changes.
+
 ## [0.4.4] - 2026-11-29
 
 ### Changed
@@ -117,7 +127,8 @@ exports: `keyFromText`, `conventionalKey`, `printKey`, `spellPitch`).
   times the runs' own confidence; `?` is 0), and the confidences the input
   gave for `key`, `meter`, `tempo` and `sections`. The shape may change.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.4...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.5...HEAD
+[0.4.5]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.4...sync-v0.4.5
 [0.4.4]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.3...sync-v0.4.4
 [0.4.3]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.2...sync-v0.4.3
 [0.4.2]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.1...sync-v0.4.2

@@ -1,6 +1,6 @@
 {
 	"name": "@barmark/render",
-	"version": "0.22.1",
+	"version": "0.22.2",
 	"description": "Render barmark chord charts as a clean, accessible bar grid: HTML with Declarative Shadow DOM, or the <barmark-chart> web component.",
 	"type": "module",
 	"exports": {
@@ -48,7 +48,7 @@
 	},
 	"dependencies": {
 		"@barmark/fretboard": "workspace:^",
-		"barmark": "workspace:^"
+		"barmark": "workspace:>=0.26.0 <1.0.0"
 	},
 	"scripts": {
 		"build": "rm -rf dist && tsc -p tsconfig.build.json",

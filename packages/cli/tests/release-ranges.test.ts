@@ -4,7 +4,14 @@
  * bundle. Here because the root `bun test` runs packages/ only.
  */
 import { describe, expect, test } from "bun:test";
-import { packedRange, pinProblem, staleRange, staleRanges } from "../../../scripts/packed-range.js";
+import { readdirSync, readFileSync } from "node:fs";
+import {
+	packedProblem,
+	packedRange,
+	pinProblem,
+	staleRange,
+	staleRanges,
+} from "../../../scripts/packed-range.js";
 
 describe("packedRange: a dependency as bun pm pack writes it", () => {
 	test("workspace ranges take the dependency's version at the tag", () => {
@@ -16,7 +23,65 @@ describe("packedRange: a dependency as bun pm pack writes it", () => {
 	test("any other range packs as written", () => {
 		expect(packedRange("^1.4.0", "0.2.0")).toBe("^1.4.0");
 		expect(packedRange("workspace:^1.0.0", "0.2.0")).toBe("^1.0.0");
+		expect(packedRange("workspace:>=0.26.0 <1.0.0", "0.27.3")).toBe(">=0.26.0 <1.0.0");
 	});
+});
+
+describe("packedProblem: what a packed dependency range must be", () => {
+	test("the CLI's pin is the version itself", () => {
+		expect(packedProblem("barmark", "0.26.1", "0.26.1", "exact")).toBeNull();
+		expect(packedProblem("barmark", "^0.26.1", "0.26.1", "exact")).toBe(
+			'barmark packs as ^0.26.1, but its version is 0.26.1: update its "version" in bun.lock',
+		);
+	});
+	test("a library's caret is on the dependency's version", () => {
+		expect(packedProblem("@barmark/sync", "^0.4.4", "0.4.4", "caret")).toBeNull();
+		expect(packedProblem("@barmark/sync", "^0.4.3", "0.4.4", "caret")).toBe(
+			'@barmark/sync packs as ^0.4.3, but its version is 0.4.4: update its "version" in bun.lock',
+		);
+	});
+	test("a library takes any barmark 0.x from a floor, the next minor included", () => {
+		expect(packedProblem("barmark", ">=0.26.0 <1.0.0", "0.26.1", "open")).toBeNull();
+		expect(packedProblem("barmark", ">=0.26.0 <1.0.0", "0.31.0", "open")).toBeNull();
+	});
+	test("a floor above barmark's own version is a problem", () => {
+		expect(packedProblem("barmark", ">=0.27.0 <1.0.0", "0.26.1", "open")).toBe(
+			"barmark packs as >=0.27.0 <1.0.0, which does not admit its version 0.26.1: release barmark first, or lower the floor",
+		);
+	});
+	test.each(["^0.26.1", ">=0.26.0", ">=0.26.0 <0.28.0", ">=0.26.1 <1.0.0", "*"])(
+		"%s is not the form: a caret stops at the next minor",
+		(range) => {
+			expect(packedProblem("barmark", range, "0.26.1", "open")).toBe(
+				`barmark packs as ${range}: a library depends on it as ">=0.N.0 <1.0.0" (RELEASING.md)`,
+			);
+		},
+	);
+});
+
+// Committed state: no library is left on a caret, which would bring back a
+// release of every dependant on each barmark minor.
+test("every library that depends on barmark takes any 0.x from its floor", () => {
+	const root = new URL("../../../packages/", import.meta.url);
+	const manifest = (name: string) =>
+		JSON.parse(readFileSync(new URL(`${name}/package.json`, root), "utf8")) as {
+			version: string;
+			dependencies?: Record<string, string>;
+		};
+	const barmark = manifest("barmark").version;
+	const next = `0.${Number(barmark.split(".")[1]) + 1}.0`;
+	const libraries = readdirSync(root).filter(
+		(name) => name !== "cli" && manifest(name).dependencies?.barmark !== undefined,
+	);
+	expect(libraries.sort()).toEqual(
+		["fretboard", "listen", "lyricsheet", "midi", "musicxml", "render", "score", "sync"].sort(),
+	);
+	for (const name of libraries) {
+		const range = packedRange(manifest(name).dependencies?.barmark ?? "", barmark);
+		expect([name, packedProblem("barmark", range, barmark, "open")]).toEqual([name, null]);
+		expect([name, Bun.semver.satisfies(next, range)]).toEqual([name, true]);
+		expect([name, Bun.semver.satisfies("1.0.0", range)]).toEqual([name, false]);
+	}
 });
 
 describe("staleRange: npm users of the library get the bundled version", () => {

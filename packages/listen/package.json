@@ -1,6 +1,6 @@
 {
 	"name": "@barmark/listen",
-	"version": "0.2.3",
+	"version": "0.2.4",
 	"description": "Find the bars in a recording and line a barmark chord chart up with them.",
 	"type": "module",
 	"sideEffects": false,
@@ -48,7 +48,7 @@
 		"url": "https://github.com/kevinpeckham/barmark/issues"
 	},
 	"dependencies": {
-		"barmark": "workspace:^",
+		"barmark": "workspace:>=0.26.0 <1.0.0",
 		"@barmark/sync": "workspace:^"
 	},
 	"scripts": {
