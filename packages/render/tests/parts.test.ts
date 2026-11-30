@@ -183,12 +183,13 @@ describe("render minors", () => {
 	test("a cut tacet row says it is cut", () => {
 		const text = "part: Gtr = Guitar\npart: Pno = Piano\n\n## Verse\nGtr | G | C |\n## Verse ->\n";
 		const html = renderChartUnwrapped(text);
-		expect(html).toContain("bar 2: tacet, cut on this pass");
+		// The replay goes on counting (barmark's grammar A.7): its bars are 3 and 4 on the page.
+		expect(html).toContain("bar 4: tacet, cut on this pass");
 	});
 });
 
 describe("several parts over the timeline", () => {
-	test("a replayed section brings back every part's rows, tacets and bar numbers", () => {
+	test("a replayed section brings back every part's rows and tacets, numbered on down the page", () => {
 		const text = `${MORNING_SONG}\n## Verse\n`;
 		const verses = [...doc(text).querySelectorAll(".bm-section")].filter(
 			(s) => s.getAttribute("aria-label") === "Verse",
@@ -199,7 +200,9 @@ describe("several parts over the timeline", () => {
 				(r) =>
 					`${r.querySelector(".bm-bar-number")?.textContent}${r.classList.contains("bm-tacet") ? " tacet" : ""}`,
 			);
-		expect(shape(verses[1] as Element)).toEqual(shape(verses[0] as Element));
+		// The song writes 16 bars; the Verse, written from bar 5, is drawn again from 17 (barmark's grammar A.7).
+		const onward = (row: string) => row.replace(/\d+/, (n) => String(Number(n) + 12));
+		expect(shape(verses[1] as Element)).toEqual(shape(verses[0] as Element).map(onward));
 	});
 	test("a repeat that opens in a system closes on a tutti ending without errors", () => {
 		const text =

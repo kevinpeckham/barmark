@@ -75,7 +75,7 @@ The grid only:
   --bar-numbers written|played|off
                            played: each row's place in play order, a number
                            a pass (1 · 5), ~ after a vamp (default written:
-                           each written bar once, as a band counts)
+                           each bar on the page once, as a band counts)
   --no-bar-numbers         Hide bar numbers (as --bar-numbers off)
   --rehearsal-letters      Letter each section A, B, C… (none when the chart marks its own)
   --no-wrap                Keep each row on one line

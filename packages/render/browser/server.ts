@@ -14,7 +14,7 @@ import {
 	renderChartUnwrapped,
 	stylesheet,
 } from "../src/index.js";
-import { AMAZING_GRACE, EXAMPLE } from "../tests/fixtures.js";
+import { AMAZING_GRACE, EAT_ALL_THE_CLOCKS, EXAMPLE } from "../tests/fixtures.js";
 import { MORNING_SONG } from "../tests/morning-song.js";
 
 const PEACEFUL_DREAMS = readFileSync(
@@ -138,6 +138,7 @@ function elementPage(): Response {
 		</script></barmark-chart>
 		<barmark-chart id="remote" src="/example.chart.md" rehearsal-letters></barmark-chart>
 		<barmark-chart id="missing" src="/nope.chart.md"></barmark-chart>
+		<barmark-chart id="page" src="/eat.chart.md"></barmark-chart>
 		${renderChart("## Verse\n| D | A |").replace("<barmark-chart", '<barmark-chart id="server"')}
 		${renderChart("## Verse\n| D | A |", { theme: "dark", rehearsalLetters: true }).replace("<barmark-chart", '<barmark-chart id="styled"')}
 		${renderChart("## A\n| G7 C6/G Bbmaj7/F Fmaj9 | C |\n| C | F |").replace("<barmark-chart", '<barmark-chart id="columns"')}
@@ -173,6 +174,7 @@ const ROUTES: Record<string, (url: URL) => Response> = {
 	"/element": () => elementPage(),
 	"/light": (url) => lightPage(url),
 	"/example.chart.md": () => new Response(EXAMPLE),
+	"/eat.chart.md": () => new Response(EAT_ALL_THE_CLOCKS),
 };
 
 const notFound = () => new Response("not found", { status: 404 });

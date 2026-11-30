@@ -32,7 +32,7 @@ export type LayoutOptions = {
 	melody?: boolean;
 	/** Give the model a diagram entry for each chord, as a guitar plays it; off when absent. */
 	chordDiagrams?: "guitar";
-	/** `"played"`: give each row and bar its played numbers (`playedNumbers`); written numbers stay as they are. */
+	/** `"played"`: give each row and bar its played numbers (`playedNumbers`); `barNumber` stays as it is. */
 	barNumbers?: boolean | "played";
 };
 
@@ -104,7 +104,12 @@ export type BlockItem =
 	| {
 			kind: "row";
 			line: number;
-			/** The written number of the row's first bar (`PlayedBar.written`); a replay shows its section's numbers. Null for a row with no bar. */
+			/**
+			 * The number of the row's first bar on the page: its written number
+			 * (`PlayedBar.written`), counted on past each replay drawn above it, so
+			 * a replay's rows go on from the count (the heading's `pageShift`,
+			 * barmark's grammar A.7). Null for a row with no bar, or none a pass plays.
+			 */
 			barNumber: number | null;
 			/** With `barNumbers: "played"`: the played number of the row's first bar on each pass of this drawn occurrence, in order; empty when no pass plays it. */
 			playedNumbers?: PlayedNumber[];

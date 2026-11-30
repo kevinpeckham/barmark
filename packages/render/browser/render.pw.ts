@@ -138,6 +138,16 @@ test.describe("the element", () => {
 			"Could not load /nope.chart.md: 404",
 		);
 	});
+	test("Kevin's chart counts its bars down the page, its replays included", async ({ page }) => {
+		await page.goto("/element");
+		await expect(page.locator("#page .bm-title")).toHaveText("Eat All the Clocks");
+		const numbers = await inChart(
+			page,
+			(root) => [...root.querySelectorAll(".bm-bar-number")].map((g) => g.textContent ?? ""),
+			"#page",
+		);
+		expect(numbers).toEqual(["1", "2", "6", "10", "12", "16", "20", "24", "26", "30", "34"]);
+	});
 
 	test("re-renders when its text or attributes change", async ({ page }) => {
 		await page.goto("/element");

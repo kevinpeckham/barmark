@@ -6,6 +6,21 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Bar numbers count the bars on the page, a replayed section included**
+  (Kevin, 2026-11-30). A heading with no bars under it replays its
+  section, and the grid draws that section's rows again; they used to
+  show the numbers the section was written with, so the numbers down the
+  page repeated (1, 2, 6, 10, 12, 16, 20, 10, 12, 12, 24). Now a replayed
+  section counts as written again where its heading is: its rows go on
+  from the count, and every section after it counts them too (1, 2, 6,
+  10, 12, 16, 20, 24, 26, 30, 34). A screen reader hears the same numbers.
+  A repeat still counts its bars once, a chart with no replay that plays
+  is numbered as before, and played numbers (`barNumbers: "played"`) do
+  not change. The numbers come from the parser's `pageShift`, so this
+  needs `barmark` 0.27.0.
+
 ## [0.22.3] - 2026-11-30
 
 ### Changed
