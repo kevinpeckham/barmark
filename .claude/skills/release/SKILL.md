@@ -64,8 +64,9 @@ Points that are easy to miss:
   footer's `engraver-vX.Y.Z` links. Every release run builds the engraver first
   (`build-engraver`): about 5 minutes on an `engraver-v*` tag or a
   dist-cache miss, which compile from clean; otherwise a cache restore and
-  the gate. Start the next release only when the previous has left the
-  queue.
+  the gate. Releases of packages that do not depend on each other can
+  run at once (each tag has its own concurrency group); start a package's
+  release once the versions it depends on are on npm.
 - Bump the version in `bun.lock` too (the package's workspace entry):
   Bun leaves it stale, and `bun pm pack` reads it. For `musicxml`, `midi`
   and `lyricsheet`, bump `packages/<pkg>/src/version.ts` as well: a test

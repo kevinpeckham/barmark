@@ -20,9 +20,13 @@ on:
     types: [published]
   workflow_dispatch:
 permissions: {} # nothing by default; each job asks for exactly what it needs
-# One release at a time, and never cancel one part-way through a publish.
+# One run per tag, never cancelled part-way through a publish. Releases of
+# different packages run at once: they share nothing but the read-only caches
+# (until 2026-11-30 one group held every release, which made eight dependants
+# eight runs in a row). The order that matters is the dependencies': a
+# package's release starts once the versions it depends on are on npm.
 concurrency:
-  group: release
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   # @barmark/engraver's dist (.github/actions/engraver-build, as CI's engraver
@@ -75,8 +79,49 @@ jobs:
   # Every gate runs here, and the tarball is packed here, without the OIDC
   # identity: Bun, the dev dependencies and their install scripts never run
   # in a job that can publish.
-  verify:
+  # `bun test`, split by package into four jobs that run at once, as CI's
+  # `test` jobs are (scripts/test-shard.ts), each with the engraver's dist and
+  # a build, as verify had when it ran the whole suite itself. verify waits
+  # for every shard, so a failed test publishes nothing.
+  test:
+    name: test (${{ matrix.shard }})
     needs: build-engraver
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+          no-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engraver-dist
+          path: packages/engraver/dist
+      # The MusicXML tests validate against the schema with xmllint.
+      - run: sudo apt-get install -y -q libxml2-utils
+      # Build before the tests: the engraver's dist above is only the .mjs and
+      # .wasm, and its smoke test needs the TS side (dist/info.js) beside them
+      # (FINDINGS 2026-11-10; packages/engraver/tests/ci.test.ts checks the order).
+      - run: bun run build
+      - run: bun scripts/test-shard.ts "$SHARD"
+        env:
+          SHARD: ${{ matrix.shard }}
+  verify:
+    needs: [build-engraver, test]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -163,13 +208,7 @@ jobs:
             fi
           done
       - run: bun run check
-      # The MusicXML tests validate against the schema with xmllint.
-      - run: sudo apt-get install -y -q libxml2-utils
-      # Build before the tests: the engraver's dist above is only the .mjs and
-      # .wasm, and its smoke test needs the TS side (dist/info.js) beside them
-      # (FINDINGS 2026-11-10; packages/engraver/tests/ci.test.ts checks the order).
-      - run: bun run build
-      - run: bun test
+      # `bun test` ran in the test jobs above.
       - run: bun run fallow
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:browser

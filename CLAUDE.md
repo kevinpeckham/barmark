@@ -306,6 +306,9 @@ Fallow, CI, Swamp), the grammar, `examples/`, the scripts and FINDINGS.md.
   `svelte-check` (TypeScript 6: see FINDINGS) and tests; the root
   `bun test` skips it (`bunfig.toml`), Fallow ignores it
 - `docs/superpowers/`: designs (`specs/`) and implementation plans (`plans/`)
+- `scripts/test-shard.ts <n>`: one of the four shards of `bun test` that
+  CI and the release workflow run as parallel jobs; a new package must be
+  added to its `SHARDS` (every shard fails until it is)
 - `scripts/verify-package.ts`, `scripts/verify-release.ts`: release checks
   shared by CI and Swamp; both take the package (`barmark`, `render`, `musicxml`, `score`, `sync`, `midi`, `listen`, `fretboard`, `lyricsheet`, `cli` or `engraver`)
 
