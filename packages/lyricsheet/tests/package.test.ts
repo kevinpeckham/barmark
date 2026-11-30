@@ -5,10 +5,10 @@ import { VERSION } from "../src/index.js";
 
 const pkg = JSON.parse(readFileSync(join(import.meta.dir, "../package.json"), "utf8"));
 
-test("the package depends on barmark and @barmark/fretboard, with carets", () => {
+test("the package depends on barmark and @barmark/fretboard, any 0.x from a floor", () => {
 	expect(pkg.name).toBe("@barmark/lyricsheet");
 	expect(pkg.dependencies).toEqual({
-		"@barmark/fretboard": "workspace:^",
+		"@barmark/fretboard": "workspace:>=0.1.0 <1.0.0",
 		barmark: "workspace:>=0.26.0 <1.0.0",
 	});
 	expect(pkg.sideEffects).toBe(false);

@@ -69,64 +69,61 @@ The grammar draft's version (`docs/grammar-v0.1-draft.md`) is separate
 from the package versions. `barmark` says which grammar it implements in
 its CHANGELOG.
 
-`@barmark/render` depends on `barmark` as `workspace:^`; packing turns
-that into `^` the local `barmark` version. So when the renderer needs
-something new in `barmark`, **release `barmark` first**: the render
-release check fails while the `barmark` version it would name is not on
-npm.
+**A minor release of `barmark` or of a library needs no release of the
+libraries that depend on it.** Each library depends on our other
+packages as `workspace:>=0.N.0 <1.0.0`, any 0.x from a floor (Kevin,
+2026-11-30; before, a caret, which in 0.x stops at the next minor, so
+each `barmark` minor meant eight patches and each `sync` or `fretboard`
+minor two). A page or the CLI that installs the new version beside them
+gets one copy. The dependencies are:
 
-**A `barmark` minor release needs no release of the packages that depend
-on it** (`@barmark/render`, `@barmark/musicxml`, `@barmark/score`,
-`@barmark/sync`, `@barmark/midi`, `@barmark/listen`, `@barmark/fretboard`
-and `@barmark/lyricsheet`). Each depends on `barmark` as
-`workspace:>=0.N.0 <1.0.0`, any 0.x from a floor (Kevin, 2026-11-30;
-before, a caret, which in 0.x stops at the next minor, so each `barmark`
-minor meant eight patches). A page or the CLI that installs the new
-`barmark` beside them gets one copy. Three things follow:
+| Library | Depends on |
+|---|---|
+| every library except `@barmark/engraver` | `barmark` |
+| `@barmark/midi`, `@barmark/listen` | `@barmark/sync` |
+| `@barmark/render`, `@barmark/lyricsheet` | `@barmark/fretboard` |
+| `@barmark/score` | `@barmark/render`, `@barmark/musicxml` (and, pinned exactly, `@barmark/engraver` and `verovio`) |
+
+Four things follow:
 
 - **Raise a dependant's floor when it starts to use something newer**: a
   change that reads a field or calls a function added in `barmark` 0.N
-  sets that package's range to `>=0.N.0 <1.0.0` in the same pull request,
-  with a CHANGELOG line "Requires `barmark` 0.N.0", and `barmark` is
-  released first. Nothing checks this but the dependant's own tests,
-  which run against the repository's `barmark`.
-- **A `barmark` minor that removes or changes something a dependant uses
-  is a breaking release for it**: the dependants already on npm admit the
-  new `barmark` and would break. Avoid it; when it cannot be avoided,
-  release the fixed dependants with a raised floor in the same batch as
-  `barmark`, and say so in `barmark`'s CHANGELOG.
+  (or `@barmark/sync` 0.N, and so on) sets that package's range to
+  `>=0.N.0 <1.0.0` in the same pull request, with a CHANGELOG line
+  "Requires `barmark` 0.N.0". Nothing checks this but the dependant's own
+  tests, which run against the repository's copy.
+- **Release the dependency first**: `verify:release` fails while the
+  version of a dependency in the repository is not on npm, because that
+  is the version the dependant was tested with.
+- **A minor that removes or changes something a dependant uses is a
+  breaking release for it**: the dependants already on npm admit the new
+  version and would break. Avoid it; when it cannot be avoided, release
+  the fixed dependants with a raised floor in the same batch, and say so
+  in the dependency's CHANGELOG.
 - `verify:package` holds the form (`scripts/packed-range.ts`), and a test
-  holds every dependant to it (`packages/cli/tests/release-ranges.test.ts`).
+  holds every library to it and to the table above
+  (`packages/cli/tests/release-ranges.test.ts`).
 
-After a `barmark` minor, bump the site (step 12) and release the CLI
-(step 13), which pins `barmark` exactly.
-
-**Likewise, a `@barmark/sync` minor release needs a `@barmark/midi`
-patch** ("Requires `@barmark/sync` X.Y.0"), since `@barmark/midi`
-depends on it with a caret, and only then the CLI (step 13). Otherwise
-the CLI's binaries bundle the new `sync` while an npm install of the
-same CLI gets the old one through `@barmark/midi`'s range.
-`verify:release cli` checks this: each bundled library's dependency
-ranges, as packed at its tag, must admit the versions the binaries
-bundle beside it.
-
-**`@barmark/listen`** depends on `@barmark/sync` with a caret, so after
-a `sync` minor, a `listen` patch raising the dependency ("Requires
-`@barmark/sync` X.Y.0"). The CLI does not
-bundle `@barmark/listen`, so a listen release needs no CLI release
-(step 13 does not follow it).
-
-**`@barmark/fretboard`**: `@barmark/render` and `@barmark/lyricsheet` import it with a caret and the CLI bundles it through both, so a fretboard release is followed by a CLI release (step 13), and first by a render patch and a lyricsheet patch when their ranges need to rise ("Requires `@barmark/fretboard` X.Y.0").
-
-**`@barmark/lyricsheet`** depends on `@barmark/fretboard` with a caret, so after a `fretboard` minor a `lyricsheet` patch raises the dependency ("Requires `@barmark/fretboard` X.Y.0"). The CLI pins it exactly and its binaries bundle it, so a lyricsheet release is followed by a CLI release (step 13).
+What still follows a library release is the site (step 12) and the CLI
+(step 13), whose binaries bundle the libraries: `barmark`,
+`@barmark/render`, `@barmark/musicxml`, `@barmark/midi`,
+`@barmark/lyricsheet` and `@barmark/score` directly, `@barmark/sync`
+through `@barmark/midi`, and `@barmark/fretboard` through
+`@barmark/render` and `@barmark/lyricsheet`. The CLI pins the six it
+imports exactly. It does not name `@barmark/sync` or
+`@barmark/fretboard`, so an npm install of the CLI takes the newest 0.x
+of each that is on npm, while a binary holds the one in the repository
+when it was built: the two agree once the CLI release that follows a
+`sync` or `fretboard` release is out, which is one more reason not to
+leave it waiting. `verify:release cli` checks that each bundled
+library's dependency ranges, as packed at its tag, admit the versions
+the binaries bundle beside it (a floor raised past one of them fails).
+The CLI does not bundle `@barmark/listen`: a listen release needs no CLI
+release.
 
 **`@barmark/render`'s size test** (`packages/render/tests/size.test.ts`) holds the element to a gzipped size: a change that grows the element outside chord diagrams (the parser, the grid, a Bun upgrade) re-anchors the test's base in the same pull request (the comment above `BEFORE_DIAGRAMS` says how); growth in the diagrams themselves stays inside Kevin's budget or goes to him.
 
-**`@barmark/score`** depends on `@barmark/render` and
-`@barmark/musicxml` with carets, so it follows their releases the way
-`@barmark/midi` follows `@barmark/sync`: a release of any of them may need
-a `@barmark/score` patch ("Requires `@barmark/render` X.Y.0") that raises
-its dependency, and then by a CLI release (step 13): the CLI pins
+**`@barmark/score`** is followed by a CLI release (step 13): the CLI pins
 `@barmark/score` exactly and its binaries bundle it, with Verovio, for
 `render --score`. A Verovio upgrade is a `@barmark/score` release (its
 range) followed by a CLI release that raises the CLI's exact `verovio`
@@ -190,10 +187,10 @@ credential from barmark's 1Password environment; `.env.local`
 
 `verify:package` packs with `bun pm pack` (as the release workflow does),
 which turns `workspace:` ranges into versions, and fails if one is left.
-The libraries pack each other as caret ranges (`^0.7.0`) and `barmark`
-as `>=0.N.0 <1.0.0`; `@barmark/cli` pins both
-libraries exactly (`0.7.0`), so `barmark --version` names what actually
-runs, and `verify:package cli` fails on anything else.
+The libraries pack `barmark` and each other as `>=0.N.0 <1.0.0`
+(`@barmark/score` packs `@barmark/engraver` exactly); `@barmark/cli`
+pins the libraries it imports exactly (`0.7.0`), so `barmark --version`
+names what actually runs, and `verify:package` fails on anything else.
 
 ## Steps
 
@@ -205,8 +202,10 @@ runs, and `verify:package cli` fails on anything else.
 2. **Bump the version** in `packages/<pkg>/package.json` **and** in that
    package's entry in `bun.lock` (`"packages/<pkg>": { ..., "version": ... }`).
    Bun does not update a workspace package's version in the lockfile, and
-   `bun pm pack` reads it from there when it turns `workspace:^` into a
-   range; `verify:package` fails if the two disagree. For
+   `bun pm pack` reads it from there when it turns a `workspace:*` (the
+   CLI's pins, score's on the engraver) into a version, and
+   `verify:package` of the package that pins it fails if the two
+   disagree. For
    `@barmark/musicxml`, `@barmark/midi` and `@barmark/lyricsheet`, also
    `packages/<pkg>/src/version.ts`: each exports it as `VERSION` (musicxml
    also names it in each file's `<encoding>`), and a test checks it
@@ -297,12 +296,7 @@ runs, and `verify:package cli` fails on anything else.
     `@barmark/midi`, `@barmark/fretboard` or `@barmark/lyricsheet`
     release; the CLI bundles `@barmark/sync` through `@barmark/midi`,
     `@barmark/fretboard` through `@barmark/render` and
-    `@barmark/lyricsheet`, `@barmark/lyricsheet` itself, and Verovio through `@barmark/score`; after a
-    `@barmark/sync` or `@barmark/fretboard` minor, release the
-    caret dependants' patches first, as above: after a `sync` minor, a
-    `@barmark/midi` patch "Requires `@barmark/sync` X.Y.0"; after a
-    `fretboard` minor, a `@barmark/render` patch "Requires
-    `@barmark/fretboard` X.Y.0", and a `@barmark/lyricsheet` patch the same):
+    `@barmark/lyricsheet`, `@barmark/lyricsheet` itself, and Verovio through `@barmark/score`):
     `@barmark/cli` pins the libraries exactly, so a library release
     reaches CLI users only through a CLI release. On a new branch, bump
     `packages/cli` (a patch, unless the CLI itself changed) with a

@@ -14,11 +14,11 @@ export function packedRange(spec: string, depVersion: string): string {
 
 /**
  * What a packed dependency on a workspace package must be: the CLI's exact
- * pin; a library's caret on another library; or, for a library's `barmark`,
- * any 0.x from a floor (`>=0.N.0 <1.0.0`), so a `barmark` minor needs no
- * release of the library (decided 2026-11-30, RELEASING.md).
+ * pin (and score's on the engraver); or, for a library, any 0.x from a floor
+ * (`>=0.N.0 <1.0.0`), so a minor of the dependency needs no release of the
+ * library (decided 2026-11-30, RELEASING.md).
  */
-export type RangeKind = "exact" | "caret" | "open";
+export type RangeKind = "exact" | "open";
 
 const OPEN = /^>=0\.\d+\.0 <1\.0\.0$/;
 
@@ -29,17 +29,15 @@ export function packedProblem(
 	local: string,
 	kind: RangeKind,
 ): string | null {
-	if (kind === "open") {
-		if (!OPEN.test(range))
-			return `${dep} packs as ${range}: a library depends on it as ">=0.N.0 <1.0.0" (RELEASING.md)`;
-		return Bun.semver.satisfies(local, range)
+	if (kind === "exact")
+		return range === local
 			? null
-			: `${dep} packs as ${range}, which does not admit its version ${local}: release ${dep} first, or lower the floor`;
-	}
-	const expected = kind === "exact" ? local : `^${local}`;
-	return range === expected
+			: `${dep} packs as ${range}, but its version is ${local}: update its "version" in bun.lock`;
+	if (!OPEN.test(range))
+		return `${dep} packs as ${range}: a library depends on it as ">=0.N.0 <1.0.0" (RELEASING.md)`;
+	return Bun.semver.satisfies(local, range)
 		? null
-		: `${dep} packs as ${range}, but its version is ${local}: update its "version" in bun.lock`;
+		: `${dep} packs as ${range}, which does not admit its version ${local}: release ${dep} first, or lower the floor`;
 }
 
 /** A problem line when `range` (what `lib` packed at its tag) does not admit `local`, or null. */

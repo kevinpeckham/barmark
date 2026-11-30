@@ -6,6 +6,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-11-30
+
+### Changed
+
+- **Works with any `@barmark/sync` 0.x from 0.4.0.** The dependency was a
+  caret range, which in 0.x stops at the next minor, so every `sync`
+  minor needed a release of this package before the two could be
+  installed together as one copy. It is now `>=0.4.0 <1.0.0`. Nothing
+  else changes.
+
 ## [0.2.4] - 2026-11-30
 
 ### Changed
@@ -199,7 +209,8 @@ package uses [semantic versioning](https://semver.org/).
   its own, or which throws when read (`features-invalid`). The entry imports nothing from `barmark` or
   `@barmark/sync`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.4...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.5...HEAD
+[0.2.5]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.4...listen-v0.2.5
 [0.2.4]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.3...listen-v0.2.4
 [0.2.3]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.2...listen-v0.2.3
 [0.2.2]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.1...listen-v0.2.2

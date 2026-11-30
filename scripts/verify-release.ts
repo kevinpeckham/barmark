@@ -70,7 +70,7 @@ const manifestAt = (tag: string, key: PackageKey): Manifest =>
 /**
  * The library's dependencies on the other libraries, as packed at its tag,
  * must admit the local versions the binaries bundle: else npm users of the
- * CLI get other code (after a `sync` minor with no `midi` patch, say).
+ * CLI get other code (a floor raised past a bundled version, say).
  */
 function rangeProblems(key: PackageKey, tag: string): string[] {
 	return staleRanges(
