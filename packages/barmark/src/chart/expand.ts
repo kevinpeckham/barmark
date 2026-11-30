@@ -262,6 +262,11 @@ export function expand(
 	 * a part's share of lines. `withFirstWritten` makes the bar lines' field.
 	 */
 	firsts: Map<number, number>;
+	/**
+	 * Each heading's section as `firsts` counts it, by the heading's line: how
+	 * many bars were written before it, and before the next heading.
+	 */
+	spans: Map<number, number[]>;
 } {
 	const diagnostics: ChartDiagnostic[] = [];
 	const maxBars = barsFor(share);
@@ -358,7 +363,12 @@ export function expand(
 		if (l.kind === "bars") resolved.set(l, resolveLine(l));
 		if (written >= first) firsts.set(l.line, first);
 	};
-	for (const l of sections.flatMap((s) => s.lines)) readLine(l);
+	const spans = new Map<number, number[]>();
+	for (const s of sections) {
+		const from = written;
+		for (const l of s.lines) readLine(l);
+		if (s.heading) spans.set(s.heading.line, [from, written]);
+	}
 	const unused = pending.mark;
 	if (unused)
 		error(unused.line, "a rehearsal mark marks the bar after it; none follows", `@${unused.label}`);
@@ -763,5 +773,5 @@ export function expand(
 		};
 	});
 	if (pedal) append(diagnostics, pedalWarnings(flattenBars(events)));
-	return { events, sections: sectionsOut, diagnostics, stopped: capped, firsts };
+	return { events, sections: sectionsOut, diagnostics, stopped: capped, firsts, spans };
 }

@@ -142,7 +142,20 @@ export type Credits = Record<CreditRole, string[]>;
 
 export type Line =
 	| { kind: "title"; line: number; text: string }
-	| { kind: "section"; line: number; name: string; repeat: Repeat; elided: boolean }
+	| {
+			kind: "section";
+			line: number;
+			name: string;
+			repeat: Repeat;
+			elided: boolean;
+			/**
+			 * What to add to the `firstWritten` of the bar lines drawn under this
+			 * heading for the numbers their bars have on the page, where a replay that
+			 * some pass plays counts as its section written again in that place
+			 * (grammar A.7). Present only when it is not 0.
+			 */
+			pageShift?: number;
+	  }
 	| { kind: "directive"; line: number; set: Directives }
 	| ({ kind: "part"; line: number } & Part)
 	| {

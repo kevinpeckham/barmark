@@ -22,6 +22,17 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
   against 41 for pitch-class profiles on the audio. Its known weaknesses
   (a tie between a key and its relative, chords with no third, an intro
   in another key) are in the README. No chart means anything different.
+- **A section heading says how far its bars' numbers stand on the page**
+  (Kevin, 2026-11-30; grammar A.7 and decisions log): a heading in `lines`
+  carries `pageShift`, what to add to the `firstWritten` of the bar lines
+  drawn under it for their numbers on the page, every drawn bar counted
+  once from the top. A replay heading that a pass plays counts as its
+  section written again in its place, so the numbers after it go on from
+  there instead of repeating: in a chart whose Verse (bars 10 and 11) is
+  replayed after bar 23, the replay draws 24 and 25, and the sections
+  after it count those two too. `written` and `firstWritten` keep their
+  meaning, the bar as written; a repeat still counts its bars once. Absent
+  when 0, so a chart with no replay that plays parses exactly as before.
 
 ## [0.26.1] - 2026-11-30
 
