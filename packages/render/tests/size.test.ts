@@ -54,8 +54,9 @@ const ROOT = join(import.meta.dir, "../../..");
  * its section's last written bar once (56 more); then 55,922 once the
  * parser appends a long list in a loop rather than spread into one call
  * (67 more); then 55,926 once a pass of an open repeat counts as work (4
+ * more); then 55,929 once it counts only while play has not stopped (3
  * more). The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (49,176) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (49,179) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -78,7 +79,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 49_176;
+const BEFORE_DIAGRAMS = 49_179;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -145,7 +146,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 55,926 bytes gzipped (a limit re-anchored at 49,176 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 55,929 bytes gzipped (a limit re-anchored at 49,179 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);

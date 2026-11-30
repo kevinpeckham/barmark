@@ -116,3 +116,23 @@ describe("repeating open lines that play nothing is bounded", () => {
 			TIMING_TIMEOUT,
 		);
 });
+
+describe("once play has stopped, an open repeat reports nothing more", () => {
+	// 100,001 fermatas spend the work budget on line 1. The open repeats after it in the section
+	// are still walked; before, each charged a unit and reported the stop again on its own line.
+	const stoppedThenOpen = `|${" ... |".repeat(100_001)}\n|: C :| x ...\n|: G :| x ...\n|: D :| x ...\n`;
+
+	test("the stop is the only report", () => {
+		const errors = parseChart(stoppedThenOpen).diagnostics.filter((d) => d.severity === "error");
+		expect(errors.map((d) => [d.line, d.message])).toEqual([
+			[1, "expansion stopped after 0 bars: its repeats play too many times"],
+		]);
+	});
+
+	test("what is returned after the stop is what it was before open passes were charged", () => {
+		const { bars, events } = parseChart(stoppedThenOpen);
+		expect(bars).toEqual([]);
+		// The three open repeats still leave their (empty) open events, as on 0.26.0.
+		expect(events.filter((e) => e.kind === "open").map((e) => e.line)).toEqual([2, 3, 4]);
+	});
+});

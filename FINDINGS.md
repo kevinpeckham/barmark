@@ -749,6 +749,12 @@ showed the rule needed refining.
   them were quadratic in time and in `open` events (72 kB: 16 million
   events, 6.8 GB). Each open pass now charges one unit of work, as a
   counted pass does (`times`); those shapes take under 0.3 s and 200 MB.
+  The charge is made only while play has not stopped: the items of a line
+  are still walked after a stop (`playItems` does not ask `stopped()`
+  before a bracket, as `playLine` does before a line), so a charge there
+  reported the stop again on each `|: … :| x ...` left in the section
+  (one error became four) and dropped their empty `open` events. A new
+  charge on a path that runs after the stop must ask `capped` first.
   The sweep re-run with them and with direction cells as line kinds in
   every repetition form (15 shapes times 41 kinds, at 500 and 2,000)
   grew at most 5.2 times for four times N (runs of milliseconds), and the

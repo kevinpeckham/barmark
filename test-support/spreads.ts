@@ -61,7 +61,12 @@ const NOT_CALLS = new Set([
 	"function",
 ]);
 
-/** Whether the `(` at `open` starts a call's arguments, not a parameter list or a grouping. */
+/**
+ * Whether the `(` at `open` starts a call's arguments, not a parameter list or a grouping.
+ * Known gaps (a review's 70 patterns, 2026-11-30): a call whose `)` is followed by `:` is
+ * taken for a parameter list with a return type, so `cond ? f(...xs) : y` and `case f(...xs):`
+ * are missed, as are `f!(...xs)` and a call followed by a block. No false positives.
+ */
 function isCall(code: string, open: number, end: number | undefined): boolean {
 	const after = end === undefined ? "" : code.slice(end + 1).trimStart();
 	if (after.startsWith("=>") || after.startsWith("{") || /^:(?!:)/.test(after)) return false;

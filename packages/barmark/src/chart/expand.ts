@@ -587,7 +587,8 @@ export function expand(
 		body: (into: ChartEvent[]) => void,
 	) => {
 		if (repeat === "open") {
-			if (++work > maxWork) return stop(line);
+			// Not once play has stopped: the stop is the only report of what it cut short.
+			if (!capped && ++work > maxWork) return stop(line);
 			if (openDepth > 0) {
 				if (!nestedOpen.has(line))
 					error(line, "an open repeat inside another open repeat", "x ...");
