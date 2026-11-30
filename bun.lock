@@ -20,14 +20,14 @@
     },
     "packages/barmark": {
       "name": "barmark",
-      "version": "0.26.1",
+      "version": "0.27.0",
       "devDependencies": {
         "@types/bun": "^1.4.4",
       },
     },
     "packages/cli": {
       "name": "@barmark/cli",
-      "version": "0.17.0",
+      "version": "0.18.0",
       "bin": {
         "barmark": "./dist/cli.js",
       },
@@ -94,10 +94,10 @@
     },
     "packages/render": {
       "name": "@barmark/render",
-      "version": "0.22.3",
+      "version": "0.23.0",
       "dependencies": {
         "@barmark/fretboard": "workspace:>=0.1.0 <1.0.0",
-        "barmark": "workspace:>=0.26.0 <1.0.0",
+        "barmark": "workspace:>=0.27.0 <1.0.0",
       },
     },
     "packages/score": {

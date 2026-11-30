@@ -6,11 +6,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-11-30
+
 ### Changed
 
-- **`--help` says what the default bar numbers count**: each bar on the
-  page once, since a replayed section now goes on counting in the grid
-  (`@barmark/render`'s default).
+- **`barmark render` numbers a replayed section on from the count.**
+  A heading with no bars under it replays its section, and the grid used
+  to show that section's first numbers again; now the bars are counted
+  once each down the page (`@barmark/render` 0.23.0's default). `--help`
+  says so. `--bar-numbers played` is unchanged.
+- Uses barmark 0.27.0 and @barmark/render 0.23.0.
 
 ## [0.17.0] - 2026-11-30
 
@@ -536,7 +541,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.17.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.18.0...HEAD
+[0.18.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.17.0...cli-v0.18.0
 [0.17.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.16.1...cli-v0.17.0
 [0.16.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.16.0...cli-v0.16.1
 [0.16.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.15.2...cli-v0.16.0

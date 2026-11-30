@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-11-30
+
 ### Changed
 
 - **Bar numbers count the bars on the page, a replayed section included**
@@ -20,8 +22,9 @@ package uses [semantic versioning](https://semver.org/).
   spoken by number.
   A repeat still counts its bars once, a chart with no replay that plays
   is numbered as before, and played numbers (`barNumbers: "played"`) do
-  not change. The numbers come from the parser's `pageShift`, so this
-  needs `barmark` 0.27.0.
+  not change. The numbers come from the parser's `pageShift`.
+- **Requires `barmark` 0.27.0**, for `pageShift`: the range is now
+  `>=0.27.0 <1.0.0`.
 
 ## [0.22.3] - 2026-11-30
 
@@ -701,7 +704,8 @@ that needs no script or as the `<barmark-chart>` web component. Requires
   zoom without sideways scrolling, the element renders and re-renders, and
   a screen reader hears "bar 9: D". Run them with `bun run test:browser`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.22.3...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.23.0...HEAD
+[0.23.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.22.3...render-v0.23.0
 [0.22.3]: https://github.com/kevinpeckham/barmark/compare/render-v0.22.2...render-v0.22.3
 [0.22.2]: https://github.com/kevinpeckham/barmark/compare/render-v0.22.1...render-v0.22.2
 [0.22.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.22.0...render-v0.22.1
