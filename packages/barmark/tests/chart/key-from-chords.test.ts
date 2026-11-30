@@ -204,6 +204,63 @@ describe("keyFromChords: input it must survive", () => {
 	});
 });
 
+describe("keyFromChords: review of 2026-11-30", () => {
+	const finite = (margin: number) => Number.isFinite(margin) && margin >= 0;
+	test("the margin is a number from 0 up, however large the times and options", () => {
+		const c = chord("C");
+		const g = chord("G");
+		const reads = [
+			keyFromChords([{ chord: c, start: 0, end: 1.5e308 }]),
+			keyFromChords([
+				{ chord: c, start: 0, end: 1.7e308 },
+				{ chord: g, start: 0, end: 1.7e308 },
+			]),
+			keyFromChords(
+				[
+					{ chord: c, start: 0, end: 30 },
+					{ chord: g, start: 30, end: 60 },
+				],
+				{ tonicBonus: 1e308 },
+			),
+			keyFromChords([{ chord: c, start: 0, end: 3e5 }], { tonicBonus: 1e308, changeCost: 1e308 }),
+		];
+		expect(reads.map((r) => finite(r.margin))).toEqual([true, true, true, true]);
+		expect(reads.map((r) => r.keys.length > 0)).toEqual([true, true, true, true]);
+	});
+	test("data that is not what the types say is skipped, not thrown on", () => {
+		const good = row("C C F G");
+		const junk = [
+			null,
+			{},
+			{ chord: null, start: 0, end: 9 },
+			{ chord: { root: "C" }, start: 0, end: 9 },
+			{ chord: { root: 7, intervals: [] }, start: 0, end: 9 },
+			{ chord: { root: "F#", intervals: "no" }, start: 0, end: 9 },
+			{ chord: { root: "F#", intervals: [null, 3] }, start: "0", end: 9 },
+		] as unknown as ChordSpan[];
+		expect(keyFromChords([...junk, ...good])).toEqual(keyFromChords(good));
+		expect(keyFromChords(null as unknown as ChordSpan[])).toEqual({ keys: [], margin: 0 });
+		expect(keyFromChords(good, null as unknown as undefined)).toEqual(keyFromChords(good));
+	});
+	test("the music ends at `duration`: chords past it are not read, as in the app", () => {
+		const read = keyFromChords(row("C C F G F# F# B C#"), { duration: 40 });
+		expect(read).toEqual(keyFromChords(row("C C F G"), { duration: 40 }));
+		expect(read.keys).toEqual([{ start: 0, key: k("C") }]);
+	});
+	test("thousands of chords sounding at once over hours are read in bounded time", () => {
+		const spans: ChordSpan[] = Array.from({ length: 3000 }, (_, i) => ({
+			chord: chord(i % 2 ? "G" : "C"),
+			start: 0,
+			end: 655_360,
+		}));
+		const started = performance.now();
+		const read = keyFromChords(spans);
+		expect(performance.now() - started).toBeLessThan(3000);
+		expect(read.keys.length).toBe(1);
+		expect(finite(read.margin)).toBe(true);
+	});
+});
+
 describe("keyFromChart: a chart's chords in play order", () => {
 	const read = (text: string) => keyFromChart(parseChart(text));
 
@@ -211,14 +268,14 @@ describe("keyFromChart: a chart's chords in play order", () => {
 		expect(read("| C | C | F | G |\n")).toEqual({ keys: [{ bar: 1, key: k("C") }], margin: 0.25 });
 	});
 	test("a slot's share of its bar is its time: a hold keeps the chord sounding", () => {
-		// Bar 1 is G for three beats and C for one; bars 2 to 4 are G, D, Em.
+		// Bar 1 is G for three beats and C for one; bars 2 to 4 are G, D, Em. At 120 a beat is half a second.
 		const chart = "time: 4/4\n| G / / C | G | D | Em |\n";
 		const expected = keyFromChords([
-			{ chord: chord("G"), start: 0, end: 3 },
-			{ chord: chord("C"), start: 3, end: 4 },
-			{ chord: chord("G"), start: 4, end: 8 },
-			{ chord: chord("D"), start: 8, end: 12 },
-			{ chord: chord("Em"), start: 12, end: 16 },
+			{ chord: chord("G"), start: 0, end: 1.5 },
+			{ chord: chord("C"), start: 1.5, end: 2 },
+			{ chord: chord("G"), start: 2, end: 4 },
+			{ chord: chord("D"), start: 4, end: 6 },
+			{ chord: chord("Em"), start: 6, end: 8 },
 		]);
 		expect(read(chart).margin).toBeCloseTo(expected.margin, 12);
 		expect(read(chart).keys).toEqual([{ bar: 1, key: k("G") }]);
@@ -275,7 +332,7 @@ describe("keyFromChart: a chart's chords in play order", () => {
 	test("the declared key is not consulted: the chords decide", () => {
 		expect(read("key: Bb\n| C | C | F | G |\n").keys).toEqual([{ bar: 1, key: k("C") }]);
 	});
-	test("in a chart of several parts, a bar is read from the first part that writes a chord there", () => {
+	test("in a chart of several parts, the harmony is the first part's that writes chord symbols", () => {
 		const chart = [
 			"part: Vox = Voice, instrument: voice",
 			"part: Gtr = Acoustic Guitar",
@@ -286,6 +343,32 @@ describe("keyFromChart: a chart's chords in play order", () => {
 		].join("\n");
 		expect(parseChart(chart).diagnostics).toEqual([]);
 		expect(read(chart)).toEqual({ keys: [{ bar: 1, key: k("C") }], margin: 0.25 });
+	});
+	test("that part is read throughout: its hold is not another part's chord", () => {
+		const chart = [
+			"part: Gtr = Acoustic Guitar",
+			"part: Pno = Piano",
+			"time: 4/4",
+			"Gtr | C | / | F | G |",
+			"Pno | C | F#m | F | G |",
+			"",
+		].join("\n");
+		expect(parseChart(chart).diagnostics).toEqual([]);
+		expect(read(chart)).toEqual(read("time: 4/4\n| C | / | F | G |\n"));
+		expect(read(chart).margin).toBe(0.25);
+	});
+	test("a bar of thousands of slots played ten thousand times is read in bounded time and memory", () => {
+		const parse = parseChart(`|: ${"C D ".repeat(1000)}:| x10000\n| G |\n`);
+		expect(parse.bars.length).toBeGreaterThan(9000);
+		const started = performance.now();
+		const got = keyFromChart(parse);
+		expect(performance.now() - started).toBeLessThan(3000);
+		expect(got.keys.length).toBeGreaterThan(0);
+		expect(got.keys[0]?.bar).toBe(1);
+	});
+	test("a chord repeated bar after bar is one stretch of time", () => {
+		expect(read("|: C :| x200\n| F | G |\n")).toEqual(read(`${"| C |\n".repeat(200)}| F | G |\n`));
+		expect(read("|: C :| x200\n| F | G |\n").keys).toEqual([{ bar: 1, key: k("C") }]);
 	});
 	test("an empty chart has no key", () => {
 		expect(read("")).toEqual({ keys: [], margin: 0 });

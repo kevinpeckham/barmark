@@ -29,7 +29,7 @@ export type KeyOptions = {
 	changeCost?: number;
 	/** What the tonic triad's time counts for, on top of lying in the scale. Default 0.5. */
 	tonicBonus?: number;
-	/** Where the music ends when that is after the last chord (a recording's length). Default: the last span's end. */
+	/** Where the music ends (a recording's length): windows run to it, and chords past it are not read. Default: the last span's end. */
 	duration?: number;
 };
 
@@ -54,6 +54,13 @@ const CHANGE_COST = 1;
 const TONIC_BONUS = 0.5;
 /** The most windows read; longer music is read in proportionally longer ones. */
 const MAX_WINDOWS = 65_536;
+/** The most window-by-chord steps taken beyond four a chord; chords that overlap for longer are read in longer windows. */
+const MAX_STEPS = 2_000_000;
+/** The latest time read, and the largest bonus and cost: beyond them the sums would no longer be numbers. */
+const MAX_TIME = 1e15;
+const MAX_WEIGHT = 1e6;
+/** The most slots `keyFromChart` reads, in play order: a chart's first quarter of a million. */
+const MAX_CHART_SLOTS = 250_000;
 
 const TRIADS = {
 	maj: [0, 4, 7],
@@ -75,7 +82,7 @@ const notNegative = (value: number | undefined, fallback: number) =>
 /** The triad a chord is counted as: sevenths, sixths and extensions by the triad under them. */
 function triadOf(intervals: Interval[]): Triad {
 	const has = (degree: number, alter: number) =>
-		intervals.some((i) => i.degree === degree && i.alter === alter);
+		intervals.some((i) => i?.degree === degree && i?.alter === alter);
 	if (has(3, -1)) return has(5, -1) && !has(5, 0) ? "dim" : "min";
 	if (has(3, 0)) return has(5, 1) && !has(5, 0) ? "aug" : "maj";
 	return "open";
@@ -115,16 +122,30 @@ const keyOf = (index: number): Key =>
 
 type Sounding = { root: number; kind: Triad; from: number; to: number };
 
-/** The spans that are a stretch of time holding a chord with a root, clipped to start at 0. */
-function usable(spans: ChordSpan[]): Sounding[] {
+/** A span's chord when it is one the rule can read: a root that is text, and intervals. */
+function chordOf(
+	span: ChordSpan | null | undefined,
+): { root: string; intervals: Interval[] } | null {
+	const chord = span?.chord;
+	if (!chord || typeof chord.root !== "string" || !Array.isArray(chord.intervals)) return null;
+	return { root: chord.root, intervals: chord.intervals };
+}
+
+/**
+ * The spans that are a stretch of time holding a chord with a root, clipped
+ * to start at 0 and to end by `limit`. Data that is not what the types say
+ * (a detector's JSON, unchecked) is skipped like any other unusable span.
+ */
+function usable(spans: ChordSpan[], limit: number): Sounding[] {
 	const out: Sounding[] = [];
-	for (const span of spans) {
-		const { root } = span.chord;
-		if (root === null || !Number.isFinite(span.start) || !Number.isFinite(span.end)) continue;
+	for (const span of Array.isArray(spans) ? spans : []) {
+		const chord = chordOf(span);
+		if (!chord || !Number.isFinite(span.start) || !Number.isFinite(span.end)) continue;
 		const from = Math.max(span.start, 0);
-		const pitch = pitchOf(root);
-		if (pitch === null || !(span.end > from)) continue;
-		out.push({ root: pitch, kind: triadOf(span.chord.intervals), from, to: span.end });
+		const to = Math.min(span.end, limit);
+		const pitch = pitchOf(chord.root);
+		if (pitch === null || !(to > from)) continue;
+		out.push({ root: pitch, kind: triadOf(chord.intervals), from, to });
 	}
 	return out;
 }
@@ -173,7 +194,7 @@ function tallyOf(chords: Sounding[], window: number, duration: number, bonus: nu
 		const name = `${chord.root} ${chord.kind}`;
 		const worth = worths.get(name) ?? worthOf(chord.root, chord.kind, bonus);
 		worths.set(name, worth);
-		// Only the windows the chord sounds in: a long chart stays linear in its chords.
+		// Only the windows the chord sounds in.
 		let w = Math.min(Math.floor(chord.from / window), starts.length - 1);
 		while (w > 0 && at(starts, w) > chord.from) w--;
 		for (; w < starts.length && at(starts, w) < chord.to; w++) hold(tally, w, chord, worth);
@@ -189,20 +210,24 @@ function tallyOf(chords: Sounding[], window: number, duration: number, bonus: nu
  * fifth makes the fifth the loudest note, but A major is still not a chord
  * of B major. Never throws: what is not a stretch of time holding a chord
  * is skipped, and an option that is not a number it can use is its default.
+ * Its time is linear in the chords, however long they sound or overlap.
  */
-export function keyFromChords(spans: ChordSpan[], options: KeyOptions = {}): KeyRead {
-	const chords = usable(spans);
-	const end = chords.reduce((latest, c) => Math.max(latest, c.to), 0);
-	const duration = Math.max(positive(options.duration, 0), end);
-	const window = Math.max(positive(options.window, WINDOW), duration / MAX_WINDOWS);
-	const tally = tallyOf(chords, window, duration, notNegative(options.tonicBonus, TONIC_BONUS));
+export function keyFromChords(spans: ChordSpan[], options?: KeyOptions): KeyRead {
+	const given = options ?? {};
+	const ends = Math.min(positive(given.duration, MAX_TIME), MAX_TIME);
+	const chords = usable(spans, ends);
+	const last = chords.reduce((latest, c) => Math.max(latest, c.to), 0);
+	const duration = given.duration === undefined || ends === MAX_TIME ? last : ends;
+	const window = windowFor(chords, duration, positive(given.window, WINDOW));
+	const bonus = Math.min(notNegative(given.tonicBonus, TONIC_BONUS), MAX_WEIGHT);
+	const tally = tallyOf(chords, window, duration, bonus);
 	if (tally.chordTime.reduce((a, b) => a + b, 0) <= 0) return { keys: [], margin: 0 };
 	// A window's row as a share of a full window, so a window that is mostly silence says little.
 	const { starts } = tally;
 	const length = starts.length > 1 ? at(starts, 1) - at(starts, 0) : Math.max(duration, 1);
 	const path = bestPath(
 		tally.rows.map((row) => row.map((time) => time / length)),
-		notNegative(options.changeCost, CHANGE_COST),
+		Math.min(notNegative(given.changeCost, CHANGE_COST), MAX_WEIGHT),
 	);
 	const keys: KeyRead["keys"] = [];
 	let margin = Number.POSITIVE_INFINITY;
@@ -214,7 +239,19 @@ export function keyFromChords(spans: ChordSpan[], options: KeyOptions = {}): Key
 		margin = Math.min(margin, marginOf(tally, w, next, key));
 		w = next;
 	}
-	return { keys, margin: Math.max(0, margin) };
+	return { keys, margin: Number.isFinite(margin) ? Math.max(0, margin) : 0 };
+}
+
+/**
+ * The window read with: the one asked for, or a longer one when the music
+ * would make more than `MAX_WINDOWS` of them, or when chords overlap for so
+ * long that reading them window by window would take more than `MAX_STEPS`.
+ */
+function windowFor(chords: Sounding[], duration: number, asked: number): number {
+	const window = Math.max(asked, duration / MAX_WINDOWS);
+	const steps = chords.reduce((n, c) => n + (c.to - c.from) / window + 1, 0);
+	const budget = MAX_STEPS + 4 * chords.length;
+	return steps > budget ? window * (steps / budget) : window;
 }
 
 /** The first of the highest values: a tie goes to the lowest-numbered key. */
@@ -269,11 +306,29 @@ const simple = (slots: Slot[]): SimpleSlot[] =>
 const namesChord = (slots: Slot[]) =>
 	simple(slots).some((slot) => slot.kind === "chord" && slot.chord.root !== null);
 
-/** The slots a bar's harmony is read from: its own, or the first part's that writes a chord symbol there. */
-function harmonyOf(bar: PlayedBar): Slot[] {
-	if (namesChord(bar.slots)) return bar.slots;
-	return bar.parts?.find((part) => part && namesChord(part.slots))?.slots ?? bar.slots;
+/**
+ * Which part a chart's harmony is read from, the same one in every bar: the
+ * first that writes a chord symbol anywhere; -1 for the bars' own slots (a
+ * chart of one part, or one where no part names a chord). A repeat shares
+ * its slots, so each written bar is looked at once.
+ */
+function harmonyPart(bars: PlayedBar[]): number {
+	const seen = new WeakSet<Slot[]>();
+	let found = Number.POSITIVE_INFINITY;
+	for (const bar of bars) {
+		(bar.parts ?? []).forEach((part, p) => {
+			if (p >= found || !part || seen.has(part.slots)) return;
+			seen.add(part.slots);
+			if (namesChord(part.slots)) found = p;
+		});
+		if (found === 0) break;
+	}
+	return Number.isFinite(found) ? found : -1;
 }
+
+/** A bar's slots in the part the harmony is read from; none where that part is tacet. */
+const harmonyOf = (bar: PlayedBar, part: number): Slot[] =>
+	part < 0 ? bar.slots : (bar.parts?.[part]?.slots ?? []);
 
 /** The tempo a chart with no `tempo:` is timed at. */
 const CHART_TEMPO = 120;
@@ -286,35 +341,65 @@ function barSeconds(bar: PlayedBar): number {
 	return (quarters(bar.meter) * 60) / (positive(bar.tempo ?? undefined, CHART_TEMPO) * beat);
 }
 
+/** A chart's chords as spans of seconds, and where each played bar read starts. */
+type ChartChords = { spans: ChordSpan[]; barStarts: number[]; duration: number };
+
+/**
+ * Reads the bars' harmony in play order until `MAX_CHART_SLOTS` slots are
+ * read. A chord that goes on sounding (a hold, a `%`, the same bar played
+ * again) is one span, so a long repeat is one stretch of time.
+ */
+function chartChords(bars: PlayedBar[]): ChartChords {
+	const part = harmonyPart(bars);
+	const spans: ChordSpan[] = [];
+	const barStarts: number[] = [];
+	let at = 0;
+	let read = 0;
+	let sounding: KeyChord | null = null;
+	for (const bar of bars) {
+		if (read >= MAX_CHART_SLOTS) break;
+		barStarts.push(at);
+		const seconds = barSeconds(bar);
+		const whole = bar.meter.n / bar.meter.d;
+		for (const timed of slotTimes(harmonyOf(bar, part), bar.meter)) {
+			read++;
+			sounding = soundingAfter(timed.slot, sounding);
+			if (!sounding) continue;
+			const start = at + (timed.at / whole) * seconds;
+			const end = start + (timed.length / whole) * seconds;
+			const before = spans.at(-1);
+			if (before && before.chord === sounding && before.end === start) before.end = end;
+			else spans.push({ chord: sounding, start, end });
+		}
+		at += seconds;
+	}
+	return { spans, barStarts, duration: at };
+}
+
+/** The chord sounding once a slot has been reached: its own, the one before it for a hold, none otherwise. */
+function soundingAfter(slot: SimpleSlot, before: KeyChord | null): KeyChord | null {
+	if (slot.kind === "hold") return before;
+	return slot.kind === "chord" && slot.chord.root !== null ? slot.chord : null;
+}
+
 /**
  * The key from a chart's chords in play order, timed in seconds by the
  * chart's tempo (120 where it gives none; a rit. or accel. is not followed),
  * so a window is the ten seconds the bench measured. A bar's slots share it
  * as the grammar divides it (2.1, 2.2), a hold keeps the chord before it
  * sounding, and `N.C.`, silence, an unknown slot and a note set count for
- * nothing. A repeat counts each time it is played. The chart's own `key:`
- * is not consulted. `options.window` and `options.duration` are in seconds.
+ * nothing. A repeat counts each time it is played. In a chart of several
+ * parts the harmony is the first part's that writes a chord symbol, read
+ * throughout. The chart's own `key:` is not consulted. `options.window` is
+ * in seconds. A chart of more than a quarter of a million played slots is
+ * read that far.
  */
-export function keyFromChart(parse: ChartParse, options: KeyOptions = {}): ChartKeyRead {
-	const spans: ChordSpan[] = [];
-	const barStarts: number[] = [];
-	let at = 0;
-	let sounding: KeyChord | null = null;
-	for (const bar of parse.bars) {
-		barStarts.push(at);
-		const seconds = barSeconds(bar);
-		const whole = bar.meter.n / bar.meter.d;
-		for (const timed of slotTimes(harmonyOf(bar), bar.meter)) {
-			const { slot } = timed;
-			if (slot.kind === "chord") sounding = slot.chord.root === null ? null : slot.chord;
-			else if (slot.kind !== "hold") sounding = null;
-			const start = at + (timed.at / whole) * seconds;
-			if (sounding)
-				spans.push({ chord: sounding, start, end: start + (timed.length / whole) * seconds });
-		}
-		at += seconds;
-	}
-	const read = keyFromChords(spans, { ...options, duration: at });
+export function keyFromChart(
+	parse: ChartParse,
+	options?: Omit<KeyOptions, "duration">,
+): ChartKeyRead {
+	const { spans, barStarts, duration } = chartChords(parse.bars);
+	const read = keyFromChords(spans, { ...options, ...(duration > 0 && { duration }) });
 	let b = 0;
 	const keys = read.keys.map(({ start, key }) => {
 		while (b + 1 < barStarts.length && (barStarts[b + 1] ?? 0) <= start) b++;

@@ -295,11 +295,19 @@ where it gives none; a rit. or accel. is not followed), so its windows
 are the ten seconds that were measured. A repeat counts each time it is
 played, a hold keeps the chord before it sounding, and `N.C.`, silence,
 an unknown slot and a note set count for nothing. In a chart of several
-parts a bar is read from the first part that writes a chord symbol
-there. The chart's own `key:` line is not consulted, so the two can be
-compared. A key starts at `bar`, the `PlayedBar.index` of the bar its
-window starts in. The window, the cost of a change, the tonic's bonus
-and the music's length are options (`KeyOptions`).
+parts the harmony is the first part's that writes a chord symbol, read
+throughout. The chart's own `key:` line is not consulted, so the two can
+be compared. A key starts at `bar`, the `PlayedBar.index` of the bar its
+window starts in. The window, the cost of a change and the tonic's bonus
+are options (`KeyOptions`), and for `keyFromChords` the music's length,
+past which chords are not read.
+
+A chord is counted by the triad its notes make, not by how its name is
+spelled, so a power chord is its root and fifth. Both functions take time
+linear in the chords they are given: music long enough for more than
+65,536 windows, or chords that overlap for hours, are read in
+proportionally longer windows, and a chart is read as far as its first
+quarter of a million played slots.
 
 ## Develop
 
