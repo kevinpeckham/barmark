@@ -20,14 +20,14 @@
     },
     "packages/barmark": {
       "name": "barmark",
-      "version": "0.26.0",
+      "version": "0.26.1",
       "devDependencies": {
         "@types/bun": "^1.4.4",
       },
     },
     "packages/cli": {
       "name": "@barmark/cli",
-      "version": "0.16.0",
+      "version": "0.16.1",
       "bin": {
         "barmark": "./dist/cli.js",
       },

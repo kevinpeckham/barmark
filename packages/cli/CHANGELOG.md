@@ -6,6 +6,17 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-11-30
+
+### Changed
+
+- **Uses** barmark 0.26.1, @barmark/render 0.22.1, @barmark/musicxml
+  0.9.4, @barmark/score 0.10.1, @barmark/midi 0.4.1 and
+  @barmark/lyricsheet 0.1.2. A chart built to be slow to read (repeated
+  directive lines, a cut replay, an open repeat that plays nothing) now
+  stops with an error in bounded time, and a chart of very many lines no
+  longer fails under Node with "Maximum call stack size exceeded".
+
 ## [0.16.0] - 2026-11-28
 
 ### Added
@@ -498,7 +509,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.16.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.16.1...HEAD
+[0.16.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.16.0...cli-v0.16.1
 [0.16.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.15.2...cli-v0.16.0
 [0.15.2]: https://github.com/kevinpeckham/barmark/compare/cli-v0.15.1...cli-v0.15.2
 [0.15.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.15.0...cli-v0.15.1
