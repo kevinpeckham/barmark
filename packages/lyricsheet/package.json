@@ -1,6 +1,6 @@
 {
 	"name": "@barmark/lyricsheet",
-	"version": "0.1.2",
+	"version": "0.1.3",
 	"description": "Export a barmark chart as a ChordPro lyric sheet, and say what it could not carry.",
 	"type": "module",
 	"sideEffects": false,
@@ -40,7 +40,7 @@
 	},
 	"dependencies": {
 		"@barmark/fretboard": "workspace:^",
-		"barmark": "workspace:^"
+		"barmark": "workspace:>=0.26.0 <1.0.0"
 	},
 	"scripts": {
 		"build": "rm -rf dist && tsc -p tsconfig.build.json",

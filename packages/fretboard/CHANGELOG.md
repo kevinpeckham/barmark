@@ -6,6 +6,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-30
+
+### Changed
+
+- **Works with any `barmark` 0.x from 0.26.0.** The dependency was a
+  caret range, which in 0.x stops at the next minor, so every `barmark`
+  minor needed a release of this package before the two could be
+  installed together as one copy. It is now `>=0.26.0 <1.0.0`. Nothing
+  else changes.
+
 ## [0.1.3] - 2026-11-29
 
 ### Changed
@@ -70,7 +80,8 @@ package uses [semantic versioning](https://semver.org/).
 - `shapeFor` and `shapesFor` take no tuning in 0.1: only standard guitar
   exists, and the parameter comes with the first other tuning.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/fretboard-v0.1.3...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/fretboard-v0.1.4...HEAD
+[0.1.4]: https://github.com/kevinpeckham/barmark/compare/fretboard-v0.1.3...fretboard-v0.1.4
 [0.1.3]: https://github.com/kevinpeckham/barmark/compare/fretboard-v0.1.2...fretboard-v0.1.3
 [0.1.2]: https://github.com/kevinpeckham/barmark/compare/fretboard-v0.1.1...fretboard-v0.1.2
 [0.1.1]: https://github.com/kevinpeckham/barmark/compare/fretboard-v0.1.0...fretboard-v0.1.1

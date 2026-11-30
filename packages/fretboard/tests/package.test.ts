@@ -9,11 +9,11 @@ test("standard tuning, low string first", () => {
 	expect(Object.isFrozen(GUITAR.strings)).toBe(true);
 });
 
-test("the package depends on barmark alone, with a caret", () => {
+test("the package depends on barmark alone, any 0.x from its floor", () => {
 	const pkg = JSON.parse(readFileSync(join(import.meta.dir, "../package.json"), "utf8"));
 	expect(pkg.name).toBe("@barmark/fretboard");
 	expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/);
-	expect(pkg.dependencies).toEqual({ barmark: "workspace:^" });
+	expect(pkg.dependencies).toEqual({ barmark: "workspace:>=0.26.0 <1.0.0" });
 	expect(pkg.sideEffects).toBe(false);
 	expect(pkg.license).toBe("MIT");
 });

@@ -1,6 +1,6 @@
 {
 	"name": "@barmark/midi",
-	"version": "0.4.1",
+	"version": "0.4.2",
 	"description": "MIDI for barmark chord charts: export a chart's play order as a Standard MIDI File, and import a chart from one, built on a performance core (@barmark/midi/perform).",
 	"type": "module",
 	"sideEffects": false,
@@ -44,7 +44,7 @@
 	},
 	"dependencies": {
 		"@barmark/sync": "workspace:^",
-		"barmark": "workspace:^"
+		"barmark": "workspace:>=0.26.0 <1.0.0"
 	},
 	"devDependencies": {
 		"midi-file": "1.2.4"

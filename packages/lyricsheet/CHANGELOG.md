@@ -6,6 +6,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-30
+
+### Changed
+
+- **Works with any `barmark` 0.x from 0.26.0.** The dependency was a
+  caret range, which in 0.x stops at the next minor, so every `barmark`
+  minor needed a release of this package before the two could be
+  installed together as one copy. It is now `>=0.26.0 <1.0.0`. Nothing
+  else changes.
+
 ## [0.1.2] - 2026-11-29
 
 ### Changed
@@ -100,7 +110,8 @@ package uses [semantic versioning](https://semver.org/).
   quadratic fails, the large shapes also under Node; and every chart of
   the corpus, with and without diagrams.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.2...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.3...HEAD
+[0.1.3]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.2...lyricsheet-v0.1.3
 [0.1.2]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.1...lyricsheet-v0.1.2
 [0.1.1]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.0...lyricsheet-v0.1.1
 [0.1.0]: https://github.com/kevinpeckham/barmark/releases/tag/lyricsheet-v0.1.0

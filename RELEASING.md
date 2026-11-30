@@ -75,15 +75,31 @@ something new in `barmark`, **release `barmark` first**: the render
 release check fails while the `barmark` version it would name is not on
 npm.
 
-**A `barmark` minor release needs a release of every package that
-depends on `barmark` with a caret** (`@barmark/render`,
-`@barmark/musicxml`, `@barmark/score`, `@barmark/sync`, `@barmark/midi`, `@barmark/listen`, `@barmark/fretboard` and `@barmark/lyricsheet`), even with no
-change of their own. In 0.x a caret range stops at the next minor
-(`^0.7.0` allows 0.7.x, not 0.8.0), so a page or the CLI that installs
-the new `barmark` beside an old dependant gets two copies, and the
-dependant reads charts with the old rules. Release each as a patch
-("Requires `barmark` X.Y.0") right after the `barmark` release, then bump
-the site to the new `barmark` and renderer.
+**A `barmark` minor release needs no release of the packages that depend
+on it** (`@barmark/render`, `@barmark/musicxml`, `@barmark/score`,
+`@barmark/sync`, `@barmark/midi`, `@barmark/listen`, `@barmark/fretboard`
+and `@barmark/lyricsheet`). Each depends on `barmark` as
+`workspace:>=0.N.0 <1.0.0`, any 0.x from a floor (Kevin, 2026-11-30;
+before, a caret, which in 0.x stops at the next minor, so each `barmark`
+minor meant eight patches). A page or the CLI that installs the new
+`barmark` beside them gets one copy. Three things follow:
+
+- **Raise a dependant's floor when it starts to use something newer**: a
+  change that reads a field or calls a function added in `barmark` 0.N
+  sets that package's range to `>=0.N.0 <1.0.0` in the same pull request,
+  with a CHANGELOG line "Requires `barmark` 0.N.0", and `barmark` is
+  released first. Nothing checks this but the dependant's own tests,
+  which run against the repository's `barmark`.
+- **A `barmark` minor that removes or changes something a dependant uses
+  is a breaking release for it**: the dependants already on npm admit the
+  new `barmark` and would break. Avoid it; when it cannot be avoided,
+  release the fixed dependants with a raised floor in the same batch as
+  `barmark`, and say so in `barmark`'s CHANGELOG.
+- `verify:package` holds the form (`scripts/packed-range.ts`), and a test
+  holds every dependant to it (`packages/cli/tests/release-ranges.test.ts`).
+
+After a `barmark` minor, bump the site (step 12) and release the CLI
+(step 13), which pins `barmark` exactly.
 
 **Likewise, a `@barmark/sync` minor release needs a `@barmark/midi`
 patch** ("Requires `@barmark/sync` X.Y.0"), since `@barmark/midi`
@@ -94,19 +110,19 @@ same CLI gets the old one through `@barmark/midi`'s range.
 ranges, as packed at its tag, must admit the versions the binaries
 bundle beside it.
 
-**`@barmark/listen`** depends on `barmark` and `@barmark/sync` with
-carets, so after a `sync` or `barmark` minor, a `listen` patch raising
-the dependency ("Requires `@barmark/sync` X.Y.0"). The CLI does not
+**`@barmark/listen`** depends on `@barmark/sync` with a caret, so after
+a `sync` minor, a `listen` patch raising the dependency ("Requires
+`@barmark/sync` X.Y.0"). The CLI does not
 bundle `@barmark/listen`, so a listen release needs no CLI release
 (step 13 does not follow it).
 
-**`@barmark/fretboard`** depends on `barmark` with a caret, so after a `barmark` minor a `fretboard` patch raises the dependency, before render's and lyricsheet's. `@barmark/render` and `@barmark/lyricsheet` import it with a caret and the CLI bundles it through both, so a fretboard release is followed by a CLI release (step 13), and first by a render patch and a lyricsheet patch when their ranges need to rise ("Requires `@barmark/fretboard` X.Y.0").
+**`@barmark/fretboard`**: `@barmark/render` and `@barmark/lyricsheet` import it with a caret and the CLI bundles it through both, so a fretboard release is followed by a CLI release (step 13), and first by a render patch and a lyricsheet patch when their ranges need to rise ("Requires `@barmark/fretboard` X.Y.0").
 
-**`@barmark/lyricsheet`** depends on `barmark` and `@barmark/fretboard` with carets, so after a `barmark` or `fretboard` minor a `lyricsheet` patch raises the dependency ("Requires `@barmark/fretboard` X.Y.0"). The CLI pins it exactly and its binaries bundle it, so a lyricsheet release is followed by a CLI release (step 13).
+**`@barmark/lyricsheet`** depends on `@barmark/fretboard` with a caret, so after a `fretboard` minor a `lyricsheet` patch raises the dependency ("Requires `@barmark/fretboard` X.Y.0"). The CLI pins it exactly and its binaries bundle it, so a lyricsheet release is followed by a CLI release (step 13).
 
 **`@barmark/render`'s size test** (`packages/render/tests/size.test.ts`) holds the element to a gzipped size: a change that grows the element outside chord diagrams (the parser, the grid, a Bun upgrade) re-anchors the test's base in the same pull request (the comment above `BEFORE_DIAGRAMS` says how); growth in the diagrams themselves stays inside Kevin's budget or goes to him.
 
-**`@barmark/score`** depends on `barmark`, `@barmark/render` and
+**`@barmark/score`** depends on `@barmark/render` and
 `@barmark/musicxml` with carets, so it follows their releases the way
 `@barmark/midi` follows `@barmark/sync`: a release of any of them may need
 a `@barmark/score` patch ("Requires `@barmark/render` X.Y.0") that raises
@@ -174,7 +190,8 @@ credential from barmark's 1Password environment; `.env.local`
 
 `verify:package` packs with `bun pm pack` (as the release workflow does),
 which turns `workspace:` ranges into versions, and fails if one is left.
-The libraries pack as caret ranges (`^0.7.0`); `@barmark/cli` pins both
+The libraries pack each other as caret ranges (`^0.7.0`) and `barmark`
+as `>=0.N.0 <1.0.0`; `@barmark/cli` pins both
 libraries exactly (`0.7.0`), so `barmark --version` names what actually
 runs, and `verify:package cli` fails on anything else.
 
@@ -280,7 +297,7 @@ runs, and `verify:package cli` fails on anything else.
     `@barmark/midi`, `@barmark/fretboard` or `@barmark/lyricsheet`
     release; the CLI bundles `@barmark/sync` through `@barmark/midi`,
     `@barmark/fretboard` through `@barmark/render` and
-    `@barmark/lyricsheet`, `@barmark/lyricsheet` itself, and Verovio through `@barmark/score`; after a `barmark`,
+    `@barmark/lyricsheet`, `@barmark/lyricsheet` itself, and Verovio through `@barmark/score`; after a
     `@barmark/sync` or `@barmark/fretboard` minor, release the
     caret dependants' patches first, as above: after a `sync` minor, a
     `@barmark/midi` patch "Requires `@barmark/sync` X.Y.0"; after a

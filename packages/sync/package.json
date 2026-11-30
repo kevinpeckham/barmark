@@ -1,6 +1,6 @@
 {
 	"name": "@barmark/sync",
-	"version": "0.4.4",
+	"version": "0.4.5",
 	"description": "Sync a barmark chord chart with a recording: build a chart and its timing map from chord detections, and check and read timing maps.",
 	"type": "module",
 	"sideEffects": false,
@@ -43,7 +43,7 @@
 		"url": "https://github.com/kevinpeckham/barmark/issues"
 	},
 	"dependencies": {
-		"barmark": "workspace:^"
+		"barmark": "workspace:>=0.26.0 <1.0.0"
 	},
 	"scripts": {
 		"build": "rm -rf dist && tsc -p tsconfig.build.json",
