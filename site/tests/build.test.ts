@@ -14,8 +14,8 @@ describe("the site builds", () => {
 		const pkg = JSON.parse(readFileSync(join(site, "package.json"), "utf8"));
 		expect(pkg.dependencies).toEqual({
 			barmark: "0.26.1",
-			"@barmark/render": "0.22.2",
-			"@barmark/score": "0.10.2",
+			"@barmark/render": "0.22.3",
+			"@barmark/score": "0.10.3",
 			"@vercel/analytics": "2.0.1",
 			"@vercel/speed-insights": "2.0.0",
 		});
