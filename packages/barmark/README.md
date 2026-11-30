@@ -236,6 +236,79 @@ package's minor versions: 0.17.0, for example, added the `break` and
   music itself changes. An open repeat (`x ...`) plays its bars once in
   `bars`, so its later passes have no index of their own.
 
+### The key from the chords
+
+`keyFromChart` reads a chart's key from its chords, and `keyFromChords`
+does the same for timed chords from anywhere, a chord detector's output
+for one:
+
+```ts
+import { KEY_SURE, keyFromChart, keyFromChords, parseChart, parseHarte } from "barmark";
+
+const read = keyFromChart(parseChart("tempo: 96\n| G | G | C | D |\n"));
+read.keys;    // [{ bar: 1, key: { tonic: "G", mode: "major" } }]
+read.margin;  // 0.25: at or over KEY_SURE (0.1), a clear read
+
+// A detector's chords, as Harte labels with times in seconds:
+const runs = [["A:min7", 0, 12], ["D:min", 12, 18], ["E:7", 18, 24], ["A:min", 24, 36]] as const;
+const spans = runs.flatMap(([label, start, end]) => {
+  const chord = parseHarte(label);
+  return chord && chord !== "N" && chord !== "X" ? [{ chord, start, end }] : [];
+});
+keyFromChords(spans).keys;  // [{ start: 0, key: { tonic: "A", mode: "minor" } }]
+```
+
+Each ten-second window scores the 24 major and minor keys by the chord
+time whose triad lies in the key's scale (a minor key also takes its
+major V, and the tonic triad counts half as much again); the best path
+through the windows, with a cost for each change of key, gives the keys
+the music moves through. `keys` has one entry for music that stays put
+and one more for each change that lasts; it is empty when there are no
+chords. Neither function throws.
+
+This is Stem Shovel's rule, and `keyFromChords` is held to the app's own
+code case for case. [stem-bench](https://github.com/kevinpeckham/stem-bench)
+measured that rule on a chord model's reading of recordings (Study 53,
+2026-11-30): the opening key right on 47 of 49 songs and 44 of 48
+art-song recordings, against 41 and 28 for pitch-class profiles on the
+audio, which name the fifth's key when a voice rests on the fifth. A
+language model asked about the same chords did no better.
+
+**`margin` says how sure the read is**: how far the least certain key
+stands clear of the next best on the same chords, as a share of the
+chord time. At `KEY_SURE` (0.1) or more the bench found the rule right
+97 times in 100. Under it, show the key as a suggestion. What the rule
+gets wrong is kept as the app has it, so the bench's numbers hold:
+
+- **A tie goes to the first key in the order C major, C minor, C♯ major
+  and so on.** I, IV, V and vi held alike fit a key and its relative
+  equally, at margin 0.
+- **Chords with no third place no key.** A chart written in power chords
+  or suspended chords fits several keys alike: expect a margin near 0.
+- **A first window in another key is reported as the opening key**: an
+  intro on the parallel major of a minor song, say.
+- **Most of its misses on recordings are the parallel key** (major for
+  minor on the same tonic).
+
+`keyFromChart` times the chart's play order in seconds by its tempo (120
+where it gives none; a rit. or accel. is not followed), so its windows
+are the ten seconds that were measured. A repeat counts each time it is
+played, a hold keeps the chord before it sounding, and `N.C.`, silence,
+an unknown slot and a note set count for nothing. In a chart of several
+parts the harmony is the first part's that writes a chord symbol, read
+throughout. The chart's own `key:` line is not consulted, so the two can
+be compared. A key starts at `bar`, the `PlayedBar.index` of the bar its
+window starts in. The window, the cost of a change and the tonic's bonus
+are options (`KeyOptions`), and for `keyFromChords` the music's length,
+past which chords are not read.
+
+A chord is counted by the triad its notes make, not by how its name is
+spelled, so a power chord is its root and fifth. Both functions take time
+linear in the chords they are given: music long enough for more than
+65,536 windows, or chords that overlap for hours, are read in
+proportionally longer windows, and a chart is read as far as its first
+quarter of a million played slots.
+
 ## Develop
 
 ```

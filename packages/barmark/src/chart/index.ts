@@ -14,6 +14,16 @@ export {
 	instrumentInfo,
 	type WrittenInterval,
 } from "./instruments.js";
+export {
+	type ChartKeyRead,
+	type ChordSpan,
+	KEY_SURE,
+	type KeyChord,
+	type KeyOptions,
+	type KeyRead,
+	keyFromChart,
+	keyFromChords,
+} from "./keyFromChords.js";
 export { conventionalKey, keyFromText, printKey, spellPitch } from "./keys.js";
 export { MAX_LINES } from "./lines.js";
 export { extractPart, parseChart } from "./parse.js";

@@ -68,9 +68,18 @@ Fallow, CI, Swamp), the grammar, `examples/`, the scripts and FINDINGS.md.
   - `src/chords/`: chord symbols, note sets, intervals, Harte labels
   - `src/chart/`: the chart reader (`document.ts`, `barLine.ts`,
     `directives.ts`), play-order expansion (`expand.ts`), `parseChart`
-    (`parse.ts`) and the canonical printer (`print.ts`)
+    (`parse.ts`), the canonical printer (`print.ts`) and the key read
+    from chords (`keyFromChords.ts`: `keyFromChords` and `keyFromChart`,
+    a port of Stem Shovel's rule, the app's arithmetic in the app's order)
   - `tests/`: `bun test`; `tests/chart/fixtures.ts` reads the spec's own
     example and has the round-trip `meaning` yardstick
+  - `bun scripts/key-equivalence.ts <stem-shovel commit>` (at or after
+    `dab2b7eb`): the app's own `keyFromChords` read with `git show` into
+    `~/.cache/barmark/stem-shovel-key-<sha8>/`; writes the golden
+    `tests/fixtures/key-equivalence.json` over the seeded cases in
+    `tests/chart/key-cases.ts` (`tests/chart/key-equivalence.test.ts`
+    checks it) and compares stem-bench's Study 53 runs, never written,
+    VM only, never in CI
   - its own `CHANGELOG.md` and `README.md`
 - `packages/render/`: `@barmark/render`, the bar-grid renderer and the
   `<barmark-chart>` web component

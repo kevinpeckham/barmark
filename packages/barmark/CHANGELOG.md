@@ -9,6 +9,20 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- **`keyFromChart` and `keyFromChords`: the key read from the chords.**
+  `keyFromChart(parse)` reads a chart's key from its chords in play
+  order; `keyFromChords(spans)` does the same for timed chords from
+  anywhere, a chord detector's output for one. Both give the keys the
+  music moves through and a `margin` that says how sure the read is
+  (`KEY_SURE`, 0.1, is where stem-bench found it right 97 times in 100).
+  It is Stem Shovel's rule, held to the app's own code case for case:
+  stem-bench's Study 53 measured it at 47 of 49 songs' opening keys,
+  against 41 for pitch-class profiles on the audio. Its known weaknesses
+  (a tie between a key and its relative, chords with no third, an intro
+  in another key) are in the README. No chart means anything different.
+
 ## [0.26.1] - 2026-11-30
 
 ### Fixed
