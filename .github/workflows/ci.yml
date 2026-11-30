@@ -3,7 +3,8 @@
 # from clean with no dist cache. The same scripts back the local Swamp
 # release check. main's ruleset requires the check, engraver and package jobs
 # by name, `package (N, engraver)` among them: renaming a job or a matrix
-# entry means updating the ruleset (RELEASING.md).
+# entry means updating the ruleset (RELEASING.md). `check` is the gate over
+# `lint` and the four `test` shards, which are not required by name.
 name: ci
 on:
   push:
@@ -23,7 +24,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  check:
+  # Biome, tsc and Fallow. Not required by name: `check` below waits for it.
+  lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -35,12 +37,51 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bun run check
-      # The MusicXML tests validate against the schema with xmllint.
-      - run: sudo apt-get install -y -q libxml2-utils
-      - run: bun test
       # Dead code, duplication and complexity beyond .fallow-health-baseline.json;
       # findings show as annotations on the pull request.
       - run: bun run fallow --format github-annotations
+  # `bun test`, split by package into four jobs that run at once
+  # (scripts/test-shard.ts holds the split, and a package in no shard fails
+  # every shard): the suite takes its slowest shard's time, about 2.5 minutes
+  # for 7.5. Not required by name: `check` below waits for them.
+  test:
+    name: test (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      # The MusicXML tests validate against the schema with xmllint.
+      - run: sudo apt-get install -y -q libxml2-utils
+      - run: bun scripts/test-shard.ts "$SHARD"
+        env:
+          SHARD: ${{ matrix.shard }}
+  # The check main's ruleset requires by name: lint and every test shard
+  # passed. It runs whatever happened to them, because a required check that
+  # is skipped counts as passed, and a job whose `needs` failed is skipped.
+  check:
+    needs: [lint, test]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Lint and every test shard passed
+        env:
+          LINT: ${{ needs.lint.result }}
+          TESTS: ${{ needs.test.result }}
+        run: |
+          if [ "$LINT" = success ] && [ "$TESTS" = success ]; then exit 0; fi
+          echo "::error::lint: ${LINT}; test: ${TESTS}"
+          exit 1
   # The workflows, the composite action and dependabot.yml: zizmor for
   # security (injection, credentials, caches, pinning) and actionlint for
   # correctness, with shellcheck on every run: script. Offline: zizmor's

@@ -40,7 +40,11 @@ anywhere.
   included) must pass, and force-pushes and deletion
   are blocked. `site-versions` is deliberately not required (step 12), and
   `workflow-lint` (zizmor and actionlint) is not required yet. Renaming a CI job or changing a matrix means updating the
-  ruleset's required checks.
+  ruleset's required checks. `check` is a gate: it passes when `lint`
+  (Biome, tsc, Fallow) and the four `test (N)` shards of `bun test` did,
+  and those five are not required by name, so the shards can be
+  rebalanced or renumbered (`scripts/test-shard.ts`) without touching the
+  ruleset.
 - **Release tags** (ruleset "release tags": `v*`, `barmark-v*`,
   `render-v*`, `musicxml-v*`, `score-v*`, `sync-v*`, `midi-v*`, `listen-v*`,
   `fretboard-v*`, `lyricsheet-v*`, `cli-v*` and `engraver-v*`): a tag can be created but never moved or deleted, so a
@@ -219,14 +223,18 @@ runs, and `verify:package cli` fails on anything else.
 9. **Release:** `gh release create <pkg>-vX.Y.Z --title "<npm name> X.Y.Z"
    --notes-file <notes>`, with the version's CHANGELOG section as the
    notes. This starts the release workflow. Releasing several packages,
-   create one release at a time: release runs share a concurrency group
-   that keeps one running and one pending, and a newer pending run
-   cancels the older one, so start the next only when the previous run
-   is running or done (FINDINGS 2026-11-09). Every release run builds the
-   engraver first (`build-engraver`): about 5 minutes on an `engraver-v*`
-   tag or a dist-cache miss, which compile from clean; otherwise a cache
-   restore and the gate. Start the next release only when the previous
-   has left the queue.
+   releases of packages that do not depend on each other can be created
+   together: each tag's run has its own concurrency group (since
+   2026-11-30; before, one group held every release and they ran one at
+   a time). Order them by their dependencies only: start a package's
+   release once every version it depends on is on npm (`fretboard`,
+   `musicxml` and `sync` after `barmark`; then `render`, `lyricsheet`,
+   `midi` and `listen`; then `score`; then the CLI). Every release run
+   builds the engraver first (`build-engraver`): about 5 minutes on an
+   `engraver-v*` tag or a dist-cache miss, which compile from clean;
+   otherwise a cache restore and the gate. Its `bun test` runs as four
+   parallel `test` jobs (`scripts/test-shard.ts`), which `verify` waits
+   for.
    **An engraver release's notes begin with** "A modified build of
    Verovio X.Y.Z (LGPL-3.0-only), made by barmark, not by the Verovio
    project; Corresponding Source attached."

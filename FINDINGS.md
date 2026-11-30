@@ -2495,6 +2495,30 @@ only the grammar.
   both machines.
 - **Where.** `packages/engraver/build/build.sh`, `packages/engraver/build/paths.ts`.
 
+### Nine releases took 110 minutes: the same suite nine times, one run at a time (2026-11-30, the barmark 0.26.0 chain)
+
+- **The symptom.** `barmark` 0.26.0 and its eight dependants took from
+  08:43 to 10:33 UTC to publish, each run 10 to 12.5 minutes.
+- **The cause.** Three things, measured from those runs. Each run's
+  `verify` ran the whole workspace's `bun test`, 7.5 of its minutes
+  whichever package was being released (20 "scale" files are 254 of the
+  517 seconds). `release.yml` held every release in one concurrency
+  group, so packages that share nothing queued (the entry below). And a
+  `barmark` minor made every caret dependant publish a patch.
+- **The fix.** `bun test` runs as four parallel jobs by package
+  (`scripts/test-shard.ts`), in CI and in the release, and each tag's
+  run has its own concurrency group, so independent packages release at
+  once. CI's required `check` became a gate over `lint` and the shards:
+  it runs with `if: always()` and fails unless both passed, because a
+  required check that is skipped counts as passed and a job whose `needs`
+  failed is skipped.
+- **The rule.** A new package goes into `SHARDS`: every shard fails until
+  it is. Order releases by dependency, not one at a time.
+- **Where.** `scripts/test-shard.ts`, `.github/workflows/ci.yml` (`lint`,
+  `test`, `check`), `.github/workflows/release.yml` (`test`, the
+  concurrency group), `packages/engraver/tests/shards.test.ts`,
+  RELEASING.md step 9.
+
 ### A batch of releases lost one: a newer waiting run cancels the older (2026-11-09, render, musicxml and sync releases)
 
 - **The symptom.** Three GitHub releases created back to back
@@ -2509,7 +2533,8 @@ only the grammar.
 - **The fix.** `gh run rerun <id>` on the cancelled run once the run ahead
   of it has started, so it isn't cancelled again. Create one release at a
   time, the next only when the previous run is running or done, not
-  while one is pending.
+  while one is pending. Superseded on 2026-11-30: each tag's run has its
+  own group (the entry above), so two releases no longer share a queue.
 - **Where.** RELEASING.md step 9; `.github/workflows/release.yml`.
 
 ### Verovio's npm package carries no licence text (2026-11-08, cli)
