@@ -1,6 +1,6 @@
 {
 	"name": "@barmark/lyricsheet",
-	"version": "0.1.3",
+	"version": "0.1.4",
 	"description": "Export a barmark chart as a ChordPro lyric sheet, and say what it could not carry.",
 	"type": "module",
 	"sideEffects": false,
@@ -39,7 +39,7 @@
 		"url": "https://github.com/kevinpeckham/barmark/issues"
 	},
 	"dependencies": {
-		"@barmark/fretboard": "workspace:^",
+		"@barmark/fretboard": "workspace:>=0.1.0 <1.0.0",
 		"barmark": "workspace:>=0.26.0 <1.0.0"
 	},
 	"scripts": {

@@ -6,6 +6,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.22.3] - 2026-11-30
+
+### Changed
+
+- **Works with any `@barmark/fretboard` 0.x from 0.1.0.** The dependency
+  was a caret range, which in 0.x stops at the next minor, so every
+  `fretboard` minor needed a release of this package before the two
+  could be installed together as one copy. It is now `>=0.1.0 <1.0.0`.
+  Nothing else changes.
+
 ## [0.22.2] - 2026-11-30
 
 ### Changed

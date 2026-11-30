@@ -6,6 +6,18 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-11-30
+
+### Changed
+
+- **Works with any `@barmark/render` 0.x from 0.22.0 and any
+  `@barmark/musicxml` 0.x from 0.9.0.** Both dependencies were caret
+  ranges, which in 0.x stop at the next minor, so every `render` or
+  `musicxml` minor needed a release of this package before they could be
+  installed together as one copy each. They are now `>=0.22.0 <1.0.0`
+  and `>=0.9.0 <1.0.0`. `@barmark/engraver` and `verovio` stay pinned
+  exactly. Nothing else changes.
+
 ## [0.10.2] - 2026-11-30
 
 ### Changed

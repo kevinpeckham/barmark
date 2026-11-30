@@ -34,17 +34,18 @@ describe("packedProblem: what a packed dependency range must be", () => {
 			'barmark packs as ^0.26.1, but its version is 0.26.1: update its "version" in bun.lock',
 		);
 	});
-	test("a library's caret is on the dependency's version", () => {
-		expect(packedProblem("@barmark/sync", "^0.4.4", "0.4.4", "caret")).toBeNull();
-		expect(packedProblem("@barmark/sync", "^0.4.3", "0.4.4", "caret")).toBe(
-			'@barmark/sync packs as ^0.4.3, but its version is 0.4.4: update its "version" in bun.lock',
-		);
-	});
 	test("a library takes any barmark 0.x from a floor, the next minor included", () => {
 		expect(packedProblem("barmark", ">=0.26.0 <1.0.0", "0.26.1", "open")).toBeNull();
 		expect(packedProblem("barmark", ">=0.26.0 <1.0.0", "0.31.0", "open")).toBeNull();
 	});
-	test("a floor above barmark's own version is a problem", () => {
+	test("and any 0.x of another library from a floor", () => {
+		expect(packedProblem("@barmark/sync", ">=0.4.0 <1.0.0", "0.4.5", "open")).toBeNull();
+		expect(packedProblem("@barmark/sync", ">=0.4.0 <1.0.0", "0.5.0", "open")).toBeNull();
+		expect(packedProblem("@barmark/sync", "^0.4.5", "0.4.5", "open")).toBe(
+			'@barmark/sync packs as ^0.4.5: a library depends on it as ">=0.N.0 <1.0.0" (RELEASING.md)',
+		);
+	});
+	test("a floor above the dependency's own version is a problem", () => {
 		expect(packedProblem("barmark", ">=0.27.0 <1.0.0", "0.26.1", "open")).toBe(
 			"barmark packs as >=0.27.0 <1.0.0, which does not admit its version 0.26.1: release barmark first, or lower the floor",
 		);
@@ -59,29 +60,50 @@ describe("packedProblem: what a packed dependency range must be", () => {
 	);
 });
 
-// Committed state: no library is left on a caret, which would bring back a
-// release of every dependant on each barmark minor.
-test("every library that depends on barmark takes any 0.x from its floor", () => {
+// Committed state: no library is left on a caret, which in 0.x stops at the
+// next minor and would bring back a patch of every dependant on each minor
+// of what it depends on.
+describe("every library's range on another of our packages", () => {
 	const root = new URL("../../../packages/", import.meta.url);
-	const manifest = (name: string) =>
-		JSON.parse(readFileSync(new URL(`${name}/package.json`, root), "utf8")) as {
-			version: string;
-			dependencies?: Record<string, string>;
-		};
-	const barmark = manifest("barmark").version;
-	const next = `0.${Number(barmark.split(".")[1]) + 1}.0`;
-	const libraries = readdirSync(root).filter(
-		(name) => name !== "cli" && manifest(name).dependencies?.barmark !== undefined,
-	);
-	expect(libraries.sort()).toEqual(
-		["fretboard", "listen", "lyricsheet", "midi", "musicxml", "render", "score", "sync"].sort(),
-	);
-	for (const name of libraries) {
-		const range = packedRange(manifest(name).dependencies?.barmark ?? "", barmark);
-		expect([name, packedProblem("barmark", range, barmark, "open")]).toEqual([name, null]);
-		expect([name, Bun.semver.satisfies(next, range)]).toEqual([name, true]);
-		expect([name, Bun.semver.satisfies("1.0.0", range)]).toEqual([name, false]);
-	}
+	type Manifest = { name: string; version: string; dependencies?: Record<string, string> };
+	const manifest = (dir: string) =>
+		JSON.parse(readFileSync(new URL(`${dir}/package.json`, root), "utf8")) as Manifest;
+	const ours = new Map(readdirSync(root).map((dir) => [manifest(dir).name, manifest(dir).version]));
+	// score pins the engraver exactly: its CDN literals are held to that build.
+	const pairs = readdirSync(root)
+		.filter((dir) => dir !== "cli")
+		.flatMap((dir) =>
+			Object.entries(manifest(dir).dependencies ?? {})
+				.filter(([dep]) => ours.has(dep) && dep !== "@barmark/engraver")
+				.map(([dep, spec]) => ({ dir, dep, spec, version: ours.get(dep) ?? "" })),
+		);
+
+	test("the dependencies are the ones the release rules name", () => {
+		expect(pairs.map((p) => `${p.dir} > ${p.dep}`).sort()).toEqual([
+			"fretboard > barmark",
+			"listen > @barmark/sync",
+			"listen > barmark",
+			"lyricsheet > @barmark/fretboard",
+			"lyricsheet > barmark",
+			"midi > @barmark/sync",
+			"midi > barmark",
+			"musicxml > barmark",
+			"render > @barmark/fretboard",
+			"render > barmark",
+			"score > @barmark/musicxml",
+			"score > @barmark/render",
+			"score > barmark",
+			"sync > barmark",
+		]);
+	});
+
+	test.each(pairs)("$dir takes any $dep 0.x from its floor", ({ dep, spec, version }) => {
+		const range = packedRange(spec, version);
+		const next = `0.${Number(version.split(".")[1]) + 1}.0`;
+		expect(packedProblem(dep, range, version, "open")).toBeNull();
+		expect(Bun.semver.satisfies(next, range)).toBe(true);
+		expect(Bun.semver.satisfies("1.0.0", range)).toBe(false);
+	});
 });
 
 describe("staleRange: npm users of the library get the bundled version", () => {

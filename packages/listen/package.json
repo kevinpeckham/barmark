@@ -1,6 +1,6 @@
 {
 	"name": "@barmark/listen",
-	"version": "0.2.4",
+	"version": "0.2.5",
 	"description": "Find the bars in a recording and line a barmark chord chart up with them.",
 	"type": "module",
 	"sideEffects": false,
@@ -49,7 +49,7 @@
 	},
 	"dependencies": {
 		"barmark": "workspace:>=0.26.0 <1.0.0",
-		"@barmark/sync": "workspace:^"
+		"@barmark/sync": "workspace:>=0.4.0 <1.0.0"
 	},
 	"scripts": {
 		"build": "rm -rf dist && tsc -p tsconfig.build.json",

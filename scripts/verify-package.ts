@@ -62,9 +62,9 @@ const unresolved = Object.entries(dependencies).filter(([, range]) =>
 if (unresolved.length)
 	problems.push(`dependencies left as workspace ranges: ${unresolved.map(([n]) => n).join(", ")}`);
 // bun pm pack takes a workspace package's version from bun.lock, which a version bump does not update.
-// The CLI pins its libraries exactly, so --version names what runs; the libraries take a caret,
-// except that score pins the engraver exactly (its CDN literals are held to that build's info.ts)
-// and that every library takes any barmark 0.x from its floor (packed-range.ts).
+// The CLI pins its libraries exactly, so --version names what runs; a library takes any 0.x of
+// another from a floor (packed-range.ts), except that score pins the engraver exactly (its CDN
+// literals are held to that build's info.ts).
 const PINNED = new Set(["score:engraver"]);
 for (const dep of Object.values(PACKAGES)) {
 	const range = dependencies[dep.name];
@@ -72,8 +72,7 @@ for (const dep of Object.values(PACKAGES)) {
 		version: string;
 	};
 	const exact = pkg.key === "cli" || PINNED.has(`${pkg.key}:${dep.name.replace("@barmark/", "")}`);
-	const kind = exact ? "exact" : dep.name === "barmark" ? "open" : "caret";
-	const problem = range && packedProblem(dep.name, range, local, kind);
+	const problem = range && packedProblem(dep.name, range, local, exact ? "exact" : "open");
 	if (problem) problems.push(problem);
 }
 
