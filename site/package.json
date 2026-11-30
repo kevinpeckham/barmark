@@ -17,14 +17,14 @@
 		"test:browser": "playwright test -c browser"
 	},
 	"dependencies": {
-		"@barmark/render": "0.22.3",
+		"@barmark/render": "0.23.0",
 		"@barmark/score": "0.10.3",
 		"@vercel/analytics": "2.0.1",
 		"@vercel/speed-insights": "2.0.0",
-		"barmark": "0.26.1"
+		"barmark": "0.27.0"
 	},
 	"devDependencies": {
-		"@barmark/cli": "0.17.0",
+		"@barmark/cli": "0.18.0",
 		"@barmark/fretboard": "0.1.4",
 		"@barmark/listen": "0.2.5",
 		"@barmark/lyricsheet": "0.1.4",
