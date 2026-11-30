@@ -2165,6 +2165,16 @@ passed a minute later, and `gh run rerun <id> --failed` turned the job
 green. The `confirm` job now tries the install up to six times, ten
 seconds apart, before failing.
 
+**Again, and longer (2026-11-30, the lyricsheet 0.1.4 release):** the
+tarball was a 404 for about five minutes after the version was listed
+(published 20:01:48 UTC, still a 404 at 20:05, served by 20:07), while
+three packages published in the same minute were served at once. Six
+tries were over in a minute, and a re-run of the job two minutes later
+failed the same way. The package was fine; the job passed when re-run
+after the tarball appeared (`gh run rerun <id> --job <confirm's id>`,
+which publishes nothing). The job now tries for ten minutes, and its
+timeout is 25 minutes to hold both waits.
+
 **Where it lives:** `.github/workflows/release.yml`, `confirm`.
 
 ### A brief asked for a spelling an earlier decision had refused; another package's test caught it (2026-11-18, barmark, the delta spellings)

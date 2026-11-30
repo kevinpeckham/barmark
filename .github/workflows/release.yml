@@ -257,7 +257,7 @@ jobs:
   confirm:
     needs: [verify, publish]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -290,11 +290,12 @@ jobs:
           mkdir -p "$dir" && cd "$dir"
           npm init -y >/dev/null
           # The registry can list a version before it serves the tarball
-          # (a 404 for a few seconds: FINDINGS 2026-11-14), so try again.
-          for attempt in 1 2 3 4 5 6; do
+          # (a 404 for seconds, once for five minutes: FINDINGS 2026-11-14
+          # and 2026-11-30), so try again for up to ten minutes.
+          for attempt in $(seq 1 60); do
             if npm install --ignore-scripts "${NAME}@${VERSION}"; then break; fi
-            if [ "$attempt" = 6 ]; then
-              echo "::error::${NAME}@${VERSION} would not install after 6 tries"; exit 1
+            if [ "$attempt" = 60 ]; then
+              echo "::error::${NAME}@${VERSION} would not install after 10 minutes"; exit 1
             fi
             sleep 10
           done
