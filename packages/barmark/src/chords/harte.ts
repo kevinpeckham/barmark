@@ -123,6 +123,7 @@ function bestSuffix(
 	exact: (c: Suffix) => number,
 	intervals: Interval[],
 ): string | undefined {
+	// bounded: the candidates are suffixes of the fixed vocabulary, a few at most.
 	const most = Math.max(...candidates.map(exact));
 	const tied = candidates.filter((c) => exact(c) === most);
 	const shorthand = shorthandFor(intervals);

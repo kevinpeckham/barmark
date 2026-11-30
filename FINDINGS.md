@@ -704,38 +704,83 @@ showed the rule needed refining.
   what a section plays at every depth: its top-level lines and the lines
   inside each `|: … :|` (an ending holds only bar lines). 1 MB now parses
   in under a second. Both are fixed with no output change.
-- **Still open: repetition over directive lines.** Any repetition of a
-  run of directive lines (`key:`, `tempo: rit. to 60`, …) applies each line
-  every time, with no work charged: N replays of N `key: D` lines take
-  0.10 s at 2,000, 1.6 to 2.2 s at 8,000 and 4.3 to 4.5 s at 16,000; no
-  replay is needed, `## A x N` over N directive lines takes 0.12 s at 2,000
-  and 2.3 s at 8,000. 100 kB (10,000 replays of 7,100 directives) takes
-  1.8 to 2.0 s; 1 MB takes 108 s when the section plays one bar and 507 s
-  when its only bar line is `| |`. There is no bound but the file's
-  size. Replays stop at the bar cap (10,000) if the section plays a bar,
-  and at the work cap (100,000) if it has a readable bar line that plays
-  none; but a pass of an open repeat charges no work, and only a readable
-  bar line or a bar charges any, so `## A x ...` replays of a section
-  whose only bar line is unreadable (`| |`) are never stopped: 150,000 of
-  them over 20,000 `key: D` lines (1.8 MB) took 98 s, 150,000
-  applications a line. A directive changes what is in force and can
-  warn (`a tempo` with nothing in force, a `rit. to` not slower), both
-  depending on what is in force when the repetition starts, so the lines
-  cannot simply be skipped. The options: (a) charge work per directive
-  applied, which stops some long charts earlier with "its repeats play
-  too many times" and fewer bars; (b) a separate, much larger budget for
-  directive applications, which would stop only charts that already take
-  seconds but adds a new stop message; (c) remember the outcome per
-  section and incoming state, output-neutral but defeated by a `tempo:`
-  written between replays; (d) summarise each run once: only maximal runs
-  of consecutive directive lines are free of work, and a run's effect on
-  tempo can be summarised exactly, each line warning at most once per
-  parse, output-neutral but a redesign. It is open, and the owner's
-  decision.
+- **Repetition over directive lines, bounded with a budget (2026-11-29).**
+  Any repetition of a run of directive lines (`key:`, `tempo: rit. to 60`,
+  …) applied each line every time, with no work charged: N replays of N
+  `key: D` lines took 0.10 s at 2,000, 1.6 to 2.2 s at 8,000 and 4.3 to
+  4.5 s at 16,000, and `## A x N` over N lines as long. 100 kB (10,000
+  replays of 7,100 directives) took 1.3 to 2.0 s; 1 MB 62 to 108 s when
+  the section plays one bar and 309 to 507 s when its only bar line is
+  `| |` (two machines); and since a pass of an open repeat charged no
+  work (work was charged only by a counted pass, a bar and a fermata),
+  `## A x ...` replays of a section that plays none of those met no limit
+  at all (150,000 of them over 20,000 lines, 1.8 MB: 98 s). The lines cannot simply be skipped: a directive
+  changes what is in force and can warn (`a tempo` with nothing in
+  force, a `rit. to` not slower) depending on what is in force when the
+  repetition starts. Of the options considered (charge work per
+  directive applied; a separate, much larger budget; remember each
+  section's outcome per incoming state; summarise each run of directive
+  lines once), we took the separate budget: it is a few lines, follows the
+  parser's own stops (the bar cap, the work budget, the verses sung
+  again), and sits far above any real chart, where the others either
+  stopped long real charts earlier, were defeated by a `tempo:` written
+  between replays, or were a redesign. It does not stop only slow charts:
+  a chart applying just over a million took main under 0.1 s (2,000
+  replays of 2,000 `key: D` lines, 24 kB, now stops after 501 bars). The
+  margin is the point: real charts apply at most 10. Play applies at
+  most `directivesFor(share)`, ten times the work budget (1,000,000 for
+  one part; an application costs about 30 ns, so tens of milliseconds),
+  and a chart past it stops at the directive line it reached ("expansion
+  stopped after N bars: its directive lines are applied too many times
+  (1,000,000)"). The examples and fixtures apply at most 10, the
+  owner's songs (`kevinpeckham/songs`) at most 2. After it,
+  100 kB parses in 0.08 s and each 1 MB shape in 0.35 s (1.8 MB of `x ...`
+  replays: 0.3 s), and a differential fuzz of directives under every kind
+  of repetition found no chart under the budget changed.
+  The sweep that followed (15 repetition shapes times 33 line kinds and
+  directive forms, at 500 and 2,000) found one more of the kind: whether
+  `->` cuts a bar walked the replayed section's lines on every replay
+  (`reachesEnd`), quadratic for lines of any kind; the section's last
+  written bar is now found once (`lastIn`), with no output change, and
+  every shape then grew at most 4.8 times for four times the size.
+  The review then found what that sweep had not tried: a bar line with
+  its own `x ...` that plays no bar and no fermata (`| @A | x ...`,
+  `| Segno | x ...`) charged nothing for its pass, so N replays of N of
+  them were quadratic in time and in `open` events (72 kB: 16 million
+  events, 6.8 GB). Each open pass now charges one unit of work, as a
+  counted pass does (`times`); those shapes take under 0.3 s and 200 MB.
+  The charge is made only while play has not stopped: the items of a line
+  are still walked after a stop (`playItems` does not ask `stopped()`
+  before a bracket, as `playLine` does before a line), so a charge there
+  reported the stop again on each `|: … :| x ...` left in the section
+  (one error became four) and dropped their empty `open` events. A new
+  charge on a path that runs after the stop must ask `capped` first.
+  The sweep re-run with them and with direction cells as line kinds in
+  every repetition form (15 shapes times 41 kinds, at 500 and 2,000)
+  grew at most 5.2 times for four times N (runs of milliseconds), and the
+  review's own 30 shapes at most 4.2, but for two kinds: one whose input
+  itself grows sixteen times (N replays each with N directive lines of
+  its own: 17.9, linear in the file) and the direction cells below.
+- **Direction cells are linear and bounded, and left so.** A bar line of
+  many cells that play nothing (`| C | Fine | Fine | …`, `To Coda`,
+  `Segno`) is read cell by cell on every play but charged one unit of
+  work a play, whatever its length, so N plays of a line of 10N cells
+  grow 9 to 12 times for four times N. It is bounded nonetheless: the
+  line's length is the file's, the plays are the work budget's, and the
+  bar cap stops it; 340 kB takes 2.4 s and 990 kB (100,000 replays of
+  70,000 `Fine` cells) 10 to 11 s, against 7 to 8 s for 1 MB of plain
+  `| C | G |`, the reading every chart pays. Charging per cell would stop
+  nothing a real chart writes and was not worth the change.
+- **A stop can name one bar more than the parse holds.** When the
+  budget runs out just after the last bar of a `->` replay, the stop says
+  "after 1003 bars" while 1,002 are output, since `->` removes the bar it
+  cuts after the count is taken; the work stop does the same when it
+  lands on a fermata there.
 - **Where it lives.** `packages/barmark/src/chart/expand.ts`
-  (`writtenLater`, `unmatchedReplay`, `plays`, `playing`),
-  `packages/barmark/src/chart/direction.ts` (`isReplay`),
-  `packages/barmark/tests/chart/headings-scale.test.ts`.
+  (`writtenLater`, `unmatchedReplay`, `plays`, `playing`, `directivesFor`,
+  `applyLine`, `lastIn`), `packages/barmark/src/chart/direction.ts`
+  (`isReplay`), `packages/barmark/tests/chart/headings-scale.test.ts`,
+  `packages/barmark/tests/chart/directives-scale.test.ts`.
 - **What the sweep covered, and what it missed.** We timed about 100
   shapes at N and 4N: errors of most kinds in section 9 of the grammar,
   directives, marks, jumps, parts, lyrics, repeats and the 10,000-bar cap.

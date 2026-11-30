@@ -3,6 +3,7 @@ import { printDirection } from "./direction.js";
 import { beatsOf } from "./directives.js";
 import { readDocument } from "./document.js";
 import { printKey } from "./keys.js";
+import { largest } from "./many.js";
 import { extractPart, parseChart } from "./parse.js";
 import { splitSyllable } from "./syllable.js";
 import type {
@@ -245,7 +246,7 @@ function partsIndex(parts: DeclaredPart[]): { at: Map<string | undefined, number
 	parts.forEach((p, i) => {
 		if (!at.has(p.label)) at.set(p.label, i);
 	});
-	const width = Math.max(...parts.flatMap(labelsOf).map((label) => label.length));
+	const width = largest(parts.flatMap(labelsOf).map((label) => label.length));
 	const made = { at, width };
 	partsKnown.set(parts, made);
 	return made;
@@ -276,7 +277,7 @@ const roomOf = (columns: number[], [a, b]: Span) =>
 /** Each column's width: the widest of the bar lines' cells, widened for a row's cell that won't fit. */
 function columnsOf(lines: Pieces[], rows: Pieces[], bars: number[]): number[] {
 	const columns = (lines[0]?.cells ?? []).map((_, i) =>
-		Math.max(...lines.map((p) => p.cells[i]?.length ?? 0)),
+		largest(lines.map((p) => p.cells[i]?.length ?? 0)),
 	);
 	for (const r of rows)
 		for (const [k, c] of r.cells.entries()) {
@@ -297,7 +298,10 @@ function alignBlock(
 	bars: number[],
 	width: number,
 ): Map<number, string> {
-	const w = Math.max(width, ...rows.map((r) => r.label.length));
+	const w = largest(
+		rows.map((r) => r.label.length),
+		width,
+	);
 	const columns = columnsOf(lines, rows, bars);
 	const print = (p: Pieces, pad: (c: string, i: number) => string) =>
 		`${p.label.padEnd(w)} ${joinPieces({ ...p, cells: p.cells.map(pad) })}`.trimEnd();
@@ -366,7 +370,7 @@ const lastKnown = new WeakMap<number[], number>();
 function lastOf(covers: number[]): number {
 	let last = lastKnown.get(covers);
 	if (last === undefined) {
-		last = Math.max(...covers);
+		last = largest(covers);
 		lastKnown.set(covers, last);
 	}
 	return last;

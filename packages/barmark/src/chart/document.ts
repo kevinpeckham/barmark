@@ -5,6 +5,7 @@ import { parseDirectiveLine } from "./directives.js";
 import { continueEndings } from "./endingLines.js";
 import { checkLines } from "./lines.js";
 import { attachLyrics, readLyricRow } from "./lyricRows.js";
+import { append } from "./many.js";
 import { readPart } from "./partLine.js";
 import { groupSystems } from "./systems.js";
 import type { ChartDiagnostic, Credits, DeclaredPart, Line, Part, Repeat } from "./types.js";
@@ -289,7 +290,7 @@ export function readDocument(text: string): {
 		if (read) return partLine(read, t, line);
 		const directive = parseDirectiveLine(t, line);
 		if (directive) {
-			diagnostics.push(...directive.diagnostics);
+			append(diagnostics, directive.diagnostics);
 			return { kind: "directive", line, set: directive.set };
 		}
 		const old = oldFormat(t, line);
@@ -298,7 +299,7 @@ export function readDocument(text: string): {
 	};
 	const barLine = (t: string, line: number): Line => {
 		const r = parseBarLine(t, line);
-		diagnostics.push(...r.diagnostics);
+		append(diagnostics, r.diagnostics);
 		return r.bars ?? { kind: "invalid", line, text: t, written: r.written };
 	};
 	/** A labelled line that can't be read: no space before its pipe, or a bad line name. */
@@ -334,7 +335,7 @@ export function readDocument(text: string): {
 	/** `lyrics:` or `lyrics N:` then a bar line (grammar 7.7); one with an error stays text. */
 	const lyricRow = (t: string, line: number): Line | null => {
 		const read = readLyricRow(t, line);
-		diagnostics.push(...read.diagnostics);
+		append(diagnostics, read.diagnostics);
 		if (read.row || read.diagnostics.length) return read.row ?? { kind: "text", line, text: t };
 		return null;
 	};
@@ -366,7 +367,7 @@ export function readDocument(text: string): {
 	const grouped = groupParts(lines, read);
 	const lyrics = attachLyrics(grouped.lines);
 	const ended = continueEndings(lyrics.lines);
-	diagnostics.push(...grouped.diagnostics, ...lyrics.diagnostics, ...ended.diagnostics);
+	for (const found of [grouped, lyrics, ended]) append(diagnostics, found.diagnostics);
 	const { parts } = grouped;
 	return {
 		title,

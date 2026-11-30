@@ -1,5 +1,6 @@
 import { type JumpPlan, planJump } from "./direction.js";
 import { beatsOf } from "./directives.js";
+import { append } from "./many.js";
 import { pedalWarnings } from "./pedal.js";
 import { type Entry, type Item, pairRepeats } from "./repeats.js";
 import { perWritten, slotTimes } from "./shares.js";
@@ -57,6 +58,18 @@ const barsFor = (share: number) => Math.max(1, Math.floor(MAX_EXPANDED_BARS / sh
  * times the lines never multiply.
  */
 export const workFor = (share: number) => barsFor(share) * 10;
+/**
+ * The directive lines one of `share` streams may apply: ten times its
+ * work. A stream is a part, or one line of a part that writes lines, so a
+ * chart's two-line part has two and each applies 500,000; `extractPart`
+ * plays a part of no lines, or one named line, as one stream. Every
+ * repetition of a section applies its directive lines again, so N
+ * repetitions of N lines would cost N squared with no bound but the
+ * file's size. An application costs about 30 ns, so a million bound it at
+ * tens of milliseconds; real charts apply a handful (the examples and
+ * fixtures at most 10, the owner's songs at most 2).
+ */
+export const directivesFor = (share: number) => workFor(share) * 10;
 
 /**
  * The lines one of several parts reads: its share of the work, since the
@@ -254,6 +267,7 @@ export function expand(
 	const maxBars = barsFor(share);
 	// Repeats of bodies that play no bars (fermatas only) are bounded too.
 	const maxWork = workFor(share);
+	const maxApplied = directivesFor(share);
 	const { readable, unread } = shareOf(lines, share, maxWork);
 	// The return after a jump plays sections again: it reports only what the first pass did not.
 	const reported = new Set<string>();
@@ -416,6 +430,7 @@ export function expand(
 	};
 	let count = 0;
 	let work = 0;
+	let applied = 0;
 	let capped = false;
 	let openDepth = 0;
 	const nestedOpen = new Set<number>();
@@ -424,18 +439,23 @@ export function expand(
 	let againSung = 0;
 	/** Bars a replay's `->` cut after they played: `count` counts them, the output doesn't. */
 	let cutBars = 0;
-	/** Stop playing, saying why: the bar cap, the verses sung again, repeats that play too much, or a part's lines. */
-	const stop = (line: number, why: "bars" | "verses" | "work" | "lines" = "work") => {
+	/** Why play stopped, after the bars it played: each limit but the bar cap's. */
+	const reasons = {
+		verses: () =>
+			`the bars played again sing too many verses (${againSung.toLocaleString("en-US")})`,
+		lines: () => `each of ${share} parts reads at most ${maxWork} lines`,
+		work: () => "its repeats play too many times",
+		directives: () =>
+			`its directive lines are applied too many times (${maxApplied.toLocaleString("en-US")})`,
+	};
+	/** Stop playing, saying why: the bar cap, the verses sung again, repeats that play too much, directive lines applied too often, or a part's lines. */
+	const stop = (line: number, why: "bars" | keyof typeof reasons = "work") => {
 		capped = true;
-		const what = (): string => {
-			if (why === "bars") return `expansion stopped at ${maxBars} bars`;
-			const after = `expansion stopped after ${count - cutBars} bars`;
-			if (why === "verses")
-				return `${after}: the bars played again sing too many verses (${againSung.toLocaleString("en-US")})`;
-			if (why === "lines") return `${after}: each of ${share} parts reads at most ${maxWork} lines`;
-			return `${after}: its repeats play too many times`;
-		};
-		error(line, what(), "x");
+		const what =
+			why === "bars"
+				? `expansion stopped at ${maxBars} bars`
+				: `expansion stopped after ${count - cutBars} bars: ${reasons[why]()}`;
+		error(line, what, "x");
 	};
 	/** A part that stopped reading its lines before play stopped says so. */
 	const readAll = (next: Line | undefined) => {
@@ -555,7 +575,11 @@ export function expand(
 		count++;
 		out.push({ kind: "bar", bar: played });
 	};
-	/** Play `body` `repeat` times into `out`; an open repeat plays one pass inside an open event. */
+	/**
+	 * Play `body` `repeat` times into `out`; an open repeat plays one pass
+	 * inside an open event. Its pass is work, as a counted pass is: a pass
+	 * that plays nothing would otherwise repeat for free.
+	 */
 	const times = (
 		repeat: Repeat,
 		line: number,
@@ -563,6 +587,8 @@ export function expand(
 		body: (into: ChartEvent[]) => void,
 	) => {
 		if (repeat === "open") {
+			// Not once play has stopped: the stop is the only report of what it cut short.
+			if (!capped && ++work > maxWork) return stop(line);
 			if (openDepth > 0) {
 				if (!nestedOpen.has(line))
 					error(line, "an open repeat inside another open repeat", "x ...");
@@ -592,9 +618,14 @@ export function expand(
 		Object.assign(where, { pass: outer.pass, passes: outer.passes });
 	};
 
+	/** A directive line applied as play reaches it, once the budget has room for it. */
+	const applyLine = (l: Extract<Line, { kind: "directive" }>) => {
+		if (++applied > maxApplied) return stop(l.line, "directives");
+		apply(l.set, l.line);
+	};
 	const playLine = ({ line: l, repeat }: Entry, out: ChartEvent[]) => {
 		if (stopped()) return;
-		if (l.kind === "directive") apply(l.set, l.line);
+		if (l.kind === "directive") return applyLine(l);
 		if (l.kind !== "bars") return;
 		times(repeat, l.line, out, (into) => {
 			for (const c of resolved.get(l) ?? []) emit(c, l.line, into);
@@ -647,11 +678,19 @@ export function expand(
 		times(h.repeat, h.line, out, (into) => playItems(itemsOf.get(s) ?? [], into));
 		return { replayOf: null, elided: false };
 	};
-	/** Whether `out` ends with the last bar written in `s` (grammar 6: what `->` cuts). */
-	const reachesEnd = (s: Section, out: ChartEvent[]) => {
+	/** The written number of the last bar written in each section, found once: every `->` replay asks. */
+	const lastWritten = new Map<Section, number | undefined>();
+	const lastIn = (s: Section) => {
+		if (lastWritten.has(s)) return lastWritten.get(s);
 		const bars = s.lines.flatMap((l) => (l.kind === "bars" ? (resolved.get(l) ?? []) : []));
 		const last = bars.findLast((p) => p.kind === "bar");
-		return last?.kind === "bar" && flattenBars(out).at(-1)?.written === last.written;
+		lastWritten.set(s, last?.kind === "bar" ? last.written : undefined);
+		return lastWritten.get(s);
+	};
+	/** Whether `out` ends with the last bar written in `s` (grammar 6: what `->` cuts). */
+	const reachesEnd = (s: Section, out: ChartEvent[]) => {
+		const last = lastIn(s);
+		return last !== undefined && flattenBars(out).at(-1)?.written === last;
 	};
 	/** A replay's bars into `out`, then its own lines; null when it replays nothing. */
 	const playReplay = (s: Section, h: SectionLine, out: ChartEvent[]): Heading | null => {
@@ -695,7 +734,7 @@ export function expand(
 		const out: ChartEvent[] = [];
 		const played = isWritten(s) ? playWritten(s, h, out) : playReplay(s, h, out);
 		if (!played) return;
-		events.push(...out);
+		append(events, out);
 		record(h, out, played.replayOf, played.elided);
 	};
 	playSections();
@@ -723,6 +762,6 @@ export function expand(
 			form: forms.get(written) ?? 0,
 		};
 	});
-	if (pedal) diagnostics.push(...pedalWarnings(flattenBars(events)));
+	if (pedal) append(diagnostics, pedalWarnings(flattenBars(events)));
 	return { events, sections: sectionsOut, diagnostics, stopped: capped, firsts };
 }

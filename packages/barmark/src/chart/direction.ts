@@ -137,6 +137,7 @@ export function planJump(lines: Line[], error: Report): JumpPlan | null {
 	const jump = first.get("jump");
 	const plan = jump?.direction.kind === "jump" ? jump.direction : null;
 	if (jump && plan)
+		// bounded: at most the four marks a jump can miss.
 		problems.push(...missingMarks(jump, plan, first).map((m): [Mark, string] => [jump, m]));
 	const coda = first.get("coda");
 	// Only the Coda an al Coda goes on; an unused one is an error of its own.
