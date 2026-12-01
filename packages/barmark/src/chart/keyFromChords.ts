@@ -266,7 +266,7 @@ export function keyFromChords(spans: ChordSpan[], options?: KeyOptions): KeyRead
 	};
 }
 
-/** Two chord times closer than this share of the larger are held as long: only rounding parts them. */
+/** Two times closer than this share of the larger are the same time: only rounding parts them. */
 const SAME_TIME = 1e-9;
 
 /**
@@ -444,7 +444,10 @@ export function keyFromChart(
 	const read = keyFromChords(spans, { ...options, ...(duration > 0 && { duration }) });
 	let b = 0;
 	const keys = read.keys.map(({ start, key }) => {
-		while (b + 1 < barStarts.length && (barStarts[b + 1] ?? 0) <= start) b++;
+		// A bar's start is the sum of the bars before it, which rounding can leave a hair past a
+		// window that starts on its bar line: that window starts in this bar, not the one before.
+		const reached = start * (1 + SAME_TIME);
+		while (b + 1 < barStarts.length && (barStarts[b + 1] ?? 0) <= reached) b++;
 		return { bar: parse.bars[b]?.index ?? 1, key };
 	});
 	return { keys, home: read.home, margin: read.margin };

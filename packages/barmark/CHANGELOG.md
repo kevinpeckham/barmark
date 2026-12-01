@@ -9,6 +9,17 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`keyFromChart` could name a key change one bar early.** A key is
+  named from the bar its ten-second window starts in, and a bar's start
+  is the sum of the bars before it: at some tempos that sum lands a
+  hair past a window that starts exactly on the bar line, and the read
+  named the bar before. A chart of 100 bars in C and 100 in F♯ at
+  `tempo: 100` read the change at bar 100; it reads 101. Only `bar` of
+  a later key could be wrong, and only by one: the keys, `home` and
+  `margin` were right.
+
 ## [0.28.0] - 2026-12-01
 
 ### Added

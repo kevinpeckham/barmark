@@ -460,6 +460,36 @@ describe("keyFromChart: a chart's chords in play order", () => {
 		expect(read("|: C :| x200\n| F | G |\n")).toEqual(read(`${"| C |\n".repeat(200)}| F | G |\n`));
 		expect(read("|: C :| x200\n| F | G |\n").keys).toEqual([{ bar: 1, key: k("C") }]);
 	});
+	test("a key that changes on a bar line is named from that bar, whatever rounding the bars' lengths add up to", () => {
+		// A window starts every ten seconds exactly; a bar's start is the sum of the bars before it,
+		// and at these tempos that sum lands a hair past the window's start.
+		const bars = (symbol: string, n: number) => `${`| ${symbol} |\n`.repeat(n)}`;
+		for (const [tempo, each] of [
+			[100, 100],
+			[72, 60],
+			[133, 133],
+			[90, 105],
+			[120, 100],
+		] as const) {
+			const got = read(`tempo: ${tempo}\ntime: 4/4\n${bars("C", each)}${bars("F#", each)}`);
+			expect([tempo, got.keys]).toEqual([
+				tempo,
+				[
+					{ bar: 1, key: k("C") },
+					{ bar: each + 1, key: k("F#") },
+				],
+			]);
+		}
+	});
+	test("a window that starts inside a bar names that bar, not the next one", () => {
+		// 4/4 at 80 is three seconds a bar. F# begins at bar 23 (66 seconds); the first window that
+		// is F#'s starts at 70 seconds, a second into bar 24.
+		const chart = `tempo: 80\ntime: 4/4\n${"| C |\n".repeat(22)}${"| F# |\n".repeat(40)}`;
+		expect(read(chart).keys).toEqual([
+			{ bar: 1, key: k("C") },
+			{ bar: 24, key: k("F#") },
+		]);
+	});
 	test("an empty chart has no key", () => {
 		expect(read("")).toEqual({ keys: [], home: null, margin: 0 });
 		expect(read("# Only a title\n")).toEqual({ keys: [], home: null, margin: 0 });
