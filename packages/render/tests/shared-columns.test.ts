@@ -4,14 +4,19 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseChart } from "barmark";
 import { type RenderOptions, renderChart, stylesheet } from "../src/index.js";
-import { DIAGRAMS_CSS, ROW_COLUMNS_CSS } from "../src/styles.js";
+import { DIAGRAMS_CSS, ROW_COLUMNS_CSS, SYSTEM_FIT_CSS } from "../src/styles.js";
 import { AMAZING_GRACE, EXAMPLE } from "./fixtures.js";
 
 // `columns: "shared"`, the default, draws every chart byte for byte as
 // render 0.18.0 did (Kevin, 2026-11-10), and with `chordDiagrams` off a chart
 // draws as it did before diagrams existed. The stylesheet only gains the
-// strip's rules and then the "row" rules, at its end, and the comparison takes
-// both out, so what is hashed is the output as it was. The snapshot was taken
+// strip's rules, then the "row" rules, then the rules that keep a system too
+// wide for its box from squeezing its chords into each other (it scrolls
+// inside the chart instead), at its end, and the comparison takes all three
+// out, so what is hashed is the output as it was. The system rules change no
+// markup: they select a grid that holds a system with `:has()`, so the
+// snapshot's charts without systems are styled by them not at all, and those
+// with systems keep their markup byte for byte. The snapshot was taken
 // from main's renderer at d32bdc6, before `columns` existed, over the charts
 // pinned below (the render tests' own and the 39 chart files the repository
 // held then). It is a record of that renderer: regenerate it only against
@@ -97,9 +102,10 @@ const OPTIONS: Record<string, RenderOptions> = {
 };
 
 const hash = (html: string) => createHash("sha256").update(html).digest("hex");
-/** Today's markup with the strip's and the "row" rules taken out of its stylesheet: what 0.18.0 drew. */
-const asBefore = (html: string) =>
-	html.replace(stylesheet, () => stylesheet.replace(DIAGRAMS_CSS + ROW_COLUMNS_CSS, ""));
+/** The rules appended since 0.18.0, in their order at the stylesheet's end. */
+const APPENDED = DIAGRAMS_CSS + ROW_COLUMNS_CSS + SYSTEM_FIT_CSS;
+/** Today's markup with the strip's, the "row" and the system rules taken out of its stylesheet: what 0.18.0 drew. */
+const asBefore = (html: string) => html.replace(stylesheet, () => stylesheet.replace(APPENDED, ""));
 
 /** Whether a pass plays a replay in the chart: its numbers then count the bars on the page. */
 const pageNumbered = (text: string) =>
@@ -139,16 +145,27 @@ const recorded = JSON.parse(readFileSync(SNAPSHOT, "utf8")) as Record<string, st
 const recordedMasked = JSON.parse(readFileSync(MASKED_SNAPSHOT, "utf8")) as Record<string, string>;
 
 describe('columns: "shared" draws as before', () => {
-	test("the stylesheet only gains the row rules, at its end", () => {
+	test("the stylesheet ends with the system rules, after the row rules", () => {
 		expect(ROW_COLUMNS_CSS.length).toBeGreaterThan(0);
-		expect(stylesheet.endsWith(ROW_COLUMNS_CSS)).toBe(true);
+		expect(stylesheet.endsWith(ROW_COLUMNS_CSS + SYSTEM_FIT_CSS)).toBe(true);
 		expect(ROW_COLUMNS_CSS).not.toContain('data-columns="shared"');
+	});
+
+	test("the system rules select only grids and charts that hold a system, and only on screen", () => {
+		expect(SYSTEM_FIT_CSS.startsWith("@media screen{")).toBe(true);
+		const selectors = [
+			...SYSTEM_FIT_CSS.replace(/@(media|container)[^{]*\{/g, "").matchAll(
+				/(?:^|[{}])([^{}@]+)\{/g,
+			),
+		].map((m) => m[1] ?? "");
+		expect(selectors.length).toBeGreaterThan(2);
+		for (const selector of selectors) expect(selector).toContain(":has(");
 	});
 
 	test("the stylesheet gains the strip's rules just before the row rules, and nothing else", () => {
 		expect(DIAGRAMS_CSS).toContain(".bm-diagrams");
-		expect(stylesheet.endsWith(DIAGRAMS_CSS + ROW_COLUMNS_CSS)).toBe(true);
-		const before = stylesheet.slice(0, -(DIAGRAMS_CSS + ROW_COLUMNS_CSS).length);
+		expect(stylesheet.endsWith(APPENDED)).toBe(true);
+		const before = stylesheet.slice(0, -APPENDED.length);
 		expect(before).not.toMatch(/bm-diagram|bm-dg-/);
 	});
 

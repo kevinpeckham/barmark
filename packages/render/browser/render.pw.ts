@@ -786,6 +786,135 @@ test.describe("several parts", () => {
 		for (const [i, x] of (lefts[1] ?? []).entries())
 			expect(Math.abs(x - (lefts[0]?.[i] ?? 0))).toBeLessThanOrEqual(1);
 	});
+
+	/** A chart page at a viewport width, with no page margins, once its fonts are in. */
+	const openAt = async (page: Page, query: string, width: number) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto(
+			`/chart?${query}&css=${encodeURIComponent("body{margin:0}barmark-chart{margin:0}")}`,
+		);
+		await page.evaluate(() => document.fonts.ready);
+	};
+
+	/** How far chords reach past their bars, each system's part rows' bar lines, and who scrolls, at a viewport width. */
+	const systemAt = async (page: Page, chart: string, width: number) => {
+		await openAt(page, `chart=${chart}`, width);
+		const drawn = await inChart(page, (root) => {
+			const chart = root.querySelector(".bm-chart") as Element;
+			return {
+				// How far any chord reaches past the right edge of its own bar, in px.
+				spill: Math.max(
+					0,
+					...[...root.querySelectorAll(".bm-system .bm-bar")].flatMap((bar) =>
+						[...bar.querySelectorAll(".bm-chord")].map(
+							(c) => c.getBoundingClientRect().right - bar.getBoundingClientRect().right,
+						),
+					),
+				),
+				rows: [...root.querySelectorAll(".bm-system")].map((system) =>
+					[...system.querySelectorAll(":scope>.bm-part-row")].map((row) =>
+						[...row.querySelectorAll(":scope>.bm-bar")].map((b) => b.getBoundingClientRect().left),
+					),
+				),
+				scrolls: chart.scrollWidth > chart.clientWidth,
+			};
+		});
+		const sideways = await page.evaluate(() => ({
+			scroll: document.documentElement.scrollWidth,
+			client: document.documentElement.clientWidth,
+		}));
+		return { ...drawn, ...sideways };
+	};
+
+	// A section of systems too wide for its box used to squeeze its columns until chords ran into the next bar.
+	for (const width of [560, 460, 360])
+		test(`a system too wide for its box keeps its chords in their bars and scrolls inside the chart (${width}px)`, async ({
+			page,
+		}) => {
+			const drawn = await systemAt(page, "wideParts", width);
+			expect(drawn.spill).toBeLessThanOrEqual(0.5);
+			expect(drawn.scroll).toBeLessThanOrEqual(drawn.client);
+			expect(drawn.scrolls).toBe(true);
+			for (const rows of drawn.rows)
+				for (const row of rows)
+					for (const [i, x] of row.entries())
+						expect(Math.abs(x - (rows[0]?.[i] ?? 0))).toBeLessThanOrEqual(1);
+		});
+
+	test("Morning Song's systems on a phone neither overlap nor push the page sideways", async ({
+		page,
+	}) => {
+		const drawn = await systemAt(page, "parts", 360);
+		expect(drawn.spill).toBeLessThanOrEqual(0.5);
+		expect(drawn.scroll).toBeLessThanOrEqual(drawn.client);
+	});
+
+	/** Where a chart's bars and spanning lines are drawn, and what scrolls, at a viewport width. */
+	const layoutAt = async (page: Page, query: string, width: number) => {
+		await openAt(page, query, width);
+		const drawn = await inChart(page, (root) => {
+			const chart = root.querySelector(".bm-chart") as Element;
+			const rect = (e: Element) => {
+				const r = e.getBoundingClientRect();
+				return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(",");
+			};
+			return {
+				items: [
+					...root.querySelectorAll(".bm-bar,.bm-text,.bm-directive,.bm-error,.bm-heading"),
+				].map((e) => `${e.className} ${rect(e)}`),
+				chart: [chart.scrollWidth, chart.clientWidth],
+			};
+		});
+		const sideways = await page.evaluate(() => document.documentElement.scrollWidth);
+		return { ...drawn, sideways };
+	};
+
+	// Text, note, directive and error lines span the grid: they must not widen a section with a system
+	// past its box (only the system's own bars may), so the chart is laid out as before the system rules.
+	for (const chart of ["textSystem", "noteSystem", "spanSystem", "errorPartSystem"])
+		test(`spanning lines beside a system wrap as before at every width (${chart})`, async ({
+			page,
+		}) => {
+			test.setTimeout(120_000);
+			for (const options of ["", "&numbers=off", "&numbers=played", "&columns=row", "&wrap=off"])
+				for (const width of [320, 360, 420, 500, 600, 700, 800, 1000, 1200, 1400]) {
+					const before = await layoutAt(page, `chart=${chart}${options}&before`, width);
+					const now = await layoutAt(page, `chart=${chart}${options}`, width);
+					expect(now, `${chart}${options} at ${width}px`).toEqual(before);
+				}
+		});
+
+	// A spoken repeat count is an absolutely placed span after a system's last bar: the scrolling chart
+	// must hold it, or it widens the page.
+	for (const options of ["", "&columns=row", "&numbers=played"])
+		test(`a wide system's repeat count does not widen the page (${options || "default"})`, async ({
+			page,
+		}) => {
+			const drawn = await layoutAt(page, `chart=repeatSystem${options}`, 390);
+			expect(drawn.sideways).toBe(390);
+		});
+
+	// A section holding a plain row and a system wraps by its plain row's fit, as before: the rules
+	// that hold such a grid to its box again at each fit step.
+	test("a section with a plain row and a system still wraps on a narrow screen", async ({
+		page,
+	}) => {
+		const drawn = await layoutAt(page, "chart=mixed", 500);
+		const display = await inChart(
+			page,
+			(root) => getComputedStyle(root.querySelector(".bm-grid") as Element).display,
+		);
+		expect(display).toBe("block");
+		expect(drawn.chart[0]).toBeLessThanOrEqual(drawn.chart[1] ?? 0);
+		expect(drawn.sideways).toBeLessThanOrEqual(500);
+	});
+
+	test("a system with room draws on one line with nothing to scroll", async ({ page }) => {
+		const drawn = await systemAt(page, "wideParts", 1200);
+		expect(drawn.spill).toBeLessThanOrEqual(0.5);
+		expect(drawn.scrolls).toBe(false);
+		expect(new Set(drawn.rows.flat(2).map(Math.round)).size).toBe(4);
+	});
 });
 
 test.describe("show-part", () => {
@@ -950,11 +1079,17 @@ test.describe("columns", () => {
 			const { scroll, client } = await phone(page, `chart=${chart}&columns=row`);
 			expect(scroll).toBeLessThanOrEqual(client);
 		});
-	// Morning Song's widest system is wider than a phone in either layout (its bars don't wrap inside a system).
+	// Morning Song's widest system is wider than a phone in either layout (a system does not wrap): the
+	// chart scrolls inside its own box, so compare how far it scrolls, not the page.
 	test("row: systems on a phone are no wider than shared", async ({ page }) => {
-		const shared = await phone(page, "chart=parts");
-		const row = await phone(page, "chart=parts&columns=row");
-		expect(row.scroll).toBeLessThanOrEqual(shared.scroll);
+		const chartScroll = () =>
+			inChart(page, (root) => (root.querySelector(".bm-chart") as Element).scrollWidth);
+		await phone(page, "chart=parts");
+		const shared = await chartScroll();
+		await phone(page, "chart=parts&columns=row");
+		const row = await chartScroll();
+		expect(shared).toBeGreaterThan(360);
+		expect(row).toBeLessThanOrEqual(shared);
 	});
 
 	test("row: a screen reader hears the same chart", async ({ page }) => {

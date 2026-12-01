@@ -6,6 +6,22 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A system too wide for its box no longer squeezes its chords into each
+  other.** A section of several parts' systems (Morning Song's verse, or
+  any system whose bars hold long chords) never wrapped, and on a narrow
+  screen its bar columns shrank until chords ran over the next bar, and on
+  a phone pushed the page sideways too. Now its bars keep their width, its
+  parts keep their bar lines together, and the chart scrolls sideways
+  inside its own box, and the page itself does not scroll. Text, notes,
+  directives and unreadable rows beside or inside a system still wrap at
+  the chart's box, and a section whose plain rows are too wide
+  wraps as before. A system still does not wrap; the README now says
+  so. Charts without systems, and printed charts, are drawn as before,
+  and no chart's markup changes: the fix is a few rules at the end of
+  `stylesheet`.
+
 ## [0.23.0] - 2026-11-30
 
 ### Changed
