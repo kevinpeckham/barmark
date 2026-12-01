@@ -48,7 +48,7 @@ technology the score is one image named for the chart's title, or "Score".
 
 | Attribute (property) | |
 |---|---|
-| `src`, `theme`, `bar-numbers`, `rehearsal-letters`, `numerals`, `wrap`, `show-part`, `columns`, `melody`, `chord-diagrams`, `diagram-hand` | the grid's own, as in [`@barmark/render`](../render/README.md#options-and-attributes). The grid follows `bar-numbers="played"` (numbers in play order); the score view always prints written bar numbers. The score view ignores `chord-diagrams` and `diagram-hand`: only the grid shows the guitar chord strip. It ignores `melody` too: `melody="off"` leaves a singer's melody line out of the grid (its words stay under the chords), and the score still engraves it |
+| `src`, `theme`, `bar-numbers`, `rehearsal-letters`, `numerals`, `wrap`, `show-part`, `columns`, `melody`, `chord-diagrams`, `diagram-hand` | the grid's own, as in [`@barmark/render`](../render/README.md#options-and-attributes). The grid follows `bar-numbers="played"` (numbers in play order); the score view always prints the grid's default numbers, the bars counted down the page. The score view ignores `chord-diagrams` and `diagram-hand`: only the grid shows the guitar chord strip. It ignores `melody` too: `melody="off"` leaves a singer's melody line out of the grid (its words stay under the chords), and the score still engraves it |
 | `view` (`view`) | `"grid"` (default) or `"score"`; the view being shown. Set before the chart arrives, `"score"` waits for it |
 | `switch` | `"off"` leaves the element's Grid / Score switch out, for a page with controls of its own: set `view` from them, and listen for `viewchange` (and `scoreerror`, after which the element shows the grid again). Anything else draws the switch |
 | `verovio-url` | where to load Verovio from (below) |
@@ -450,9 +450,9 @@ dark palette. `engraveChart` and `engraveXml` drop a chord `<degree>`
 marked `print-object="no"` before Verovio reads the MusicXML, as Verovio
 6.4 prints every degree after the chord's text (`D7sus4(7)`). They also
 give Verovio each measure's `text` as its number, when it has one: Verovio
-prints `number` and never `text`, and the export puts barmark's written bar
-number in `text`, so the score's measure numbers are the grid's, a replayed
-section's included. (For your own MusicXML through `engraveXml`: every
+prints `number` and never `text`, and the export puts each bar's number on
+the page in `text`, so the score's measure numbers are the grid's: a
+replayed section goes on from the count, and so does every bar after it. (For your own MusicXML through `engraveXml`: every
 part must give a measure the same `text`, or Verovio drops the part that
 differs there.) `result.xml` is the export unchanged.
 

@@ -149,20 +149,21 @@ const SLASH_ON_LINE =
  * And it draws a one-line staff's line where a treble staff has E4, so a lyric row's
  * slashes, exported at B4, sat two steps above their line on ledger lines: they move to E4.
  * And it prints a measure's `number`, never its `text`, the number MusicXML says to show:
- * the export counts measures in `number` and gives barmark's written bar number in `text`,
- * so bars the score writes out again (a replayed section, a repeat inside a repeated
- * section) were numbered on from the bars before them, past the grid's numbers. Every
- * part's measure at one place carries the same `text`, which Verovio needs: it drops a
- * later part's measure whose number is not the first part's there.
+ * the export counts measures in `number` and gives the bar's number on the page in `text`
+ * (barmark's grammar A.7, the grid's numbers: a replayed section counted as written again,
+ * a pass written out for a repeat keeping its bars' numbers), so counting measures would
+ * number past the grid's wherever the score writes passes out. Every part's measure at
+ * one place carries the same `text`, which Verovio needs: it drops a later part's measure
+ * whose number is not the first part's there.
  */
 export function forVerovio(xml: string): string {
-	return numberedAsWritten(withoutHiddenDegrees(xml)).replaceAll(SLASH_AT_MIDDLE, SLASH_ON_LINE);
+	return numberedByPage(withoutHiddenDegrees(xml)).replaceAll(SLASH_AT_MIDDLE, SLASH_ON_LINE);
 }
 
 const MEASURE_OPEN = "<measure ";
 
 /** Each measure's `number` replaced by its `text`, when it has one: one pass, as below. */
-function numberedAsWritten(xml: string): string {
+function numberedByPage(xml: string): string {
 	const parts: string[] = [];
 	let from = 0;
 	for (;;) {
@@ -205,9 +206,9 @@ function numberAndText(tag: string): { number?: Value; text?: Value } | undefine
 function numberedByText(tag: string): string {
 	const { number, text } = numberAndText(tag) ?? {};
 	if (!number || !text) return tag;
-	const written = tag.slice(text.start, text.end);
-	if (written.trim() === "") return tag;
-	return tag.slice(0, number.start) + written + tag.slice(number.end);
+	const shown = tag.slice(text.start, text.end);
+	if (shown.trim() === "") return tag;
+	return tag.slice(0, number.start) + shown + tag.slice(number.end);
 }
 
 function withoutHiddenDegrees(xml: string): string {

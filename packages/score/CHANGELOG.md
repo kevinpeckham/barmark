@@ -6,6 +6,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The score's bar numbers are the grid's**, counted down the page
+  (barmark's grammar A.7): a replayed section goes on from the count, and
+  so does every bar after it, where the score printed the replayed
+  section's first numbers again and numbered the bars after it as
+  written. This comes from `@barmark/musicxml`, which now puts each bar's
+  number on the page in a measure's `text`; the score gives Verovio that
+  number, as before.
+
 ## [0.10.3] - 2026-11-30
 
 ### Changed
