@@ -1,8 +1,13 @@
 /**
- * The Score view prints the bar grid's numbers (grammar A.7): every number the
- * grid gives a row is a measure's number in what Verovio reads, in every part,
- * and where the score writes nothing out but replays, the measures count the
- * bars on the page one by one, as the grid does.
+ * The Score view prints the bar grid's numbers (grammar A.7). For the charts
+ * below, every number the grid gives a row is a measure's number in what
+ * Verovio reads, in every part, and where the score writes nothing out but
+ * replays, the measures count the bars on the page one by one, as the grid
+ * does. That is true of these charts, not of every chart: the score writes a
+ * replay as it plays, so a bar the replay never reaches (the bar `->` cuts, or
+ * bars after a Fine or To Coda that ends it) has no measure, while the grid
+ * still draws it with its number. When that bar starts a row, the grid shows
+ * a number the score has not (pinned below).
  */
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
@@ -105,6 +110,14 @@ describe("the score's measure numbers are the grid's", () => {
 			const first = part[0] ?? 0;
 			expect(part).toEqual(part.map((_, i) => first + i));
 		}
+	});
+
+	test("known gap: an elided replay's cut bar, alone on its row, is the grid's and not the score's", () => {
+		const text = "## A\n| C | D |\n| E |\n## B\n| F |\n## A ->\n## C\n| G |";
+		// The grid draws the replay's rows as 5 and 7, bar 7 marked cut; the score writes the
+		// replay as played, bars 5 and 6 only, so it goes from 6 to C's 8 and has no 7.
+		expect(gridNumbers(text)).toEqual([1, 3, 4, 5, 7, 8]);
+		expect(scoreNumbers(text)).toEqual([[1, 2, 3, 4, 5, 6, 8]]);
 	});
 
 	test("Peaceful Dreams, whose replays are all the score writes out, counts on to 129", () => {

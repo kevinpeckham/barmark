@@ -174,25 +174,31 @@ describe("forVerovio: a measure is numbered as the page numbers it", () => {
 		expect(Math.max(...printed(engraved.svg))).toBeLessThanOrEqual(4);
 	});
 
-	test("with several parts, every part keeps every measure", async () => {
+	test("with several parts, every part keeps every measure where numbers repeat", async () => {
 		// Verovio matches a later part's measure to the first part's by number, then prefers the
-		// one at the same place; a part whose number differed there would lose its staff.
+		// one at the same place; a part whose number differed there would lose its staff. A's
+		// passes are written out (a repeat inside a repeated section), so 1 and 2 come four times.
 		const engraved = await engrave([
 			"# Two parts",
 			"part: Gtr = Guitar",
 			"part: Pno = Piano",
 			"key: C",
-			"## A",
-			"Gtr | C | F | G | C |",
-			"Pno | C | Dm | G7 | C |",
-			"## B",
-			"Gtr | Am | F |",
-			"## A",
+			"## A x2",
+			"Gtr |: C | F :|",
+			"Pno |: C | Dm :|",
 			"## End",
-			"| C | C |",
+			"Gtr | G | C |",
+			"Pno | G7 | C |",
 		]);
-		// Twelve measures, the guitar's staff and the piano's two in each.
-		expect(staves(engraved.svg)).toEqual(Array(12).fill(3));
-		expect(printed(engraved.svg)).toEqual([2, 4, 6, 8, 10, 12]);
+		const numbers = (part: string) =>
+			[
+				...(engraved.xml.split(`<part id="${part}">`)[1]?.split("</part>")[0] ?? "").matchAll(
+					/<measure [^>]*text="(\d+)"/g,
+				),
+			].map((m) => Number(m[1]));
+		expect(numbers("P1")).toEqual([1, 2, 1, 2, 1, 2, 1, 2, 3, 4]);
+		expect(numbers("P2")).toEqual(numbers("P1"));
+		// Ten measures, the guitar's staff and the piano's two in each.
+		expect(staves(engraved.svg)).toEqual(Array(10).fill(3));
 	});
 });

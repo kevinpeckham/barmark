@@ -14,7 +14,15 @@ package uses [semantic versioning](https://semver.org/).
   section's first numbers again and numbered the bars after it as
   written. This comes from `@barmark/musicxml`, which now puts each bar's
   number on the page in a measure's `text`; the score gives Verovio that
-  number, as before.
+  number, as before. The score still writes out what plays, so it differs
+  from the grid in three places: passes written out for a repeat print
+  their numbers again; a bar no pass plays is numbered in the score and
+  has no number in the grid; and a replay cut by `->` or ended early by a
+  Fine or To Coda leaves a gap in the score's numbers where the grid
+  still draws the bar.
+- **Requires `@barmark/render` 0.23.0 and `barmark` 0.27.0**, the
+  releases that number bars down the page, which the score's own tests
+  now compare it with.
 
 ## [0.10.3] - 2026-11-30
 

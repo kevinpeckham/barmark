@@ -452,7 +452,12 @@ marked `print-object="no"` before Verovio reads the MusicXML, as Verovio
 give Verovio each measure's `text` as its number, when it has one: Verovio
 prints `number` and never `text`, and the export puts each bar's number on
 the page in `text`, so the score's measure numbers are the grid's: a
-replayed section goes on from the count, and so does every bar after it. (For your own MusicXML through `engraveXml`: every
+replayed section goes on from the count, and so does every bar after it.
+The score writes out what plays, so it differs in three places: passes
+written out for a repeat print their numbers again, a bar no pass plays is
+numbered in the score but not in the grid, and a replay cut by `->` or
+ended early by a Fine or To Coda leaves a gap where the grid still draws
+the bar. (For your own MusicXML through `engraveXml`: every
 part must give a measure the same `text`, or Verovio drops the part that
 differs there.) `result.xml` is the export unchanged.
 
