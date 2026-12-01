@@ -42,7 +42,7 @@
 	},
 	"dependencies": {
 		"barmark": "workspace:>=0.27.0 <1.0.0",
-		"fast-xml-parser": "5.12.0"
+		"fast-xml-parser": "5.12.1"
 	},
 	"scripts": {
 		"build": "rm -rf dist && tsc -p tsconfig.build.json",

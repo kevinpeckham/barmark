@@ -11,15 +11,19 @@ package uses [semantic versioning](https://semver.org/).
 - **A measure's `text` is its bar's number on the page**, the number the
   bar grid shows (barmark's grammar A.7). A replayed section, written out
   in full, counts as its section written again: its measures go on from
-  the count, and so does every bar after it, so no number comes twice.
-  In a chart with `## Verse` (4 bars), `## Chorus` (4), a bare
-  `## Verse` and `## Outro` (2), the measures' `text` runs 1 to 14,
-  where it ran 1 to 8, 1 to 4 again and 9 to 10. Passes written out for
-  a repeat (a section's `x N` holding repeats, a repeat inside a replay)
-  still give each bar one number however often it is written. A chart
-  with no replay exports exactly as before, and the import reads the
-  export back as before.
+  the count, and so does every bar after it. In a chart with `## Verse`
+  (4 bars), `## Chorus` (4), a bare `## Verse` and `## Outro` (2), the
+  measures' `text` runs 1 to 14, where it ran 1 to 8, 1 to 4 again and 9
+  to 10. Passes written out again keep their bars' numbers, as before: a
+  repeat written out (a section's `x N` holding repeats, a repeat inside
+  a replay, a replay's own `x N`) and a chart written out in play order
+  after a jump show a bar's number once per pass. A chart with no replay
+  exports exactly as before, and the import reads the export back as
+  before.
 - **Requires `barmark` 0.27.0**, for the headings' `pageShift`.
+- **`fast-xml-parser` 5.12.1** (was 5.12.0), the XML reader behind the
+  import. The dependency is pinned exactly, so this is the version an
+  install gets.
 
 ## [0.9.5] - 2026-11-30
 
