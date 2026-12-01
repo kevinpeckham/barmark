@@ -244,26 +244,41 @@ package's minor versions: 0.17.0, for example, added the `break` and
 
 ### The key from the chords
 
-`keyFromChart` reads a chart's key from its chords, and `keyFromChords`
-does the same for timed chords from anywhere, a chord detector's output
-for one:
+`keyFromChart` reads a chart's key from its chords, `keyFromChords` does
+the same for timed chords from anywhere, and `keyFromLabels` for a chord
+detector's output as it comes:
 
 ```ts
-import { KEY_SURE, keyFromChart, keyFromChords, parseChart, parseHarte } from "barmark";
+import { KEY_SURE, keyFromChart, keyFromLabels, parseChart } from "barmark";
 
 const read = keyFromChart(parseChart("tempo: 96\n| G | G | C | D |\n"));
-read.keys;    // [{ bar: 1, key: { tonic: "G", mode: "major" } }]
-read.home;    // { tonic: "G", mode: "major" }: one key for the whole chart
-read.margin;  // 0.25: at or over KEY_SURE (0.1), a clear read
+read.home;          // { tonic: "G", mode: "major" }: one key for the whole chart
+read.homeMargin;    // 0.25: at or over KEY_SURE (0.1), a clear read
+read.homeRunnerUp;  // { tonic: "E", mode: "minor" }: the key it could be taken for
+read.keys;          // [{ bar: 1, key: G major, margin: 0.25, runnerUp: E minor }]
+read.margin;        // 0.25: the least certain of `keys`
 
-// A detector's chords, as Harte labels with times in seconds:
-const runs = [["A:min7", 0, 12], ["D:min", 12, 18], ["E:7", 18, 24], ["A:min", 24, 36]] as const;
-const spans = runs.flatMap(([label, start, end]) => {
-  const chord = parseHarte(label);
-  return chord && chord !== "N" && chord !== "X" ? [{ chord, start, end }] : [];
-});
-keyFromChords(spans).keys;  // [{ start: 0, key: { tonic: "A", mode: "minor" } }]
+// A detector's runs: Harte labels, counted in its frames of 2048 samples at 22050 Hz.
+const runs = [
+  { label: "A:min7", start: 0, end: 129 },
+  { label: "D:min", start: 129, end: 194 },
+  { label: "E:7", start: 194, end: 258 },
+  { label: "N", start: 258, end: 270 },
+  { label: "A:min", start: 270, end: 388 },
+];
+const heard = keyFromLabels(runs, { step: 2048 / 22050 });
+heard.home;         // { tonic: "A", mode: "minor" }
+heard.keys[0].start; // 0, in seconds
 ```
+
+`keyFromLabels` is `keyFromChords` with the adapter a host would write:
+it reads each label with `parseHarte`, as written, drops N (no chord),
+X (unknown) and anything `parseHarte` does not read, and multiplies a run's `start` and
+`end` by `step`, so with the seconds in a frame as `step` every time in
+and out (`duration`, `window`, a key's `start`) is in seconds. Leave
+`step` out for runs already in seconds. `keyFromChords` takes the chords
+themselves, `{ chord, start, end }`, where `chord` is what `parseChord`
+or `parseHarte` returns.
 
 Each ten-second window scores the 24 major and minor keys by the chord
 time whose triad lies in the key's scale (a minor key also takes its
@@ -282,9 +297,23 @@ half: of three keys held 40, 30 and 30 seconds it is the first. Chord
 time is counted window by window, as the keys are read, and chords that
 sound together each count. It is null when there are no chords.
 
-`home` is barmark's own addition. The bench measured the opening key,
-and `margin`, below, speaks for the least certain of all the keys read:
-a clear `home` after an unsure intro still has a low `margin`.
+**`homeMargin` says how sure `home` is, and `homeRunnerUp` what it
+could be mistaken for.** The margin is how far `home` stands clear of
+the next best key over all the chord time it is held for, every stretch
+together, as a share of that time; the runner-up is that next key, most
+often the relative or the parallel. Hold `homeMargin` against
+`KEY_SURE` when `home` is the answer you show, and offer the runner-up
+when it falls short: "G major, or E minor". Each entry of `keys` carries
+the same pair for its own stretch, `margin` and `runnerUp`. A margin is
+never under 0: at 0 the runner-up fits those chords as well as the key,
+or better.
+
+`home`, its margin and the runner-ups are barmark's own additions. The
+bench measured the opening key, and `margin`, below, speaks for the
+least certain of all the keys read: a clear `home` after an unsure
+intro has a low `margin` and a high `homeMargin`. `KEY_SURE` was
+measured on `margin`; for `homeMargin` it is the same arithmetic on the
+home key's chords, not a figure the bench has checked.
 
 This is Stem Shovel's rule, and `keyFromChords` is held to the app's own
 code case for case. [stem-bench](https://github.com/kevinpeckham/stem-bench)
@@ -294,9 +323,9 @@ art-song recordings, against 41 and 28 for pitch-class profiles on the
 audio, which name the fifth's key when a voice rests on the fifth. A
 language model asked about the same chords did no better.
 
-**`margin` says how sure the read is**: how far the least certain key
-stands clear of the next best on the same chords, as a share of the
-chord time. At `KEY_SURE` (0.1) or more the bench found the rule right
+**`margin` says how sure the whole read is**: how far the least certain
+key stands clear of the next best on the same chords, as a share of the
+chord time, which is the least of the keys' own margins. At `KEY_SURE` (0.1) or more the bench found the rule right
 97 times in 100. Under it, show the key as a suggestion. What the rule
 gets wrong is kept as the app has it, so the bench's numbers hold:
 

@@ -24,6 +24,7 @@ export {
 	keyFromChart,
 	keyFromChords,
 } from "./keyFromChords.js";
+export { type KeyLabelOptions, keyFromLabels, type LabelRun } from "./keyFromLabels.js";
 export { conventionalKey, keyFromText, printKey, spellPitch } from "./keys.js";
 export { MAX_LINES } from "./lines.js";
 export { extractPart, parseChart } from "./parse.js";
