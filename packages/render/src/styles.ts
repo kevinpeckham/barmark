@@ -258,8 +258,11 @@ export const ROW_COLUMNS_CSS = minify(rowCss);
  * chart, its parts' bar lines still together. Where the section does wrap
  * (its plain rows are wider still), it is held to its box again and wraps
  * as before. Only the system's bars may widen the grid: a line spanning
- * it (text, a note, a directive, an unreadable row) is held to the chart's
- * box, margin and all, as the grid held it, so it wraps where it did. On
+ * it (text, a note, a directive, an unreadable row in the section or among
+ * a system's parts) is held to the chart's box, margin and all, as the grid
+ * held it, so it wraps where it did. The scrolling chart is positioned, so
+ * it holds the spoken spans placed absolutely outside any bar (a repeat
+ * count's, an unreadable row's) and they no longer widen the page. On
  * screen only: a printed chart is drawn as it was. Appended after the "row"
  * rules, selecting with `:has()`, so no chart's markup changes and a chart
  * without systems is styled byte for byte as before.
@@ -269,9 +272,9 @@ const WRAPS = '.bm-chart:not([data-wrap="off"])';
 const SPANS = `${WRAPS} .bm-grid${HAS_SYSTEM}>`;
 const systemFitCss = `
 @media screen{
-${WRAPS}:has(.bm-system){overflow-x:auto}
+${WRAPS}:has(.bm-system){overflow-x:auto;position:relative}
 .bm-grid${HAS_SYSTEM}{max-width:none}
-${SPANS}.bm-error{max-width:100cqi}
+${WRAPS} .bm-grid${HAS_SYSTEM} .bm-error{max-width:100cqi}
 ${SPANS}.bm-text{max-width:calc(100cqi - ${at(SIZES.text, GUTTER)})}
 ${SPANS}.bm-directive{max-width:calc(100cqi - ${at(SIZES.directive, GUTTER)})}
 ${WRAPS}[data-bar-numbers="off"] .bm-grid${HAS_SYSTEM}>:is(.bm-text,.bm-directive){max-width:100cqi}

@@ -14,8 +14,9 @@ package uses [semantic versioning](https://semver.org/).
   screen its bar columns shrank until chords ran over the next bar, and on
   a phone pushed the page sideways too. Now its bars keep their width, its
   parts keep their bar lines together, and the chart scrolls sideways
-  inside its own box. Text, notes and directives beside a system still
-  wrap at the chart's box, and a section whose plain rows are too wide
+  inside its own box, and the page itself does not scroll. Text, notes,
+  directives and unreadable rows beside or inside a system still wrap at
+  the chart's box, and a section whose plain rows are too wide
   wraps as before. A system still does not wrap; the README now says
   so. Charts without systems, and printed charts, are drawn as before,
   and no chart's markup changes: the fix is a few rules at the end of

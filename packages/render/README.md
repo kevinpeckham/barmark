@@ -330,12 +330,12 @@ each part row is announced by name to a screen reader.
 A system does not wrap. On a screen too narrow for it, its bars keep their
 width, its parts keep their bar lines together, and the chart scrolls
 sideways inside its own box; the page itself does not scroll, and no
-chord runs into the next bar. Text, notes and directives beside a system
-still wrap at the chart's box. A section that also holds a plain row too
-wide for the box wraps as any section does: each bar of its systems then
-takes a full-width line of its own, under its part's label on a line of
-its own, so the parts no longer line up. A printed chart is laid out as
-before.
+chord runs into the next bar. Text, notes, directives and unreadable
+rows beside or inside a system still wrap at the chart's box. A section
+that also holds a plain row too wide for the box wraps as any section
+does: each bar of its systems then takes a full-width line of its own,
+under its part's label on a line of its own, so the parts no longer line
+up. A printed chart is laid out as before.
 
 A voice line (barmark's grammar 4.3 and 7.7: the line a part sings on,
 such as `Vox.Mel` under a lead sheet's bare `Vox` chord line) draws each

@@ -871,17 +871,27 @@ test.describe("several parts", () => {
 
 	// Text, note, directive and error lines span the grid: they must not widen a section with a system
 	// past its box (only the system's own bars may), so the chart is laid out as before the system rules.
-	for (const chart of ["textSystem", "noteSystem", "spanSystem"])
+	for (const chart of ["textSystem", "noteSystem", "spanSystem", "errorPartSystem"])
 		test(`spanning lines beside a system wrap as before at every width (${chart})`, async ({
 			page,
 		}) => {
-			test.setTimeout(60_000);
-			for (const options of ["", "&numbers=off", "&wrap=off"])
+			test.setTimeout(120_000);
+			for (const options of ["", "&numbers=off", "&numbers=played", "&columns=row", "&wrap=off"])
 				for (const width of [320, 360, 420, 500, 600, 700, 800, 1000, 1200, 1400]) {
 					const before = await layoutAt(page, `chart=${chart}${options}&before`, width);
 					const now = await layoutAt(page, `chart=${chart}${options}`, width);
 					expect(now, `${chart}${options} at ${width}px`).toEqual(before);
 				}
+		});
+
+	// A spoken repeat count is an absolutely placed span after a system's last bar: the scrolling chart
+	// must hold it, or it widens the page.
+	for (const options of ["", "&columns=row", "&numbers=played"])
+		test(`a wide system's repeat count does not widen the page (${options || "default"})`, async ({
+			page,
+		}) => {
+			const drawn = await layoutAt(page, `chart=repeatSystem${options}`, 390);
+			expect(drawn.sideways).toBe(390);
 		});
 
 	// A section holding a plain row and a system wraps by its plain row's fit, as before: the rules

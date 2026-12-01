@@ -68,6 +68,11 @@ const CHARTS: Record<string, string> = {
 	textSystem: `# Text\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr | C | F |\nPno | Am | Dm |\n${LONG_TEXT}\n`,
 	noteSystem: `# Note\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr | C | F |\nPno | Am | Dm |\n### ${LONG_TEXT}\n`,
 	spanSystem: `# Spans\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr | C | F |\nPno | Am | Dm |\ntime: 3/4, tempo: 120, key: Eb minor, feel: swing 62%\n| E :| F | G | A | B | C | D | E | F | G | A | B | C | D |\n### ${LONG_TEXT}\n`,
+	// An unreadable part row inside a system, beside a long text line.
+	errorPartSystem: `# T\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr | C | F |\nPno | E :| F | G | A | B | C | D | E | F | G | A | B | C | D | E | F | G | A | B | C | D |\n${LONG_TEXT}\n`,
+	// A wide system with a repeat count: its spoken count is an absolutely placed span after the bars.
+	repeatSystem:
+		"# T\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr |: Am7(b5)/G D7(b9)/F# | Gm7/F C7(b9)/E | F#m7(b5)/E Bbmaj7/F | G7 C6/G :| x3\nPno |: Cmaj9 Fmaj9 | Dm11 G13 | Ebmaj7(#11) Abmaj7 | Db9 C6/9 :| x3\n",
 	// A plain row as wide as a system in the same section: the section wraps by its plain row.
 	mixed:
 		"# Mixed\npart: Gtr = Guitar\npart: Pno = Piano\n## A\n| Am7(b5)/G D7(b9)/F# | Gm7/F C7(b9)/E | F#m7(b5)/E Bbmaj7/F | G7 C6/G |\nGtr | Am7(b5)/G D7(b9)/F# | Gm7/F C7(b9)/E | F#m7(b5)/E Bbmaj7/F | G7 C6/G |\nPno | Cmaj9 Fmaj9 | Dm11 G13 | Ebmaj7(#11) Abmaj7 | Db9 C6/9 |\n",
@@ -106,9 +111,13 @@ const param = (p: URLSearchParams, name: string, fallback: string) => p.get(name
 const numbersOf = (p: URLSearchParams): boolean | "played" =>
 	p.get("numbers") === "played" ? "played" : p.get("numbers") !== "off";
 
-/** `before`: the chart as it was drawn before the system rules (the same markup, without them). */
-const drawnAs = (p: URLSearchParams, html: string) =>
-	p.has("before") ? html.replace(SYSTEM_FIT_CSS, "") : html;
+/** `before`: the chart as it was drawn before the system rules (the same markup, without them); a chart that does not carry them is an error, not a silent copy. */
+function drawnAs(p: URLSearchParams, html: string): string {
+	if (!p.has("before")) return html;
+	if (!html.includes(SYSTEM_FIT_CSS))
+		throw new Error("before: the system rules are not in the markup");
+	return html.replace(SYSTEM_FIT_CSS, "");
+}
 
 function chartPage(url: URL, hostile: boolean): Response {
 	const p = url.searchParams;
