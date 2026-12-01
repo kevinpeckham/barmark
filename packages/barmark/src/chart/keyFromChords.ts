@@ -43,8 +43,12 @@ export type KeyRead = {
 	/**
 	 * One key for the whole of the music: of `keys`, the one held for the
 	 * most chord time, every stretch of it counted, and the earlier of two
-	 * held as long. An intro or a last chorus in another key does not decide
-	 * it, as it decides `keys[0]`. Null when there are no chords.
+	 * held as long (to a billionth: sums that differ only by rounding are a
+	 * tie). A shorter intro or last chorus in another key does not decide
+	 * it, as an intro decides `keys[0]`. Chord time is counted as the keys
+	 * are read, window by window: a window's chords all count for the key
+	 * the music is in there, and chords that sound together each count.
+	 * `margin` is not this key's alone. Null when there are no chords.
 	 */
 	home: Key | null;
 	/**
@@ -262,17 +266,21 @@ export function keyFromChords(spans: ChordSpan[], options?: KeyOptions): KeyRead
 	};
 }
 
+/** Two chord times closer than this share of the larger are held as long: only rounding parts them. */
+const SAME_TIME = 1e-9;
+
 /**
  * The key the path holds for the most chord time, each window's counted
  * for the key the path is in there; of two held as long, the one the path
- * is in first.
+ * is in first. A later key must lead by more than rounding: the same bars
+ * add up to slightly different sums at one tempo and another.
  */
 function homeOf(path: number[], chordTime: number[]): number {
 	const held = new Map<number, number>();
 	for (const [w, key] of path.entries()) held.set(key, (held.get(key) ?? 0) + at(chordTime, w));
 	let home = at(path, 0);
 	// A Map keeps its keys in the order they were first set: the order the path first reaches them.
-	for (const [key, time] of held) if (time > (held.get(home) ?? 0)) home = key;
+	for (const [key, time] of held) if (time > (held.get(home) ?? 0) * (1 + SAME_TIME)) home = key;
 	return home;
 }
 

@@ -276,9 +276,15 @@ chords. Neither function throws.
 **`home` is the one key to show for a song**: of `keys`, the one the
 music is in for the most chord time, every stretch of it counted, and
 the earlier of two held as long. `keys[0]` is the key the music opens
-in, which an intro can set; `home` is not moved by an intro or by a last
-chorus a step up. It is null when there are no chords. `home` is
-barmark's own addition; the bench measured the opening key.
+in, which an intro can set; a shorter intro, or a last chorus a step up,
+does not move `home`. It is the key held longest, not for more than
+half: of three keys held 40, 30 and 30 seconds it is the first. Chord
+time is counted window by window, as the keys are read, and chords that
+sound together each count. It is null when there are no chords.
+
+`home` is barmark's own addition. The bench measured the opening key,
+and `margin`, below, speaks for the least certain of all the keys read:
+a clear `home` after an unsure intro still has a low `margin`.
 
 This is Stem Shovel's rule, and `keyFromChords` is held to the app's own
 code case for case. [stem-bench](https://github.com/kevinpeckham/stem-bench)

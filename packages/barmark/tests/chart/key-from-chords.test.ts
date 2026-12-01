@@ -176,6 +176,27 @@ describe("keyFromChords: the home key, one answer for the whole of the music", (
 			home: k("C"),
 		});
 	});
+	test("of three keys the one held longest, though the others together outlast it: E♭ for 40, G for 30, A for 30", () => {
+		expect(names(row("Eb Ab Bb Eb G D G A E A"))).toEqual({
+			keys: ["0 Eb", "40 G", "70 A"],
+			home: k("Eb"),
+		});
+	});
+	test("times a detector adds up, a fifth of a second at a time, tie like whole ones", () => {
+		let t = 0;
+		const run = (symbols: string) => {
+			const spans: ChordSpan[] = [];
+			for (const symbol of symbols.split(" "))
+				for (let n = 0; n < 50; n++) {
+					spans.push({ chord: chord(symbol), start: t, end: t + 0.2 });
+					t += 0.2;
+				}
+			return spans;
+		};
+		const read = keyFromChords([...run("F# B C# F#"), ...run("C F G C")]);
+		expect(read.keys.map((at) => printKey(at.key))).toEqual(["F#", "C"]);
+		expect(read.home).toEqual(k("F#"));
+	});
 	test("two keys held as long: the one the music is in first", () => {
 		expect(names(row("C F G C F# B C# F#"))).toEqual({ keys: ["0 C", "40 F#"], home: k("C") });
 		expect(names(row("F# B C# F# C F G C"))).toEqual({ keys: ["0 F#", "40 C"], home: k("F#") });
@@ -459,6 +480,25 @@ describe("keyFromChart: the home key", () => {
 	});
 	test("a chart with no chords has none", () => {
 		expect(keyFromChart(parseChart("| N.C. | N.C. |\n")).home).toBeNull();
+	});
+	test("two keys held as long are a tie whatever the tempo: sums that differ only by rounding do not decide it", () => {
+		// At 72 the bars' lengths do not add up exactly: C is held 80 seconds and F# 80.00000000000003.
+		const bars = (symbols: string, n: number) =>
+			Array.from({ length: n }, () => `| ${symbols} |`).join("\n");
+		for (const [tempo, each] of [
+			[72, 6],
+			[60, 5],
+			[100, 9],
+			[133, 11],
+		] as const) {
+			const chart = `tempo: ${tempo}\n${bars("C | F | G | C", each)}\n${bars("F# | B | C# | F#", each)}\n`;
+			const read = keyFromChart(parseChart(chart));
+			expect([tempo, read.keys.map((at) => printKey(at.key)), read.home]).toEqual([
+				tempo,
+				["C", "F#"],
+				k("C"),
+			]);
+		}
 	});
 });
 

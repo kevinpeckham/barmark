@@ -19,7 +19,9 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
   the music opens in, which an intro in another key sets: 40 seconds in
   E♭ before two minutes in G read E♭ first, and `home` is G. `keys` and
   `margin` are unchanged, and `margin` still speaks for the least
-  certain of the keys read, not for `home` alone.
+  certain of the keys read, not for `home` alone. `home` is a required
+  field of `KeyRead` and `ChartKeyRead`: code that builds one of those
+  itself, or compares a whole result, needs it.
 
 ## [0.27.0] - 2026-11-30
 
