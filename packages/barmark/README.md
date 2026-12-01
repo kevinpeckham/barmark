@@ -19,7 +19,7 @@ key: D, time: 4/4, tempo: 145
 ## Chorus x2
 ```
 
-A barmark file is a markdown file, with the extension `.chart.md`. The
+A Barmark file is a markdown file, with the extension `.chart.md`. The
 grammar is [docs/grammar-v0.1-draft.md](https://github.com/kevinpeckham/barmark/blob/main/docs/grammar-v0.1-draft.md)
 (draft v0.1, for review), and [examples/](https://github.com/kevinpeckham/barmark/tree/main/examples) has a full chart.
 
@@ -177,7 +177,7 @@ Verses come out in play order: inside a repeat, verse N is pass N.
   major scale for every mode: in A minor, C is b3.
 - **Harte labels** ([Harte et al., 2005](https://ismir2005.ismir.net/proceedings/1080.pdf))
   convert both ways. Every label in the McGill Billboard and Isophonics
-  Beatles datasets converts to barmark with exactly the same notes.
+  Beatles datasets converts to Barmark with exactly the same notes.
 
 ### The parse result, and storing charts
 

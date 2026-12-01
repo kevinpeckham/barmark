@@ -1,6 +1,6 @@
 # @barmark/fretboard
 
-Guitar chord shapes for [barmark](https://barmark.dev) chords. Give it a
+Guitar chord shapes for [Barmark](https://www.barmark.dev) chords. Give it a
 chord, or the notes of a voicing, and it answers with the frets to play in
 standard tuning (E A D G B E).
 

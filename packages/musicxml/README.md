@@ -1,6 +1,6 @@
 # @barmark/musicxml
 
-Export [barmark](https://barmark.dev) chord charts to MusicXML 4.0, so a
+Export [Barmark](https://www.barmark.dev) chord charts to MusicXML 4.0, so a
 chart opens in MuseScore, Dorico, Sibelius or Finale with the same bars,
 chords, repeats, sections and parts, and plays in the chart's play order.
 And import the other way: a MusicXML or compressed `.mxl` score from any of
@@ -36,7 +36,7 @@ const xml = file.endsWith(".mxl") ? await readMxl(bytes) : decodeXmlBytes(bytes)
 const { text: chart, diagnostics } = importMusicXml(xml); // or { part: "Piano" }
 ```
 
-`importMusicXml` reads a `score-partwise` file into a canonical barmark
+`importMusicXml` reads a `score-partwise` file into a canonical Barmark
 chart: chord symbols, credits, keys, meters, tempo, sections, repeats,
 endings and jumps, words, parts, and the voicings, note sets and part
 lines of parts whose notes act as chords. A part that sings (it has
@@ -48,9 +48,9 @@ writing both included. Later verses are `lyrics N:` rows under each
 system; a section sung again to the same notes with new words is a replay
 with its `lyrics:` rows. In a choir each part keeps its own syllables. A
 lyric staff (the export's, or MuseScore's one-line "Lyrics" staff of
-slashes) comes back as lyric rows. A rhythm barmark can't write snaps to
+slashes) comes back as lyric rows. A rhythm Barmark can't write snaps to
 the nearest it can, with a warning naming the measures; another part's
-melody is still left out, its chords kept. A chord symbol barmark can't name
+melody is still left out, its chords kept. A chord symbol Barmark can't name
 (a Tristan chord) comes in as `?`, its original kept as words on the bar.
 It never throws: what couldn't come over is in `diagnostics`, one warning
 per kind and part, and a file that gives nothing returns empty `text` and
@@ -66,9 +66,9 @@ browser) and rejects a damaged or oversized archive with an `Error`.
 A `score-partwise` file, one part per `part:` (a chart with none is one
 part, "Chart"), at concert pitch except where an instrument transposes:
 
-- **Chords** are `<harmony>` symbols over slash notes, with barmark's own
+- **Chords** are `<harmony>` symbols over slash notes, with Barmark's own
   spelling shown and `<degree>`s that make the exact chord, unprinted
-  (`print-object="no"`) where the spelling already says them. barmark
+  (`print-object="no"`) where the spelling already says them. Barmark
   never invents a melody.
 - **Note sets and voicings** (`{C E G}`, `Cmaj7{E3 G3 B3}`) are real
   notes; a part whose notes sit low gets a bass clef. A marked root
@@ -78,7 +78,7 @@ part, "Chart"), at concert pitch except where an instrument transposes:
   playback sound; a transposing one (trumpet in B♭, alto and tenor sax)
   is written at its pitch with a `<transpose>`. `clef:` fixes a clef,
   alto included. Without either, the instrument is guessed from the
-  part's name ("Acoustic Guitar" is barmark's acoustic guitar).
+  part's name ("Acoustic Guitar" is Barmark's acoustic guitar).
 - **Part lines** (`Pno.RH`, `Pno.LH`): a keyboard's hands on its two
   staves, a third and fourth line as second voices; a one-staff part's
   lines as voices.

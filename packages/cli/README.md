@@ -65,7 +65,7 @@ chord diagrams above the grid; `--left-handed` mirrors them),
 `--diagnostics`, `--part <label>` to draw one part, and `--font-url <url>` to link the font
 instead of embedding it. `barmark <command> --help` lists each command's
 flags; `barmark --version` prints the versions of the CLI, every
-barmark library it runs and Verovio.
+Barmark library it runs and Verovio.
 
 `render --score` writes a standalone page of the full engraved score
 instead of the bar grid: the drawing `<barmark-score>` shows, the chart

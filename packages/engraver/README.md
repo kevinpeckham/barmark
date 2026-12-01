@@ -159,7 +159,7 @@ The differences from Verovio's npm build, all listed in
 - `src/info.ts` holds each file's size and sha384 digest. `bun run build`
   and `prepack` refuse a `dist/` that does not match it.
 - The equivalence gate (`scripts/engraver-equivalence.ts`, in CI on every
-  change) engraves barmark's examples, the MusicXML fixtures' charts, the
+  change) engraves Barmark's examples, the MusicXML fixtures' charts, the
   grammar's examples and a long chart with stock Verovio and with this
   build, at widths 375 and 1000, and fails on any byte of difference in the
   SVG or the page count.

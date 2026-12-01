@@ -11,6 +11,7 @@ package uses [semantic versioning](https://semver.org/).
 - The package's npm homepage is its page on barmark.dev,
   <https://www.barmark.dev/packages/engraver>, which shows this README at the
   version the site installs.
+- README: says Barmark for the project.
 
 ## [0.1.2] - 2026-11-26
 

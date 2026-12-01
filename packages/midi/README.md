@@ -1,6 +1,6 @@
 # @barmark/midi
 
-MIDI for [barmark](https://barmark.dev) chord charts: export a chart's
+MIDI for [Barmark](https://www.barmark.dev) chord charts: export a chart's
 play order as a Standard MIDI File, to hear it in a sequencer or a
 notation program, and import a MIDI file as a chord chart. Export has
 been checked in MuseScore 4.7.6 (its MIDI import, read through the
@@ -163,7 +163,7 @@ is an error, and otherwise parses with no errors.
   tempo events. A short first bar before a new meter is a pickup when it
   is whole beats of the meter after it; otherwise it is a bar of its own
   meter. A doubtful key signature is left out; a gradual tempo change is
-  written as its last tempo. A tempo or meter barmark can't write
+  written as its last tempo. A tempo or meter Barmark can't write
   (`tempo:` is 1 to 999, `time:` up to 32 beats) is dropped with a
   diagnostic.
 - **Chords are read at beat resolution**, so a push on an off-beat (the
@@ -346,7 +346,7 @@ is reported once, with a count and its first bars.
 | `truncated` | warning | a chunk runs past the file, or the file ends inside a header; read to its end |
 | `track-count` | warning | the header's track count is wrong |
 | `bad-event` | warning | junk in a track; the rest of that track skipped |
-| `meta-invalid` | warning | a tempo, time or key signature barmark can't use, ignored |
+| `meta-invalid` | warning | a tempo, time or key signature Barmark can't use, ignored |
 | `meter-mid-bar` | warning | a time signature inside a bar |
 | `key-doubtful` | warning | a key signature the notes don't fit, left out |
 | `harmony-from-melody` | warning | every line is a single line; all are read (the chord reading only) |
@@ -368,7 +368,7 @@ is reported once, with a count and its first bars.
 | `lyrics-other-tracks` | info | lyrics on tracks after the first with them, not read |
 
 Plus `@barmark/sync`'s builder's codes as they come: a section name it
-had to change, a key respelled, a meter or a tempo barmark can't write
+had to change, a key respelled, a meter or a tempo Barmark can't write
 (`tempo:` is 1 to 999, `time:` up to 32 beats), dropped.
 
 `readSmf(bytes)` is the reader underneath: the file's format, division

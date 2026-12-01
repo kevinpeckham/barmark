@@ -9,6 +9,9 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+- README: says Barmark for the project.
+
 ## [0.29.0] - 2026-12-01
 
 ### Added

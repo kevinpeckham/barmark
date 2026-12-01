@@ -11,7 +11,8 @@ package uses [semantic versioning](https://semver.org/).
 - The package's npm homepage is its page on barmark.dev,
   <https://www.barmark.dev/packages/cli>, which shows this README at the
   version the site installs.
-- README: its CI example pins the current version.
+- README: its CI example pins the current version; says Barmark for the
+  project.
 
 ## [0.19.1] - 2026-12-01
 

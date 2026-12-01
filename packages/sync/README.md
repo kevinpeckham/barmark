@@ -1,6 +1,6 @@
 # @barmark/sync
 
-Sync a [barmark](https://barmark.dev) chord chart with a recording. It
+Sync a [Barmark](https://www.barmark.dev) chord chart with a recording. It
 holds two things: a **builder** that turns a chord detector's output
 (bar grid, chord runs, key, meter) into a chart, and the **timing map**,
 a small JSON format that says when each played bar of a chart starts in a

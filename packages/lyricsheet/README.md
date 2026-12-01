@@ -1,6 +1,6 @@
 # @barmark/lyricsheet
 
-Export a [barmark](https://barmark.dev) chord chart as a lyric sheet: chords over the words, with the song's title, credits, key, time and tempo, in the text format [ChordPro](https://www.chordpro.org) reads, so any ChordPro reader can show, print or transpose it. It says what ChordPro could not carry, and with `diagrams: "guitar"` it writes a guitar shape for every chord (a `{define}` line), from `@barmark/fretboard`.
+Export a [Barmark](https://www.barmark.dev) chord chart as a lyric sheet: chords over the words, with the song's title, credits, key, time and tempo, in the text format [ChordPro](https://www.chordpro.org) reads, so any ChordPro reader can show, print or transpose it. It says what ChordPro could not carry, and with `diagrams: "guitar"` it writes a guitar shape for every chord (a `{define}` line), from `@barmark/fretboard`.
 
 ```sh
 npm install @barmark/lyricsheet
@@ -135,7 +135,7 @@ Each loss is reported once per code, at its lowest bar, naming the bars (`(3 bar
 | `stacked-verses` | Verses stacked on the same bars (not one verse per pass of a repeat) are written one pass per verse, each with its chords: ChordPro has no stacking. |
 | `chord-moved` | A chord between two syllables of one word is written before the word's next syllable, since standing alone would split the word. |
 | `text-changed` | Titles, labels, lyrics, words and text holding `[`, `]`, `{` or `}`, or a `<` with a `>` after it anywhere on the written line, even in another syllable (written as parentheses), or a lyric line starting with `#` (written after a space): ChordPro has no escape, and would read them as chords, directives, markup or a comment. A `<` or `>` alone stays. Braces in a title or credit (written as spaces). Also a tab or any other control character (written as a space: ChordPro ends a line at a carriage return), a Unicode noncharacter such as U+FFFF (a space: ChordPro would then read the whole sheet as Latin-1), a backslash ending a line (written `/`), a heading's backslash-n (a word joiner, drawn as nothing, keeps the label on one line), a backslash before a `u` anywhere (a word joiner after it: ChordPro reads `\u007b` and `\u{7b}` as the character they name, on every line, before anything else) and grid margin words that read as a count (quoted). |
-| `chord-names` | A chord name ChordPro's chord parser does not know (for example `F#m(b6)`), written as barmark spells it; readers may show it as text. With `diagrams: "guitar"` it is reported only when it has no shape: a name the sheet defines is drawn from its definition. |
+| `chord-names` | A chord name ChordPro's chord parser does not know (for example `F#m(b6)`), written as Barmark spells it; readers may show it as text. With `diagrams: "guitar"` it is reported only when it has no shape: a name the sheet defines is drawn from its definition. |
 | `note-sets` | A note set, written as its notes' names as text (joined by commas in a grid cell), not a chord; its octaves and root mark are lost. |
 | `voicing` | A voicing's exact notes: only the chord's name is written. With `diagrams: "guitar"`, a voicing every use of its chord writes, and a hand can play, is the chord's diagram and not a loss; otherwise the diagram is the chord's own shape, since ChordPro keeps one shape per name. |
 | `marks` | Pushes, accents, hits and pedal marks: the chord is written unmarked. |
@@ -147,7 +147,7 @@ Each loss is reported once per code, at its lowest bar, naming the bars (`(3 bar
 
 ## Known gaps
 
-ChordPro's own chord parser rejects some chord names barmark reads. The export writes such a chord in another spelling barmark reads as the same chord when the parser takes one (`C7(b9)` as `C7b9`, `C(9)` as `Cadd9`, an alteration after an extension without its parentheses) and otherwise as barmark spells it (`C(6)`, `F#m(b6)`, `Cb`): a gap. A reader may show a gap as text, and reports it as a `chord-names` loss. With `diagrams: "guitar"` each gap that has a shape is defined, and a defined name draws as a diagram, so it is no longer a loss.
+ChordPro's own chord parser rejects some chord names barmark reads. The export writes such a chord in another spelling barmark reads as the same chord when the parser takes one (`C7(b9)` as `C7b9`, `C(9)` as `Cadd9`, an alteration after an extension without its parentheses) and otherwise as Barmark spells it (`C(6)`, `F#m(b6)`, `Cb`): a gap. A reader may show a gap as text, and reports it as a `chord-names` loss. With `diagrams: "guitar"` each gap that has a shape is defined, and a defined name draws as a diagram, so it is no longer a loss.
 
 ## Known limits
 

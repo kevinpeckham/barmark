@@ -11,6 +11,8 @@ package uses [semantic versioning](https://semver.org/).
 - The package's npm homepage is its page on barmark.dev,
   <https://www.barmark.dev/packages/score>, which shows this README at the
   version the site installs.
+- README: says Barmark for the project and links it to
+  <https://www.barmark.dev>.
 
 ## [0.11.0] - 2026-12-01
 
