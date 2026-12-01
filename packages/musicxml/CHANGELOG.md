@@ -6,6 +6,12 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **`fast-xml-parser` 5.12.1** (was 5.12.0), the XML reader behind the
+  import. The dependency is pinned exactly, so this is the version an
+  install gets.
+
 ## [0.9.5] - 2026-11-30
 
 ### Changed
