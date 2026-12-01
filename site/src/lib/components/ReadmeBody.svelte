@@ -4,10 +4,29 @@
  * source files, so the generated markup is styled here, through this wrapper.
  */
 let { html }: { html: string } = $props();
+
+let root: HTMLDivElement | undefined = $state();
+
+/** A scrolling box is a tab stop only while it has something to scroll to. */
+function focusable(box: Element) {
+	if (box.scrollWidth > box.clientWidth + 1) box.setAttribute("tabindex", "0");
+	else box.removeAttribute("tabindex");
+}
+
+$effect(() => {
+	void html; // a new README (navigating between package pages) has new boxes
+	const boxes = [...(root?.querySelectorAll(".readme-scroll") ?? [])];
+	for (const box of boxes) focusable(box);
+	const observer = new ResizeObserver((entries) => {
+		for (const entry of entries) focusable(entry.target);
+	});
+	for (const box of boxes) observer.observe(box);
+	return () => observer.disconnect();
+});
 </script>
 
 <!-- renderReadme escapes every piece of raw HTML a README holds: this is its own markup only. -->
-<div class="readme min-w-0 max-w-3xl">{@html html}</div>
+<div class="readme min-w-0" bind:this={root}>{@html html}</div>
 
 <style>
 	.readme {
@@ -67,8 +86,12 @@ let { html }: { html: string } = $props();
 	.readme :global(th) {
 		--at-apply: "font-600 text-ink whitespace-nowrap";
 	}
+	/* A cell of words is never squeezed into a column a few words wide; the table scrolls instead. */
 	.readme :global(td) {
-		--at-apply: "opacity-80 min-w-[8rem]";
+		--at-apply: "opacity-80 min-w-[9rem]";
+	}
+	.readme :global(td:last-child) {
+		--at-apply: "min-w-[18rem]";
 	}
 	.readme :global(hr) {
 		--at-apply: "border-line";

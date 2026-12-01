@@ -25,7 +25,7 @@ const link = "underline decoration-accent/60 underline-offset-3 hover-text-accen
 	<div>
 		<h1 class="marketing-headline text-ink">Packages</h1>
 		<p class="max-w-prose opacity-80">
-			Each package is on npm, at the version below; its page has an example and its README.
+			Each package is on npm. The version beside each is the one this site installs; its page has an example and its README.
 		</p>
 	</div>
 

@@ -59,8 +59,6 @@ const slug = (text: string) =>
 const fragment = (hash: string) =>
 	!hash || hash === "#" || hash === "#readme" ? "" : `#${HEADING_PREFIX}${hash.slice(1)}`;
 
-const absolute = (href: string) => /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//");
-
 const byDir = new Map(PACKAGES.map((p) => [p.dir, p.slug]));
 const byName = new Map(PACKAGES.map((p) => [p.name, p.slug]));
 
@@ -74,13 +72,43 @@ function packagePage(path: string, hash: string): string | null {
 const GITHUB =
 	/^https:\/\/github\.com\/kevinpeckham\/barmark\/(?:tree|blob)\/[^/]+\/([^#?]*)(#.*)?$/;
 const NPM = /^https:\/\/(?:www\.)?npmjs\.com\/package\/((?:@barmark\/)?[a-z-]+)\/?(?:#.*)?$/;
-const SITE = /^https:\/\/(?:www\.)?barmark\.dev(\/.*)?$/;
+/** barmark.dev, its path starting with one slash (two would make it another host's). */
+const SITE = /^https:\/\/(?:www\.)?barmark\.dev(\/(?!\/).*)?$/;
+
+/** A base no README link can name: a link that resolves against it and stays on it is relative. */
+const PROBE = "https://relative.invalid/a/b/c/";
+
+/**
+ * A link's kind: relative (no scheme, no host: resolved against the package's folder), or an
+ * absolute URL of a scheme we allow. Anything else (javascript:, data:, a protocol-relative
+ * URL, a root-absolute path) is null: not a link we write.
+ */
+function classify(href: string, schemes: readonly string[]): "relative" | "absolute" | null {
+	// Protocol-relative (//host/…): another host, whatever the page's scheme.
+	if (/^\s*[\\/]{2}/.test(href)) return null;
+	let url: URL;
+	try {
+		url = new URL(href, PROBE);
+	} catch {
+		return null;
+	}
+	if (url.origin === new URL(PROBE).origin)
+		return /^\s*[\\/]/.test(href) || /^[a-z][a-z0-9+.-]*:/i.test(href.trim()) ? null : "relative";
+	return schemes.includes(url.protocol) ? "absolute" : null;
+}
+
+/** A relative path resolved under `root` (which ends in a slash), or null if it climbs out. */
+function under(root: string, start: string, href: string): URL | null {
+	const url = new URL(href, `${root}${start}`);
+	return url.href.startsWith(root) ? url : null;
+}
 
 /** A relative link: against the package's folder on GitHub, at its release tag. */
-function relative(href: string, pkg: ReadmePackage): string {
+function relative(href: string, pkg: ReadmePackage): string | null {
 	const tag = releaseTag(pkg);
 	const root = `${REPO}/blob/${tag}/`;
-	const url = new URL(href, `${root}packages/${pkg.dir}/`);
+	const url = under(root, `packages/${pkg.dir}/`, href);
+	if (!url) return null;
 	const path = url.href.slice(root.length).replace(/[?#].*$/, "");
 	const page = packagePage(path, url.hash);
 	if (page) return page;
@@ -88,9 +116,15 @@ function relative(href: string, pkg: ReadmePackage): string {
 	return `${REPO}/${view}/${tag}/${path}${url.search}${url.hash}`;
 }
 
-/** Where a README link goes on the site. */
-export function rewriteHref(href: string, pkg: ReadmePackage): string {
+/**
+ * Where a README link goes on the site, or null when it is not a link we write: only https,
+ * http and mailto URLs, fragments, and the site-relative paths this module makes come out.
+ */
+export function rewriteHref(href: string, pkg: ReadmePackage): string | null {
 	if (href.startsWith("#")) return fragment(href) || "#";
+	const kind = classify(href, ["https:", "http:", "mailto:"]);
+	if (kind === "relative") return relative(href, pkg);
+	if (kind === null) return null;
 	const github = GITHUB.exec(href);
 	if (github) return packagePage(github[1] ?? "", github[2] ?? "") ?? href;
 	const npm = NPM.exec(href);
@@ -100,12 +134,40 @@ export function rewriteHref(href: string, pkg: ReadmePackage): string {
 	}
 	const site = SITE.exec(href);
 	if (site) return site[1] || "/";
-	return absolute(href) ? href : relative(href, pkg);
+	return href;
 }
 
-/** An image's source: a relative one from GitHub's raw files at the release tag. */
-const imageSrc = (href: string, pkg: ReadmePackage) =>
-	absolute(href) ? href : new URL(href, `${RAW}/${releaseTag(pkg)}/packages/${pkg.dir}/`).href;
+/** An image's source: https only, a relative one from GitHub's raw files at the release tag. */
+export function imageSrc(href: string, pkg: ReadmePackage): string | null {
+	const kind = classify(href, ["https:"]);
+	if (kind === "absolute") return href;
+	if (kind === null) return null;
+	return under(`${RAW}/${releaseTag(pkg)}/`, `packages/${pkg.dir}/`, href)?.href ?? null;
+}
+
+const ENTITIES: Record<string, string> = {
+	amp: "&",
+	lt: "<",
+	gt: ">",
+	quot: '"',
+	apos: "'",
+	nbsp: " ",
+};
+
+/** Text with its HTML entities read, as a browser shows it. */
+const decode = (text: string) =>
+	text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (all, name: string) => {
+		if (name[0] === "#") {
+			const code =
+				name[1] === "x" || name[1] === "X"
+					? Number.parseInt(name.slice(2), 16)
+					: Number(name.slice(1));
+			return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+				? String.fromCodePoint(code)
+				: all;
+		}
+		return ENTITIES[name.toLowerCase()] ?? all;
+	});
 
 /** The README as HTML, and its second-level headings for the page's "On this page". */
 export function renderReadme(
@@ -114,13 +176,24 @@ export function renderReadme(
 ): { html: string; headings: ReadmeHeading[] } {
 	const headings: ReadmeHeading[] = [];
 	const seen = new Map<string, number>();
+	const used = new Set<string>();
 	let titleDropped = false;
-	const uniqueId = (text: string) => {
-		const base = slug(text);
-		const count = seen.get(base) ?? 0;
+	/** GitHub's numbering (use, use-1), never giving an id twice; no slug at all is numbered alone. */
+	const uniqueId = (base: string) => {
+		let count = seen.get(base) ?? 0;
+		let id = base && !count ? base : base ? `${base}-${count}` : String(count + 1);
+		while (used.has(id)) {
+			count += 1;
+			id = base ? `${base}-${count}` : String(count + 1);
+		}
 		seen.set(base, count + 1);
-		return `${HEADING_PREFIX}${count ? `${base}-${count}` : base}`;
+		used.add(id);
+		return `${HEADING_PREFIX}${id}`;
 	};
+	/** The README heading the renderer last wrote, to name the scrolling boxes under it. */
+	let near = "";
+	const region = (kind: string) =>
+		`class="readme-scroll" role="region" aria-label="${escapeHtml(near ? `${kind}: ${near}` : kind)}"`;
 	const defaults = new Renderer();
 	const title = (t: string | null | undefined) => (t ? ` title="${escapeHtml(t)}"` : "");
 
@@ -133,9 +206,11 @@ export function renderReadme(
 					return "";
 				}
 				const level = Math.max(depth, 2);
-				const text = plain(tokens);
-				const id = uniqueId(text);
-				if (level === 2) headings.push({ id, text });
+				const text = decode(plain(tokens)).trim();
+				const base = slug(text);
+				const id = uniqueId(base);
+				if (level === 2 && base) headings.push({ id, text });
+				near = text;
 				return `<h${level} id="${id}">${this.parser.parseInline(tokens)}</h${level}>\n`;
 			},
 			// Raw HTML is shown as the text it is, never passed through as markup.
@@ -144,19 +219,21 @@ export function renderReadme(
 				return "block" in token && token.block ? `<p>${shown.trimEnd()}</p>\n` : shown;
 			},
 			code({ text }: Tokens.Code) {
-				return `<pre class="readme-scroll" tabindex="0"><code>${escapeHtml(text)}</code></pre>\n`;
+				return `<pre ${region("Code")}><code>${escapeHtml(text)}</code></pre>\n`;
 			},
 			table(token: Tokens.Table) {
 				defaults.parser = this.parser;
-				return `<div class="readme-scroll" tabindex="0">${defaults.table(token)}</div>\n`;
+				return `<div ${region("Table")}>${defaults.table(token)}</div>\n`;
 			},
 			link({ href, title: t, tokens }: Tokens.Link) {
-				const to = escapeHtml(rewriteHref(href, pkg));
-				return `<a href="${to}"${title(t)}>${this.parser.parseInline(tokens)}</a>`;
+				const inner = this.parser.parseInline(tokens);
+				const to = rewriteHref(href, pkg);
+				return to === null ? inner : `<a href="${escapeHtml(to)}"${title(t)}>${inner}</a>`;
 			},
 			image({ href, title: t, text }: Tokens.Image) {
-				const src = escapeHtml(imageSrc(href, pkg));
-				return `<img src="${src}" alt="${escapeHtml(text)}"${title(t)} loading="lazy">`;
+				const src = imageSrc(href, pkg);
+				if (src === null) return escapeHtml(text);
+				return `<img src="${escapeHtml(src)}" alt="${escapeHtml(text)}"${title(t)} loading="lazy">`;
 			},
 		},
 	});

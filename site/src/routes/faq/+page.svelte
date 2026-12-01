@@ -144,7 +144,7 @@ onMount(() => {
 					collaboration tool for musicians, songwriters, bands and producers. Its chart reader lines up a
 					band's chord chart with the recording, so it can find each section in the audio. Barmark is that
 					reader's rules, written down and published on their own, and
-					<a href={LINKS.syncReadme} class={link}><code class={code}>@barmark/sync</code></a> is the
+					<a href="/packages/sync" class={link}><code class={code}>@barmark/sync</code></a> is the
 					part that ties a chart to the recording.
 				</p>
 			</section>
@@ -290,7 +290,7 @@ onMount(() => {
 				</p>
 				<p>
 					The shapes come from
-					<a href={LINKS.fretboardReadme} class={link}><code class={code}>@barmark/fretboard</code></a>, in
+					<a href="/packages/fretboard" class={link}><code class={code}>@barmark/fretboard</code></a>, in
 					standard tuning. A voicing the chart writes, such as
 					<code class={code}>Am7&#123;G3 C4 E4&#125;</code>, is drawn exactly as written when it fits the
 					guitar; when it doesn't, the diagram shows the chord's own shape and says so. A chord no hand can
@@ -360,7 +360,7 @@ onMount(() => {
 				{@render heading("score-dorico")}
 				<p>
 					It is drawn from the same file they open. The score is engraved from the MusicXML that
-					<a href={LINKS.musicxmlReadme} class={link}><code class={code}>@barmark/musicxml</code></a>
+					<a href="/packages/musicxml" class={link}><code class={code}>@barmark/musicxml</code></a>
 					exports, the file <code class={code}>barmark export --musicxml</code> writes, so Dorico, MuseScore
 					or Sibelius read the same notes, chords, parts and structure. How the page is laid out, its line
 					breaks, spacing and fonts, is each program's own.

@@ -161,17 +161,133 @@ describe("renderReadme: links", () => {
 });
 
 describe("renderReadme: wide blocks scroll inside the page", () => {
-	test("a table is wrapped in a scrolling box a keyboard can reach", () => {
-		const d = doc("| A | B |\n| - | - |\n| 1 | 2 |\n");
+	test("a table is wrapped in a scrolling region named for its heading; the page makes it a tab stop only while it overflows", () => {
+		const d = doc("## Options\n\n| A | B |\n| - | - |\n| 1 | 2 |\n");
 		const box = d.querySelector("table")?.parentElement;
 		expect(box?.classList.contains("readme-scroll")).toBe(true);
-		expect(box?.getAttribute("tabindex")).toBe("0");
+		expect(box?.getAttribute("role")).toBe("region");
+		expect(box?.getAttribute("aria-label")).toBe("Table: Options");
+		expect(box?.hasAttribute("tabindex")).toBe(false);
 		expect(d.querySelectorAll("td")).toHaveLength(2);
 	});
-	test("a code block scrolls itself and a keyboard can reach it", () => {
+	test("a code block is a scrolling region too, named Code with no heading above it", () => {
 		const pre = doc("```ts\nconst x = 1;\n```\n").querySelector("pre");
 		expect(pre?.classList.contains("readme-scroll")).toBe(true);
-		expect(pre?.getAttribute("tabindex")).toBe("0");
+		expect(pre?.getAttribute("role")).toBe("region");
+		expect(pre?.getAttribute("aria-label")).toBe("Code");
+		expect(pre?.hasAttribute("tabindex")).toBe(false);
 		expect(pre?.querySelector("code")?.textContent).toBe("const x = 1;");
+	});
+});
+
+/** What a Markdown snippet shows: its links' hrefs, its images' srcs, and its text. */
+const shown = (markdown: string) => {
+	const d = doc(markdown);
+	return {
+		hrefs: [...d.querySelectorAll("a")].map((a) => a.getAttribute("href")),
+		srcs: [...d.querySelectorAll("img")].map((i) => i.getAttribute("src")),
+		text: d.querySelector("div")?.textContent?.trim(),
+	};
+};
+
+describe("renderReadme: only safe link and image schemes", () => {
+	for (const [name, markdown, text] of [
+		["javascript:", "[a](javascript:alert(1))", "a"],
+		["mixed-case javascript:", "[a](JaVaScRiPt:alert(1))", "a"],
+		["an autolink", "<javascript:alert(1)>", "javascript:alert(1)"],
+		["a reference link", "[a][r]\n\n[r]: javascript:alert(1)", "a"],
+		["data:", "[a](data:text/html;base64,PHNjcmlwdD4=)", "a"],
+		["vbscript:", "[a](vbscript:msgbox(1))", "a"],
+		["a protocol-relative URL", "[a](//evil.example/x)", "a"],
+		["a root-absolute path", "[a](/abs/path)", "a"],
+		["a path that climbs out of the repository", "[a](../../../../../../evil/x)", "a"],
+		[
+			"a path that only looks like the repository's",
+			"[x](/kevinpeckham/barmark/blob/main/packages/render/docs/a.md)",
+			"x",
+		],
+	] as const)
+		test(`a link to ${name} is its text, with no link`, () => {
+			expect(shown(markdown)).toEqual({ hrefs: [], srcs: [], text });
+		});
+	for (const [name, markdown] of [
+		["javascript:", "![a](javascript:alert(1))"],
+		["data:", "![a](data:image/svg+xml,<svg/onload=alert(1)>)"],
+		["http:", "![a](http://x/a.png)"],
+		["a protocol-relative URL", "![a](//evil.example/a.png)"],
+		["a path that climbs out of the repository", "![a](../../../../../../evil/a.png)"],
+	] as const)
+		test(`an image from ${name} is its alt text`, () => {
+			expect(shown(markdown)).toEqual({ hrefs: [], srcs: [], text: "a" });
+		});
+	test("an http image inside a javascript: link is neither: its alt text alone", () => {
+		expect(shown("[![x](http://x/a.png)](javascript:alert(1))")).toEqual({
+			hrefs: [],
+			srcs: [],
+			text: "x",
+		});
+	});
+	test("the allowed schemes still link: https, http, mailto, a fragment, and the site's own paths", () => {
+		expect(
+			shown(
+				"## Top\n\n[a](https://example.com/x) [b](http://example.com/y) [c](mailto:someone@example.com) [d](#top) [e](https://www.barmark.dev/syntax) [f](../render/) ![g](https://example.com/g.png)",
+			),
+		).toEqual({
+			hrefs: [
+				"https://example.com/x",
+				"http://example.com/y",
+				"mailto:someone@example.com",
+				"#readme-top",
+				"/syntax",
+				"/packages/render",
+			],
+			srcs: ["https://example.com/g.png"],
+			text: "Top\na b c d e f",
+		});
+	});
+	test("a barmark.dev link whose path starts with two slashes stays on barmark.dev", () => {
+		expect(hrefs("[a](https://barmark.dev//evil.example/x)\n")).toEqual([
+			"https://barmark.dev//evil.example/x",
+		]);
+	});
+});
+
+describe("renderReadme: headings, unusual ones", () => {
+	test("an id is never given twice, whatever the headings' text", () => {
+		const ids = [...doc("## Use\n\n## Use\n\n## Use 1\n").querySelectorAll("h2")].map((h) => h.id);
+		expect(ids).toEqual(["readme-use", "readme-use-1", "readme-use-1-1"]);
+	});
+	test("a heading with no slug gets a numbered id and no entry in On this page", () => {
+		const r = render("## !!!\n\n## ???\n\n## Real\n");
+		const ids = [...doc("## !!!\n\n## ???\n\n## Real\n").querySelectorAll("h2")].map((h) => h.id);
+		expect(ids).toEqual(["readme-1", "readme-2", "readme-real"]);
+		expect(r.headings).toEqual([{ id: "readme-real", text: "Real" }]);
+	});
+	test("On this page shows a heading's text, its entities read", () => {
+		expect(render("## A &amp; B &lt;c&gt; &#169;\n").headings).toEqual([
+			{ id: "readme-a--b-c-", text: "A & B <c> ©" },
+		]);
+	});
+	test("a heading's markup is the inline parse, escaped", () => {
+		const h2 = doc("## Use `<x>` and *this*\n").querySelector("h2");
+		expect(h2?.innerHTML).toBe("Use <code>&lt;x&gt;</code> and <em>this</em>");
+	});
+});
+
+describe("renderReadme: attributes are escaped", () => {
+	test("a link's title", () => {
+		const a = doc('[a](https://example.com "say \\"hi\\" <now>")\n').querySelector("a");
+		expect(a?.getAttribute("title")).toBe('say "hi" <now>');
+		expect(a?.getAttributeNames()).toEqual(["href", "title"]);
+	});
+	test("an image's alt", () => {
+		const img = doc('![a "b" <c>](https://example.com/i.png)\n').querySelector("img");
+		expect(img?.getAttribute("alt")).toBe('a "b" <c>');
+		expect(img?.getAttributeNames().sort()).toEqual(["alt", "loading", "src"]);
+	});
+	test("an image's src", () => {
+		const img = doc('![a](<https://example.com/i.png?x="y" onerror="z">)\n').querySelector("img");
+		expect(img?.getAttribute("src")).toBe('https://example.com/i.png?x="y" onerror="z"');
+		expect(img?.getAttributeNames().sort()).toEqual(["alt", "loading", "src"]);
 	});
 });

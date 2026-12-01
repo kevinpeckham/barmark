@@ -113,7 +113,8 @@ const label = "text-xs uppercase tracking-wider opacity-60";
 			</Window>
 		{:else if pkg.slug === "musicxml" && example?.kind === "musicxml"}
 			<p class="max-w-prose opacity-80">
-				The start of what <code class={code}>exportMusicXml</code> writes for the example song.
+				The start of what <code class={code}>exportMusicXml</code> writes for the example song, shown
+				one element a line (the file itself has the score on one line).
 			</p>
 			<Code title="example-song.musicxml" code={example.excerpt} />
 		{:else if pkg.slug === "midi" && example?.kind === "midi"}

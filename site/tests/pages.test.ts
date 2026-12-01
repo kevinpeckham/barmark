@@ -343,7 +343,7 @@ describe("the lyricsheet code Get Started shows", () => {
 		const hrefs = [
 			...(doc.querySelector("#lyricsheet")?.parentElement?.querySelectorAll("a") ?? []),
 		];
-		expect(hrefs.map((a) => a.getAttribute("href"))).toContain(LINKS.lyricsheetReadme);
+		expect(hrefs.map((a) => a.getAttribute("href"))).toContain("/packages/lyricsheet");
 		const intro = text(doc.querySelector("main h1")?.nextElementSibling) ?? "";
 		expect(intro).toContain("@barmark/lyricsheet writes a chart as a ChordPro lyric sheet");
 	});
@@ -622,7 +622,7 @@ describe("Get Started, prerendered", () => {
 		const hrefs = [...(score?.querySelectorAll("a") ?? [])].map((a) => a.getAttribute("href"));
 		expect(hrefs).toContain(LINKS.verovio);
 		expect(hrefs).toContain(LINKS.verovioLicense);
-		expect(hrefs).toContain(LINKS.scoreReadme);
+		expect(hrefs).toContain("/packages/score");
 		expect(text(score)).toContain("LGPL-3.0");
 		expect(text(score)).toContain("Vite 8");
 	});
@@ -732,7 +732,7 @@ describe("the FAQ, prerendered", () => {
 	test("links to Stem Shovel, the code and the licence", () => {
 		const hrefs = [...doc().querySelectorAll("main a")].map((a) => a.getAttribute("href"));
 		expect(hrefs).toContain(LINKS.stemShovel);
-		expect(hrefs).toContain(LINKS.syncReadme);
+		expect(hrefs).toContain("/packages/sync");
 		expect(hrefs).toContain(LINKS.github);
 		expect(hrefs).toContain(LINKS.license);
 	});

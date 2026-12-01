@@ -38,7 +38,8 @@ export function exampleFor(slug: string): Example | null {
 		case "musicxml": {
 			const result = exportMusicXml(SAMPLE_CHART);
 			if (!result.ok) throw new Error("the sample chart does not export to MusicXML");
-			const lines = result.xml.split("\n");
+			// The export holds the score on one line: break between elements, for reading only.
+			const lines = result.xml.replace(/>\s*</g, ">\n<").split("\n");
 			return { kind: "musicxml", excerpt: `${lines.slice(0, MUSICXML_LINES).join("\n")}\n…` };
 		}
 		case "midi": {

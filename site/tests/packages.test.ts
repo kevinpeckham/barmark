@@ -233,13 +233,21 @@ describe("the examples", () => {
 		expect(chart?.getAttribute("chord-diagrams")).toBe("guitar");
 		expect(chart?.querySelector("template")?.innerHTML).toContain('class="bm-diagrams"');
 	});
-	test("musicxml: the export's first 25 lines, then an ellipsis line", () => {
+	test("musicxml: the start of the export, one element a line, then an ellipsis line", () => {
 		const exported = exportMusicXml(SAMPLE_CHART);
 		if (!exported.ok) throw new Error("no export");
-		const shown = page(pagePath("musicxml"))
-			.querySelector("#example")
-			?.parentElement?.querySelector("pre")?.textContent;
-		expect(shown).toBe(`${exported.xml.split("\n").slice(0, 25).join("\n")}\n…`);
+		const section = page(pagePath("musicxml")).querySelector("#example")?.parentElement;
+		const shown = section?.querySelector("pre")?.textContent ?? "";
+		const lines = shown.split("\n");
+		expect(lines.length).toBeGreaterThanOrEqual(20);
+		expect(lines.length).toBeLessThanOrEqual(30);
+		expect(lines.at(-1)).toBe("…");
+		for (const line of lines) expect([line, line.length <= 160]).toEqual([line, true]);
+		const bare = (s: string) => s.replace(/\s+/g, "");
+		const start = bare(lines.slice(0, -1).join("\n"));
+		expect(start.length).toBeGreaterThan(200);
+		expect(bare(exported.xml).startsWith(start)).toBe(true);
+		expect(text(section)).toContain("one element a line");
 	});
 	test("midi: a download of the sample chart's export, with its size", () => {
 		const exported = exportMidi(SAMPLE_CHART);
