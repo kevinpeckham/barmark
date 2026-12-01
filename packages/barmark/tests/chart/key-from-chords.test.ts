@@ -290,6 +290,13 @@ describe("keyFromChords: how sure each key is, and the key next to it", () => {
 		expect(read.keys).toEqual([{ start: 0, key: k("G"), margin: 0.25, runnerUp: k("E", "minor") }]);
 		expect([read.homeMargin, read.homeRunnerUp]).toEqual([0.25, k("E", "minor")]);
 	});
+	test("of several keys as good behind it, the runner-up is the first in the rule's order", () => {
+		// One C chord: C major has 1.5, and D minor, E minor, F major, G major and A minor 1 each.
+		// D minor comes first in the order C major, C minor, C♯ major, C♯ minor, D major, D minor …
+		expect(keyFromChords(row("C")).keys).toEqual([
+			{ start: 0, key: k("C"), margin: 0.5, runnerUp: k("D", "minor") },
+		]);
+	});
 	test("no chords: no margin and no runner-up", () => {
 		expect(keyFromChords([])).toEqual(NONE);
 	});

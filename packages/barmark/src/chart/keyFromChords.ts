@@ -42,8 +42,11 @@ export type KeyRead = {
 	/**
 	 * Each with its own `margin`, how far it stands clear of the next key on
 	 * the chords of its stretch, and `runnerUp`, that next key (the first of
-	 * several as good, in the rule's order): what a key at margin 0 is tied
-	 * with, most often its relative or its parallel.
+	 * several as good, in the rule's order), most often its relative or its
+	 * parallel. A margin is never under 0: at 0 the runner-up fits the
+	 * stretch as well as the key, or better (a change that did not last was
+	 * not taken). A stretch with no chords in it has margin 0 and a
+	 * runner-up that says nothing.
 	 */
 	keys: { start: number; key: Key; margin: number; runnerUp: Key }[];
 	/**

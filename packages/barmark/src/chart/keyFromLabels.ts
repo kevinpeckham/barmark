@@ -28,7 +28,7 @@ export type KeyLabelOptions = KeyOptions & {
 /** The longest label read: Harte's are a few characters, and a longer one is not a chord. */
 const MAX_LABEL = 64;
 
-/** A label's chord; null for N, X and what is not Harte's syntax. */
+/** A label's chord; null for N, X and what `parseHarte` does not read. */
 function chordOf(label: string): KeyChord | null {
 	try {
 		const read = parseHarte(label);
@@ -42,10 +42,12 @@ function chordOf(label: string): KeyChord | null {
  * The key from a detector's labelled runs, as `keyFromChords` reads it. A
  * run's time is `start * step` to `end * step`, so `keys[].start`, `window`
  * and `duration` are in seconds when `step` is the seconds in a frame. N
- * (no chord), X (unknown) and a label that is not Harte's count for
- * nothing. A chord is counted by the triad its notes make: one with no
- * third (`C:5`, `C:sus4`) is its root and fifth. Never throws: a run that
- * is not a label and two numbers is skipped.
+ * (no chord), X (unknown) and a label `parseHarte` does not read count
+ * for nothing; it reads a label as written, with no trimming, and a bare
+ * root with no notes listed (`C:`, `C:1`) as that root. A chord is counted
+ * by the triad its notes make: one with no third (`C:5`, `C:sus4`, a bare
+ * root) is its root and fifth. Never throws: a run that is not a label and
+ * two numbers is skipped.
  */
 export function keyFromLabels(runs: LabelRun[], options?: KeyLabelOptions): KeyRead {
 	const given = options ?? {};

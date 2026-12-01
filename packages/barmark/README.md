@@ -272,8 +272,8 @@ heard.keys[0].start; // 0, in seconds
 ```
 
 `keyFromLabels` is `keyFromChords` with the adapter a host would write:
-it reads each label as Harte's syntax, drops N (no chord), X (unknown)
-and anything that is not a label, and multiplies a run's `start` and
+it reads each label with `parseHarte`, as written, drops N (no chord),
+X (unknown) and anything `parseHarte` does not read, and multiplies a run's `start` and
 `end` by `step`, so with the seconds in a frame as `step` every time in
 and out (`duration`, `window`, a key's `start`) is in seconds. Leave
 `step` out for runs already in seconds. `keyFromChords` takes the chords
@@ -304,7 +304,9 @@ together, as a share of that time; the runner-up is that next key, most
 often the relative or the parallel. Hold `homeMargin` against
 `KEY_SURE` when `home` is the answer you show, and offer the runner-up
 when it falls short: "G major, or E minor". Each entry of `keys` carries
-the same pair for its own stretch, `margin` and `runnerUp`.
+the same pair for its own stretch, `margin` and `runnerUp`. A margin is
+never under 0: at 0 the runner-up fits those chords as well as the key,
+or better.
 
 `home`, its margin and the runner-ups are barmark's own additions. The
 bench measured the opening key, and `margin`, below, speaks for the
