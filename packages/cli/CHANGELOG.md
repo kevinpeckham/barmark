@@ -6,6 +6,24 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-01
+
+### Changed
+
+- **`barmark render --score` prints the grid's bar numbers.** A heading
+  with no bars under it replays its section, and the engraved score used
+  to print that section's first numbers again and number the bars after
+  it as written; now a replayed section goes on from the count, as
+  `barmark render` has done since 0.18.0. The score still writes out
+  what plays, so passes written out for a repeat print their numbers
+  again, and a replay cut by `->` or ended early by a Fine or To Coda
+  leaves a gap.
+- **`barmark export` to MusicXML** writes the same numbers in each
+  measure's `text`. A chart with no replayed section exports exactly as
+  before.
+- Uses barmark 0.28.0, @barmark/musicxml 0.10.0 and @barmark/score
+  0.11.0.
+
 ## [0.18.0] - 2026-11-30
 
 ### Changed
@@ -541,7 +559,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.18.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.0...HEAD
+[0.19.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.18.0...cli-v0.19.0
 [0.18.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.17.0...cli-v0.18.0
 [0.17.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.16.1...cli-v0.17.0
 [0.16.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.16.0...cli-v0.16.1
