@@ -80,8 +80,8 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 	<section class="flex flex-col gap-4 min-w-0">
 		<h2 id="packages" class="{step} scroll-mt-6">The packages</h2>
 		<p class="max-w-prose opacity-80">
-			Install only what you use. Each has a step below with a short example, and its README has the
-			whole API.
+			Install only what you use. Each has a step below with a short example, and its page has its
+			README, with the whole API.
 		</p>
 		<table class="w-full border-collapse text-left lt-sm:block">
 			<thead class="text-xs uppercase tracking-wider opacity-60 border-b border-line lt-sm:sr-only">
@@ -98,8 +98,8 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 						class="border-b border-line lt-sm:(block rounded-lg border border-line bg-row p-4)"
 					>
 						<th scope="row" class="{cell} font-400 whitespace-nowrap">
-							<a href={pkg.step} class={link}><code class={code}>{pkg.name}</code></a>
-							<a href={pkg.readme} class="block text-xs opacity-60 {link}">README</a>
+							<a href="/packages/{pkg.slug}" class={link}><code class={code}>{pkg.name}</code></a>
+							<a href={pkg.step} class="block text-xs opacity-60 {link}">Step below</a>
 						</th>
 						<td class="{cell} max-w-sm opacity-80">{pkg.does}</td>
 						<td class="{cell} max-w-xs opacity-80">{pkg.when}</td>
@@ -139,7 +139,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 		<Code title="Terminal" code={INSTALL_PARSER} />
 		<Code title="app.ts" code={USE_PARSER} />
 		<p class="text-sm opacity-80">
-			Everything it exports is in the <a href={LINKS.parserReadme} class={link}>parser's README</a>.
+			Everything it exports is in the <a href="/packages/barmark" class={link}>parser's README</a>.
 		</p>
 	</section>
 
@@ -170,7 +170,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 		<Code title="editor.js" code={LIVE_EDITOR} />
 		<p class="text-sm opacity-80">
 			Every option and attribute is in the
-			<a href={LINKS.renderReadme} class={link}>renderer's README</a>.
+			<a href="/packages/render" class={link}>renderer's README</a>.
 		</p>
 	</section>
 
@@ -247,7 +247,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 		</p>
 		<p class="text-sm opacity-80">
 			Every attribute, the worker and the licence are in the
-			<a href={LINKS.scoreReadme} class={link}>score package's README</a>.
+			<a href="/packages/score" class={link}>score package's README</a>.
 		</p>
 	</section>
 
@@ -263,7 +263,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 		<Code title="Terminal" code={INSTALL_MUSICXML} />
 		<Code title="convert.ts" code={USE_MUSICXML} />
 		<p class="text-sm opacity-80">
-			What each direction keeps is in the <a href={LINKS.musicxmlReadme} class={link}>MusicXML package's
+			What each direction keeps is in the <a href="/packages/musicxml" class={link}>MusicXML package's
 			README</a>, with a note on compressed <code class={code}>.mxl</code> files.
 		</p>
 	</section>
@@ -293,7 +293,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 		<Code title="player.ts" code={USE_PERFORM} />
 		<p class="text-sm opacity-80">
 			How each chord is voiced, swing, pushes and the pedal, and what import reads are in the
-			<a href={LINKS.midiReadme} class={link}>MIDI package's README</a>. Export has been checked in
+			<a href="/packages/midi" class={link}>MIDI package's README</a>. Export has been checked in
 			MuseScore 4.7.6, and other programs are untested; the CLI's <code class={code}>export --midi</code> does it
 			<a href="#terminal" class={link}>from the terminal</a>.
 		</p>
@@ -333,7 +333,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 		</p>
 		<Code title=".github/workflows/check.yml" code={CLI_CI} />
 		<p class="text-sm opacity-80">
-			Every command and flag is in the <a href={LINKS.cliReadme} class={link}>CLI's README</a>, and
+			Every command and flag is in the <a href="/packages/cli" class={link}>CLI's README</a>, and
 			<a href={LINKS.songs} class={link}>kevinpeckham/songs</a> is a repository of charts checked this
 			way.
 		</p>
@@ -358,7 +358,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 		</p>
 		<p class="text-sm opacity-80">
 			The input it reads, the timing map's format and every diagnostic are in the
-			<a href={LINKS.syncReadme} class={link}>sync package's README</a>.
+			<a href="/packages/sync" class={link}>sync package's README</a>.
 		</p>
 	</section>
 
@@ -396,7 +396,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 		<Code title="beats.ts" code={USE_LISTEN_BEATS} />
 		<p class="text-sm opacity-80">
 			The features it reads, each option and every refusal are in the
-			<a href={LINKS.listenReadme} class={link}>listen package's README</a>.
+			<a href="/packages/listen" class={link}>listen package's README</a>.
 		</p>
 	</section>
 
@@ -414,7 +414,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 		<Code title="shapes.ts" code={USE_FRETBOARD} />
 		<p class="text-sm opacity-80">
 			What a shape holds, how an altered chord becomes a shell and what it cannot find are in the
-			<a href={LINKS.fretboardReadme} class={link}>fretboard package's README</a>.
+			<a href="/packages/fretboard" class={link}>fretboard package's README</a>.
 		</p>
 	</section>
 	<section class="flex flex-col gap-4 min-w-0">
@@ -446,7 +446,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 		</p>
 		<p class="text-sm opacity-80">
 			Every loss, the grid sections for bars with no words and the guitar diagram rules are in the
-			<a href={LINKS.lyricsheetReadme} class={link}>lyricsheet package's README</a>.
+			<a href="/packages/lyricsheet" class={link}>lyricsheet package's README</a>.
 		</p>
 	</section>
 </main>

@@ -1353,7 +1353,16 @@ test.describe("on a phone", () => {
 				.toEqual(["grid"]);
 		});
 
-	for (const path of ["/", "/syntax", "/try", "/get-started", "/faq"])
+	for (const path of [
+		"/",
+		"/syntax",
+		"/try",
+		"/get-started",
+		"/faq",
+		"/packages",
+		"/packages/midi",
+		"/packages/render",
+	])
 		test(`${path} never scrolls sideways`, async ({ page }) => {
 			await page.goto(path);
 			const [scroll, client] = await page.evaluate(() => [
@@ -1362,6 +1371,91 @@ test.describe("on a phone", () => {
 			]);
 			expect(scroll).toBeLessThanOrEqual(client);
 		});
+
+	for (const path of ["/packages/midi", "/packages/render"])
+		test(`${path}: a wide README table and code block scroll inside themselves, reachable by keyboard`, async ({
+			page,
+		}) => {
+			await page.goto(path);
+			const read = () =>
+				page.evaluate(() =>
+					[...document.querySelectorAll(".readme .readme-scroll")].map((el) => ({
+						tag: el.tagName,
+						wide: el.scrollWidth > el.clientWidth + 1,
+						overflow: getComputedStyle(el).overflowX,
+						tabIndex: (el as HTMLElement).tabIndex,
+						role: el.getAttribute("role"),
+						label: el.getAttribute("aria-label") ?? "",
+						inside: el.getBoundingClientRect().right <= document.documentElement.clientWidth + 0.5,
+					})),
+				);
+			// The page makes a box a tab stop once it has hydrated and measured it.
+			await expect.poll(async () => (await read()).some((b) => b.tabIndex === 0)).toBe(true);
+			const boxes = await read();
+			const wide = boxes.filter((b) => b.wide);
+			expect(wide.some((b) => b.tag === "DIV")).toBe(true); // a table
+			expect(wide.some((b) => b.tag === "PRE")).toBe(true); // a code block
+			expect(boxes.some((b) => !b.wide)).toBe(true);
+			for (const box of boxes) {
+				expect(box.overflow).toBe("auto");
+				expect(box.role).toBe("region");
+				expect(box.label).toMatch(/^(Code|Table)(: .+)?$/);
+				// A tab stop exactly while there is something to scroll to.
+				expect([box.label, box.tabIndex]).toEqual([box.label, box.wide ? 0 : -1]);
+				expect(box.inside).toBe(true);
+			}
+			// A wide one scrolls by keyboard once it has focus.
+			const first = page.locator(".readme .readme-scroll").nth(boxes.findIndex((b) => b.wide));
+			await first.focus();
+			await expect(first).toBeFocused();
+			const outline = await first.evaluate((el) => getComputedStyle(el).outlineStyle);
+			expect(outline).not.toBe("none");
+			const before = await first.evaluate((el) => el.scrollLeft);
+			await page.keyboard.press("ArrowRight");
+			await expect.poll(() => first.evaluate((el) => el.scrollLeft)).toBeGreaterThan(before);
+			// No row of a README table is drawn hundreds of pixels tall.
+			const tallest = await page.evaluate(() =>
+				Math.max(
+					...[...document.querySelectorAll(".readme tr")].map(
+						(tr) => tr.getBoundingClientRect().height,
+					),
+				),
+			);
+			expect(tallest).toBeLessThan(400);
+		});
+});
+
+test.describe("package pages on a wide screen", () => {
+	test.use({ viewport: { width: 1280, height: 900 } });
+	test("/packages/render: a README table uses the page's width, its rows a few lines tall", async ({
+		page,
+	}) => {
+		await page.goto("/packages/render");
+		const sizes = await page.evaluate(() => ({
+			table: document.querySelector(".readme table")?.getBoundingClientRect().width ?? 0,
+			prose: document.querySelector(".readme p")?.getBoundingClientRect().width ?? 0,
+			tallest: Math.max(
+				...[...document.querySelectorAll(".readme tr")].map(
+					(tr) => tr.getBoundingClientRect().height,
+				),
+			),
+		}));
+		expect(sizes.table).toBeGreaterThan(sizes.prose);
+		expect(sizes.table).toBeGreaterThan(900);
+		expect(sizes.tallest).toBeLessThan(200);
+	});
+	test("/packages/midi: a README box that does not scroll is no tab stop", async ({ page }) => {
+		await page.goto("/packages/midi");
+		await page.waitForLoadState("networkidle");
+		const stops = await page.evaluate(() =>
+			[...document.querySelectorAll(".readme .readme-scroll")].map((el) => [
+				el.scrollWidth > el.clientWidth + 1,
+				(el as HTMLElement).tabIndex,
+			]),
+		);
+		for (const [wide, tabIndex] of stops) expect(tabIndex).toBe(wide ? 0 : -1);
+		expect(stops.some(([wide]) => !wide)).toBe(true);
+	});
 });
 
 test("the source editor shows keyboard focus", async ({ page }) => {
@@ -1416,7 +1510,15 @@ test("the guide's controls meet WCAG contrast on the dark ground", async ({ page
 });
 
 test("every input has a name and every link has text", async ({ page }) => {
-	for (const path of ["/", "/syntax", "/try", "/get-started", "/faq"]) {
+	for (const path of [
+		"/",
+		"/syntax",
+		"/try",
+		"/get-started",
+		"/faq",
+		"/packages",
+		"/packages/score",
+	]) {
 		await page.goto(path);
 		const unnamed = await page.evaluate(() => {
 			const bad: string[] = [];

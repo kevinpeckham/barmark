@@ -25,6 +25,7 @@
 	},
 	"devDependencies": {
 		"@barmark/cli": "0.19.1",
+		"@barmark/engraver": "0.1.2",
 		"@barmark/fretboard": "0.1.4",
 		"@barmark/listen": "0.2.5",
 		"@barmark/lyricsheet": "0.1.4",
@@ -44,6 +45,7 @@
 		"@unocss/preset-icons": "66.12.0",
 		"@unocss/preset-wind4": "66.12.0",
 		"linkedom": "0.18.14",
+		"marked": "18.3.0",
 		"svelte": "5.57.3",
 		"svelte-check": "4.7.7",
 		"typescript": "6.0.3",

@@ -9,7 +9,7 @@ import {
 	TAGLINE_LINK,
 	VALUE,
 } from "../src/lib/site.ts";
-import { build, page } from "./built.ts";
+import { ALL_PAGES, build, page } from "./built.ts";
 
 /** The default example, Greensleeves: the one the page prerenders. */
 const demo = await Bun.file(
@@ -159,7 +159,7 @@ describe("the examples", () => {
 
 describe("links", () => {
 	test("no rel=noopener on links that open in the same tab", () => {
-		for (const path of ["index.html", "syntax.html", "get-started.html", "faq.html"]) {
+		for (const path of ALL_PAGES) {
 			const stray = [...page(path).querySelectorAll('a[rel~="noopener"]:not([target])')];
 			expect(stray.map((a) => a.getAttribute("href"))).toEqual([]);
 		}

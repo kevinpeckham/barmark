@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { FILES, LINKS } from "../src/lib/site.ts";
-import { build, out, page, site } from "./built.ts";
+import { ALL_PAGES, build, out, page, site } from "./built.ts";
 
 beforeAll(build, 120_000);
 
@@ -64,7 +64,7 @@ describe("the site builds", () => {
 		}
 	});
 	test("every page's footer credits Verovio, and each of its links on the site resolves", () => {
-		for (const path of ["index.html", "syntax.html", "try.html", "get-started.html", "faq.html"]) {
+		for (const path of ALL_PAGES) {
 			const footer = page(path).querySelector("footer");
 			const hrefs = [...(footer?.querySelectorAll("a") ?? [])].map(
 				(a) => a.getAttribute("href") ?? "",
@@ -98,7 +98,7 @@ describe("the site builds", () => {
 		}
 	});
 	test("every page names its icons, each one shipped: a 48px .ico for Google, the SVG and a touch icon", () => {
-		for (const path of ["index.html", "syntax.html", "try.html", "get-started.html", "faq.html"]) {
+		for (const path of ALL_PAGES) {
 			const links = [
 				...page(path).querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]'),
 			];

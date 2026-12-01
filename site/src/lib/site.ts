@@ -8,10 +8,6 @@ export const LINKS = {
 	license: "https://github.com/kevinpeckham/barmark/blob/main/LICENSE",
 	specLicense: "https://github.com/kevinpeckham/barmark/blob/main/docs/LICENSE",
 	issues: "https://github.com/kevinpeckham/barmark/issues",
-	renderReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/render#readme",
-	cliReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/cli#readme",
-	musicxmlReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/musicxml#readme",
-	scoreReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/score#readme",
 	verovio: "https://github.com/rism-digital/verovio",
 	verovioLicense: "https://github.com/rism-digital/verovio/blob/develop/COPYING.LESSER",
 	/** Verovio's source at the version the score bundles (the site's verovio pin), and the engraver builds. */
@@ -22,16 +18,9 @@ export const LINKS = {
 	engraverRelease: "https://github.com/kevinpeckham/barmark/releases/tag/engraver-v0.1.2",
 	/** This site's source, so it can be rebuilt with another Verovio. */
 	siteSource: "https://github.com/kevinpeckham/barmark/tree/main/site",
-	syncReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/sync#readme",
-	midiReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/midi#readme",
-	listenReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/listen#readme",
-	engraverReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/engraver#readme",
-	fretboardReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/fretboard#readme",
 	chordpro: "https://www.chordpro.org",
-	lyricsheetReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/lyricsheet#readme",
 	cliReleases: "https://github.com/kevinpeckham/barmark/releases?q=cli-v",
 	songs: "https://github.com/kevinpeckham/songs",
-	parserReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/barmark#readme",
 	lightningJar: "https://www.lightningjar.com",
 	origin: "https://www.barmark.dev",
 } as const;

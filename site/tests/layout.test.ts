@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { page } from "./built.ts";
+import { ALL_PAGES, page } from "./built.ts";
 
-const PAGES = ["index.html", "syntax.html", "get-started.html", "faq.html", "try.html"];
+const PAGES = ALL_PAGES;
 
 describe("every page keeps the home page's gutters", () => {
 	for (const path of PAGES)

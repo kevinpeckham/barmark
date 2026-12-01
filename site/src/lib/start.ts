@@ -1,95 +1,133 @@
 /** Get Started's chart and code samples. tests/pages.test.ts runs the claims they make. */
 import { ENGRAVER_CDN_INTEGRITY, ENGRAVER_CDN_URL, ENGRAVER_WASM_INTEGRITY } from "@barmark/score";
 import pkg from "../../package.json" with { type: "json" };
-import { LINKS } from "./site.js";
 
 /** The CLI the site installs (a dev dependency, so the tests run it), for the CI example's pin. */
 const CLI_VERSION = pkg.devDependencies["@barmark/cli"];
 
-/** Get Started's table of the packages: what each does, when to reach for it, its step and its README. */
+/** The headings /packages groups the packages under, in the order it shows them. */
+export const PACKAGE_GROUPS = [
+	{ id: "library", heading: "Library" },
+	{ id: "embed", heading: "Embed a chart" },
+	{ id: "cli", heading: "Command line" },
+	{ id: "convert", heading: "Import and export" },
+	{ id: "audio", heading: "Charts from recordings" },
+] as const;
+
+export type PackageGroup = (typeof PACKAGE_GROUPS)[number]["id"];
+
+/**
+ * Every package: what each does, when to reach for it, its step on Get Started, its page's
+ * slug (/packages/<slug>), its folder under packages/ in the repository, and its group on
+ * /packages. Get Started's table lists them in this order.
+ */
 export const PACKAGES: {
 	name: string;
 	does: string;
 	when: string;
 	step: string;
-	readme: string;
+	slug: string;
+	dir: string;
+	group: PackageGroup;
 }[] = [
 	{
 		name: "barmark",
 		does: "Reads a chart (bars in play order, with problems by line), prints it in standard form, transposes it, converts Harte labels.",
 		when: "Anything that reads or writes charts. The others build on it.",
 		step: "#parser",
-		readme: LINKS.parserReadme,
+		slug: "barmark",
+		dir: "barmark",
+		group: "library",
 	},
 	{
 		name: "@barmark/render",
 		does: "Draws the bar grid, as HTML from renderChart or as the <barmark-chart> element.",
 		when: "Showing a chart on a page. Light, with no engraver.",
 		step: "#render",
-		readme: LINKS.renderReadme,
+		slug: "render",
+		dir: "render",
+		group: "embed",
 	},
 	{
 		name: "@barmark/score",
 		does: "<barmark-score>: the grid with a Grid / Score switch, the score engraved by Verovio; renderScoreHtml for servers.",
 		when: "Readers want sheet music too, and Verovio's download on demand is acceptable.",
 		step: "#score",
-		readme: LINKS.scoreReadme,
+		slug: "score",
+		dir: "score",
+		group: "embed",
 	},
 	{
 		name: "@barmark/engraver",
 		does: "A smaller build of the same Verovio: the score element's own copy, with stock Verovio behind it.",
 		when: "Comes with the score, which loads it by default. Name it only to load it from a CDN.",
 		step: "#engraver",
-		readme: LINKS.engraverReadme,
+		slug: "engraver",
+		dir: "engraver",
+		group: "embed",
 	},
 	{
 		name: "@barmark/musicxml",
 		does: "Exports a chart as MusicXML 4.0 and imports a score (.musicxml or .mxl) as a chart.",
 		when: "Moving charts to and from MuseScore, Dorico, Sibelius or Finale.",
 		step: "#musicxml",
-		readme: LINKS.musicxmlReadme,
+		slug: "musicxml",
+		dir: "musicxml",
+		group: "convert",
 	},
 	{
 		name: "@barmark/midi",
 		does: "Exports a chart's play order as a MIDI file, imports a MIDI file as a chart, and gives the timed notes.",
 		when: "Hearing a chart in a DAW or a practice player, or building a player of your own.",
 		step: "#midi",
-		readme: LINKS.midiReadme,
+		slug: "midi",
+		dir: "midi",
+		group: "convert",
 	},
 	{
 		name: "@barmark/cli",
 		does: "A command that checks, formats, renders, transposes, exports and imports charts, and pulls out a part.",
 		when: "Working in a terminal or CI, with no code. Also a standalone binary.",
 		step: "#terminal",
-		readme: LINKS.cliReadme,
+		slug: "cli",
+		dir: "cli",
+		group: "cli",
 	},
 	{
 		name: "@barmark/sync",
 		does: "Writes a chart and its timing map from a chord detector's bars and chords; reads timing maps.",
 		when: "An audio tool that already knows where the bars and chords are.",
 		step: "#sync",
-		readme: LINKS.syncReadme,
+		slug: "sync",
+		dir: "sync",
+		group: "audio",
 	},
 	{
 		name: "@barmark/listen",
 		does: "Finds the bars in a recording, or reads them from a beat tracker's beats, and writes the chart; or lines a chart up with a recording. Early (0.2).",
 		when: "An audio tool starting from the audio, which can declare the tempo and meter or has a beat tracker's reading.",
 		step: "#listen",
-		readme: LINKS.listenReadme,
+		slug: "listen",
+		dir: "listen",
+		group: "audio",
 	},
 	{
 		name: "@barmark/fretboard",
 		does: "Finds guitar chord shapes for Barmark chords, from a table and a shape finder, and the exact frets for notes you wrote. It draws nothing itself.",
 		when: "Drawing chord boxes your own way, or fret numbers as text. The renderer already uses it for chord-diagrams.",
 		step: "#fretboard",
-		readme: LINKS.fretboardReadme,
+		slug: "fretboard",
+		dir: "fretboard",
+		group: "embed",
 	},
 	{
 		name: "@barmark/lyricsheet",
 		does: "Writes a chart as a ChordPro lyric sheet: chords over the words, with the title, key, time and tempo, and guitar chord diagrams if you ask. It says what ChordPro could not carry.",
 		when: "A singer's sheet for any app that reads ChordPro, to show, print or transpose.",
 		step: "#lyricsheet",
-		readme: LINKS.lyricsheetReadme,
+		slug: "lyricsheet",
+		dir: "lyricsheet",
+		group: "convert",
 	},
 ];
 
@@ -195,6 +233,9 @@ export default {
 	${VITE_SETTINGS[1]}, // Vite 7 only (harmless on Vite 8)
 };`;
 
+/** The score installs the engraver itself: name it only to load it from a CDN (its README's line). */
+export const INSTALL_ENGRAVER = "npm install @barmark/engraver";
+
 export const INSTALL_MUSICXML = "npm install @barmark/musicxml";
 
 export const USE_MUSICXML = `import { exportMusicXml, importMusicXml } from "@barmark/musicxml";
@@ -275,6 +316,9 @@ if (timing) {
 	barAt(timing, 5); // { entry: 2, bar: 3, fraction: 0.5 }
 }
 diagnostics; // what the builder changed or couldn't use, each with a code`;
+
+/** To keep the command in a project, as the CLI's README has it; Get Started runs it with npx. */
+export const INSTALL_CLI = "npm install --save-dev @barmark/cli";
 
 export const USE_CLI = `npx @barmark/cli check songs          # every .chart.md in songs/, problems by line
 npx @barmark/cli format --write songs # rewrite them in standard form
@@ -400,3 +444,11 @@ export const LYRICSHEET_SAMPLE = `{title: Ferry Lights}
 [G]Down by the [Cm]river [G]waiting [D]
 {end_of_verse}
 `;
+
+/** The example song with one mistake, for the CLI's page: a German H where B belongs. */
+export const CLI_CHECK_CHART = SAMPLE_CHART.replace("|: D | A | Bm | G :|", "|: D | A | Hm | G :|");
+
+/** What `barmark check` prints for CLI_CHECK_CHART; tests/packages.test.ts runs the installed CLI. */
+export const CLI_CHECK_TRANSCRIPT = `$ npx @barmark/cli check example-song.chart.md
+example-song.chart.md:5: error: Hm: German "H" is ambiguous; write B (write Bm)
+1 file, 1 error, 0 warnings`;
