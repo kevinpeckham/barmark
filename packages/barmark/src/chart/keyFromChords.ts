@@ -39,7 +39,13 @@ export type KeyOptions = {
 
 /** The keys through the music, a change each (one when it stays put; none when there are no chords). */
 export type KeyRead = {
-	keys: { start: number; key: Key }[];
+	/**
+	 * Each with its own `margin`, how far it stands clear of the next key on
+	 * the chords of its stretch, and `runnerUp`, that next key (the first of
+	 * several as good, in the rule's order): what a key at margin 0 is tied
+	 * with, most often its relative or its parallel.
+	 */
+	keys: { start: number; key: Key; margin: number; runnerUp: Key }[];
 	/**
 	 * One key for the whole of the music: of `keys`, the one held for the
 	 * most chord time, every stretch of it counted, and the earlier of two
@@ -48,21 +54,35 @@ export type KeyRead = {
 	 * it, as an intro decides `keys[0]`. Chord time is counted as the keys
 	 * are read, window by window: a window's chords all count for the key
 	 * the music is in there, and chords that sound together each count.
-	 * `margin` is not this key's alone. Null when there are no chords.
+	 * `margin` is not this key's alone: `homeMargin` is. Null when there
+	 * are no chords.
 	 */
 	home: Key | null;
+	/**
+	 * How far `home` stands clear of the next key over all the chord time it
+	 * is held for, every stretch of it together, as `margin` is counted: the
+	 * number to hold against `KEY_SURE` when `home` is the answer wanted. 0
+	 * when there are no chords.
+	 */
+	homeMargin: number;
+	/** That next key: the one `home` would be mistaken for. Null when there are no chords. */
+	homeRunnerUp: Key | null;
 	/**
 	 * How far the least certain of those keys stands clear of the next key
 	 * on the same chords, as a share of the chord time: 0 is a tie (a key
 	 * and its relative on I, IV, V and vi held alike), 0.2 a clear read.
+	 * The least of the keys' own margins.
 	 */
 	margin: number;
 };
 /** `keyFromChart`'s read: each key from the played bar (`PlayedBar.index`) its window starts in. */
 export type ChartKeyRead = {
-	keys: { bar: number; key: Key }[];
+	keys: { bar: number; key: Key; margin: number; runnerUp: Key }[];
 	/** One key for the whole chart, as `KeyRead.home`: the key its chords are in for longest as it plays. */
 	home: Key | null;
+	/** As `KeyRead.homeMargin` and `KeyRead.homeRunnerUp`. */
+	homeMargin: number;
+	homeRunnerUp: Key | null;
 	margin: number;
 };
 
@@ -241,7 +261,7 @@ export function keyFromChords(spans: ChordSpan[], options?: KeyOptions): KeyRead
 	const window = windowFor(chords, duration, positive(given.window, WINDOW));
 	const bonus = Math.min(notNegative(given.tonicBonus, TONIC_BONUS), MAX_WEIGHT);
 	const tally = tallyOf(chords, window, duration, bonus);
-	if (tally.chordTime.reduce((a, b) => a + b, 0) <= 0) return { keys: [], home: null, margin: 0 };
+	if (tally.chordTime.reduce((a, b) => a + b, 0) <= 0) return NO_KEY();
 	// A window's row as a share of a full window, so a window that is mostly silence says little.
 	const { starts } = tally;
 	const length = starts.length > 1 ? at(starts, 1) - at(starts, 0) : Math.max(duration, 1);
@@ -250,21 +270,31 @@ export function keyFromChords(spans: ChordSpan[], options?: KeyOptions): KeyRead
 		Math.min(notNegative(given.changeCost, CHANGE_COST), MAX_WEIGHT),
 	);
 	const keys: KeyRead["keys"] = [];
-	let margin = Number.POSITIVE_INFINITY;
 	for (let w = 0; w < path.length; ) {
 		const key = at(path, w);
 		let next = w + 1;
 		while (next < path.length && path[next] === key) next++;
-		keys.push({ start: at(starts, w), key: keyOf(key) });
-		margin = Math.min(margin, marginOf(tally, w, next, key));
+		const stretch = noSums();
+		for (let i = w; i < next; i++) count(stretch, tally, i);
+		keys.push({ start: at(starts, w), key: keyOf(key), ...standing(stretch, key) });
 		w = next;
 	}
-	return {
-		keys,
-		home: keyOf(homeOf(path, tally.chordTime)),
-		margin: Number.isFinite(margin) ? Math.max(0, margin) : 0,
-	};
+	const home = homeOf(path, tally.chordTime);
+	const held = noSums();
+	for (const [w, key] of path.entries()) if (key === home) count(held, tally, w);
+	const { margin: homeMargin, runnerUp: homeRunnerUp } = standing(held, home);
+	const margin = keys.reduce((least, at) => Math.min(least, at.margin), Number.POSITIVE_INFINITY);
+	return { keys, home: keyOf(home), homeMargin, homeRunnerUp, margin };
 }
+
+/** The read of music with no chords. */
+const NO_KEY = (): KeyRead => ({
+	keys: [],
+	home: null,
+	homeMargin: 0,
+	homeRunnerUp: null,
+	margin: 0,
+});
 
 /** Two times closer than this share of the larger are the same time: only rounding parts them. */
 const SAME_TIME = 1e-9;
@@ -330,17 +360,27 @@ function bestPath(rows: number[][], cost: number): number[] {
 	return path;
 }
 
-/** Over windows `from` to `to`: how far `key` leads the best other key, as a share of the chord time there. */
-function marginOf(tally: Tally, from: number, to: number, key: number): number {
-	const sums = Array.from({ length: 24 }, () => 0);
-	let time = 0;
-	for (let w = from; w < to; w++) {
-		time += at(tally.chordTime, w);
-		for (let k = 0; k < 24; k++) sums[k] = at(sums, k) + at(tally.rows[w], k);
-	}
-	if (time <= 0) return 0;
-	const other = sums.reduce((best, sum, k) => (k === key ? best : Math.max(best, sum)), -Infinity);
-	return (at(sums, key) - other) / time;
+/** Some windows' chord time, and how much of it fits each of the 24 keys. */
+type Sums = { time: number; fits: number[] };
+const noSums = (): Sums => ({ time: 0, fits: Array.from({ length: 24 }, () => 0) });
+
+/** Adds window `w` to the sums. */
+function count(sums: Sums, tally: Tally, w: number): void {
+	sums.time += at(tally.chordTime, w);
+	for (let k = 0; k < 24; k++) sums.fits[k] = at(sums.fits, k) + at(tally.rows[w], k);
+}
+
+/**
+ * Over the windows summed: how far `key` leads the best other key, as a
+ * share of the chord time there and never under 0 (a key the path holds
+ * through a few windows that fit another better is not sure, no more), and
+ * that other key, the first of several as good.
+ */
+function standing(sums: Sums, key: number): { margin: number; runnerUp: Key } {
+	let other = key === 0 ? 1 : 0;
+	for (let k = 0; k < 24; k++) if (k !== key && at(sums.fits, k) > at(sums.fits, other)) other = k;
+	const lead = sums.time > 0 ? (at(sums.fits, key) - at(sums.fits, other)) / sums.time : 0;
+	return { margin: Number.isFinite(lead) ? Math.max(0, lead) : 0, runnerUp: keyOf(other) };
 }
 
 const simple = (slots: Slot[]): SimpleSlot[] =>
@@ -443,12 +483,12 @@ export function keyFromChart(
 	const { spans, barStarts, duration } = chartChords(parse.bars);
 	const read = keyFromChords(spans, { ...options, ...(duration > 0 && { duration }) });
 	let b = 0;
-	const keys = read.keys.map(({ start, key }) => {
+	const keys = read.keys.map(({ start, ...at }) => {
 		// A bar's start is the sum of the bars before it, which rounding can leave a hair past a
 		// window that starts on its bar line: that window starts in this bar, not the one before.
 		const reached = start * (1 + SAME_TIME);
 		while (b + 1 < barStarts.length && (barStarts[b + 1] ?? 0) <= reached) b++;
-		return { bar: parse.bars[b]?.index ?? 1, key };
+		return { bar: parse.bars[b]?.index ?? 1, ...at };
 	});
-	return { keys, home: read.home, margin: read.margin };
+	return { ...read, keys };
 }

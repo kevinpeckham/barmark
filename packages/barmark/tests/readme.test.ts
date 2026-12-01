@@ -8,6 +8,7 @@ import {
 	KEY_SURE,
 	keyFromChart,
 	keyFromChords,
+	keyFromLabels,
 	keyFromText,
 	nameNotes,
 	parseChart,
@@ -22,22 +23,36 @@ const readme = readFileSync(join(import.meta.dir, "../README.md"), "utf8");
 
 describe("the README's claims hold", () => {
 	test("its key from the chords", () => {
+		const g = { tonic: "G", mode: "major" } as const;
+		const e = { tonic: "E", mode: "minor" } as const;
 		const read = keyFromChart(parseChart("tempo: 96\n| G | G | C | D |\n"));
-		expect(read.keys).toEqual([{ bar: 1, key: { tonic: "G", mode: "major" } }]);
-		expect(read.home).toEqual({ tonic: "G", mode: "major" });
-		expect(read.margin).toBe(0.25);
-		expect(read.margin).toBeGreaterThanOrEqual(KEY_SURE);
-		const runs = [
-			["A:min7", 0, 12],
-			["D:min", 12, 18],
-			["E:7", 18, 24],
-			["A:min", 24, 36],
-		] as const;
-		const spans = runs.flatMap(([label, start, end]) => {
-			const chord = parseHarte(label);
-			return chord && chord !== "N" && chord !== "X" ? [{ chord, start, end }] : [];
+		expect(read).toEqual({
+			keys: [{ bar: 1, key: g, margin: 0.25, runnerUp: e }],
+			home: g,
+			homeMargin: 0.25,
+			homeRunnerUp: e,
+			margin: 0.25,
 		});
-		expect(keyFromChords(spans).keys).toEqual([{ start: 0, key: { tonic: "A", mode: "minor" } }]);
+		expect(read.homeMargin).toBeGreaterThanOrEqual(KEY_SURE);
+		const runs = [
+			{ label: "A:min7", start: 0, end: 129 },
+			{ label: "D:min", start: 129, end: 194 },
+			{ label: "E:7", start: 194, end: 258 },
+			{ label: "N", start: 258, end: 270 },
+			{ label: "A:min", start: 270, end: 388 },
+		];
+		const heard = keyFromLabels(runs, { step: 2048 / 22050 });
+		expect(heard.home).toEqual({ tonic: "A", mode: "minor" });
+		expect(heard.keys.map((at) => at.start)).toEqual([0]);
+		// The same chords by hand, as `keyFromChords` takes them.
+		const spans = runs.flatMap(({ label, start, end }) => {
+			const chord = parseHarte(label);
+			const step = 2048 / 22050;
+			return chord && chord !== "N" && chord !== "X"
+				? [{ chord, start: start * step, end: end * step }]
+				: [];
+		});
+		expect(keyFromChords(spans)).toEqual(heard);
 		expect(readme).toContain("47 of 49 songs");
 	});
 	test("its example chart reads cleanly", () => {

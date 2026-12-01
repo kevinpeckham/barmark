@@ -9,6 +9,28 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- **How sure each key is, and the key next to it.** Every entry of
+  `keys`, on what `keyFromChart` and `keyFromChords` return, now carries
+  its own `margin` (how far it stands clear of the next key on the
+  chords of its stretch) and `runnerUp` (that next key, most often the
+  relative or the parallel). `homeMargin` and `homeRunnerUp` are the
+  same pair for `home`, over all the chord time it is held for: hold
+  `homeMargin` against `KEY_SURE` when `home` is the key you show, and
+  offer the runner-up when it falls short. `margin` is unchanged, and is
+  the least of the keys' own. The new fields are required on `KeyRead`
+  and `ChartKeyRead`: code that builds one of those itself, or compares
+  a whole result or a whole entry of `keys`, needs them.
+- **`keyFromLabels`: the key from a chord detector's runs as they
+  come.** It takes runs of `{ label, start, end }`, each label in
+  Harte's syntax (`A:min7`, `F#`, `N`), and a `step` option, the length
+  of one unit of `start` and `end` (the seconds in a frame, for runs
+  counted in frames), and returns what `keyFromChords` returns. N, X and
+  a label that is not Harte's count for nothing, a label longer than 64
+  characters is not read, and it never throws. A host that wrote this
+  adapter around `parseHarte` itself can drop it.
+
 ### Fixed
 
 - **`keyFromChart` could name a key change one bar early.** A key is
