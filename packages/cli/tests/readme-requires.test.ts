@@ -83,15 +83,65 @@ describe("problems: a stated version against the ranges", () => {
 	});
 });
 
-describe("every README's required versions are its package.json floors", () => {
-	test("the READMEs state some", () => {
-		const stated = dirs.flatMap((dir) =>
-			requiredFloors(readFileSync(new URL(`${dir}/README.md`, root), "utf8")),
+/**
+ * Every place a README puts one of our packages beside a version in a sentence that states a
+ * need ("requires", "needs", "or later", ">="), outside code blocks: each must be one
+ * `requiredFloors` reads, so a floor cannot hide in a shape the check above does not see.
+ */
+function looseFloors(readme: string): { name: string; version: string }[] {
+	const prose = readme.replace(/^```[\s\S]*?^```/gm, " ").replace(/\s+/g, " ");
+	return prose
+		.split(/(?<=[.!?:]) /)
+		.filter((sentence) =>
+			/\b(requires?|needs?|must be)\b|\bor (later|newer|above)\b|>=/i.test(sentence),
+		)
+		.flatMap((sentence) =>
+			[
+				...sentence.matchAll(
+					// The name, then the version at once or after a few plain words ("must be").
+					/`?(@barmark\/[a-z]+|\bbarmark)`?(?:[ @]| [a-z ]{1,16} )v?(\d+\.\d+(?:\.\d+)?)\b/g,
+				),
+			].map(([, name, version]) => ({ name: name ?? "", version: version ?? "" })),
 		);
-		expect(stated.length).toBeGreaterThanOrEqual(4);
+}
+
+describe("looseFloors: a version beside one of our packages, however it is put", () => {
+	test("other wordings are seen", () => {
+		for (const text of [
+			"It needs `barmark` 0.19.0 or later.",
+			"It requires barmark 0.19.0.",
+			"Use `barmark` 0.19 or newer.",
+			"`barmark@0.19.0` or later.",
+			"It requires `barmark` 0.19.0 (for its names) or later.",
+			"`@barmark/sync` must be 0.3.0 or later.",
+		])
+			expect([text, looseFloors(text).length]).toEqual([text, 1]);
 	});
+	test("a version in a code block, or one that states no need, is not", () => {
+		expect(looseFloors("```yaml\n- run: npx @barmark/cli@0.1.0 check, or later\n```\n")).toEqual(
+			[],
+		);
+		expect(looseFloors("`@barmark/score` 0.9.0 and later depend on this package.")).toEqual([]);
+	});
+});
+
+/** The floors the READMEs state today: a README that gains or drops one changes this on purpose. */
+const STATED: Record<string, string[]> = {
+	listen: ["barmark", "@barmark/sync"],
+	midi: ["barmark"],
+	sync: ["barmark"],
+};
+
+describe("every README's required versions are its package.json floors", () => {
 	test.each(dirs)("%s", (dir) => {
 		const readme = readFileSync(new URL(`${dir}/README.md`, root), "utf8");
+		const strict = requiredFloors(readme);
 		expect(problems(dir, readme, manifest(dir).dependencies ?? {})).toEqual([]);
+		expect([dir, strict.map((floor) => floor.name)]).toEqual([dir, STATED[dir] ?? []]);
+		// Nothing states a floor in another shape: write it "requires `name` X.Y.Z or later".
+		const seen = new Set(strict.map((floor) => `${floor.name} ${floor.version}`));
+		expect(
+			looseFloors(readme).filter((floor) => !seen.has(`${floor.name} ${floor.version}`)),
+		).toEqual([]);
 	});
 });

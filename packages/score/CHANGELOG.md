@@ -12,7 +12,8 @@ package uses [semantic versioning](https://semver.org/).
   <https://www.barmark.dev/packages/score>, which shows this README at the
   version the site installs.
 - README: says Barmark for the project and links it to
-  <https://www.barmark.dev>; opens with Install and a first example.
+  <https://www.barmark.dev>; Install has its own heading, after what the
+  two components are.
 
 ## [0.11.0] - 2026-12-01
 

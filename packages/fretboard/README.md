@@ -36,7 +36,7 @@ const result = shapeFor(chord("F"));
 if (result.ok) shapeText(result.shape); // "133211"
 ```
 
-`shapeFor(slot, voicing?)` takes a chord record from barmark's `parseChord` (or a
+`shapeFor(slot, voicing?)` takes a chord record from `barmark`'s `parseChord` (or a
 parsed chart's slot: `slot.chord`, and `slot.voicing` when notes were
 written after the name) and never throws. It answers with a `ShapeResult`:
 

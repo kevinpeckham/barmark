@@ -19,7 +19,7 @@ key: D, time: 4/4, tempo: 145
 ## Chorus x2
 ```
 
-A Barmark file is a markdown file, with the extension `.chart.md`. The
+A [Barmark](https://www.barmark.dev) file is a markdown file, with the extension `.chart.md`. The
 grammar is [docs/grammar-v0.1-draft.md](https://github.com/kevinpeckham/barmark/blob/main/docs/grammar-v0.1-draft.md)
 (draft v0.1, for review), and [examples/](https://github.com/kevinpeckham/barmark/tree/main/examples) has a full chart.
 
@@ -229,8 +229,8 @@ package's minor versions: 0.17.0, for example, added the `break` and
 
 - **Store the text.** It is the stable format: the grammar defines it,
   `printChart` gives it one canonical spelling, and re-parsing an old
-  chart with a newer barmark gives the current shape.
-- **Treat a stored parse as a cache**, tagged with the barmark version
+  chart with a newer `barmark` gives the current shape.
+- **Treat a stored parse as a cache**, tagged with the `barmark` version
   that made it, and parse again when the version changes.
 - **To check a chart before storing it**, parse it and look for
   diagnostics with `severity: "error"`; store `printChart(text)` to keep
@@ -308,7 +308,7 @@ the same pair for its own stretch, `margin` and `runnerUp`. A margin is
 never under 0: at 0 the runner-up fits those chords as well as the key,
 or better.
 
-`home`, its margin and the runner-ups are barmark's own additions. The
+`home`, its margin and the runner-ups are `barmark`'s own additions. The
 bench measured the opening key, and `margin`, below, speaks for the
 least certain of all the keys read: a clear `home` after an unsure
 intro has a low `margin` and a high `homeMargin`. `KEY_SURE` was

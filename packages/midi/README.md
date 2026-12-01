@@ -158,7 +158,7 @@ is an error, and otherwise parses with no errors.
 - **The chords** come from the notes that carry the harmony: drums
   (channel 10) and single-note lines other than the lowest (a melody,
   slash notes) are left out, unless `tracks` names the tracks to read.
-  Each chord is named from the pitch classes sounding (barmark's
+  Each chord is named from the pitch classes sounding (`barmark`'s
   `nameNotes`), else written as a note set of up to three notes, else
   `?`; where nothing sounds, `N.C.`.
 - **Bars, key, meter and tempo** come from the file's time, key and

@@ -422,10 +422,10 @@ allocated; `too-long` names the limit and the counts. A browser host should lowe
 
 ## Charts, pickups and groups
 
-The chart is read by barmark. Each bar lasts its own meter's length in
+The chart is read by `barmark`. Each bar lasts its own meter's length in
 the beat of the `time:` meter in force, at its `tempo:` (6/8 at
 `tempo: 40` is 3.0 s a bar); `rit.` and `accel.` are read at the steady
-tempo. A chart without `time:` is 4/4, as barmark reads it. A chord slot
+tempo. A chart without `time:` is 4/4, as `barmark` reads it. A chord slot
 sounds its pitches; `/`, `N.C.`, silence, `?`, a note set and an empty
 bar hold or rest; **a group plays its first member**. Sections are the
 chart's headings, then its rehearsal marks.

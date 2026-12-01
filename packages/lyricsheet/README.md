@@ -149,7 +149,7 @@ Each loss is reported once per code, at its lowest bar, naming the bars (`(3 bar
 
 ## Known gaps
 
-ChordPro's own chord parser rejects some chord names barmark reads. The export writes such a chord in another spelling barmark reads as the same chord when the parser takes one (`C7(b9)` as `C7b9`, `C(9)` as `Cadd9`, an alteration after an extension without its parentheses) and otherwise as Barmark spells it (`C(6)`, `F#m(b6)`, `Cb`): a gap. A reader may show a gap as text, and reports it as a `chord-names` loss. With `diagrams: "guitar"` each gap that has a shape is defined, and a defined name draws as a diagram, so it is no longer a loss.
+ChordPro's own chord parser rejects some chord names `barmark` reads. The export writes such a chord in another spelling `barmark` reads as the same chord when the parser takes one (`C7(b9)` as `C7b9`, `C(9)` as `Cadd9`, an alteration after an extension without its parentheses) and otherwise as Barmark spells it (`C(6)`, `F#m(b6)`, `Cb`): a gap. A reader may show a gap as text, and reports it as a `chord-names` loss. With `diagrams: "guitar"` each gap that has a shape is defined, and a defined name draws as a diagram, so it is no longer a loss.
 
 ## Known limits
 
