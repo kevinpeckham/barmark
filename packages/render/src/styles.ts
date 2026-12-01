@@ -257,16 +257,25 @@ export const ROW_COLUMNS_CSS = minify(rowCss);
  * their content's width and, too wide for its box, scrolls inside the
  * chart, its parts' bar lines still together. Where the section does wrap
  * (its plain rows are wider still), it is held to its box again and wraps
- * as before. On screen only: a printed chart is drawn as it was. Appended
- * after the "row" rules, selecting with `:has()`, so no chart's markup
- * changes and a chart without systems is styled byte for byte as before.
+ * as before. Only the system's bars may widen the grid: a line spanning
+ * it (text, a note, a directive, an unreadable row) is held to the chart's
+ * box, margin and all, as the grid held it, so it wraps where it did. On
+ * screen only: a printed chart is drawn as it was. Appended after the "row"
+ * rules, selecting with `:has()`, so no chart's markup changes and a chart
+ * without systems is styled byte for byte as before.
  */
 const HAS_SYSTEM = ":has(>.bm-system)";
+const WRAPS = '.bm-chart:not([data-wrap="off"])';
+const SPANS = `${WRAPS} .bm-grid${HAS_SYSTEM}>`;
 const systemFitCss = `
 @media screen{
-.bm-chart:not([data-wrap="off"]):has(.bm-system){overflow-x:auto}
+${WRAPS}:has(.bm-system){overflow-x:auto}
 .bm-grid${HAS_SYSTEM}{max-width:none}
-${FIT_STEPS.map((w) => `@container bm (max-width:${w}em){.bm-chart:not([data-wrap="off"]) .bm-grid[data-fit="${w}"]${HAS_SYSTEM}{max-width:100%}}`).join("\n")}
+${SPANS}.bm-error{max-width:100cqi}
+${SPANS}.bm-text{max-width:calc(100cqi - ${at(SIZES.text, GUTTER)})}
+${SPANS}.bm-directive{max-width:calc(100cqi - ${at(SIZES.directive, GUTTER)})}
+${WRAPS}[data-bar-numbers="off"] .bm-grid${HAS_SYSTEM}>:is(.bm-text,.bm-directive){max-width:100cqi}
+${FIT_STEPS.map((w) => `@container bm (max-width:${w}em){${WRAPS} .bm-grid[data-fit="${w}"]${HAS_SYSTEM}{max-width:100%}}`).join("\n")}
 }
 `;
 

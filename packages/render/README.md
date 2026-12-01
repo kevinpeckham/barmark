@@ -263,8 +263,12 @@ and Windows High Contrast keeps bar lines and marks visible.
 
 - Everything is sized in em from `--barmark-size`, so text size and zoom
   scale the chart; a section too wide for its container wraps its rows
-  instead of scrolling sideways. A section of several parts' systems is
-  the exception: on screen it scrolls sideways inside the chart's box.
+  instead of scrolling sideways. A system of several parts is the
+  exception: a chart holding a system too wide for its box becomes, on
+  screen, a region that scrolls sideways. Chromium and Firefox let the
+  keyboard reach such a region by default (Tab stops on it, then the
+  arrow keys scroll it); Safari does not. The chart adds no `tabindex`
+  of its own, since that would change its markup.
 - Every bar has a spoken name built from the parsed chart: "bar 9: A seven
   sus four, hold", "triplet: D, E, F sharp minor", "note E", "C over E".
   Sections are labelled by their headings, and repeats are spoken ("play
@@ -326,9 +330,12 @@ each part row is announced by name to a screen reader.
 A system does not wrap. On a screen too narrow for it, its bars keep their
 width, its parts keep their bar lines together, and the chart scrolls
 sideways inside its own box; the page itself does not scroll, and no
-chord runs into the next bar. A section that also holds plain rows wider
-than the box still wraps them, and its systems' rows then wrap one by one
-with them. A printed chart is laid out as before.
+chord runs into the next bar. Text, notes and directives beside a system
+still wrap at the chart's box. A section that also holds a plain row too
+wide for the box wraps as any section does: each bar of its systems then
+takes a full-width line of its own, under its part's label on a line of
+its own, so the parts no longer line up. A printed chart is laid out as
+before.
 
 A voice line (barmark's grammar 4.3 and 7.7: the line a part sings on,
 such as `Vox.Mel` under a lead sheet's bare `Vox` chord line) draws each
