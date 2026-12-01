@@ -58,6 +58,9 @@ const CHARTS: Record<string, string> = {
 	// sections' tutti rows are measured for their fit (a system's rows are not).
 	wrapParts:
 		"# Wrap\npart: Gtr = Guitar\npart: Bs = Bass\n## Intro x ...\nGtr | C |\nBs | {C2} |\n## A x 3\n| C | F | G | Am |\n| Dm | G | C | C |\n## B x 3\n| F | G | C | Am |\n| F | G | C | C |\n",
+	// A section made only of systems whose bars hold long chords: wider than a phone or a narrow column.
+	wideParts:
+		"# Wide Parts\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr | Am7(b5)/G D7(b9)/F# | Gm7/F C7(b9)/E | F#m7(b5)/E Bbmaj7/F | G7 C6/G |\nPno | Cmaj9 Fmaj9 | Dm11 G13 | Ebmaj7(#11) Abmaj7 | Db9 C6/9 |\n",
 	long: "# Long\n## A\n| A | B | C | D | E | F | G | A | B | C | D | E |\n| A / B / | C / D / | E / F / | G / A / | B / C / | D / E / |",
 };
 const HOSTILE = `*{margin:2em!important;padding:0!important;font-family:"Comic Sans MS",cursive!important;line-height:3!important}

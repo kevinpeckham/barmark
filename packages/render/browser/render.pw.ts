@@ -786,6 +786,70 @@ test.describe("several parts", () => {
 		for (const [i, x] of (lefts[1] ?? []).entries())
 			expect(Math.abs(x - (lefts[0]?.[i] ?? 0))).toBeLessThanOrEqual(1);
 	});
+
+	/** How far chords reach past their bars, each system's part rows' bar lines, and who scrolls, at a viewport width. */
+	const systemAt = async (page: Page, chart: string, width: number) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto(
+			`/chart?chart=${chart}&css=${encodeURIComponent("body{margin:0}barmark-chart{margin:0}")}`,
+		);
+		await page.evaluate(() => document.fonts.ready);
+		const drawn = await inChart(page, (root) => {
+			const chart = root.querySelector(".bm-chart") as Element;
+			return {
+				// How far any chord reaches past the right edge of its own bar, in px.
+				spill: Math.max(
+					0,
+					...[...root.querySelectorAll(".bm-system .bm-bar")].flatMap((bar) =>
+						[...bar.querySelectorAll(".bm-chord")].map(
+							(c) => c.getBoundingClientRect().right - bar.getBoundingClientRect().right,
+						),
+					),
+				),
+				rows: [...root.querySelectorAll(".bm-system")].map((system) =>
+					[...system.querySelectorAll(":scope>.bm-part-row")].map((row) =>
+						[...row.querySelectorAll(":scope>.bm-bar")].map((b) => b.getBoundingClientRect().left),
+					),
+				),
+				scrolls: chart.scrollWidth > chart.clientWidth,
+			};
+		});
+		const sideways = await page.evaluate(() => ({
+			scroll: document.documentElement.scrollWidth,
+			client: document.documentElement.clientWidth,
+		}));
+		return { ...drawn, ...sideways };
+	};
+
+	// A section of systems too wide for its box used to squeeze its columns until chords ran into the next bar.
+	for (const width of [560, 460, 360])
+		test(`a system too wide for its box keeps its chords in their bars and scrolls inside the chart (${width}px)`, async ({
+			page,
+		}) => {
+			const drawn = await systemAt(page, "wideParts", width);
+			expect(drawn.spill).toBeLessThanOrEqual(0.5);
+			expect(drawn.scroll).toBeLessThanOrEqual(drawn.client);
+			expect(drawn.scrolls).toBe(true);
+			for (const rows of drawn.rows)
+				for (const row of rows)
+					for (const [i, x] of row.entries())
+						expect(Math.abs(x - (rows[0]?.[i] ?? 0))).toBeLessThanOrEqual(1);
+		});
+
+	test("Morning Song's systems on a phone neither overlap nor push the page sideways", async ({
+		page,
+	}) => {
+		const drawn = await systemAt(page, "parts", 360);
+		expect(drawn.spill).toBeLessThanOrEqual(0.5);
+		expect(drawn.scroll).toBeLessThanOrEqual(drawn.client);
+	});
+
+	test("a system with room draws on one line with nothing to scroll", async ({ page }) => {
+		const drawn = await systemAt(page, "wideParts", 1200);
+		expect(drawn.spill).toBeLessThanOrEqual(0.5);
+		expect(drawn.scrolls).toBe(false);
+		expect(new Set(drawn.rows.flat(2).map(Math.round)).size).toBe(4);
+	});
 });
 
 test.describe("show-part", () => {

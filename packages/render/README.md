@@ -84,7 +84,7 @@ the element loads, with `<style data-barmark-font>` holding
 | `barNumbers` | `bar-numbers="off"` or `"played"` (`barNumbers`) | `true` | bar numbers at the start of each row: `true` the bars counted down the page, a replayed section counted as written again; `false` or `"off"` none; `"played"` numbers in play order (below). Any other attribute value is the default |
 | `rehearsalLetters` | `rehearsal-letters` (`rehearsalLetters`) | `false` | boxed A, B, C… on each section as played; none when the chart writes a rehearsal mark of its own (below) |
 | `numerals` | `numerals` (`numerals`) | none | `"nashville"` (6m⁷) or `"roman"` (vi⁷): each chord as its degree in its bar's key |
-| `wrap` | `wrap="off"` (`wrap`) | `true` | wrap a section's rows when it is wider than the chart's box; off, rows keep their columns and the chart overflows, for its page to scroll |
+| `wrap` | `wrap="off"` (`wrap`) | `true` | wrap a section's rows when it is wider than the chart's box (a section of systems does not wrap: it scrolls sideways inside the chart's box instead, see [What it draws](#what-it-draws)); off, rows keep their columns and the chart overflows, for its page to scroll |
 | `melody` | `melody="off"` (`melody`) | `true` | `false` leaves a voice part's singing line out of the grid; its words stay, drawn by beat under the chords. The melody is left out only beside a line that draws its bars; a melody on its own stays, and so does a line with a problem or one that writes chord names, `N.C.` or `?`. A melisma's held place is not drawn where the melody is left out, so the words take the space they would with no melody written. In a one-part lead sheet the chord line then draws as a plain row with no label. `@barmark/score`'s score view still shows it |
 | `columns` | `columns="row"` (`columns`) | `"shared"` | `"shared"`: a section's rows share column tracks, so bar lines line up down the section; `"row"`: each row sizes its own bars (below). Any other value is `"shared"` |
 | `part` | `show-part` (`showPart`) | none | draw only the part with this label, as one player reads it: tutti bars, its own bars, and "tacet" where it rests. The attribute isn't `part`, which HTML keeps for `::part()` styling |
@@ -263,7 +263,8 @@ and Windows High Contrast keeps bar lines and marks visible.
 
 - Everything is sized in em from `--barmark-size`, so text size and zoom
   scale the chart; a section too wide for its container wraps its rows
-  instead of scrolling sideways.
+  instead of scrolling sideways. A section of several parts' systems is
+  the exception: on screen it scrolls sideways inside the chart's box.
 - Every bar has a spoken name built from the parsed chart: "bar 9: A seven
   sus four, hold", "triplet: D, E, F sharp minor", "note E", "C over E".
   Sections are labelled by their headings, and repeats are spoken ("play
@@ -320,8 +321,14 @@ stacked rows, one per part in score order, with the part's label in the
 gutter and one bar number on the top row. A part tacet in a system gets
 an empty row that says "tacet" in its first bar, so every system keeps its
 shape; a tutti line is one row. The header lists the parts' names, and
-each part row is announced by name to a screen reader. On a screen too
-narrow for a section, its rows wrap one by one, as any row does.
+each part row is announced by name to a screen reader.
+
+A system does not wrap. On a screen too narrow for it, its bars keep their
+width, its parts keep their bar lines together, and the chart scrolls
+sideways inside its own box; the page itself does not scroll, and no
+chord runs into the next bar. A section that also holds plain rows wider
+than the box still wraps them, and its systems' rows then wrap one by one
+with them. A printed chart is laid out as before.
 
 A voice line (barmark's grammar 4.3 and 7.7: the line a part sings on,
 such as `Vox.Mel` under a lead sheet's bare `Vox` chord line) draws each

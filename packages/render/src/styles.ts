@@ -249,6 +249,31 @@ const minify = (text: string) =>
 export const ROW_COLUMNS_CSS = minify(rowCss);
 
 /**
+ * A section holding a system (several parts' rows sharing bar columns). A
+ * section's fit (`data-fit`) is estimated from its plain rows only, so one
+ * made of systems never reaches its wrap and its grid, held to its box by
+ * `max-width:100%`, squeezed its columns down to each bar's least width
+ * until chords ran into the next bar. Here such a grid keeps its columns at
+ * their content's width and, too wide for its box, scrolls inside the
+ * chart, its parts' bar lines still together. Where the section does wrap
+ * (its plain rows are wider still), it is held to its box again and wraps
+ * as before. On screen only: a printed chart is drawn as it was. Appended
+ * after the "row" rules, selecting with `:has()`, so no chart's markup
+ * changes and a chart without systems is styled byte for byte as before.
+ */
+const HAS_SYSTEM = ":has(>.bm-system)";
+const systemFitCss = `
+@media screen{
+.bm-chart:not([data-wrap="off"]):has(.bm-system){overflow-x:auto}
+.bm-grid${HAS_SYSTEM}{max-width:none}
+${FIT_STEPS.map((w) => `@container bm (max-width:${w}em){.bm-chart:not([data-wrap="off"]) .bm-grid[data-fit="${w}"]${HAS_SYSTEM}{max-width:100%}}`).join("\n")}
+}
+`;
+
+/** The system rules, at the stylesheet's very end. */
+export const SYSTEM_FIT_CSS = minify(systemFitCss);
+
+/**
  * `barNumbers: "played"`: the gutter is a track that grows to its numbers
  * (`1 · 5 · 9`, `~101 … ~137`), on one line, and at least as wide as the
  * chart's longest row of them needs, estimated from `--bm-played-width` (em
@@ -334,4 +359,4 @@ const diagramsCss = `
 /** The strip's rules, between the shared rules and the row rules, so a chart drawn without it is styled byte for byte as before. */
 export const DIAGRAMS_CSS = minify(diagramsCss);
 
-export const stylesheet = minify(css) + DIAGRAMS_CSS + ROW_COLUMNS_CSS;
+export const stylesheet = minify(css) + DIAGRAMS_CSS + ROW_COLUMNS_CSS + SYSTEM_FIT_CSS;
