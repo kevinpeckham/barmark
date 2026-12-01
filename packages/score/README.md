@@ -5,22 +5,11 @@ the bar grid or as a full engraved score. The chart is exported to MusicXML
 by `@barmark/musicxml` and engraved by Verovio in a Web Worker; the score
 adds no music of its own.
 
+## Install
+
 ```
 npm install @barmark/score
 ```
-
-## Two components
-
-- **`<barmark-chart>`** from [`@barmark/render`](../render/) is the light
-  one: the bar grid, no Verovio.
-- **`<barmark-score>`** from this package is the heavier one: the same grid,
-  plus a Grid / Score switch to a full score. Verovio
-  ([the lighter build](#the-lighter-build-barmarkengraver), about 3 MB,
-  1.0 MB gzipped) loads on the first switch to the score, never on page
-  load unless you ask (`preload`), and one copy serves every score on the
-  page.
-
-Use `<barmark-chart>` when the grid is enough.
 
 ## As a web component
 
@@ -402,6 +391,19 @@ Set `view` from script only once the element is defined: a property set
 on the element before its module has loaded is lost. Before that, set the
 attribute (`setAttribute("view", "score")`, which the element reads as it
 loads), or wait for `customElements.whenDefined("barmark-score")`.
+
+## Two components
+
+- **`<barmark-chart>`** from [`@barmark/render`](../render/) is the light
+  one: the bar grid, no Verovio.
+- **`<barmark-score>`** from this package is the heavier one: the same grid,
+  plus a Grid / Score switch to a full score. Verovio
+  ([the lighter build](#the-lighter-build-barmarkengraver), about 3 MB,
+  1.0 MB gzipped) loads on the first switch to the score, never on page
+  load unless you ask (`preload`), and one copy serves every score on the
+  page.
+
+Use `<barmark-chart>` when the grid is enough.
 
 ## On the server
 

@@ -7,6 +7,8 @@ been checked in MuseScore 4.7.6 (its MIDI import, read through the
 MusicXML it writes); other programs are untested. The performance core,
 chart to timed notes, is the `@barmark/midi/perform` subpath.
 
+## Install
+
 ```sh
 npm install @barmark/midi
 ```

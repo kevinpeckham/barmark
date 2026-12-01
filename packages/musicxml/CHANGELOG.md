@@ -12,7 +12,7 @@ package uses [semantic versioning](https://semver.org/).
   <https://www.barmark.dev/packages/musicxml>, which shows this README at the
   version the site installs.
 - README: says Barmark for the project and links it to
-  <https://www.barmark.dev>.
+  <https://www.barmark.dev>; opens with Install and a first example.
 
 ## [0.10.0] - 2026-12-01
 

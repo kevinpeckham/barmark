@@ -5,6 +5,8 @@ a clean, evenly spaced bar grid that looks the same on any page, follows
 light and dark mode, scales with the reader's text size, and reads to a
 screen reader as music.
 
+## Install
+
 ```
 npm install @barmark/render
 ```

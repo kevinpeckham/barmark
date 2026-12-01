@@ -2,6 +2,8 @@
 
 Export a [Barmark](https://www.barmark.dev) chord chart as a lyric sheet: chords over the words, with the song's title, credits, key, time and tempo, in the text format [ChordPro](https://www.chordpro.org) reads, so any ChordPro reader can show, print or transpose it. It says what ChordPro could not carry, and with `diagrams: "guitar"` it writes a guitar shape for every chord (a `{define}` line), from `@barmark/fretboard`.
 
+## Install
+
 ```sh
 npm install @barmark/lyricsheet
 ```

@@ -6,11 +6,15 @@ holds two things: a **builder** that turns a chord detector's output
 a small JSON format that says when each played bar of a chart starts in a
 recording, with a checker for it and the two lookups a player needs.
 
+## Install
+
 ```sh
 npm install @barmark/sync
 ```
 
 It requires `barmark` 0.26.0 or later.
+
+## Use
 
 ```ts
 import { barAt, checkTimingMap, secondsAtBar } from "@barmark/sync/timing";

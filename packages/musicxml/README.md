@@ -6,9 +6,13 @@ chords, repeats, sections and parts, and plays in the chart's play order.
 And import the other way: a MusicXML or compressed `.mxl` score from any of
 them comes back as a chart (`importMusicXml`, `readMxl`; see [Import](#import)).
 
+## Install
+
 ```sh
 npm install @barmark/musicxml
 ```
+
+## Use
 
 ```ts
 import { exportMusicXml } from "@barmark/musicxml";

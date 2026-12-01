@@ -12,6 +12,8 @@ threshold an option, moved here so that the app, the benchmark that
 tunes it, and public tools all run one copy. Where the package differs
 from the app, the difference is listed in the CHANGELOG.
 
+## Install
+
 ```sh
 npm install @barmark/listen
 ```

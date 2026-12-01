@@ -8,6 +8,8 @@ It finds shapes. It draws nothing: a diagram, a tab or a ChordPro
 `{define}` line is for whatever reads the shape. Standard guitar tuning is
 the only tuning in 0.1.
 
+## Install
+
 ```sh
 npm install @barmark/fretboard
 ```
