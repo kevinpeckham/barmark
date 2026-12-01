@@ -1,16 +1,20 @@
 # @barmark/sync
 
-Sync a [barmark](https://barmark.dev) chord chart with a recording. It
+Sync a [Barmark](https://www.barmark.dev) chord chart with a recording. It
 holds two things: a **builder** that turns a chord detector's output
 (bar grid, chord runs, key, meter) into a chart, and the **timing map**,
 a small JSON format that says when each played bar of a chart starts in a
 recording, with a checker for it and the two lookups a player needs.
 
+## Install
+
 ```sh
 npm install @barmark/sync
 ```
 
-It requires `barmark` 0.19.0 or later (its key and spelling exports).
+It requires `barmark` 0.26.0 or later.
+
+## Use
 
 ```ts
 import { barAt, checkTimingMap, secondsAtBar } from "@barmark/sync/timing";

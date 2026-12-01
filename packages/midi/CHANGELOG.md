@@ -11,6 +11,9 @@ package uses [semantic versioning](https://semver.org/).
 - The package's npm homepage is its page on barmark.dev,
   <https://www.barmark.dev/packages/midi>, which shows this README at the
   version the site installs.
+- README: corrects the `barmark` version it requires; says Barmark for the
+  project and links it to <https://www.barmark.dev>; opens with Install and
+  a first example.
 
 ## [0.4.3] - 2026-11-30
 

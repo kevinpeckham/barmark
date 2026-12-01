@@ -1,19 +1,20 @@
 # @barmark/midi
 
-MIDI for [barmark](https://barmark.dev) chord charts: export a chart's
+MIDI for [Barmark](https://www.barmark.dev) chord charts: export a chart's
 play order as a Standard MIDI File, to hear it in a sequencer or a
 notation program, and import a MIDI file as a chord chart. Export has
 been checked in MuseScore 4.7.6 (its MIDI import, read through the
 MusicXML it writes); other programs are untested. The performance core,
 chart to timed notes, is the `@barmark/midi/perform` subpath.
 
+## Install
+
 ```sh
 npm install @barmark/midi
 ```
 
-It requires `barmark` 0.21.0 or later (import names chords with its
-`nameNotes`). It has no runtime MIDI library: the file is written and
-read by hand.
+It requires `barmark` 0.26.0 or later. It has no runtime MIDI library:
+the file is written and read by hand.
 
 ## Export
 
@@ -157,14 +158,14 @@ is an error, and otherwise parses with no errors.
 - **The chords** come from the notes that carry the harmony: drums
   (channel 10) and single-note lines other than the lowest (a melody,
   slash notes) are left out, unless `tracks` names the tracks to read.
-  Each chord is named from the pitch classes sounding (barmark's
+  Each chord is named from the pitch classes sounding (`barmark`'s
   `nameNotes`), else written as a note set of up to three notes, else
   `?`; where nothing sounds, `N.C.`.
 - **Bars, key, meter and tempo** come from the file's time, key and
   tempo events. A short first bar before a new meter is a pickup when it
   is whole beats of the meter after it; otherwise it is a bar of its own
   meter. A doubtful key signature is left out; a gradual tempo change is
-  written as its last tempo. A tempo or meter barmark can't write
+  written as its last tempo. A tempo or meter Barmark can't write
   (`tempo:` is 1 to 999, `time:` up to 32 beats) is dropped with a
   diagnostic.
 - **Chords are read at beat resolution**, so a push on an off-beat (the
@@ -347,7 +348,7 @@ is reported once, with a count and its first bars.
 | `truncated` | warning | a chunk runs past the file, or the file ends inside a header; read to its end |
 | `track-count` | warning | the header's track count is wrong |
 | `bad-event` | warning | junk in a track; the rest of that track skipped |
-| `meta-invalid` | warning | a tempo, time or key signature barmark can't use, ignored |
+| `meta-invalid` | warning | a tempo, time or key signature Barmark can't use, ignored |
 | `meter-mid-bar` | warning | a time signature inside a bar |
 | `key-doubtful` | warning | a key signature the notes don't fit, left out |
 | `harmony-from-melody` | warning | every line is a single line; all are read (the chord reading only) |
@@ -369,7 +370,7 @@ is reported once, with a count and its first bars.
 | `lyrics-other-tracks` | info | lyrics on tracks after the first with them, not read |
 
 Plus `@barmark/sync`'s builder's codes as they come: a section name it
-had to change, a key respelled, a meter or a tempo barmark can't write
+had to change, a key respelled, a meter or a tempo Barmark can't write
 (`tempo:` is 1 to 999, `time:` up to 32 beats), dropped.
 
 `readSmf(bytes)` is the reader underneath: the file's format, division

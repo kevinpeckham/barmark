@@ -8,10 +8,6 @@ Verovio 6.4.1 compiled again, smaller, for what
 [barmark](https://github.com/kevinpeckham/barmark/issues), not to the
 Verovio project. What was changed, and why, is in [NOTICE.md](NOTICE.md).
 
-```
-npm install @barmark/engraver
-```
-
 **The promise:** for what `@barmark/score` asks of it, it draws exactly what
 stock Verovio 6.4.1 draws, byte for byte. A gate checks this on every
 change (How it is checked, below). Outside that, see Limits.
@@ -27,6 +23,12 @@ Node's zlib on 2026-11-10. On one CI run of the gate (Node 22), the build
 instantiated in 57 ms against stock's 236 ms, and engraved 1.20 to 1.28
 times slower than stock: it is compiled with `-Oz`, smallest first, a
 choice recorded in the design (Q1).
+
+## Install
+
+```
+npm install @barmark/engraver
+```
 
 ## Use
 
@@ -159,7 +161,7 @@ The differences from Verovio's npm build, all listed in
 - `src/info.ts` holds each file's size and sha384 digest. `bun run build`
   and `prepack` refuse a `dist/` that does not match it.
 - The equivalence gate (`scripts/engraver-equivalence.ts`, in CI on every
-  change) engraves barmark's examples, the MusicXML fixtures' charts, the
+  change) engraves Barmark's examples, the MusicXML fixtures' charts, the
   grammar's examples and a long chart with stock Verovio and with this
   build, at widths 375 and 1000, and fails on any byte of difference in the
   SVG or the page count.

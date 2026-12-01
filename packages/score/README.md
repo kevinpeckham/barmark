@@ -1,13 +1,9 @@
 # @barmark/score
 
-Shows a [barmark](https://github.com/kevinpeckham/barmark) chord chart as
+Shows a [Barmark](https://www.barmark.dev) chord chart as
 the bar grid or as a full engraved score. The chart is exported to MusicXML
 by `@barmark/musicxml` and engraved by Verovio in a Web Worker; the score
 adds no music of its own.
-
-```
-npm install @barmark/score
-```
 
 ## Two components
 
@@ -21,6 +17,12 @@ npm install @barmark/score
   page.
 
 Use `<barmark-chart>` when the grid is enough.
+
+## Install
+
+```
+npm install @barmark/score
+```
 
 ## As a web component
 

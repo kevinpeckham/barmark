@@ -65,7 +65,7 @@ chord diagrams above the grid; `--left-handed` mirrors them),
 `--diagnostics`, `--part <label>` to draw one part, and `--font-url <url>` to link the font
 instead of embedding it. `barmark <command> --help` lists each command's
 flags; `barmark --version` prints the versions of the CLI, every
-barmark library it runs and Verovio.
+Barmark library it runs and Verovio.
 
 `render --score` writes a standalone page of the full engraved score
 instead of the bar grid: the drawing `<barmark-score>` shows, the chart
@@ -151,8 +151,8 @@ $ barmark export --lyricsheet examples/shenandoah.chart.md
 - uses: actions/setup-node@v4
   with:
     node-version: 22
-- run: npx -y @barmark/cli@0.1.0 check --strict --format github songs
-- run: npx -y @barmark/cli@0.1.0 format --check songs
+- run: npx -y @barmark/cli@0.19.1 check --strict --format github songs
+- run: npx -y @barmark/cli@0.19.1 format --check songs
 ```
 
 Pin the version: a new release can read a chart differently, and a pinned

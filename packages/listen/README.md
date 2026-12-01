@@ -1,6 +1,6 @@
 # @barmark/listen
 
-Find the bars in a recording and line a [barmark](https://barmark.dev)
+Find the bars in a recording and line a [Barmark](https://www.barmark.dev)
 chord chart up with them. It reads a recording's audio features, finds its bar grid
 and where bar one is, builds a chart and its timing map from a chord
 model's runs, and aligns an existing chart to the recording. It also
@@ -12,11 +12,13 @@ threshold an option, moved here so that the app, the benchmark that
 tunes it, and public tools all run one copy. Where the package differs
 from the app, the difference is listed in the CHANGELOG.
 
+## Install
+
 ```sh
 npm install @barmark/listen
 ```
 
-It requires `barmark` 0.23.1 and `@barmark/sync` 0.4.1 or later, and
+It requires `barmark` 0.26.0 and `@barmark/sync` 0.4.0 or later, and
 Node 20 or later (or any modern browser: the package uses only `Math`
 and typed arrays, no DOM or Node API).
 
@@ -355,7 +357,7 @@ fine ladder holds `2 × coarse / fine + 1`: at most 2,001 (the default's
 once multiply (the phase scan runs once per period of both ladders).
 `REPHASE_FENCE_BEATS` has a ceiling of 16 beats (0.1.1): a fence wider
 than a bar slides the grid past the next downbeat, which is meaningless;
-barmark accepts up to 32 beats a bar, and 16 covers every common meter.
+Barmark accepts up to 32 beats a bar, and 16 covers every common meter.
 The slide's work grows with the fence (2,000,000 beats took 21.6 s).
 
 Each option's doc comment in `DEFAULTS` says what it does and where its
@@ -420,10 +422,10 @@ allocated; `too-long` names the limit and the counts. A browser host should lowe
 
 ## Charts, pickups and groups
 
-The chart is read by barmark. Each bar lasts its own meter's length in
+The chart is read by `barmark`. Each bar lasts its own meter's length in
 the beat of the `time:` meter in force, at its `tempo:` (6/8 at
 `tempo: 40` is 3.0 s a bar); `rit.` and `accel.` are read at the steady
-tempo. A chart without `time:` is 4/4, as barmark reads it. A chord slot
+tempo. A chart without `time:` is 4/4, as `barmark` reads it. A chord slot
 sounds its pitches; `/`, `N.C.`, silence, `?`, a note set and an empty
 bar hold or rest; **a group plays its first member**. Sections are the
 chart's headings, then its rehearsal marks.
@@ -431,7 +433,7 @@ chart's headings, then its rehearsal marks.
 **Pickups.** When the first sound comes into the bar, at most
 `PICKUP_MAX_BAR_FRACTION` of a bar before the next downbeat, the grid
 reports a pickup and bar one is that downbeat. `chartFromRecording`
-writes it as barmark's bar 0 with its own one-bar meter (`| [2/4] G | C
+writes it as Barmark's bar 0 with its own one-bar meter (`| [2/4] G | C
 …`); in the timing map it is the entry with `index` 1, so the map's first
 entry is `{ bar: 1, start: pickup.start }`. A longer lead-in is not a
 pickup: bar one opens with its silence.

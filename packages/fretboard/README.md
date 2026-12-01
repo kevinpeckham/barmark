@@ -1,12 +1,14 @@
 # @barmark/fretboard
 
-Guitar chord shapes for [barmark](https://barmark.dev) chords. Give it a
+Guitar chord shapes for [Barmark](https://www.barmark.dev) chords. Give it a
 chord, or the notes of a voicing, and it answers with the frets to play in
 standard tuning (E A D G B E).
 
 It finds shapes. It draws nothing: a diagram, a tab or a ChordPro
 `{define}` line is for whatever reads the shape. Standard guitar tuning is
 the only tuning in 0.1.
+
+## Install
 
 ```sh
 npm install @barmark/fretboard
@@ -34,7 +36,7 @@ const result = shapeFor(chord("F"));
 if (result.ok) shapeText(result.shape); // "133211"
 ```
 
-`shapeFor(slot, voicing?)` takes a chord record from barmark's `parseChord` (or a
+`shapeFor(slot, voicing?)` takes a chord record from `barmark`'s `parseChord` (or a
 parsed chart's slot: `slot.chord`, and `slot.voicing` when notes were
 written after the name) and never throws. It answers with a `ShapeResult`:
 

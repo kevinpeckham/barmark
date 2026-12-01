@@ -65,7 +65,9 @@ Points that are easy to miss:
 - Bump the version in `bun.lock` too (the package's workspace entry):
   Bun leaves it stale, and `bun pm pack` reads it. For `musicxml`, `midi`
   and `lyricsheet`, bump `packages/<pkg>/src/version.ts` as well: a test
-  holds it to `package.json`, so CI fails without it.
+  holds it to `package.json`, so CI fails without it. For `cli`, bump the
+  `@barmark/cli@X.Y.Z` pins in its README's "In CI" example too: a test
+  holds them to the version.
 - Run `bunx varlock run -- swamp workflow run release-check --input
   pkg=<pkg>` after the version-bump commit. If varlock cannot load (no
   `.env.local`), ask Kevin for it, or run the checks the workflow wraps.

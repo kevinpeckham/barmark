@@ -11,6 +11,9 @@ package uses [semantic versioning](https://semver.org/).
 - The package's npm homepage is its page on barmark.dev,
   <https://www.barmark.dev/packages/listen>, which shows this README at the
   version the site installs.
+- README: corrects the `barmark` and `@barmark/sync` versions it requires;
+  says Barmark for the project and links it to <https://www.barmark.dev>;
+  opens with Install and a first example.
 
 ## [0.2.5] - 2026-11-30
 

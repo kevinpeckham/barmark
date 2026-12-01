@@ -1,9 +1,11 @@
 # @barmark/render
 
-Renders [barmark](https://github.com/kevinpeckham/barmark) chord charts as
+Renders [Barmark](https://www.barmark.dev) chord charts as
 a clean, evenly spaced bar grid that looks the same on any page, follows
 light and dark mode, scales with the reader's text size, and reads to a
 screen reader as music.
+
+## Install
 
 ```
 npm install @barmark/render
@@ -98,7 +100,7 @@ the element loads, with `<style data-barmark-font>` holding
 
 `rehearsalLetters` letters each section occurrence A, B, C… in play order,
 for a chart that marks no places itself. When any bar in the chart carries
-its own rehearsal mark (`@A`, barmark's grammar 2.5), it adds no letters at
+its own rehearsal mark (`@A`, Barmark's grammar 2.5), it adds no letters at
 all: the chart's marks stand alone, so no heading is marked twice, and a
 section the chart leaves unmarked stays unmarked.
 
@@ -289,7 +291,7 @@ Bar numbers sit in a gutter at the left edge; section headings, lyrics,
 note lines and mid-chart changes start at the first bar line. Chords start
 at the left of their share of the bar. A change written mid-chart names
 itself: `time: 3/4, tempo: 120` draws as "→ Time 3/4 · Tempo ♩ = 120".
-A tempo shows the beat `tempo:` counts (barmark's grammar 2.1), from the
+A tempo shows the beat `tempo:` counts (Barmark's grammar 2.1), from the
 `time:` in force at the bar it applies to (a `time:` on the next line
 counts): the bottom number in a simple meter
 (♩ in 4/4, 𝅗𝅥 in 2/2, ♪ in 3/8) and the dotted quarter in 6/8, 9/8 and
@@ -320,7 +322,7 @@ PDF or canvas drawer matches it. A section block's `bars` counts its
 widest row's bars (0 when it has none), where `columns` also counts its
 fermata, direction and rehearsal cells.
 
-A chart of several parts (barmark's grammar 7.4) draws each system as
+A chart of several parts (Barmark's grammar 7.4) draws each system as
 stacked rows, one per part in score order, with the part's label in the
 gutter and one bar number on the top row. A part tacet in a system gets
 an empty row that says "tacet" in its first bar, so every system keeps its
@@ -337,7 +339,7 @@ does: each bar of its systems then takes a full-width line of its own,
 under its part's label on a line of its own, so the parts no longer line
 up. A printed chart is laid out as before.
 
-A voice line (barmark's grammar 4.3 and 7.7: the line a part sings on,
+A voice line (Barmark's grammar 4.3 and 7.7: the line a part sings on,
 such as `Vox.Mel` under a lead sheet's bare `Vox` chord line) draws each
 note as its pitch name (every note of a set, without octaves) and
 under it, in italics, the syllable each verse sings there: verse 1 from

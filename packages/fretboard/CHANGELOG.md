@@ -11,6 +11,8 @@ package uses [semantic versioning](https://semver.org/).
 - The package's npm homepage is its page on barmark.dev,
   <https://www.barmark.dev/packages/fretboard>, which shows this README at the
   version the site installs.
+- README: says Barmark for the project and links it to
+  <https://www.barmark.dev>; opens with Install and a first example.
 
 ## [0.1.4] - 2026-11-30
 
