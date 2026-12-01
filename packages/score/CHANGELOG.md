@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-01
+
 ### Changed
 
 - **The score's bar numbers are the grid's**, counted down the page
@@ -20,9 +22,10 @@ package uses [semantic versioning](https://semver.org/).
   has no number in the grid; and a replay cut by `->` or ended early by a
   Fine or To Coda leaves a gap in the score's numbers where the grid
   still draws the bar.
-- **Requires `@barmark/render` 0.23.0 and `barmark` 0.27.0**, the
-  releases that number bars down the page, which the score's own tests
-  now compare it with.
+- **Requires `@barmark/musicxml` 0.10.0, `@barmark/render` 0.23.0 and
+  `barmark` 0.27.0**, the releases that number bars down the page: the
+  first writes the numbers the score prints, and the score's own tests
+  compare it with the grid's.
 
 ## [0.10.3] - 2026-11-30
 
@@ -444,7 +447,8 @@ First release.
   needs no config; Vite 7 needs `optimizeDeps.exclude` and
   `worker.format: "es"`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.3...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.11.0...HEAD
+[0.11.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.3...score-v0.11.0
 [0.10.3]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.2...score-v0.10.3
 [0.10.2]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.1...score-v0.10.2
 [0.10.1]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.0...score-v0.10.1
