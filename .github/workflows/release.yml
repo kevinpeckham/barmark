@@ -4,11 +4,14 @@
 # packages/render (@barmark/render), cli-vX.Y.Z publishes packages/cli
 # (@barmark/cli) and attaches its standalone binaries, and engraver-vX.Y.Z
 # publishes packages/engraver (@barmark/engraver) and attaches its
-# Corresponding Source and licence files. Every tag first builds the
-# engraver (build-engraver), because score's browser suite in verify loads
-# it: an engraver tag compiles from clean with no dist cache, any other tag
-# uses the dist cache as CI does. Trigger: a GitHub release, or manual
-# dispatch on a release tag. Each package's npmjs.com settings -> Trusted
+# Corresponding Source and licence files. The run does not test the commit
+# again (Kevin, 2026-12-01): verify requires that ci passed on it
+# (scripts/ci-passed.ts), then checks and packs the package. Every tag first
+# builds the engraver (build-engraver), which an engraver tag packs and whose
+# own test verify runs: an engraver tag compiles from clean with no dist
+# cache, any other tag uses the dist cache as CI does. Trigger: a GitHub
+# release, or manual dispatch on a release tag. Each package's npmjs.com
+# settings -> Trusted
 # Publisher must name this repo, this file (release.yml) and the npm
 # environment. The process is in RELEASING.md. setup-bun and setup-node keep
 # no cache of their own here (no-cache, package-manager-cache): a release
@@ -76,56 +79,22 @@ jobs:
           path: ${{ runner.temp }}/source/*
           if-no-files-found: error
           retention-days: 7
-  # Every gate runs here, and the tarball is packed here, without the OIDC
-  # identity: Bun, the dev dependencies and their install scripts never run
-  # in a job that can publish.
-  # `bun test`, split by package into four jobs that run at once, as CI's
-  # `test` jobs are (scripts/test-shard.ts), each with the engraver's dist and
-  # a build, as verify had when it ran the whole suite itself. verify waits
-  # for every shard, so a failed test publishes nothing.
-  test:
-    name: test (${{ matrix.shard }})
+  # The gates and the tarball, without the OIDC identity: Bun, the dev
+  # dependencies and their install scripts never run in a job that can publish.
+  # Lint, tsc, Fallow, `bun test` and the browser suites are not run here:
+  # ci ran them on this commit when it was pushed to main, and the first thing
+  # verify does is require that every job of that run passed, bar the two
+  # main's ruleset does not require (scripts/ci-passed.ts; ci's jobs download
+  # Bun fresh, as this run does). A commit ci has not passed publishes
+  # nothing. What ci cannot do is run here: the tag's own checks, the
+  # package as it will be published, and the compiled engraver's test.
+  verify:
     needs: build-engraver
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.5
-          no-cache: true
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          package-manager-cache: false
-      - run: bun install --frozen-lockfile
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: engraver-dist
-          path: packages/engraver/dist
-      # The MusicXML tests validate against the schema with xmllint.
-      - run: sudo apt-get install -y -q libxml2-utils
-      # Build before the tests: the engraver's dist above is only the .mjs and
-      # .wasm, and its smoke test needs the TS side (dist/info.js) beside them
-      # (FINDINGS 2026-11-10; packages/engraver/tests/ci.test.ts checks the order).
-      - run: bun run build
-      - run: bun scripts/test-shard.ts "$SHARD"
-        env:
-          SHARD: ${{ matrix.shard }}
-  verify:
-    needs: [build-engraver, test]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
+      actions: read # ci's run for this commit, and its jobs
     outputs:
       name: ${{ steps.package.outputs.name }}
       version: ${{ steps.package.outputs.version }}
@@ -144,12 +113,20 @@ jobs:
         with:
           bun-version: 1.4.5
           no-cache: true
+      # Before anything is installed: the run that the push of this commit to
+      # main started must have passed. It waits while that run is still going
+      # (a release made straight after the merge), and fails on anything else.
+      - name: ci passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bun scripts/ci-passed.ts --wait 15
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           package-manager-cache: false
       - run: bun install --frozen-lockfile
-      # build-engraver's dist: score's browser suite loads it, and an engraver
+      # build-engraver's dist: its own test below runs it, and an engraver
       # tag packs it.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -207,15 +184,16 @@ jobs:
               echo "::error::${dep} has changed since ${dep}-v${version}: release it first"; exit 1
             fi
           done
-      - run: bun run check
-      # `bun test` ran in the test jobs above.
-      - run: bun run fallow
-      - run: bunx playwright install --with-deps chromium
-      - run: bun run test:browser
       - run: bun run verify:package "$KEY"
         env:
           KEY: ${{ steps.package.outputs.key }}
       - run: bun run build
+      # The one test ci's shards cannot run: they have no compiled engraver,
+      # and it skips without one. After the build, which writes the TS side it
+      # reads (FINDINGS 2026-11-10); here a missing dist fails it.
+      - run: bun test ./packages/engraver/tests/smoke.test.ts
+        env:
+          ENGRAVER_DIST: required
       # bun pm pack, not npm pack: it turns workspace: ranges into versions.
       - run: bun pm pack --ignore-scripts --destination "$GITHUB_WORKSPACE/pack"
         working-directory: ${{ steps.package.outputs.dir }}

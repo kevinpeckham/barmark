@@ -2,9 +2,11 @@
  *   bun scripts/verify-release.ts <package> [--allow-dirty] [--json]
  *
  * Is this checkout ready to be tagged and released? The version is new
- * (no tag, not on npm), CHANGELOG.md has a dated section for it, and the
- * tree is clean on main. `--json` prints the result for the Swamp release
- * check; `--allow-dirty` skips the tree and branch checks while preparing.
+ * (no tag, not on npm), CHANGELOG.md has a dated section for it, the
+ * tree is clean on main, and ci passed on this commit (scripts/ci-passed.ts,
+ * as the release run will require). `--json` prints the result for the Swamp
+ * release check; `--allow-dirty` skips the tree, branch and ci checks while
+ * preparing.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -137,6 +139,21 @@ const dirty = run(["git", "status", "--porcelain"]).out;
 if (!allowDirty) {
 	if (branch !== "main") problems.push(`on branch "${branch}", not main`);
 	if (dirty) problems.push("the working tree has uncommitted changes");
+}
+
+// A tag can never be moved: ask before it exists what the release run will
+// ask first (scripts/ci-passed.ts), so a version is not spent on a commit the
+// release refuses. It waits for a run still going.
+if (!allowDirty) {
+	const asked = run(["bun", "scripts/ci-passed.ts", "--json", "--wait", "15"]);
+	let ci: { ok?: boolean; problems?: string[] } = {};
+	try {
+		ci = JSON.parse(asked.out.split("\n").at(-1) ?? "");
+	} catch {}
+	if (ci.ok !== true)
+		problems.push(
+			`ci has not passed on this commit: ${ci.problems?.join("; ") || "its run did not finish, or could not be asked about"}`,
+		);
 }
 
 const result = {

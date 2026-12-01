@@ -2532,6 +2532,57 @@ only the grammar.
   both machines.
 - **Where.** `packages/engraver/build/build.sh`, `packages/engraver/build/paths.ts`.
 
+### CI's Fallow step could not fail: the annotations format exits 0 (2026-12-01, `ci.yml`)
+
+- **The symptom.** None, which was the trouble. Reviewing the change that
+  makes a release take CI's result (the entry below), the reviewer put a
+  dead file in a scratch project: `fallow --format github-annotations`
+  printed the annotation and exited 0. We reproduced it here with an
+  unused export file: plain `bun run fallow` exits 1, CI's command 0.
+- **The cause.** Fallow's annotation format reports and does not gate;
+  it says so itself ("bare fallow does not enforce it in --format
+  github-annotations. To exit 1 on it, pass --fail-on-issues"). CI's
+  `lint` job had run that form since Fallow was added, so a pull request
+  with dead code, duplication or new complexity showed annotations and
+  passed. The release run's own plain `bun run fallow` and the local
+  Swamp check were what actually held the line.
+- **The fix.** `--fail-on-issues` on CI's command, pinned by a test,
+  before the release stopped running Fallow itself.
+- **The rule.** A check's exit code is part of the check: when a command
+  gets a reporting flag, break something on purpose and watch it fail.
+- **Where.** `.github/workflows/ci.yml` (`lint`),
+  `packages/engraver/tests/ci-passed.test.ts`.
+
+### A release commit's own CI run ends `failure`, on purpose: a run's conclusion is not the gate (2026-12-01, the release workflow)
+
+- **The symptom.** Making the release run take CI's result in place of
+  running the suite again, the plain test was "the `ci` run on this commit
+  concluded `success`". The run for `8206b58`, the commit `barmark` 0.27.0
+  was tagged on, concluded `failure`, with every test green.
+- **The cause.** `site-versions` goes red as soon as a release tag exists
+  and the site still pins the older version: the reminder to bump the
+  site (RELEASING.md step 12). The tag is pushed seconds after the merge,
+  while the merge's CI run is still going, so on a release commit that
+  job fails nearly every time. It is not a required check, and one failed
+  job makes the whole run's conclusion `failure`.
+- **The fix.** `scripts/ci-passed.ts` reads the run's jobs: every job must
+  have succeeded but the two `main`'s ruleset does not require
+  (`site-versions`, `workflow-lint`), `check`, `engraver` and `browser`
+  must be among them, and an unknown job counts. Two more things the
+  design had to settle: the run that counts is the push's on `main`, not
+  the pull request's (the ruleset does not make a branch be up to date,
+  so that run may have tested an older base); and CI's test jobs have no
+  compiled engraver, so its one test that needs the build
+  (`packages/engraver/tests/smoke.test.ts`) skipped there and is the one
+  test the release still runs, with `ENGRAVER_DIST=required` so a
+  missing build fails and does not skip.
+- **The rule.** "CI passed" is a claim about named jobs on a named run.
+  Before taking one run's word for another, list what each actually ran:
+  a test that skips in one of them is not covered by it.
+- **Where.** `scripts/ci-passed.ts`, `.github/workflows/release.yml`
+  (`verify`), `packages/engraver/tests/ci-passed.test.ts`, RELEASING.md
+  "Checks".
+
 ### Nine releases took 110 minutes: the same suite nine times, one run at a time (2026-11-30, the barmark 0.26.0 chain)
 
 - **The symptom.** `barmark` 0.26.0 and its eight dependants took from
@@ -2554,7 +2605,8 @@ only the grammar.
 - **Where.** `scripts/test-shard.ts`, `.github/workflows/ci.yml` (`lint`,
   `test`, `check`), `.github/workflows/release.yml` (`test`, the
   concurrency group), `packages/engraver/tests/shards.test.ts`,
-  RELEASING.md step 9.
+  RELEASING.md step 9. Since 2026-12-01 the release has no `test` jobs:
+  it takes CI's result for the commit (the entry above).
 
 ### A batch of releases lost one: a newer waiting run cancels the older (2026-11-09, render, musicxml and sync releases)
 
