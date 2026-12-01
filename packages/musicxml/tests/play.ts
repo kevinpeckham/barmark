@@ -3,7 +3,7 @@
  * jumps as a notation program plays them, and reports what it played. The
  * export's play order must equal the parser's (`expected`).
  */
-import { type ChordRecord, type PlayedBar, parseChart, type Slot } from "barmark";
+import { type ChartParse, type ChordRecord, type PlayedBar, parseChart, type Slot } from "barmark";
 
 type PlayedOrder = { shown: number[]; harmony: string[] };
 
@@ -165,9 +165,32 @@ const symbols = (slots: Slot[]): string[] =>
 				: [];
 		});
 
-/** What the parser plays: each bar's written number, and the chord symbols in order. */
-export const expected = (text: string) => expectedBars(parseChart(text).bars);
+/**
+ * Each played bar's number on the page (grammar A.7): its written number plus
+ * the `pageShift` of the heading of the section occurrence that plays it (a
+ * replay's for a replay's bars), 0 before any heading.
+ */
+function pageNumbers(parse: ChartParse): number[] {
+	const shift = new Map<number, number>();
+	for (const l of parse.lines) if (l.kind === "section") shift.set(l.line, l.pageShift ?? 0);
+	const of = (b: PlayedBar) =>
+		parse.sections.find(
+			(o) =>
+				o.firstBar !== null && o.lastBar !== null && o.firstBar <= b.index && b.index <= o.lastBar,
+		);
+	return parse.bars.map((b) => {
+		const o = of(b);
+		return b.written + (o ? (shift.get(o.line) ?? 0) : 0);
+	});
+}
 
+/** What the parser plays: each bar's number on the page, and the chord symbols in order. */
+export function expected(text: string): PlayedOrder {
+	const parse = parseChart(text);
+	return { ...expectedBars(parse.bars), shown: pageNumbers(parse) };
+}
+
+/** Each bar's written number, and the chord symbols in order. */
 export function expectedBars(bars: PlayedBar[]): PlayedOrder {
 	return {
 		shown: bars.map((b) => b.written),

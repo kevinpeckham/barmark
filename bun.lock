@@ -88,7 +88,7 @@
       "name": "@barmark/musicxml",
       "version": "0.9.5",
       "dependencies": {
-        "barmark": "workspace:>=0.26.0 <1.0.0",
+        "barmark": "workspace:>=0.27.0 <1.0.0",
         "fast-xml-parser": "5.12.0",
       },
     },
