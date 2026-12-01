@@ -24,8 +24,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# A newer push to the same pull request cancels the run it replaces; runs on
-# main always finish.
+# A newer push to the same pull request cancels the run it replaces. A run on
+# main that has started always finishes; one still waiting behind it is
+# cancelled by a newer push (`gh run rerun <run>` runs its commit again, which
+# a release of that commit needs).
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -46,7 +48,8 @@ jobs:
       - run: bun run check
       # Dead code, duplication and complexity beyond .fallow-health-baseline.json;
       # findings show as annotations on the pull request.
-      - run: bun run fallow --format github-annotations
+      # --fail-on-issues: the annotations format alone exits 0 whatever it finds.
+      - run: bun run fallow --format github-annotations --fail-on-issues
   # `bun test`, split by package into four jobs that run at once
   # (scripts/test-shard.ts holds the split, and a package in no shard fails
   # every shard): the suite takes its slowest shard's time, about 2.5 minutes
@@ -67,6 +70,11 @@ jobs:
         with:
           bun-version: 1.4.5
           no-cache: true
+      # The tests that start `node` run under 22, as they did in the release
+      # run before it took this job's result.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
       - run: bun install --frozen-lockfile
       # The MusicXML tests validate against the schema with xmllint.
       - run: sudo apt-get install -y -q libxml2-utils

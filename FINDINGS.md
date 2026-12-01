@@ -2532,6 +2532,27 @@ only the grammar.
   both machines.
 - **Where.** `packages/engraver/build/build.sh`, `packages/engraver/build/paths.ts`.
 
+### CI's Fallow step could not fail: the annotations format exits 0 (2026-12-01, `ci.yml`)
+
+- **The symptom.** None, which was the trouble. Reviewing the change that
+  makes a release take CI's result (the entry below), the reviewer put a
+  dead file in a scratch project: `fallow --format github-annotations`
+  printed the annotation and exited 0. We reproduced it here with an
+  unused export file: plain `bun run fallow` exits 1, CI's command 0.
+- **The cause.** Fallow's annotation format reports and does not gate;
+  it says so itself ("bare fallow does not enforce it in --format
+  github-annotations. To exit 1 on it, pass --fail-on-issues"). CI's
+  `lint` job had run that form since Fallow was added, so a pull request
+  with dead code, duplication or new complexity showed annotations and
+  passed. The release run's own plain `bun run fallow` and the local
+  Swamp check were what actually held the line.
+- **The fix.** `--fail-on-issues` on CI's command, pinned by a test,
+  before the release stopped running Fallow itself.
+- **The rule.** A check's exit code is part of the check: when a command
+  gets a reporting flag, break something on purpose and watch it fail.
+- **Where.** `.github/workflows/ci.yml` (`lint`),
+  `packages/engraver/tests/ci-passed.test.ts`.
+
 ### A release commit's own CI run ends `failure`, on purpose: a run's conclusion is not the gate (2026-12-01, the release workflow)
 
 - **The symptom.** Making the release run take CI's result in place of

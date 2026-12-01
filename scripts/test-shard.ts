@@ -1,8 +1,9 @@
 /**
- * One shard of `bun test`: the packages' tests split into groups that CI and
- * the release workflow run as parallel jobs, so the suite takes the time of
- * its slowest group and not of all of them (about 2.5 minutes for 7.5,
- * measured 2026-11-30). A plain `bun test` still runs everything.
+ * One shard of `bun test`: the packages' tests split into groups that CI
+ * runs as parallel jobs, so the suite takes the time of its slowest group
+ * and not of all of them (about 2.5 minutes for 7.5, measured 2026-11-30).
+ * A plain `bun test` still runs everything. A release runs no shard: it
+ * requires that CI's passed on its commit (scripts/ci-passed.ts).
  *
  * usage: bun scripts/test-shard.ts <n>      n from 1 to SHARDS.length
  *

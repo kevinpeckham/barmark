@@ -112,36 +112,46 @@ const failed = (sha: string, problem: string): Verdict => ({
 });
 
 /** GitHub's answer to one API path, or why there is none. */
-function api<T>(path: string): { data: T } | { error: string } {
-	const r = run(["gh", "api", path]);
-	if (r.code !== 0) return { error: r.err.split("\n")[0] || `gh api exited ${r.code}` };
-	try {
-		return { data: JSON.parse(r.out) as T };
-	} catch {
-		return { error: "gh api printed something that is not JSON" };
+export type Answer = { data: unknown } | { error: string };
+
+/** Ask through `gh`, three times at most: the API answers 502 now and then. */
+function api(path: string): Answer {
+	let error = "";
+	for (let attempt = 0; attempt < 3; attempt++) {
+		if (attempt) Bun.sleepSync(3000);
+		const r = run(["gh", "api", path]);
+		if (r.code !== 0) {
+			error = r.err.split("\n")[0] || `gh api exited ${r.code}`;
+			continue;
+		}
+		try {
+			return { data: JSON.parse(r.out) };
+		} catch {
+			error = "gh api printed something that is not JSON";
+		}
 	}
+	return { error };
 }
 
 /** A finished run's jobs, each at its latest attempt; null when they cannot all be read. */
-function jobsOf(id: number): Job[] | null {
+function jobsOf(id: number, ask: (path: string) => Answer): Job[] | null {
 	// A run has about 45 jobs and a page holds 100: more than a page is not read as a pass.
-	const page = api<{ total_count?: number; jobs?: Job[] }>(
-		`repos/{owner}/{repo}/actions/runs/${id}/jobs?filter=latest&per_page=100`,
-	);
+	const page = ask(`repos/{owner}/{repo}/actions/runs/${id}/jobs?filter=latest&per_page=100`);
 	if ("error" in page) return null;
-	const jobs = page.data.jobs ?? [];
-	return page.data.total_count === jobs.length ? jobs : null;
+	const { total_count, jobs } = (page.data ?? {}) as { total_count?: number; jobs?: Job[] };
+	return jobs && total_count === jobs.length ? jobs : null;
 }
 
-/** Ask GitHub once. */
-function look(sha: string): Verdict {
-	const runs = api<{ workflow_runs?: Run[] }>(
+/** Ask GitHub once (through `ask`, which the tests answer themselves). */
+export function look(sha: string, ask: (path: string) => Answer = api): Verdict {
+	const runs = ask(
 		`repos/{owner}/{repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&event=push&branch=main&per_page=100`,
 	);
 	if ("error" in runs) return failed(sha, `GitHub could not be asked for ci's runs: ${runs.error}`);
-	const found = pushRun(runs.data.workflow_runs ?? [], sha);
+	const listed = (runs.data as { workflow_runs?: Run[] } | null)?.workflow_runs;
+	const found = pushRun(listed ?? [], sha);
 	if (found?.status !== "completed") return verdict(sha, found, null);
-	return verdict(sha, found, jobsOf(found.id));
+	return verdict(sha, found, jobsOf(found.id, ask));
 }
 
 function usage(): never {
@@ -164,12 +174,17 @@ function options(args: readonly string[]) {
 }
 
 /** The commit asked about, in full; HEAD only as committed. */
-function commitOf(named: string | null): { sha: string } | { problem: string } {
-	const parsed = run(["git", "rev-parse", "--verify", "--quiet", `${named ?? "HEAD"}^{commit}`]);
+export function commitOf(
+	named: string | null,
+	exec: (cmd: string[]) => { code: number; out: string } = run,
+): { sha: string } | { problem: string } {
+	const parsed = exec(["git", "rev-parse", "--verify", "--quiet", `${named ?? "HEAD"}^{commit}`]);
 	if (parsed.code !== 0 || !/^[0-9a-f]{40}$/.test(parsed.out))
 		return { problem: `${named ?? "HEAD"} is not a commit here` };
-	if (named === null && run(["git", "status", "--porcelain"]).out)
-		return { problem: "the working tree has changes ci never saw" };
+	if (named !== null) return { sha: parsed.out };
+	const tree = exec(["git", "status", "--porcelain"]);
+	if (tree.code !== 0) return { problem: "git could not say whether the working tree is clean" };
+	if (tree.out) return { problem: "the working tree has changes ci never saw" };
 	return { sha: parsed.out };
 }
 

@@ -177,7 +177,7 @@ The same scripts run in three places; `<pkg>` is `barmark`, `render`, `musicxml`
 | Dead code, duplication, complexity | `bun run fallow` | ✓ | ✓ | CI's result |
 | The renderer in Chromium | `bun run test:browser` | | ✓ (with score's loading tests in Firefox and WebKit too) | CI's result |
 | Package contents, Node import | `bun run verify:package <pkg>` | ✓ | ✓ (Node 20, 22, 24) | ✓ (and CI's result) |
-| Version, CHANGELOG, tag, dependencies on npm, clean `main` | `bun run verify:release <pkg>` | ✓ | | ✓ (tag = version) |
+| Version, CHANGELOG, tag, dependencies on npm, clean `main`, CI passed on the commit | `bun run verify:release <pkg>` | ✓ | | ✓ (tag = version; CI passed) |
 | Engraver build and equivalence | `cd packages/engraver && bun run compile`; `bun scripts/engraver-equivalence.ts` | ✓ (`pkg=engraver`) | ✓ (`engraver`; weekly clean rebuild, with `build/source.sh`: a red Monday `ci` run on main is drift in the engraver build: investigate before the next engraver release) | ✓ (`build-engraver`) |
 
 **A release does not test the commit again** (Kevin, 2026-12-01). CI ran
@@ -204,6 +204,11 @@ both ask `scripts/ci-passed.ts` whether CI passed on the exact commit:
 - **Locally** the Swamp check's first step asks the same; when the answer
   is no (a release branch, uncommitted changes, a commit CI has not
   passed) it runs `bun run check` and `bun test` here, as before.
+- **Before the tag exists,** `verify:release` asks too (without
+  `--allow-dirty`), waiting for a run still going, and reports a commit
+  CI has not passed. A tag can never be moved, so this is where a failed
+  `browser`, `site` or `package` job, which nothing runs locally, must
+  stop a release: after the tag, the version is spent.
 - **The tag goes on the commit `main` was pushed to:** after a merge, the
   merge commit (`git switch main && git pull`, step 6), not the release
   commit inside it, which has no run of its own.
@@ -214,7 +219,12 @@ both ask `scripts/ci-passed.ts` whether CI passed on the exact commit:
   a pull request and released as the next patch.
 - **CI's jobs download Bun fresh** (`no-cache`), as the release's do, so
   the result a release takes was not produced by a binary restored from
-  a cache.
+  a cache. Its `lint` job runs Fallow with `--fail-on-issues` (without
+  it the annotations format reports and exits 0), and its test jobs run
+  under Node 22, as the release's did.
+- **A pass does not expire:** a commit CI passed months ago is taken at
+  its word. The package is still built, packed and put through
+  `verify:package` on the day.
 
 Locally, `bunx varlock run -- swamp workflow run release-check --input
 pkg=<pkg>` runs these (never the browser tests) through the `barmark` Swamp
