@@ -4021,3 +4021,24 @@ those never reached, or reached in a repeat with passes enough for their verse (
   flaky test is fixed without the failure ever having been reproduced,
   the fix is a guess: measure what the page does before the next one.
 
+### A sum of bar lengths landed a hair past the time it should equal (2026-12-01, barmark)
+
+- **The symptom.** `keyFromChart` named a key change one bar early: 100
+  bars of C then 100 of F♯ at `tempo: 100` read the change at bar 100,
+  where 101 is right. The keys, `home` and `margin` were right.
+- **The cause.** A key starts at the bar its ten-second window starts
+  in. A window's start is exact (10, 20, 30 …); a bar's start was the
+  running sum of the bars before it, and 2.4 seconds added a hundred
+  times is 240.00000000000045, not 240. The comparison `barStart <=
+  windowStart` then failed by rounding alone. An exact check over 1,668
+  charts found main wrong on 29.
+- **The fix.** A bar start within a billionth of the window's start
+  counts as reached (`SAME_TIME` in `keyFromChords.ts`, the tolerance
+  `home` already used for two keys held as long). The test runs five
+  tempos whose bars do not add up exactly, and one window that starts
+  inside a bar, which must still name that bar.
+- **The rule.** Two times that should be equal, one of them a running
+  sum, are compared with a tolerance or not at all. This is the second
+  place in this module rounding decided an answer (the first was `home`
+  on a tie): look for a third before adding another comparison of sums.
+

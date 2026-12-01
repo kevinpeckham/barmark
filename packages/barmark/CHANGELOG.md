@@ -9,6 +9,42 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-01
+
+### Added
+
+- **How sure each key is, and the key next to it.** Every entry of
+  `keys`, on what `keyFromChart` and `keyFromChords` return, now carries
+  its own `margin` (how far it stands clear of the next key on the
+  chords of its stretch) and `runnerUp` (that next key, most often the
+  relative or the parallel). `homeMargin` and `homeRunnerUp` are the
+  same pair for `home`, over all the chord time it is held for: hold
+  `homeMargin` against `KEY_SURE` when `home` is the key you show, and
+  offer the runner-up when it falls short. A margin is never under 0:
+  at 0 the runner-up fits as well as the key, or better. `margin` is
+  unchanged, and is the least of the keys' own. The new fields are required on `KeyRead`
+  and `ChartKeyRead`: code that builds one of those itself, or compares
+  a whole result or a whole entry of `keys`, needs them.
+- **`keyFromLabels`: the key from a chord detector's runs as they
+  come.** It takes runs of `{ label, start, end }`, each label in
+  Harte's syntax (`A:min7`, `F#`, `N`), and a `step` option, the length
+  of one unit of `start` and `end` (the seconds in a frame, for runs
+  counted in frames), and returns what `keyFromChords` returns. N, X and
+  a label `parseHarte` does not read count for nothing, a label longer
+  than 64 characters is not read, and it never throws. A host that wrote this
+  adapter around `parseHarte` itself can drop it.
+
+### Fixed
+
+- **`keyFromChart` could name a key change one bar early.** A key is
+  named from the bar its ten-second window starts in, and a bar's start
+  is the sum of the bars before it: at some tempos that sum lands a
+  hair past a window that starts exactly on the bar line, and the read
+  named the bar before. A chart of 100 bars in C and 100 in F♯ at
+  `tempo: 100` read the change at bar 100; it reads 101. Only `bar` of
+  a later key could be wrong, and only by one: the keys, `home` and
+  `margin` were right.
+
 ## [0.28.0] - 2026-12-01
 
 ### Added
@@ -1077,7 +1113,8 @@ The first working release: the reference parser and printer for the
 
 - **A placeholder package that holds the `barmark` name** while the spec and parser are written.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.28.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.29.0...HEAD
+[0.29.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.28.0...barmark-v0.29.0
 [0.28.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.27.0...barmark-v0.28.0
 [0.27.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.26.1...barmark-v0.27.0
 [0.26.1]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.26.0...barmark-v0.26.1
