@@ -80,8 +80,8 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 	<section class="flex flex-col gap-4 min-w-0">
 		<h2 id="packages" class="{step} scroll-mt-6">The packages</h2>
 		<p class="max-w-prose opacity-80">
-			Install only what you use. Each has a step below with a short example, and its README has the
-			whole API.
+			Install only what you use. Each has a step below with a short example, and its page has its
+			README, with the whole API.
 		</p>
 		<table class="w-full border-collapse text-left lt-sm:block">
 			<thead class="text-xs uppercase tracking-wider opacity-60 border-b border-line lt-sm:sr-only">
@@ -98,8 +98,8 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 						class="border-b border-line lt-sm:(block rounded-lg border border-line bg-row p-4)"
 					>
 						<th scope="row" class="{cell} font-400 whitespace-nowrap">
-							<a href={pkg.step} class={link}><code class={code}>{pkg.name}</code></a>
-							<a href={pkg.readme} class="block text-xs opacity-60 {link}">README</a>
+							<a href="/packages/{pkg.slug}" class={link}><code class={code}>{pkg.name}</code></a>
+							<a href={pkg.step} class="block text-xs opacity-60 {link}">Step below</a>
 						</th>
 						<td class="{cell} max-w-sm opacity-80">{pkg.does}</td>
 						<td class="{cell} max-w-xs opacity-80">{pkg.when}</td>

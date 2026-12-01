@@ -40,7 +40,7 @@ import {
 	VITE_CONFIG,
 	VITE_SETTINGS,
 } from "../src/lib/start.ts";
-import { build, page, site } from "./built.ts";
+import { ALL_PAGES, build, page, site } from "./built.ts";
 
 beforeAll(build, 120_000);
 
@@ -306,7 +306,7 @@ describe("the fretboard code Get Started shows", () => {
 	test("the packages table says what fretboard finds, and that the renderer draws with it", () => {
 		const fretboard = PACKAGES.find((p) => p.name === "@barmark/fretboard");
 		expect(fretboard?.step).toBe("#fretboard");
-		expect(fretboard?.readme).toBe(LINKS.fretboardReadme);
+		expect(fretboard?.slug).toBe("fretboard");
 		expect(fretboard?.does).toContain("guitar chord shapes");
 		expect(fretboard?.when).toContain("chord-diagrams");
 	});
@@ -328,10 +328,10 @@ describe("the lyricsheet code Get Started shows", () => {
 		])
 			expect(USE_LYRICSHEET).toContain(line);
 	});
-	test("the packages table says it writes ChordPro, and links its step and README", () => {
+	test("the packages table says it writes ChordPro, and links its step and page", () => {
 		const row = PACKAGES.find((p) => p.name === "@barmark/lyricsheet");
 		expect(row?.step).toBe("#lyricsheet");
-		expect(row?.readme).toBe(LINKS.lyricsheetReadme);
+		expect(row?.slug).toBe("lyricsheet");
 		expect(row?.does).toContain("ChordPro");
 	});
 	test("the step names the CLI command and the version that has it, and says ChordPro is separate", () => {
@@ -586,7 +586,7 @@ describe("Get Started, prerendered", () => {
 		expect(intro).toContain("The libraries are ESM");
 		expect(intro).toContain("Every package is before 1.0");
 	});
-	test("lists every package the site installs or documents, each linking its step and its README", () => {
+	test("lists every package the site installs or documents, each linking its page and its step", () => {
 		const pkg = JSON.parse(readFileSync(join(site, "package.json"), "utf8"));
 		const ours = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter(
 			(name) => name === "barmark" || name.startsWith("@barmark/"),
@@ -598,9 +598,10 @@ describe("Get Started, prerendered", () => {
 		expect(names).toContain("@barmark/engraver"); // the score's dependency, not the site's own
 		const ids = new Set([...doc().querySelectorAll("main [id]")].map((el) => el.id));
 		for (const row of rows) {
-			const [step, readme] = [...row.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+			const [own, step] = [...row.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+			const pkg = PACKAGES.find((p) => p.name === text(row.querySelector("th a")));
+			expect(own).toBe(`/packages/${pkg?.slug}`);
 			expect(ids.has(step?.slice(1) ?? "")).toBe(true);
-			expect(Object.values(LINKS)).toContain(readme as (typeof LINKS)[keyof typeof LINKS]);
 		}
 		expect(PACKAGES.map((p) => p.name)).toEqual(names as string[]);
 	});
@@ -759,7 +760,7 @@ describe("the Syntax Guide's score section", () => {
 
 describe("every score on the site", () => {
 	// Try It opens on a chord, drawn as a grid; its chart's score is the browser suite's.
-	for (const path of ["index.html", "syntax.html", "get-started.html"])
+	for (const path of ["index.html", "syntax.html", "get-started.html", "packages/score.html"])
 		test(`loads the package's own lighter Verovio from the site, with no CDN URL or digest: ${path}`, () => {
 			const scores = [...page(path).querySelectorAll("barmark-score")];
 			expect(scores.length).toBeGreaterThan(0);
@@ -770,7 +771,7 @@ describe("every score on the site", () => {
 });
 
 describe("the nav", () => {
-	test("leads with Get Started and ends the pages with the FAQ", () => {
+	test("leads with Get Started, then Packages, and ends the pages with the FAQ", () => {
 		const links = [...page("index.html").querySelectorAll("nav a")].map((a) => [
 			a.getAttribute("href"),
 			text(a),
@@ -778,6 +779,7 @@ describe("the nav", () => {
 		const pages = links.filter(([href]) => href?.startsWith("/") && href !== "/");
 		expect(pages).toEqual([
 			["/get-started", "Get Started"],
+			["/packages", "Packages"],
 			["/syntax", "Syntax Guide"],
 			["/try", "Try It"],
 			["/faq", "FAQ"],
@@ -787,15 +789,18 @@ describe("the nav", () => {
 
 describe("the name in prose", () => {
 	// Barmark, the notation, is capitalized in text; the package name stays in code.
-	for (const path of ["index.html", "syntax.html", "try.html", "get-started.html", "faq.html"])
+	// A package page's README is the package's own text, as npm shows it.
+	for (const path of ALL_PAGES)
 		test(`${path} writes Barmark with a capital B`, () => {
 			const doc = page(path);
 			for (const el of doc.querySelectorAll(
-				"code, pre, script, style, template, barmark-chart, barmark-score",
+				"code, pre, script, style, template, barmark-chart, barmark-score, .readme",
 			))
 				el.remove();
 			doc.querySelector("nav a[href='/']")?.remove(); // the wordmark
-			const words = [doc.title, doc.querySelector("main")?.textContent ?? ""].join(" ");
+			// A package page's title leads with its npm name, as the page's h1 does in code.
+			const title = path.startsWith("packages/") ? doc.title.replace(/^\S+ · /, "") : doc.title;
+			const words = [title, doc.querySelector("main")?.textContent ?? ""].join(" ");
 			expect(words.match(/\bbarmark\b(?![./-])/g) ?? []).toEqual([]);
 		});
 });

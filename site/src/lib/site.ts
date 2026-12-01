@@ -25,7 +25,6 @@ export const LINKS = {
 	syncReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/sync#readme",
 	midiReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/midi#readme",
 	listenReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/listen#readme",
-	engraverReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/engraver#readme",
 	fretboardReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/fretboard#readme",
 	chordpro: "https://www.chordpro.org",
 	lyricsheetReadme: "https://github.com/kevinpeckham/barmark/tree/main/packages/lyricsheet#readme",

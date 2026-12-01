@@ -1353,7 +1353,16 @@ test.describe("on a phone", () => {
 				.toEqual(["grid"]);
 		});
 
-	for (const path of ["/", "/syntax", "/try", "/get-started", "/faq"])
+	for (const path of [
+		"/",
+		"/syntax",
+		"/try",
+		"/get-started",
+		"/faq",
+		"/packages",
+		"/packages/midi",
+		"/packages/render",
+	])
 		test(`${path} never scrolls sideways`, async ({ page }) => {
 			await page.goto(path);
 			const [scroll, client] = await page.evaluate(() => [
@@ -1361,6 +1370,39 @@ test.describe("on a phone", () => {
 				document.documentElement.clientWidth,
 			]);
 			expect(scroll).toBeLessThanOrEqual(client);
+		});
+
+	for (const path of ["/packages/midi", "/packages/render"])
+		test(`${path}: a wide README table and code block scroll inside themselves, reachable by keyboard`, async ({
+			page,
+		}) => {
+			await page.goto(path);
+			const boxes = await page.evaluate(() =>
+				[...document.querySelectorAll(".readme .readme-scroll")].map((el) => ({
+					tag: el.tagName,
+					wide: el.scrollWidth > el.clientWidth,
+					overflow: getComputedStyle(el).overflowX,
+					tabindex: el.getAttribute("tabindex"),
+					inside: el.getBoundingClientRect().right <= document.documentElement.clientWidth + 0.5,
+				})),
+			);
+			const wide = boxes.filter((b) => b.wide);
+			expect(wide.some((b) => b.tag === "DIV")).toBe(true); // a table
+			expect(wide.some((b) => b.tag === "PRE")).toBe(true); // a code block
+			for (const box of boxes) {
+				expect(box.overflow).toBe("auto");
+				expect(box.tabindex).toBe("0");
+				expect(box.inside).toBe(true);
+			}
+			// A wide one scrolls by keyboard once it has focus.
+			const first = page.locator(".readme .readme-scroll").nth(boxes.findIndex((b) => b.wide));
+			await first.focus();
+			await expect(first).toBeFocused();
+			const outline = await first.evaluate((el) => getComputedStyle(el).outlineStyle);
+			expect(outline).not.toBe("none");
+			const before = await first.evaluate((el) => el.scrollLeft);
+			await page.keyboard.press("ArrowRight");
+			await expect.poll(() => first.evaluate((el) => el.scrollLeft)).toBeGreaterThan(before);
 		});
 });
 
@@ -1416,7 +1458,7 @@ test("the guide's controls meet WCAG contrast on the dark ground", async ({ page
 });
 
 test("every input has a name and every link has text", async ({ page }) => {
-	for (const path of ["/", "/syntax", "/try", "/get-started", "/faq"]) {
+	for (const path of ["/", "/syntax", "/try", "/get-started", "/faq", "/packages", "/packages/score"]) {
 		await page.goto(path);
 		const unnamed = await page.evaluate(() => {
 			const bad: string[] = [];
