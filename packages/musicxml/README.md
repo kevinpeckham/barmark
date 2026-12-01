@@ -92,9 +92,11 @@ part, "Chart"), at concert pitch except where an instrument transposes:
   section that holds repeats of its own. Each measure's `text` is
   the bar's number on the page, as the bar grid numbers it (grammar
   A.7): its written number (`PlayedBar.written`), counted on past each
-  replayed section, which counts as its section written again, so a
-  replay's measures and the bars after it never repeat a number. A pass
-  written out for a repeat keeps its bars' numbers. A chart that opens
+  replayed section, which counts as its section written again: a
+  replay's measures and the bars after it go on from the count. Passes
+  written out again (a repeat written out, a replay's own `x N`, the
+  chart written out in play order after a jump) keep their bars'
+  numbers, so a number can come once per pass. A chart that opens
   with a pickup (`ChartParse.pickup`, grammar 2.4: `| [1/4] G | C |` in
   4/4) numbers it measure 0, `text` 0, and the bars after it from 1. The
   pickup is `implicit`, under the time signature it leads into, where a
