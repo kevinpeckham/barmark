@@ -29,7 +29,7 @@
 	],
 	"author": "Kevin Peckham",
 	"license": "MIT",
-	"homepage": "https://github.com/kevinpeckham/barmark/tree/main/packages/lyricsheet#readme",
+	"homepage": "https://www.barmark.dev/packages/lyricsheet",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/kevinpeckham/barmark.git",

@@ -39,7 +39,7 @@
 	],
 	"author": "Kevin Peckham",
 	"license": "MIT",
-	"homepage": "https://github.com/kevinpeckham/barmark/tree/main/packages/score#readme",
+	"homepage": "https://www.barmark.dev/packages/score",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/kevinpeckham/barmark.git",

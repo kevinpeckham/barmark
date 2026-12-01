@@ -6,6 +6,12 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The package's npm homepage is its page on barmark.dev,
+  <https://www.barmark.dev/packages/engraver>, which shows this README at the
+  version the site installs.
+
 ## [0.1.2] - 2026-11-26
 
 `@barmark/score` 0.9.0 depends on this package and loads it as its own
