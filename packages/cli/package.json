@@ -27,7 +27,7 @@
 	],
 	"author": "Kevin Peckham",
 	"license": "MIT",
-	"homepage": "https://www.barmark.dev",
+	"homepage": "https://www.barmark.dev/packages/cli",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/kevinpeckham/barmark.git",

@@ -37,7 +37,7 @@
 	],
 	"author": "Kevin Peckham",
 	"license": "MIT",
-	"homepage": "https://github.com/kevinpeckham/barmark/tree/main/packages/render#readme",
+	"homepage": "https://www.barmark.dev/packages/render",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/kevinpeckham/barmark.git",

@@ -42,7 +42,7 @@
 	],
 	"author": "Kevin Peckham",
 	"license": "LGPL-3.0-only",
-	"homepage": "https://github.com/kevinpeckham/barmark/tree/main/packages/engraver#readme",
+	"homepage": "https://www.barmark.dev/packages/engraver",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/kevinpeckham/barmark.git",
