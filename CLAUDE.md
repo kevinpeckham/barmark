@@ -316,8 +316,15 @@ Fallow, CI, Swamp), the grammar, `examples/`, the scripts and FINDINGS.md.
   `bun test` skips it (`bunfig.toml`), Fallow ignores it
 - `docs/superpowers/`: designs (`specs/`) and implementation plans (`plans/`)
 - `scripts/test-shard.ts <n>`: one of the four shards of `bun test` that
-  CI and the release workflow run as parallel jobs; a new package must be
+  CI runs as parallel jobs; a new package must be
   added to its `SHARDS` (every shard fails until it is)
+- `scripts/ci-passed.ts [--wait <minutes>] [--json] [<commit>]`: did CI
+  pass on this exact commit (the `ci` run its push to `main` started, every
+  job but `site-versions` and `workflow-lint`)? A release does not run the
+  tests again: the release workflow's `verify` requires a yes, and the
+  Swamp check takes one in place of running lint and the tests
+  (RELEASING.md, "Checks"); it names CI's jobs, so renaming one means
+  updating it (`packages/engraver/tests/ci-passed.test.ts`)
 - `scripts/verify-package.ts`, `scripts/verify-release.ts`: release checks
   shared by CI and Swamp; both take the package (`barmark`, `render`, `musicxml`, `score`, `sync`, `midi`, `listen`, `fretboard`, `lyricsheet`, `cli` or `engraver`)
 

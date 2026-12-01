@@ -21,7 +21,8 @@ versioned and released on its own:
 
 A release is a version bump, a CHANGELOG section, a tag and a GitHub
 release. The GitHub release triggers `.github/workflows/release.yml`,
-which reads the package from the tag, re-runs every gate and packs that
+which requires that CI passed on the tagged commit, reads the package
+from the tag, checks and packs that
 package, waits for Kevin to approve the publish (the `npm` environment),
 publishes it through npm trusted publishing with provenance, then installs
 it back from npm and reads a real chart with it. For `@barmark/cli` it
@@ -170,16 +171,53 @@ The same scripts run in three places; `<pkg>` is `barmark`, `render`, `musicxml`
 
 | Check | Command | Local (Swamp) | CI (every push and PR) | Release workflow |
 |---|---|---|---|---|
-| Lint and typecheck | `bun run check` | ✓ | ✓ | ✓ |
-| Tests | `bun test` | ✓ | ✓ | ✓ |
-| Dead code, duplication, complexity | `bun run fallow` | ✓ | ✓ | ✓ |
-| The renderer in Chromium | `bun run test:browser` | | ✓ (with score's loading tests in Firefox and WebKit too) | ✓ (Chromium only) |
-| Package contents, Node import | `bun run verify:package <pkg>` | ✓ | ✓ (Node 20, 22, 24) | ✓ |
+| CI passed on this exact commit | `bun scripts/ci-passed.ts` | ✓ (then lint and tests are not run again) | | ✓ (first, and required) |
+| Lint and typecheck | `bun run check` | ✓ (unless CI passed on the commit) | ✓ | CI's result |
+| Tests | `bun test` | ✓ (unless CI passed on the commit) | ✓ | CI's result; the compiled engraver's test runs here |
+| Dead code, duplication, complexity | `bun run fallow` | ✓ | ✓ | CI's result |
+| The renderer in Chromium | `bun run test:browser` | | ✓ (with score's loading tests in Firefox and WebKit too) | CI's result |
+| Package contents, Node import | `bun run verify:package <pkg>` | ✓ | ✓ (Node 20, 22, 24) | ✓ (and CI's result) |
 | Version, CHANGELOG, tag, dependencies on npm, clean `main` | `bun run verify:release <pkg>` | ✓ | | ✓ (tag = version) |
 | Engraver build and equivalence | `cd packages/engraver && bun run compile`; `bun scripts/engraver-equivalence.ts` | ✓ (`pkg=engraver`) | ✓ (`engraver`; weekly clean rebuild, with `build/source.sh`: a red Monday `ci` run on main is drift in the engraver build: investigate before the next engraver release) | ✓ (`build-engraver`) |
 
+**A release does not test the commit again** (Kevin, 2026-12-01). CI ran
+the suite on the pull request and again on the merged commit; the release
+run and the local check used to run it a third and a fourth time. Now
+both ask `scripts/ci-passed.ts` whether CI passed on the exact commit:
+
+- **Which run counts:** the `ci` run that the push of the commit to `main`
+  started. Not a pull request's run, which tested the branch before the
+  merge (the ruleset does not require a branch to be up to date), and not
+  a scheduled or hand-started one.
+- **What passing means:** every job of that run succeeded except
+  `site-versions` and `workflow-lint`, the two `main`'s ruleset does not
+  require either. The run's own conclusion is not used: `site-versions` is
+  red on a release commit until the site is bumped (step 12). A job the
+  script has not heard of counts, so a new CI job cannot fail unseen.
+- **In the release run** it is `verify`'s first step, before anything is
+  installed. It waits up to 15 minutes while the run is still going, and
+  any other answer fails `verify`, so nothing is published. There is no
+  fallback that runs the tests there. What the release still runs itself
+  is what CI cannot: the tag's checks, `verify:package` and the pack of
+  what will be published, and the engraver's own test on the compiled
+  build (CI's test jobs have no compiled engraver).
+- **Locally** the Swamp check's first step asks the same; when the answer
+  is no (a release branch, uncommitted changes, a commit CI has not
+  passed) it runs `bun run check` and `bun test` here, as before.
+- **The tag goes on the commit `main` was pushed to:** after a merge, the
+  merge commit (`git switch main && git pull`, step 6), not the release
+  commit inside it, which has no run of its own.
+- **If `verify` says CI did not pass:** open the run it names. A run
+  cancelled while it waited behind newer pushes, or one that failed on a
+  flaky test, is run again with `gh run rerun <run>` (the same commit);
+  then `gh run rerun <release run> --failed`. A real failure is fixed by
+  a pull request and released as the next patch.
+- **CI's jobs download Bun fresh** (`no-cache`), as the release's do, so
+  the result a release takes was not produced by a binary restored from
+  a cache.
+
 Locally, `bunx varlock run -- swamp workflow run release-check --input
-pkg=<pkg>` runs all but the browser tests through the `barmark` Swamp
+pkg=<pkg>` runs these (never the browser tests) through the `barmark` Swamp
 behavior, keeps each run's results as data, and fails on any problem
 (`pkg` defaults to `barmark`). The scripts also run on their own; Swamp
 adds the record and the single pass/fail. Varlock loads Swamp's
@@ -230,8 +268,10 @@ names what actually runs, and `verify:package` fails on anything else.
    bun install` (a checkout's packages fall behind when a workspace
    package is added; FINDINGS 2026-11-08).
 7. **Gate:** `bunx varlock run -- swamp workflow run release-check --input
-   pkg=<pkg>` on `main` (or the commands above). Fix anything it reports,
-   through another pull request, before going on.
+   pkg=<pkg>` on `main` (or the commands above). It waits for CI's run on
+   the merged commit and takes its result for lint and the tests (see
+   Checks). Fix anything it reports, through another pull request, before
+   going on.
 8. **Tag and push the tag:**
    ```
    git tag -a <pkg>-vX.Y.Z -m "<pkg>-vX.Y.Z"
@@ -249,9 +289,9 @@ names what actually runs, and `verify:package` fails on anything else.
    `midi` and `listen`; then `score`; then the CLI). Every release run
    builds the engraver first (`build-engraver`): about 5 minutes on an
    `engraver-v*` tag or a dist-cache miss, which compile from clean;
-   otherwise a cache restore and the gate. Its `bun test` runs as four
-   parallel `test` jobs (`scripts/test-shard.ts`), which `verify` waits
-   for.
+   otherwise a cache restore and the gate. `verify` then requires that
+   CI passed on the tagged commit, and waits for a run still going, so a
+   release can be created as soon as the merge is on `main`.
    **An engraver release's notes begin with** "A modified build of
    Verovio X.Y.Z (LGPL-3.0-only), made by barmark, not by the Verovio
    project; Corresponding Source attached."

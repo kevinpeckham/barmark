@@ -1,8 +1,9 @@
 /**
- * `bun test` is split by package into shards that CI and the release run as
- * parallel jobs (scripts/test-shard.ts). Committed state only: every test
- * file is in exactly one shard, both workflows run every shard, and a failed
- * shard stops a merge and a publish.
+ * `bun test` is split by package into shards that CI runs as parallel jobs
+ * (scripts/test-shard.ts). Committed state only: every test file is in
+ * exactly one shard, CI runs every shard, and a failed shard stops a merge.
+ * A release runs no shard: it requires that CI's passed on the tagged commit
+ * (scripts/ci-passed.ts, held in ci-passed.test.ts).
  */
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
@@ -49,16 +50,13 @@ test("the shards' files are every test file under packages/, each once", () => {
 	for (const n of numbers) expect(filesOf(n, root.replace(/\/$/, "")).length).toBeGreaterThan(0);
 });
 
-test.each(["ci.yml", "release.yml"])(
-	"%s runs every shard, and one failing does not stop the others",
-	(file) => {
-		const job = jobs(file).test;
-		expect(job?.strategy?.matrix?.shard).toEqual(numbers);
-		expect(job?.strategy?.["fail-fast"]).toBe(false);
-		const run = job?.steps?.find((s) => s.run?.trim() === 'bun scripts/test-shard.ts "$SHARD"');
-		expect(run?.env).toEqual({ SHARD: expr("matrix.shard") });
-	},
-);
+test("CI runs every shard, and one failing does not stop the others", () => {
+	const job = jobs("ci.yml").test;
+	expect(job?.strategy?.matrix?.shard).toEqual(numbers);
+	expect(job?.strategy?.["fail-fast"]).toBe(false);
+	const run = job?.steps?.find((s) => s.run?.trim() === 'bun scripts/test-shard.ts "$SHARD"');
+	expect(run?.env).toEqual({ SHARD: expr("matrix.shard") });
+});
 
 // main's ruleset requires `check` by name, and a skipped required check counts
 // as passed: `check` must run when a shard fails, and then fail.
@@ -76,12 +74,12 @@ test("CI's check runs whatever happened and fails unless lint and every shard pa
 	expect(gate[0]?.run).toContain("exit 1");
 });
 
-test("a release's verify waits for the shards, so publish does too", () => {
+// The release took its shards from CI's result on 2026-12-01: verify waits for
+// the engraver's build, whose dist it tests and an engraver tag packs.
+test("a release runs no shard of its own", () => {
 	const all = jobs("release.yml");
-	expect(needs(all.verify)).toContain("test");
-	expect(all.verify?.if).toBeUndefined();
-	expect(needs(all.publish)).toContain("verify");
-	expect(all.publish?.if).toBeUndefined();
-	// The shards load the engraver's dist as verify's bun test did.
-	expect(needs(all.test)).toEqual(["build-engraver"]);
+	expect(all.test).toBeUndefined();
+	expect(needs(all.verify)).toEqual(["build-engraver"]);
+	for (const job of Object.values(all))
+		for (const step of job.steps ?? []) expect(step.run ?? "").not.toContain("test-shard");
 });

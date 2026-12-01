@@ -69,6 +69,12 @@ Points that are easy to miss:
 - Run `bunx varlock run -- swamp workflow run release-check --input
   pkg=<pkg>` after the version-bump commit. If varlock cannot load (no
   `.env.local`), ask Kevin for it, or run the checks the workflow wraps.
+- The release run does not test the commit again: its `verify` requires
+  that CI passed on the tagged commit (`bun scripts/ci-passed.ts`), and
+  the Swamp check takes CI's result for lint and the tests the same way.
+  Tag the commit `main` was pushed to (the merge commit). If `verify`
+  fails there, open the CI run it names: `gh run rerun <run>` for a
+  cancelled or flaky one, then `gh run rerun <release run> --failed`.
 - The commit is `<pkg>-vX.Y.Z: <summary>` with no `Co-Authored-By`
   trailer.
 - `main` takes changes only through pull requests with green CI, and

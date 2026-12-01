@@ -11,9 +11,11 @@ description: >-
   while preparing on a branch, and `--input pkg=render` or `pkg=cli` to
   check @barmark/render or @barmark/cli instead of barmark; `pkg=engraver`
   needs a compiled packages/engraver/dist and the root `bun run build`.
-  The gates step keeps the whole output of `bun run check` and `bun test`
-  as the barmark behavior's `gates-log` file, and a failure names the
-  failing tests and that file's path.
+  The gates step takes GitHub's ci result when ci passed on this exact
+  commit (scripts/ci-passed.ts: a clean checkout of a commit pushed to
+  main) and runs nothing; otherwise it runs `bun run check` and `bun test`
+  here, keeps their whole output as the barmark behavior's `gates-log`
+  file, and a failure names the failing tests and that file's path.
 tags:
   area: release
 inputs:
@@ -32,7 +34,7 @@ jobs:
     description: Run every check against the checkout
     steps:
       - name: gates
-        description: Biome, tsc and bun test
+        description: Biome, tsc and bun test, from ci's result on this commit or run here
         task:
           type: behavior
           behavior: barmark
@@ -92,7 +94,7 @@ jobs:
           type: succeeded
     steps:
       - name: gates-clean
-        description: Lint, typecheck and every test pass
+        description: Lint, typecheck and every test pass, in ci on this commit or here
         task:
           type: assert
           expr: data.latest("barmark", "gates").attributes.ok

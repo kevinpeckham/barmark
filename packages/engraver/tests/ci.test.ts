@@ -46,7 +46,8 @@ test("Dependabot updates the actions the local composite actions pin", () => {
 // TS side (dist/info.js), which only `bun run build` writes; `bun test` then
 // runs the smoke test against a half-built dist. CI's `test` jobs never have
 // the dist, so only reading the workflows catches the order (FINDINGS
-// 2026-11-10). The tests run as shards (scripts/test-shard.ts).
+// 2026-11-10). CI's tests run as shards (scripts/test-shard.ts); a release's
+// verify runs the smoke test alone.
 test("every job with the engraver's dist builds it before bun test", () => {
 	type Job = { steps?: Step[] };
 	const checked: string[] = [];
@@ -69,8 +70,8 @@ test("every job with the engraver's dist builds it before bun test", () => {
 			});
 		}
 	}
-	// release.yml's test shards run bun test with the dist: the rule has something to check.
-	expect(checked).toContain("release.yml test");
+	// release.yml's verify runs bun test with the dist: the rule has something to check.
+	expect(checked).toContain("release.yml verify");
 });
 
 // CI's `check` job runs tsc with no dist: the package's `exports` name

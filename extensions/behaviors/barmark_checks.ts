@@ -15,8 +15,10 @@ type GlobalArgs = z.infer<typeof GlobalArgsSchema>;
 const GatesSchema = z.object({
 	label: z.string(),
 	checkedAt: z.string(),
-	lint: z.boolean().describe("bun run check (Biome and tsc) exited 0"),
-	tests: z.object({ pass: z.number().int(), fail: z.number().int(), ok: z.boolean() }),
+	source: z.enum(["ci", "local"]).describe("ci: GitHub's ci run passed on this exact commit, and nothing was run here; local: run here"),
+	ci: z.string().nullable().describe("The ci run taken as the result, when source is ci"),
+	lint: z.boolean().describe("bun run check (Biome and tsc) exited 0, here or in ci"),
+	tests: z.object({ pass: z.number().int(), fail: z.number().int(), ok: z.boolean() }).describe("bun test's counts when run here; 0 and 0 when ci's result stands for them"),
 	failed: z.array(z.string()).describe("Each failing test, as bun test names it"),
 	ok: z.boolean(),
 	summary: z.string(),
@@ -138,12 +140,12 @@ async function verify(context: Context, script: string, extra: string[] = []) {
 
 export const behavior = {
 	type: "@kevin/barmark-checks",
-	version: "2026.11.18.1",
+	version: "2026.12.01.1",
 	description: "barmark's release checks (lint, tests, Fallow, package, engraver equivalence, release readiness) run on the checkout and kept as data",
 	globalArguments: GlobalArgsSchema,
 	files: {
 		"gates-log": {
-			description: "The whole output of bun run check and bun test, as the gates method ran them",
+			description: "The whole output of bun run check and bun test, as the gates method ran them, or ci's verdict when its result stood for them",
 			contentType: "text/plain",
 			lifetime: "infinite",
 			garbageCollection: 30,
@@ -183,9 +185,42 @@ export const behavior = {
 	},
 	methods: {
 		gates: {
-			description: "Run bun run check (Biome and tsc) and bun test, and record the counts",
+			description: "Lint, typecheck and tests: ci's result when ci passed on this exact commit (scripts/ci-passed.ts), else bun run check and bun test run here, with the counts",
 			arguments: z.object({}),
 			execute: async (_args: Record<string, never>, context: Context) => {
+				// The same question the release run asks. A commit ci has passed is not tested again;
+				// anything else (a branch, a working tree with changes, a failed or missing run) is run here.
+				const ci = (await verify(context, "scripts/ci-passed.ts", ["--wait", "10"])) as unknown as {
+					ok: boolean;
+					sha: string;
+					url: string | null;
+					problems: string[];
+				};
+				if (ci.ok) {
+					const writer = context.createFileWriter("gates-log", "gates-log");
+					const log = await writer.getFilePath();
+					await Deno.writeTextFile(log, `$ bun scripts/ci-passed.ts --json --wait 10
+${JSON.stringify(ci)}
+`);
+					const logHandle = await writer.finalize();
+					const data: z.infer<typeof GatesSchema> = {
+						label: context.globalArgs.label,
+						checkedAt: new Date().toISOString(),
+						source: "ci",
+						ci: ci.url,
+						lint: true,
+						tests: { pass: 0, fail: 0, ok: true },
+						failed: [],
+						ok: true,
+						summary: `ci passed on ${ci.sha.slice(0, 7)} (${ci.url}); lint and tests not run again here`,
+						output: "",
+						log,
+					};
+					return { dataHandles: [await context.writeResource("gates", "gates", data), logHandle] };
+				}
+				context.logger.info("ci's result does not stand for this checkout ({why}): running the gates here", {
+					why: ci.problems.join("; ") || "ci has not finished",
+				});
 				const lint = await run(context, ["run", "check"]);
 				const test = await run(context, ["test"]);
 				const all = `${test.stdout}\n${test.stderr}`;
@@ -205,6 +240,8 @@ export const behavior = {
 				const data: z.infer<typeof GatesSchema> = {
 					label: context.globalArgs.label,
 					checkedAt: new Date().toISOString(),
+					source: "local",
+					ci: null,
 					lint: lint.code === 0,
 					tests,
 					failed,
