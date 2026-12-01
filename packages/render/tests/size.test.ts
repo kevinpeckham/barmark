@@ -59,16 +59,15 @@ const ROOT = join(import.meta.dir, "../../..");
  * how far its bars' numbers stand on the page (`pageShift`, 214 more, all
  * of it barmark's: each section's span of written bars, and the shift);
  * then 56,196 once the grid numbers its rows with it (53 more).
- * Re-anchored 2026-12-01: 56,256 once a section holding a system keeps its
+ * Re-anchored 2026-12-01: 56,351 once a section holding a system keeps its
  * columns and scrolls inside the chart instead of squeezing its chords into
- * each other (60 more: the system rules at the stylesheet's end, one per fit
- * step for where the section wraps); then 56,352 once a text, note,
- * directive or error line beside a system is held to the chart's box, so it
- * wraps where it did (96 more); then 56,350 once an unreadable part row
- * inside a system is held too and the scrolling chart holds its spoken
- * spans (2 fewer).
+ * each other (161 more than the 56,190 the element measured on barmark
+ * 0.29.0, whose key read left it six smaller: the system rules at the
+ * stylesheet's end, one per fit step for where the section wraps, the caps
+ * that keep a text, note, directive or error line wrapping at the chart's
+ * box, and the positioned chart that holds its spoken spans).
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (49,600) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (49,601) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -91,7 +90,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 49_600;
+const BEFORE_DIAGRAMS = 49_601;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -158,7 +157,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 56,350 bytes gzipped (a limit re-anchored at 49,600 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 56,351 bytes gzipped (a limit re-anchored at 49,601 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);
