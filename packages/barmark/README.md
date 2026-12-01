@@ -253,6 +253,7 @@ import { KEY_SURE, keyFromChart, keyFromChords, parseChart, parseHarte } from "b
 
 const read = keyFromChart(parseChart("tempo: 96\n| G | G | C | D |\n"));
 read.keys;    // [{ bar: 1, key: { tonic: "G", mode: "major" } }]
+read.home;    // { tonic: "G", mode: "major" }: one key for the whole chart
 read.margin;  // 0.25: at or over KEY_SURE (0.1), a clear read
 
 // A detector's chords, as Harte labels with times in seconds:
@@ -271,6 +272,13 @@ through the windows, with a cost for each change of key, gives the keys
 the music moves through. `keys` has one entry for music that stays put
 and one more for each change that lasts; it is empty when there are no
 chords. Neither function throws.
+
+**`home` is the one key to show for a song**: of `keys`, the one the
+music is in for the most chord time, every stretch of it counted, and
+the earlier of two held as long. `keys[0]` is the key the music opens
+in, which an intro can set; `home` is not moved by an intro or by a last
+chorus a step up. It is null when there are no chords. `home` is
+barmark's own addition; the bench measured the opening key.
 
 This is Stem Shovel's rule, and `keyFromChords` is held to the app's own
 code case for case. [stem-bench](https://github.com/kevinpeckham/stem-bench)
@@ -292,7 +300,8 @@ gets wrong is kept as the app has it, so the bench's numbers hold:
 - **Chords with no third place no key.** A chart written in power chords
   or suspended chords fits several keys alike: expect a margin near 0.
 - **A first window in another key is reported as the opening key**: an
-  intro on the parallel major of a minor song, say.
+  intro on the parallel major of a minor song, say. For the song's key
+  take `home`, not `keys[0]`.
 - **Most of its misses on recordings are the parallel key** (major for
   minor on the same tonic).
 

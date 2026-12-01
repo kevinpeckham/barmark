@@ -24,6 +24,7 @@ describe("the README's claims hold", () => {
 	test("its key from the chords", () => {
 		const read = keyFromChart(parseChart("tempo: 96\n| G | G | C | D |\n"));
 		expect(read.keys).toEqual([{ bar: 1, key: { tonic: "G", mode: "major" } }]);
+		expect(read.home).toEqual({ tonic: "G", mode: "major" });
 		expect(read.margin).toBe(0.25);
 		expect(read.margin).toBeGreaterThanOrEqual(KEY_SURE);
 		const runs = [

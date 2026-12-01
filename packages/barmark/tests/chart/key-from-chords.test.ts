@@ -39,6 +39,7 @@ describe("keyFromChords: one key", () => {
 		// C major: 4 chords fit, the tonic's 2 count half again: 5. A minor: 4. (5 - 4) / 4.
 		expect(keyFromChords(row("C C F G"))).toEqual({
 			keys: [{ start: 0, key: k("C") }],
+			home: k("C"),
 			margin: 0.25,
 		});
 	});
@@ -46,6 +47,7 @@ describe("keyFromChords: one key", () => {
 		// A minor: 4 fit, tonic 2 half again: 5. D minor: Dm 1.5 + Am 2 = 3.5. (5 - 3.5) / 4.
 		expect(keyFromChords(row("Am Dm E Am"))).toEqual({
 			keys: [{ start: 0, key: k("A", "minor") }],
+			home: k("A", "minor"),
 			margin: 0.375,
 		});
 	});
@@ -93,6 +95,7 @@ describe("keyFromChords: what it cannot tell (the margin says so)", () => {
 	test("a key and its relative on I IV V vi held alike tie at margin 0", () => {
 		expect(keyFromChords(row("C F G Am"))).toEqual({
 			keys: [{ start: 0, key: k("C") }],
+			home: k("C"),
 			margin: 0,
 		});
 	});
@@ -100,6 +103,7 @@ describe("keyFromChords: what it cannot tell (the margin says so)", () => {
 		// A major and F# minor both score 4.5; F# minor comes first in that order.
 		expect(keyFromChords(row("A D E F#m"))).toEqual({
 			keys: [{ start: 0, key: k("F#", "minor") }],
+			home: k("F#", "minor"),
 			margin: 0,
 		});
 	});
@@ -143,15 +147,72 @@ describe("keyFromChords: changes of key", () => {
 	});
 });
 
+describe("keyFromChords: the home key, one answer for the whole of the music", () => {
+	const times = (symbols: string, n: number) => Array.from({ length: n }, () => symbols).join(" ");
+	const names = (spans: ChordSpan[], options?: Parameters<typeof keyFromChords>[1]) => {
+		const read = keyFromChords(spans, options);
+		return { keys: read.keys.map((at) => `${at.start} ${printKey(at.key)}`), home: read.home };
+	};
+
+	test("music that stays put is at home in its one key", () => {
+		expect(keyFromChords(row("C C F G")).home).toEqual(k("C"));
+		expect(keyFromChords(row("Am Dm E Am")).home).toEqual(k("A", "minor"));
+	});
+	test("an intro in another key does not decide it: 40 seconds in E♭, then two minutes in G", () => {
+		expect(names(row(`Eb Ab Bb Eb ${times("G C D G", 3)}`))).toEqual({
+			keys: ["0 Eb", "40 G"],
+			home: k("G"),
+		});
+	});
+	test("nor does a last chorus a step up: two minutes in C, then 40 seconds in D", () => {
+		expect(names(row(`${times("C F G C", 3)} D G A D`))).toEqual({
+			keys: ["0 C", "120 D"],
+			home: k("C"),
+		});
+	});
+	test("a key the music comes back to counts every time it is held: C for 40, A for 50, C for 40 is C", () => {
+		expect(names(row("C F G C A D E A E C F G C"))).toEqual({
+			keys: ["0 C", "40 A", "90 C"],
+			home: k("C"),
+		});
+	});
+	test("two keys held as long: the one the music is in first", () => {
+		expect(names(row("C F G C F# B C# F#"))).toEqual({ keys: ["0 C", "40 F#"], home: k("C") });
+		expect(names(row("F# B C# F# C F G C"))).toEqual({ keys: ["0 F#", "40 C"], home: k("F#") });
+	});
+	test("chord time decides, not time on the clock: 40 seconds of chords in C outweigh 20 in A and the four minutes of silence after them", () => {
+		const later = row("A D E A", 5).map((s) => ({ ...s, start: s.start + 40, end: s.end + 40 }));
+		expect(names([...row("C F G C"), ...later], { duration: 300 })).toEqual({
+			keys: ["0 C", "40 A"],
+			home: k("C"),
+		});
+	});
+	test("no chords, no home", () => {
+		expect(keyFromChords([]).home).toBeNull();
+		expect(keyFromChords(row("C F G").map((s) => ({ ...s, end: s.start }))).home).toBeNull();
+	});
+	test("the home key is always one of the keys read", () => {
+		for (const symbols of [
+			"C C F G",
+			"Eb Ab Bb Eb G C D G G C D G",
+			"C5 G5 D5 A5",
+			"C F G C F# B C# F#",
+		]) {
+			const read = keyFromChords(row(symbols));
+			expect(read.keys.map((at) => at.key)).toContainEqual(read.home as Key);
+		}
+	});
+});
+
 describe("keyFromChords: input it must survive", () => {
 	test("no chords, no key", () => {
-		expect(keyFromChords([])).toEqual({ keys: [], margin: 0 });
+		expect(keyFromChords([])).toEqual({ keys: [], home: null, margin: 0 });
 	});
 	test("a note set, which has no root, counts for nothing", () => {
 		const notes = parseNoteSet("{C4 E4 G4}");
 		const spans: ChordSpan[] = notes.ok ? [{ chord: notes.value, start: 0, end: 10 }] : [];
 		expect(spans.length).toBe(1);
-		expect(keyFromChords(spans)).toEqual({ keys: [], margin: 0 });
+		expect(keyFromChords(spans)).toEqual({ keys: [], home: null, margin: 0 });
 	});
 	test("spans that are not a stretch of time are skipped", () => {
 		const good = row("C C F G");
@@ -239,7 +300,11 @@ describe("keyFromChords: review of 2026-11-30", () => {
 			{ chord: { root: "F#", intervals: [null, 3] }, start: "0", end: 9 },
 		] as unknown as ChordSpan[];
 		expect(keyFromChords([...junk, ...good])).toEqual(keyFromChords(good));
-		expect(keyFromChords(null as unknown as ChordSpan[])).toEqual({ keys: [], margin: 0 });
+		expect(keyFromChords(null as unknown as ChordSpan[])).toEqual({
+			keys: [],
+			home: null,
+			margin: 0,
+		});
 		expect(keyFromChords(good, null as unknown as undefined)).toEqual(keyFromChords(good));
 	});
 	test("the music ends at `duration`: chords past it are not read, as in the app", () => {
@@ -265,7 +330,11 @@ describe("keyFromChart: a chart's chords in play order", () => {
 	const read = (text: string) => keyFromChart(parseChart(text));
 
 	test("a chart with no key line is read from its chords", () => {
-		expect(read("| C | C | F | G |\n")).toEqual({ keys: [{ bar: 1, key: k("C") }], margin: 0.25 });
+		expect(read("| C | C | F | G |\n")).toEqual({
+			keys: [{ bar: 1, key: k("C") }],
+			home: k("C"),
+			margin: 0.25,
+		});
 	});
 	test("a slot's share of its bar is its time: a hold keeps the chord sounding", () => {
 		// Bar 1 is G for three beats and C for one; bars 2 to 4 are G, D, Em. At 120 a beat is half a second.
@@ -288,7 +357,7 @@ describe("keyFromChart: a chart's chords in play order", () => {
 		expect(repeated.margin).toBeCloseTo(1 / 6, 12);
 	});
 	test("N.C., silence and an unknown slot count for nothing, and a hold after them holds nothing", () => {
-		expect(read("| N.C. | - | ? | / |\n")).toEqual({ keys: [], margin: 0 });
+		expect(read("| N.C. | - | ? | / |\n")).toEqual({ keys: [], home: null, margin: 0 });
 		expect(read("| C | C | F | G |\n| N.C. | / | - | ? |\n").keys).toEqual([
 			{ bar: 1, key: k("C") },
 		]);
@@ -342,7 +411,7 @@ describe("keyFromChart: a chart's chords in play order", () => {
 			"",
 		].join("\n");
 		expect(parseChart(chart).diagnostics).toEqual([]);
-		expect(read(chart)).toEqual({ keys: [{ bar: 1, key: k("C") }], margin: 0.25 });
+		expect(read(chart)).toEqual({ keys: [{ bar: 1, key: k("C") }], home: k("C"), margin: 0.25 });
 	});
 	test("that part is read throughout: its hold is not another part's chord", () => {
 		const chart = [
@@ -371,8 +440,25 @@ describe("keyFromChart: a chart's chords in play order", () => {
 		expect(read("|: C :| x200\n| F | G |\n").keys).toEqual([{ bar: 1, key: k("C") }]);
 	});
 	test("an empty chart has no key", () => {
-		expect(read("")).toEqual({ keys: [], margin: 0 });
-		expect(read("# Only a title\n")).toEqual({ keys: [], margin: 0 });
+		expect(read("")).toEqual({ keys: [], home: null, margin: 0 });
+		expect(read("# Only a title\n")).toEqual({ keys: [], home: null, margin: 0 });
+	});
+});
+
+describe("keyFromChart: the home key", () => {
+	test("a chart with an intro in another key is at home in the key of the rest", () => {
+		const chart =
+			"tempo: 120\n## Intro\n| Eb | Ab | Bb | Eb | Eb | Ab | Bb | Eb | Eb | Ab |\n" +
+			"## Verse x4\n| G | C | D | G | G | C | D | G | G | C | D | G |\n";
+		const read = keyFromChart(parseChart(chart));
+		expect(read.keys).toEqual([
+			{ bar: 1, key: k("Eb") },
+			{ bar: 11, key: k("G") },
+		]);
+		expect(read.home).toEqual(k("G"));
+	});
+	test("a chart with no chords has none", () => {
+		expect(keyFromChart(parseChart("| N.C. | N.C. |\n")).home).toBeNull();
 	});
 });
 
@@ -393,6 +479,10 @@ describe("keyFromChart: the repository's example charts", () => {
 				name,
 				[`1 ${declared ? printKey(declared) : "no key"}`],
 			]);
+	});
+	test("every example is at home in the key it declares", () => {
+		for (const { name, declared, read } of reads)
+			expect([name, read.home]).toEqual([name, declared]);
 	});
 	test("the margin tells the clear reads from the unsure: dominant sevenths on every degree, and chords with no third", () => {
 		const unsure = reads.filter((r) => r.read.margin < KEY_SURE).map((r) => r.name);
