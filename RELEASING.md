@@ -258,7 +258,9 @@ names what actually runs, and `verify:package` fails on anything else.
    `@barmark/musicxml`, `@barmark/midi` and `@barmark/lyricsheet`, also
    `packages/<pkg>/src/version.ts`: each exports it as `VERSION` (musicxml
    also names it in each file's `<encoding>`), and a test checks it
-   against `package.json`. For `@barmark/engraver`, run `cd packages/engraver &&
+   against `package.json`. For `@barmark/cli`, also the `@barmark/cli@X.Y.Z`
+   pins in its README's "In CI" example: a test holds them to the version
+   (`packages/cli/tests/readme-pin.test.ts`). For `@barmark/engraver`, run `cd packages/engraver &&
    bun run compile --update` after the bump: the banner names the version,
    so this rebuilds and re-anchors `src/info.ts`, which the bump commits.
    Then run the equivalence gate (`bun run build && bun

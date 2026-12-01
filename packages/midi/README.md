@@ -11,9 +11,8 @@ chart to timed notes, is the `@barmark/midi/perform` subpath.
 npm install @barmark/midi
 ```
 
-It requires `barmark` 0.21.0 or later (import names chords with its
-`nameNotes`). It has no runtime MIDI library: the file is written and
-read by hand.
+It requires `barmark` 0.26.0 or later. It has no runtime MIDI library:
+the file is written and read by hand.
 
 ## Export
 

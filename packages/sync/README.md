@@ -10,7 +10,7 @@ recording, with a checker for it and the two lookups a player needs.
 npm install @barmark/sync
 ```
 
-It requires `barmark` 0.19.0 or later (its key and spelling exports).
+It requires `barmark` 0.26.0 or later.
 
 ```ts
 import { barAt, checkTimingMap, secondsAtBar } from "@barmark/sync/timing";

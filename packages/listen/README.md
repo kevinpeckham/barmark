@@ -16,7 +16,7 @@ from the app, the difference is listed in the CHANGELOG.
 npm install @barmark/listen
 ```
 
-It requires `barmark` 0.23.1 and `@barmark/sync` 0.4.1 or later, and
+It requires `barmark` 0.26.0 and `@barmark/sync` 0.4.0 or later, and
 Node 20 or later (or any modern browser: the package uses only `Math`
 and typed arrays, no DOM or Node API).
 
