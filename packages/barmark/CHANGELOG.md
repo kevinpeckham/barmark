@@ -9,6 +9,20 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- **`home`: one key for the whole song, on what `keyFromChart` and
+  `keyFromChords` return** (Kevin, 2026-12-01). Of the keys read, it is
+  the one the music is in for the most chord time, every stretch of it
+  counted, and the earlier of two held as long; null when there are no
+  chords. A caller that took `keys[0]` for the song's key got the key
+  the music opens in, which an intro in another key sets: 40 seconds in
+  E♭ before two minutes in G read E♭ first, and `home` is G. `keys` and
+  `margin` are unchanged, and `margin` still speaks for the least
+  certain of the keys read, not for `home` alone. `home` is a required
+  field of `KeyRead` and `ChartKeyRead`: code that builds one of those
+  itself, or compares a whole result, needs it.
+
 ## [0.27.0] - 2026-11-30
 
 ### Added

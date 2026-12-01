@@ -9,6 +9,10 @@
  * order C major, C minor, C♯ major …; a first window in another key is
  * reported as the opening key; most of its misses are the parallel key.
  * `margin` is how a caller tells a clear read from a tie.
+ *
+ * `home` is barmark's own, on top of the app's read: of the keys read, the
+ * one the music spends the most chord time in, for a caller that wants one
+ * key for the song and not the one it opens in.
  */
 import { noteSemitone } from "../chords/intervals.js";
 import type { Interval } from "../chords/types.js";
@@ -37,6 +41,17 @@ export type KeyOptions = {
 export type KeyRead = {
 	keys: { start: number; key: Key }[];
 	/**
+	 * One key for the whole of the music: of `keys`, the one held for the
+	 * most chord time, every stretch of it counted, and the earlier of two
+	 * held as long (to a billionth: sums that differ only by rounding are a
+	 * tie). A shorter intro or last chorus in another key does not decide
+	 * it, as an intro decides `keys[0]`. Chord time is counted as the keys
+	 * are read, window by window: a window's chords all count for the key
+	 * the music is in there, and chords that sound together each count.
+	 * `margin` is not this key's alone. Null when there are no chords.
+	 */
+	home: Key | null;
+	/**
 	 * How far the least certain of those keys stands clear of the next key
 	 * on the same chords, as a share of the chord time: 0 is a tie (a key
 	 * and its relative on I, IV, V and vi held alike), 0.2 a clear read.
@@ -44,7 +59,12 @@ export type KeyRead = {
 	margin: number;
 };
 /** `keyFromChart`'s read: each key from the played bar (`PlayedBar.index`) its window starts in. */
-export type ChartKeyRead = { keys: { bar: number; key: Key }[]; margin: number };
+export type ChartKeyRead = {
+	keys: { bar: number; key: Key }[];
+	/** One key for the whole chart, as `KeyRead.home`: the key its chords are in for longest as it plays. */
+	home: Key | null;
+	margin: number;
+};
 
 /** The margin from which Study 53 found the rule right 97 times in 100; under it, treat the read as unsure. */
 export const KEY_SURE = 0.1;
@@ -221,7 +241,7 @@ export function keyFromChords(spans: ChordSpan[], options?: KeyOptions): KeyRead
 	const window = windowFor(chords, duration, positive(given.window, WINDOW));
 	const bonus = Math.min(notNegative(given.tonicBonus, TONIC_BONUS), MAX_WEIGHT);
 	const tally = tallyOf(chords, window, duration, bonus);
-	if (tally.chordTime.reduce((a, b) => a + b, 0) <= 0) return { keys: [], margin: 0 };
+	if (tally.chordTime.reduce((a, b) => a + b, 0) <= 0) return { keys: [], home: null, margin: 0 };
 	// A window's row as a share of a full window, so a window that is mostly silence says little.
 	const { starts } = tally;
 	const length = starts.length > 1 ? at(starts, 1) - at(starts, 0) : Math.max(duration, 1);
@@ -239,7 +259,29 @@ export function keyFromChords(spans: ChordSpan[], options?: KeyOptions): KeyRead
 		margin = Math.min(margin, marginOf(tally, w, next, key));
 		w = next;
 	}
-	return { keys, margin: Number.isFinite(margin) ? Math.max(0, margin) : 0 };
+	return {
+		keys,
+		home: keyOf(homeOf(path, tally.chordTime)),
+		margin: Number.isFinite(margin) ? Math.max(0, margin) : 0,
+	};
+}
+
+/** Two chord times closer than this share of the larger are held as long: only rounding parts them. */
+const SAME_TIME = 1e-9;
+
+/**
+ * The key the path holds for the most chord time, each window's counted
+ * for the key the path is in there; of two held as long, the one the path
+ * is in first. A later key must lead by more than rounding: the same bars
+ * add up to slightly different sums at one tempo and another.
+ */
+function homeOf(path: number[], chordTime: number[]): number {
+	const held = new Map<number, number>();
+	for (const [w, key] of path.entries()) held.set(key, (held.get(key) ?? 0) + at(chordTime, w));
+	let home = at(path, 0);
+	// A Map keeps its keys in the order they were first set: the order the path first reaches them.
+	for (const [key, time] of held) if (time > (held.get(home) ?? 0) * (1 + SAME_TIME)) home = key;
+	return home;
 }
 
 /**
@@ -405,5 +447,5 @@ export function keyFromChart(
 		while (b + 1 < barStarts.length && (barStarts[b + 1] ?? 0) <= start) b++;
 		return { bar: parse.bars[b]?.index ?? 1, key };
 	});
-	return { keys, margin: read.margin };
+	return { keys, home: read.home, margin: read.margin };
 }
