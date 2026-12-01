@@ -76,7 +76,7 @@ describe("play order", () => {
 		expect(measures(xml)[2]).toContain('<repeat direction="backward" times="2"/>');
 		plays("## Chorus x2\n|: G | C :|\n| D |\n## Out\n| G |");
 	});
-	test("a replay is written out with its own numbers shown", () => {
+	test("a replay is written out, its measures numbered on from the count (grammar A.7)", () => {
 		const text = readFileSync(
 			new URL("../../../examples/peaceful-dreams.chart.md", import.meta.url),
 			"utf8",
@@ -87,8 +87,8 @@ describe("play order", () => {
 			"1",
 			"2",
 			"3",
-			"1",
-			"2",
+			"4",
+			"5",
 		]);
 		expect(measures(xml)[3]).toContain('<words font-weight="bold">A\u00a0</words>');
 	});

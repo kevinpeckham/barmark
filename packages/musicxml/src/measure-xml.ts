@@ -110,7 +110,7 @@ const inForce = (m: Measure): Meter => m.time ?? m.meter;
  * is not: it keeps its own time signature.
  */
 function sayablePickup([first, second]: Measure[]): boolean {
-	if (first?.shown !== 0 || !second) return false;
+	if (first?.written !== 0 || !second) return false;
 	const back = pickupMeter(barLength(first.meter), inForce(second));
 	return back?.n === first.meter.n && back.d === first.meter.d;
 }
@@ -510,7 +510,7 @@ export const placeIn = (measures: Measure[], index: number) => ({
 	index,
 	previous: measures[index - 1] ?? null,
 	next: measures[index + 1] ?? null,
-	pickup: measures[0]?.shown === 0,
+	pickup: measures[0]?.written === 0,
 	implicit: sayablePickup(measures),
 });
 

@@ -37,8 +37,14 @@ export type Marks = {
 };
 
 export type Measure = {
-	/** barmark's written number, shown as the measure's number. */
+	/**
+	 * The bar's number on the page, shown as the measure's number (grammar A.7):
+	 * its written number plus the `pageShift` of the heading it is drawn under,
+	 * a replay's for a replay's bars written out.
+	 */
 	shown: number;
+	/** barmark's written number (`PlayedBar.written`): 0 for a pickup. */
+	written: number;
 	/** The played bar (`PlayedBar.index`) this measure was made from; null for a bar no pass plays. */
 	played: number | null;
 	meter: Meter;
@@ -89,8 +95,10 @@ function fermataBars(
 	return out;
 }
 
-const measureOf = (b: PlayedBar, fermatas: Set<number>): Measure => ({
-	shown: b.written,
+/** A played bar as a measure, under a heading whose `pageShift` is `shift`. */
+const measureOf = (b: PlayedBar, fermatas: Set<number>, shift: number): Measure => ({
+	shown: b.written + shift,
+	written: b.written,
 	played: b.index,
 	meter: b.meter,
 	...(b.time && { time: b.time }),
@@ -132,6 +140,8 @@ type Bracket = { from: number; nested: boolean; body: number; endings: number; p
 type Walk = {
 	parse: ChartParse;
 	out: Measure[];
+	/** The `pageShift` of the heading the bars being walked are drawn under. */
+	shift: number;
 	/** The written number of the last bar written: the parser's numbers (`PlayedBar.written`). */
 	written: number;
 	firstPlay: Map<number, PlayedBar>;
@@ -196,7 +206,7 @@ function rewrite(w: Walk, from: number, bars: PlayedBar[]): void {
 		start: first?.marks.start ?? [],
 		lead: first?.lead ?? [],
 	};
-	for (const b of bars) add(w, measureOf(b, w.fermatas));
+	for (const b of bars) add(w, measureOf(b, w.fermatas, w.shift));
 	w.pending = pending;
 	w.flattened = true;
 }
@@ -228,7 +238,7 @@ function needsPlayOrder(w: Walk, o: SectionOccurrence, bars: PlayedBar[]): boole
 	if (replayRepeats(w, o)) return true;
 	const written = new Set(bars.map((b) => b.written));
 	if (o.elided) written.add(Math.max(...written) + 1);
-	return w.out.some((m) => written.has(m.shown) && m.marks.end.some(stops));
+	return w.out.some((m) => written.has(m.written) && m.marks.end.some(stops));
 }
 
 /** An occurrence's bars as played, one measure each. */
@@ -236,7 +246,7 @@ function playedOut(w: Walk, o: SectionOccurrence): void {
 	if (o.firstBar === null || o.lastBar === null) return;
 	const bars = w.parse.bars.slice(o.firstBar - 1, o.lastBar);
 	if (needsPlayOrder(w, o, bars)) w.flattened = true;
-	for (const b of bars) add(w, measureOf(b, w.fermatas));
+	for (const b of bars) add(w, measureOf(b, w.fermatas, w.shift));
 }
 
 type Running = Pick<Measure, "meter" | "time" | "key" | "tempo" | "feel" | "swingPercent">;
@@ -262,7 +272,8 @@ function unplayed(w: Walk, cell: Extract<Cell, { kind: "slots" | "simile" }>): M
 	}
 	return {
 		...running,
-		shown: w.written,
+		shown: w.written + w.shift,
+		written: w.written,
 		played: null,
 		slots: cell.kind === "slots" ? cell.slots : [],
 		words: [],
@@ -280,7 +291,7 @@ function unplayed(w: Walk, cell: Extract<Cell, { kind: "slots" | "simile" }>): M
 function writtenBar(w: Walk, cell: Extract<Cell, { kind: "slots" | "simile" }>): Measure {
 	w.written++;
 	const played = w.firstPlay.get(w.written);
-	return played ? measureOf(played, w.fermatas) : unplayed(w, cell);
+	return played ? measureOf(played, w.fermatas, w.shift) : unplayed(w, cell);
 }
 
 function cellIn(w: Walk, cell: Cell): void {
@@ -381,7 +392,7 @@ function bracketPlays(w: Walk, from: number, count: number): PlayedBar[] {
 	const first = w.out[from];
 	const last = w.out.at(-1);
 	if (!first || first.played === null || !last) return [];
-	const inside = (b: PlayedBar) => b.written >= first.shown && b.written <= last.shown;
+	const inside = (b: PlayedBar) => b.written >= first.written && b.written <= last.written;
 	const bars = occurrenceFrom(w, first.played).slice(0, count);
 	const out = bars.findIndex((b) => !inside(b));
 	return out < 0 ? bars : bars.slice(0, out);
@@ -462,6 +473,7 @@ function closeText(w: Walk): void {
 function sectionLine(w: Walk, line: Extract<Line, { kind: "section" }>): void {
 	closeText(w);
 	const o = occurrenceAt(w, line.line);
+	w.shift = line.pageShift ?? 0;
 	w.pending.heading = line.name;
 	w.replay = null;
 	if (o && o.replayOf !== null) {
@@ -489,6 +501,7 @@ export function writtenMeasures(parse: ChartParse): Measure[] {
 	const w: Walk = {
 		parse,
 		out: [],
+		shift: 0,
 		written: firstWritten(parse) - 1,
 		firstPlay,
 		fermatas: fermataBars(parse.events),
@@ -535,8 +548,9 @@ function inPlayOrder(w: Walk): Measure[] {
 	hangUnplayed(w, w.out, []);
 	const headings = new Map<number, string>();
 	for (const o of w.parse.sections) if (o.firstBar !== null) headings.set(o.firstBar, o.name);
+	const shifts = playedShifts(w.parse);
 	const out = w.parse.bars.map((b, i) => {
-		const m = measureOf(b, w.fermatas);
+		const m = measureOf(b, w.fermatas, shifts.get(b.index) ?? 0);
 		m.marks.heading = headings.get(b.index) ?? null;
 		m.text = w.texts.get(b.index) ?? [];
 		m.foot = [...(w.feet.get(b.index) ?? []), ...(w.orphans.get(b.index) ?? [])];
@@ -545,5 +559,23 @@ function inPlayOrder(w: Walk): Measure[] {
 	});
 	const head = out[0];
 	if (head) head.text = [...(w.orphans.get(0) ?? []), ...head.text];
+	return out;
+}
+
+/**
+ * Each played bar's `pageShift`, by its index: the shift of the heading of the
+ * section occurrence that plays it (a replay's for a replay's bars, the
+ * written heading's when a jump plays a section again); none before a heading.
+ */
+function playedShifts(parse: ChartParse): Map<number, number> {
+	const byLine = new Map<number, number>();
+	for (const l of parse.lines)
+		if (l.kind === "section" && l.pageShift) byLine.set(l.line, l.pageShift);
+	const out = new Map<number, number>();
+	for (const o of parse.sections) {
+		const shift = byLine.get(o.line);
+		if (shift === undefined || o.firstBar === null || o.lastBar === null) continue;
+		for (let i = o.firstBar; i <= o.lastBar; i++) out.set(i, shift);
+	}
 	return out;
 }

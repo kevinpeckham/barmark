@@ -51,8 +51,8 @@
 	"dependencies": {
 		"@barmark/engraver": "workspace:*",
 		"@barmark/musicxml": "workspace:>=0.9.0 <1.0.0",
-		"@barmark/render": "workspace:>=0.22.0 <1.0.0",
-		"barmark": "workspace:>=0.26.0 <1.0.0",
+		"@barmark/render": "workspace:>=0.23.0 <1.0.0",
+		"barmark": "workspace:>=0.27.0 <1.0.0",
 		"verovio": "6.4.1"
 	},
 	"scripts": {

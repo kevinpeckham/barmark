@@ -67,8 +67,8 @@ describe("forVerovio: a rhythm staff's slash sits on its line", () => {
 	});
 });
 
-describe("forVerovio: a measure is numbered as barmark wrote it", () => {
-	test("a measure's number becomes its text, the written bar number", () => {
+describe("forVerovio: a measure is numbered as the page numbers it", () => {
+	test("a measure's number becomes its text, the bar's number on the page", () => {
 		expect(forVerovio('<measure number="27" text="1"><note/></measure>')).toBe(
 			'<measure number="1" text="1"><note/></measure>',
 		);
@@ -95,7 +95,7 @@ describe("forVerovio: a measure is numbered as barmark wrote it", () => {
 		);
 	});
 
-	test("what is not a measure with a written number is left as it is", () => {
+	test("what is not a measure with a number in its text is left as it is", () => {
 		for (const xml of [
 			'<measure number="5"><note/></measure>',
 			'<measure number="6" text=""/>',
@@ -148,8 +148,9 @@ describe("forVerovio: a measure is numbered as barmark wrote it", () => {
 		return engraved;
 	};
 
-	test("a replayed section is numbered as written, as the grid numbers it", async () => {
-		// A is written as bars 1 to 4, B as 5 to 8, A is played again, and End is bars 9 and 10.
+	test("a replayed section is numbered on from the count, as the grid numbers it", async () => {
+		// A is bars 1 to 4, B 5 to 8, A again 9 to 12 (grammar A.7: a replay counts as its
+		// section written again), and End is bars 13 and 14.
 		const engraved = await engrave([
 			"# Replay",
 			"## A",
@@ -160,15 +161,12 @@ describe("forVerovio: a measure is numbered as barmark wrote it", () => {
 			"## End",
 			"| C | C |",
 		]);
-		// Two measures to a system: 3, 5 and 7, then the replay's bar 3, then End's bar 9. The
-		// system that starts the replay begins on bar 1, which Verovio leaves unnumbered. Before,
-		// counting measures: 3, 5, 7, 9, 11, 13.
-		expect(printed(engraved.svg)).toEqual([3, 5, 7, 3, 9]);
-		// The export itself is unchanged: its measures still count 1 to 14.
-		expect(engraved.xml).toContain('<measure number="14" text="10"');
+		// Two measures to a system, each system after the first numbered at its start.
+		expect(printed(engraved.svg)).toEqual([3, 5, 7, 9, 11, 13]);
+		expect(engraved.xml).toContain('<measure number="14" text="14"');
 	});
 
-	test("a repeat inside a repeated section is written out, and numbered as written too", async () => {
+	test("a repeat inside a repeated section is written out, each bar keeping its number", async () => {
 		const engraved = await engrave(["# Nested", "## A x2", "|: C | F :|", "## End", "| G | G |"]);
 		// A's two bars are written four times over, then End is bars 3 and 4.
 		expect(engraved.xml).toContain('<measure number="8" text="2"');
@@ -178,23 +176,29 @@ describe("forVerovio: a measure is numbered as barmark wrote it", () => {
 
 	test("with several parts, every part keeps every measure where numbers repeat", async () => {
 		// Verovio matches a later part's measure to the first part's by number, then prefers the
-		// one at the same place; a part whose number differed there would lose its staff.
+		// one at the same place; a part whose number differed there would lose its staff. A's
+		// passes are written out (a repeat inside a repeated section), so 1 and 2 come four times.
 		const engraved = await engrave([
 			"# Two parts",
 			"part: Gtr = Guitar",
 			"part: Pno = Piano",
 			"key: C",
-			"## A",
-			"Gtr | C | F | G | C |",
-			"Pno | C | Dm | G7 | C |",
-			"## B",
-			"Gtr | Am | F |",
-			"## A",
+			"## A x2",
+			"Gtr |: C | F :|",
+			"Pno |: C | Dm :|",
 			"## End",
-			"| C | C |",
+			"Gtr | G | C |",
+			"Pno | G7 | C |",
 		]);
-		// Twelve measures, the guitar's staff and the piano's two in each.
-		expect(staves(engraved.svg)).toEqual(Array(12).fill(3));
-		expect(printed(engraved.svg)).toEqual([2, 4, 6, 2, 4, 8]);
+		const numbers = (part: string) =>
+			[
+				...(engraved.xml.split(`<part id="${part}">`)[1]?.split("</part>")[0] ?? "").matchAll(
+					/<measure [^>]*text="(\d+)"/g,
+				),
+			].map((m) => Number(m[1]));
+		expect(numbers("P1")).toEqual([1, 2, 1, 2, 1, 2, 1, 2, 3, 4]);
+		expect(numbers("P2")).toEqual(numbers("P1"));
+		// Ten measures, the guitar's staff and the piano's two in each.
+		expect(staves(engraved.svg)).toEqual(Array(10).fill(3));
 	});
 });

@@ -44,7 +44,7 @@ export type Mark = {
 
 export type ReadMeasure = {
 	number: string;
-	/** The measure's `text` attribute: the export's written bar number. */
+	/** The measure's `text` attribute: the export's number of the bar on the page (grammar A.7). */
 	written: string | null;
 	length: Frac;
 	implicit: boolean;
