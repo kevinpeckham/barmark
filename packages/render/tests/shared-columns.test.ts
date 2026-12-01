@@ -22,12 +22,17 @@ import { AMAZING_GRACE, EXAMPLE } from "./fixtures.js";
 // bar numbers count the bars on the page: a chart with a replay that a pass
 // plays draws other numbers, seen and spoken, on and after it, under every
 // option set but played numbers. Those charts, and only those, are left out
-// of the comparison (`PAGE_NUMBERED` names them); page-numbers.test.ts holds
-// their numbers, and when the change was made the rest of their markup was
-// compared with main's and found the same.
+// of that comparison (`PAGE_NUMBERED` names them); page-numbers.test.ts holds
+// their numbers. Everything else in their markup is held by a second
+// snapshot, shared-columns.masked.snapshot.json: the same hashes with each
+// bar number, seen and spoken, replaced by `#` (`masked`). It was taken from
+// main's renderer at 382929b, the last commit before the numbers changed,
+// whose unmasked output for these charts was the first snapshot's, so it is
+// a record of the same renderer and regenerated under the same rule.
 
 const ROOT = join(import.meta.dir, "../../..");
 const SNAPSHOT = join(import.meta.dir, "shared-columns.snapshot.json");
+const MASKED_SNAPSHOT = join(import.meta.dir, "shared-columns.masked.snapshot.json");
 
 /** The repository's chart files at d32bdc6. */
 const FILES = [
@@ -112,6 +117,16 @@ const PAGE_NUMBERED = [
 ];
 const compared = (name: string) => !PAGE_NUMBERED.includes(name);
 
+/**
+ * Markup with its bar numbers taken out: a row's number as it is seen, and
+ * the number a bar is spoken by. Nothing else differs between the renderer
+ * the snapshot records and today's on a page-numbered chart.
+ */
+const masked = (html: string) =>
+	html
+		.replace(/(<span class="bm-bar-number"[^>]*>)\d+(?=<)/g, "$1#")
+		.replace(/(<span class="bm-sr">bar )\d+/g, "$1#");
+
 /** Every chart's hash under one option set, keyed as the snapshot keys them. */
 function hashes(key: string, options: RenderOptions): Record<string, string> {
 	const out: Record<string, string> = {};
@@ -121,6 +136,7 @@ function hashes(key: string, options: RenderOptions): Record<string, string> {
 }
 
 const recorded = JSON.parse(readFileSync(SNAPSHOT, "utf8")) as Record<string, string>;
+const recordedMasked = JSON.parse(readFileSync(MASKED_SNAPSHOT, "utf8")) as Record<string, string>;
 
 describe('columns: "shared" draws as before', () => {
 	test("the stylesheet only gains the row rules, at its end", () => {
@@ -157,6 +173,37 @@ describe('columns: "shared" draws as before', () => {
 				),
 			);
 			expect(hashes(key, options)).toEqual(expected);
+		});
+
+	test("the masked snapshot holds the page-numbered charts under every option set, and nothing else", () => {
+		const keys = Object.keys(OPTIONS).flatMap((key) =>
+			PAGE_NUMBERED.map((name) => `${name} ${key}`),
+		);
+		expect(Object.keys(recordedMasked).sort()).toEqual(keys.sort());
+	});
+
+	test("the mask takes out a bar's number where it is seen and where it is spoken, and nothing else", () => {
+		const row =
+			'<span class="bm-bar-number" part="bar-number" aria-hidden="true">12</span>' +
+			'<span class="bm-sr">bar 12, in 3/4: C seven</span><span class="bm-chord">C7</span>';
+		expect(masked(row)).toBe(
+			'<span class="bm-bar-number" part="bar-number" aria-hidden="true">#</span>' +
+				'<span class="bm-sr">bar #, in 3/4: C seven</span><span class="bm-chord">C7</span>',
+		);
+		const drawn = renderChart(EXAMPLE);
+		expect(masked(drawn)).not.toBe(drawn);
+		expect(masked(drawn).length).toBeLessThan(drawn.length);
+	});
+
+	for (const [key, options] of Object.entries(OPTIONS))
+		test(`a page-numbered chart draws as before but for its bar numbers: ${key}`, () => {
+			const drawn: Record<string, string> = {};
+			for (const name of PAGE_NUMBERED)
+				drawn[`${name} ${key}`] = hash(masked(asBefore(renderChart(charts[name] ?? "", options))));
+			const expected = Object.fromEntries(
+				Object.entries(recordedMasked).filter(([name]) => name.endsWith(` ${key}`)),
+			);
+			expect(drawn).toEqual(expected);
 		});
 
 	test('"shared", and any value but "row", is the default', () => {
