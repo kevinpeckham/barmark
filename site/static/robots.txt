@@ -1,0 +1,6 @@
+# Every page may be crawled. Previews and *.vercel.app addresses are kept out of search by Vercel
+# itself (it sends X-Robots-Tag: noindex there), and every page names www.barmark.dev as canonical.
+User-agent: *
+Allow: /
+
+Sitemap: https://www.barmark.dev/sitemap.xml
