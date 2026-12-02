@@ -25,6 +25,19 @@ const PEACEFUL_DREAMS = readFileSync(
 const root = join(import.meta.dir, "../../..");
 const LONG_TEXT =
 	"A long performance note that goes on and on for quite a while, longer than any phone is wide, and then some more words";
+const WIDE_BARS = [
+	"Am7(b5)/G D7(b9)/F#",
+	"Gm7/F C7(b9)/E",
+	"F#m7(b5)/E Bbmaj7/F",
+	"G7 C6/G",
+	"Cmaj9 Fmaj9",
+	"Dm11 G13",
+	"Ebmaj7(#11) Abmaj7",
+	"Db9 C6/9",
+];
+/** Seventeen of the wide bars, from the `from`th on. */
+const seventeen = (from: number) =>
+	Array.from({ length: 17 }, (_, i) => WIDE_BARS[(i + from) % WIDE_BARS.length]).join(" | ");
 const CHARTS: Record<string, string> = {
 	example: EXAMPLE,
 	busy: "# Busy\n## A\n| Am7(b5)/G D7(b9)/F# Gm7/F C7(b9)/E |\n| {Db1 F1 Ab1 C2 Eb2} {Db1 F1 Ab1 C2 Eb2} |\n| D_E_F#m_G_A_B_C D_E_F#m_G_A_B_C |\n| F#m7(b5)/E F#m7(b5)/E F#m7(b5)/E F#m7(b5)/E |",
@@ -83,6 +96,8 @@ const CHARTS: Record<string, string> = {
 	// A system with one bar wider than a phone: wrapped to a bar a line, that bar still scrolls.
 	wideBar:
 		"# Wide Bar\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr | Am7(b5)/G D7(b9)/F# Gm7/F C7(b9)/E F#m7(b5)/E Bbmaj7/F | C |\nPno | Cmaj9 | F |\n",
+	// Seventeen wide bars played three times: the last line is short, and the count follows its last bar.
+	seventeenWide: `# 17w\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr |: ${seventeen(0)} :| x3\nPno |: ${seventeen(3)} :| x3\n`,
 	// Chord notes: bars of several chords, a bar of nothing with notes (holds, N.C., a note set), a long chord at a row's end.
 	notes:
 		"# Notes\n## A\n| C7 / F/A G | / N.C. {C4 E4 G4} / | Am7 | Cm13 Bb7(#9,b13) |\n| D | E | F | G |",

@@ -921,25 +921,113 @@ test.describe("several parts", () => {
 			expect(wrapped).toBeGreaterThan(0);
 		});
 
-	test("a wrapped system leaves more room between its lines than between its parts", async ({
+	// threeParts' first system follows a tutti row; wideParts' system is the first thing in its section.
+	for (const [chart, parts] of [
+		["threeParts", 3],
+		["wideParts", 2],
+	] as const)
+		test(`a wrapped system leaves more room between its lines than between its parts (${chart})`, async ({
+			page,
+		}) => {
+			await openAt(page, `chart=${chart}`, 360);
+			// The gaps between the first system's grid rows, top to bottom: parts, then a line, and so on.
+			const gaps = await inChart(page, (root) => {
+				const bars = [...(root.querySelector(".bm-system") as Element).querySelectorAll(".bm-bar")];
+				const boxes = bars.map((b) => b.getBoundingClientRect());
+				const tops = [...new Set(boxes.map((b) => Math.round(b.top)))].sort((a, b) => a - b);
+				const bottom = (top: number) =>
+					Math.max(...boxes.filter((b) => Math.round(b.top) === top).map((b) => b.bottom));
+				return tops.slice(1).map((top, i) => top - bottom(tops[i] as number));
+			});
+			// `parts` rows a line: the gaps between parts, then one between lines.
+			expect(gaps.length).toBeGreaterThan(parts);
+			const between = gaps.filter((_, i) => i % parts !== parts - 1);
+			const lines = gaps.filter((_, i) => i % parts === parts - 1);
+			expect(Math.min(...lines)).toBeGreaterThan(Math.max(...between) + 8);
+		});
+
+	test("a later line opens with a bar line; bars inside a line draw none of their own", async ({
 		page,
 	}) => {
-		await openAt(page, "chart=threeParts", 360);
-		// The gaps between the first system's grid rows, top to bottom: parts, then a line, and so on.
-		const gaps = await inChart(page, (root) => {
-			const bars = [...(root.querySelector(".bm-system") as Element).querySelectorAll(".bm-bar")];
-			const boxes = bars.map((b) => b.getBoundingClientRect());
-			const tops = [...new Set(boxes.map((b) => Math.round(b.top)))].sort((a, b) => a - b);
-			const bottom = (top: number) =>
-				Math.max(...boxes.filter((b) => Math.round(b.top) === top).map((b) => b.bottom));
-			return tops.slice(1).map((top, i) => top - bottom(tops[i] as number));
-		});
-		// Three parts a line: two gaps between parts, then one between lines.
-		expect(gaps.length).toBeGreaterThan(3);
-		const parts = gaps.filter((_, i) => i % 3 !== 2);
-		const lines = gaps.filter((_, i) => i % 3 === 2);
-		expect(Math.min(...lines)).toBeGreaterThan(Math.max(...parts) + 8);
+		await openAt(page, "chart=threeParts", 560);
+		const left = await inChart(page, (root) =>
+			[...(root.querySelector(".bm-part-row") as Element).querySelectorAll(":scope>.bm-bar")].map(
+				(b) => Number.parseFloat(getComputedStyle(b).borderLeftWidth),
+			),
+		);
+		// Two bars a line: bar 3 opens the second line.
+		expect(left).toHaveLength(4);
+		expect(left[1]).toBe(0);
+		expect(left[2]).toBeGreaterThan(0);
+		expect(left[3]).toBe(0);
 	});
+
+	test("the repeat count follows the last bar, on its row, when the last line is short", async ({
+		page,
+	}) => {
+		await openAt(page, "chart=seventeenWide", 900);
+		const at = await inChart(page, (root) => {
+			const row = root.querySelector(".bm-part-row") as Element;
+			const last = [...row.querySelectorAll(":scope>.bm-bar")].at(-1) as Element;
+			const times = row.querySelector(".bm-times") as Element;
+			const bar = last.getBoundingClientRect();
+			const count = times.getBoundingClientRect();
+			return { gap: count.left - bar.right, bar, count };
+		});
+		expect(at.gap).toBeGreaterThanOrEqual(0);
+		expect(at.gap).toBeLessThan(16);
+		expect(at.count.top).toBeGreaterThanOrEqual(at.bar.top - 0.5);
+		expect(at.count.bottom).toBeLessThanOrEqual(at.bar.bottom + 0.5);
+	});
+
+	test("in a section that wraps, a system's chords stay on one line in their bar", async ({
+		page,
+	}) => {
+		await openAt(page, "chart=mixed", 700);
+		const stacked = await inChart(
+			page,
+			(root) =>
+				[...root.querySelectorAll(".bm-system .bm-bar")].filter(
+					(bar) =>
+						new Set(
+							[...bar.querySelectorAll(".bm-chord")].map((c) =>
+								Math.round(c.getBoundingClientRect().top),
+							),
+						).size > 1,
+				).length,
+		);
+		expect(stacked).toBe(0);
+	});
+
+	// Where even one bar a line is too wide (the label column with it), the bar keeps its chords and the
+	// chart scrolls inside its box, in a section that also holds a plain row too.
+	for (const chart of ["mixed", "threeParts"])
+		test(`a system's bar is never narrower than its chords; past that the chart scrolls (${chart})`, async ({
+			page,
+		}) => {
+			const big = "barmark-chart{--barmark-size:22px}";
+			for (const [width, css, box] of [
+				[320, big, 0],
+				[360, big, 0],
+				[390, big, 0],
+				[1200, "", 314],
+			] as const) {
+				await page.setViewportSize({ width, height: 800 });
+				await page.goto(
+					`/chart?chart=${chart}${box ? `&width=${box}` : ""}&css=${encodeURIComponent(`body{margin:0}barmark-chart{margin:0}${css}`)}`,
+				);
+				await page.evaluate(() => document.fonts.ready);
+				const spill = await spillIn(page);
+				const label = `${chart} at ${width}px${box ? " in a 250px box" : ""}${css ? ", 22px chords" : ""}`;
+				expect(spill, label).toBeLessThanOrEqual(0.5);
+				expect(
+					await page.evaluate(
+						() => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+					),
+					label,
+				).toBe(false);
+			}
+		});
 
 	test("with played numbers, columns row or no numbers, a system wraps whole too", async ({
 		page,
@@ -1007,6 +1095,9 @@ test.describe("several parts", () => {
 
 	test("printed on a narrow page, a system wraps whole too", async ({ page }) => {
 		await page.emulateMedia({ media: "print" });
+		// A bar wider than the page keeps its chords too.
+		await openAt(page, "chart=wideBar", 360);
+		expect(await spillIn(page)).toBeLessThanOrEqual(0.5);
 		const drawn = await linesAt(page, "chart=wideParts", 360);
 		expect(drawn.spill).toBeLessThanOrEqual(0.5);
 		for (const lines of drawn.systems) {

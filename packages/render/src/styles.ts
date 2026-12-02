@@ -267,8 +267,8 @@ export const ROW_COLUMNS_CSS = minify(rowCss);
  * rules, selecting with `:has()`, so no chart's markup changes and a chart
  * without systems is styled byte for byte as before. Where the system wrap's
  * rules (below, at the stylesheet's end) are supported, a system too wide
- * wraps instead, and these rules are what is left for a single bar wider
- * than the box.
+ * wraps instead, and these rules are what is left where the label column
+ * and the widest bar together are wider than the box.
  */
 const HAS_SYSTEM = ":has(>.bm-system)";
 const WRAPS = '.bm-chart:not([data-wrap="off"])';
@@ -433,8 +433,12 @@ export const CHORD_NOTES_CSS = minify(chordNotesCss);
  * be there) holds past the allowance. Labels and the bar number are on the
  * first line only; a later line leaves the label column empty and starts
  * with a bar line, as a wrapped plain row's lines do, and a wider gap than
- * between parts comes before it. A bar wider than the box still scrolls
- * inside the chart (the rules above). Gated on `subgrid`, `mod()` and
+ * between parts comes before it; a repeat count follows the last bar, on
+ * its row (`--bm-wr` is 1 where the system wraps, 0 where it keeps every
+ * cell on one line and the count keeps the last column). A bar's track is
+ * never narrower than its content (`minmax(max-content,auto)`): where the
+ * label column and the widest bar are wider than the box, the chart scrolls
+ * inside its box (the rules above). Gated on `subgrid`, `mod()` and
  * `round()` (Chrome 125, Firefox 118, Safari 16): an older browser keeps the
  * sideways scroll. In print too, where nothing scrolls. Appended at the
  * stylesheet's very end; a chart without systems has nothing they select.
@@ -455,14 +459,14 @@ ${SYS}>*>.bm-bar{--bm-l:round(down,var(--bm-i)/var(--bm-n));grid-column:calc(mod
 ${SYS}>*>.bm-bar:not([data-repeat-start]){border-left:calc((1 - min(mod(var(--bm-i),var(--bm-n)),1)) * .075em) solid var(--bm-rule)}
 ${SYS}>*>.bm-bar-number{grid-area:calc(var(--bm-p) + 1)/1}
 ${SYS}>.bm-error{grid-row:calc(var(--bm-p) + 1)}
-${SYS}>*>.bm-repeat{grid-column:-2/-1;grid-row:calc((round(up,var(--bm-c)/var(--bm-n)) - 1) * var(--bm-parts) + var(--bm-p) + 1)}
-${SYS}>.bm-row:first-child>.bm-bar{margin-top:calc(min(${LINE},1) * ${em(LINE_GAP)})}
-${WRAPS} :is(.bm-row,.bm-system,.bm-error)+.bm-system>.bm-row:first-child>.bm-bar{margin-top:calc(${em(ROW_GAP * 2)} + min(${LINE},1) * ${em(LINE_GAP - ROW_GAP * 2)})}
+${SYS}>*>.bm-repeat{--bm-l:round(down,(var(--bm-c) - 1)/var(--bm-n));--bm-wr:min(var(--bm-c) - var(--bm-n),1);grid-column:calc(var(--bm-wr) * (mod(var(--bm-c) - 1,var(--bm-n)) + 3) + (1 - var(--bm-wr)) * (var(--bm-cols) + 2));grid-row:calc(${LINE} * var(--bm-parts) + var(--bm-p) + 1)}
+${SYS}>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(min(${LINE},1) * ${em(LINE_GAP)})}
+${WRAPS} :is(.bm-row,.bm-system,.bm-error)+.bm-system>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(${em(ROW_GAP * 2)} + min(${LINE},1) * ${em(LINE_GAP - ROW_GAP * 2)})}
 ${[...FIT_STEPS]
 	.reverse()
 	.map((w) => {
 		const own = `${WRAPS} .bm-grid>.bm-system[data-fit="${w}"]`;
-		return `@container bm (max-width:${w}em){.bm-system{--bm-room:${w - 4}}${own}{--bm-n:clamp(1,round(down,(var(--bm-room) - var(--bm-g))/var(--bm-w)),var(--bm-c))}${WRAPS} .bm-section>.bm-grid[data-fit="${w}"]>.bm-system,${own}{display:grid;grid-template-columns:minmax(var(--bm-gt),auto) repeat(var(--bm-n),auto) auto}}`;
+		return `@container bm (max-width:${w}em){.bm-system{--bm-room:${w - 4}}${own}{--bm-n:clamp(1,round(down,(var(--bm-room) - var(--bm-g))/var(--bm-w)),var(--bm-c))}${WRAPS} .bm-section>.bm-grid[data-fit="${w}"]>.bm-system,${own}{display:grid;grid-template-columns:minmax(var(--bm-gt),auto) repeat(var(--bm-n),minmax(max-content,auto)) auto}}`;
 	})
 	.join("\n")}
 }

@@ -1212,8 +1212,14 @@ with selectors at least as specific (`.bm-system .bm-bar :is(…)`, since a
 `:is()` takes its argument's weight). A system's fit step (`data-fit` on
 `.bm-system`) is estimated, with shared columns, from its whole section's
 lines, systems' rows included, so where the shared columns would overflow
-it leaves them for tracks of its own. Both are pinned by the browser suite
-("a wrapped system keeps every part's bars together, line by line").
+it leaves them for tracks of its own. The first is pinned by the browser
+suite's "in a section that wraps, a system's chords stay on one line in
+their bar", the second by "a wrapped system keeps every part's bars
+together, line by line". The reset alone was not enough: in a wrapped
+section, held to its box, the system's `auto` tracks still shrank under
+their chords once the label column and one bar were wider than the box;
+its bar tracks are `minmax(max-content,auto)`, so the chart scrolls there
+instead ("a system's bar is never narrower than its chords").
 Checking Firefox: the repository's Playwright wants a Firefox build not
 installed on the VM; `playwright-core` 1.64.1 drives the installed
 `firefox-1555`, and WebKit lacks system libraries here, so it was not run.

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseChart } from "barmark";
+import { parseHTML } from "linkedom";
 import { type RenderOptions, renderChart, stylesheet } from "../src/index.js";
 import {
 	CHORD_NOTES_CSS,
@@ -315,6 +316,22 @@ describe('columns: "shared" draws as before', () => {
 				const html = renderChart(charts[name] ?? "", options);
 				expect(unwrapped(html)).toBe(html);
 				expect(html).not.toMatch(/--bm-(i|p|c|parts|w|g):/);
+			}
+	});
+
+	test("the mask's row and cell attributes are only ever inside a system, so it masks nothing outside one", () => {
+		for (const name of SYSTEM_CHARTS)
+			for (const options of Object.values(OPTIONS)) {
+				const { document } = parseHTML(
+					`<html><body>${renderChart(charts[name] ?? "", options)}</body></html>`,
+				);
+				const root = document.querySelector("barmark-chart template")?.innerHTML ?? "";
+				const inner = parseHTML(`<html><body>${root}</body></html>`).document;
+				const styled = [...inner.querySelectorAll("[style]")].filter((e) =>
+					/--bm-(p|i):/.test(e.getAttribute("style") ?? ""),
+				);
+				expect(styled.length).toBeGreaterThan(0);
+				for (const e of styled) expect(e.closest(".bm-system"), name).not.toBeNull();
 			}
 	});
 

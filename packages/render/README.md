@@ -306,9 +306,10 @@ and Windows High Contrast keeps bar lines and marks visible.
   instead of scrolling sideways, and a system of several parts wraps as a
   whole. The markup stays part by part, so a screen reader still reads each
   part's bars in order and Tab (with `chordNotes`) follows that order, while
-  the eye reads a wrapped system line by line. Only a single bar wider than
-  the box, or a system in a browser older than Chrome 125, Firefox 118 or
-  Safari 16, makes the chart, on screen, a region that scrolls sideways.
+  the eye reads a wrapped system line by line. A system whose label column
+  and widest bar together are wider than the box, or a system in a browser
+  older than Chrome 125, Firefox 118 or Safari 16, makes the chart, on
+  screen, a region that scrolls sideways.
   Chromium and Firefox let the keyboard reach such a region by default (Tab
   stops on it, then the arrow keys scroll it); Safari does not. The chart
   adds no `tabindex` of its own, since that would change its markup.
@@ -398,18 +399,27 @@ Pno | Cmaj9 | Dm11 |
 ```
 
 The part labels and the bar number are on the first line only; a later
-line leaves the label column empty and starts with a bar line, as a
-wrapped plain row's later lines carry no number. Repeat signs, endings,
-words, lyrics and chord notes stay with their bars. A system wraps by the
-same fit steps and width estimates as a section (with shared columns,
-estimated from its whole section, since an unwrapped system shares the
-section's columns), then puts as many bars on a line as its widest bar
-leaves room for; a plain row breaks where its own bars run out of room, so
-beside a plain row a system can break sooner, at other bars. While a
-system fits it keeps the section's columns, lined up with the plain rows'.
-Only a single bar wider than the box still makes the chart scroll
-sideways inside its own box; the page itself does not scroll, and no
-chord runs into the next bar. Text, notes, directives and unreadable rows
+line leaves the label column empty, keeping its width, and starts with a
+bar line, as a wrapped plain row's later lines carry no number. Repeat
+signs, endings, words, lyrics and chord notes stay with their bars, and a
+repeat count follows the last bar. A system wraps by the same fit steps and
+width estimates as a section (with shared columns, estimated from its whole
+section, since an unwrapped system shares the section's columns; with
+`columns: "row"`, from its own parts, which still share theirs), then puts
+as many bars on a line as its widest bar leaves room for. While a system
+fits it keeps the section's columns, lined up with the plain rows'.
+
+Known limits of that arithmetic: one busy bar sets the count for the
+whole system, so a twelve-bar system with one four-chord bar draws one bar
+a line on a 320 to 400 px phone where three would fit; the estimate runs a
+little high (a system of two-chord bars can go to one bar a line where two
+would fit); and a plain row breaks where its own bars run out of room, so
+beside a plain row a system can break sooner, at other bars. A bar is never
+drawn narrower than its chords: where the label column and the widest bar
+together are wider than the box (Shenandoah's `Vox.Mel` label on a 320 to
+360 px phone, though its widest bar alone fits), the chart scrolls sideways
+inside its own box; the page itself does not scroll, and no chord runs
+into the next bar. Text, notes, directives and unreadable rows
 beside or inside a system still wrap at the chart's box. A printed chart
 wraps its systems the same way. With `wrap: false` nothing wraps. Wrapping
 needs `subgrid`, `mod()` and `round()` (Chrome 125, Firefox 118, Safari

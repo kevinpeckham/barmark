@@ -30,13 +30,21 @@ package uses [semantic versioning](https://semver.org/).
   same bars of every part, one part under another, bar lines aligned within
   a line and across lines, and a wider gap between lines than between parts.
   Part labels and the bar number are on the first line; a later line leaves
-  the label column empty and starts with a bar line. Sideways scrolling inside
-  the chart (0.23.1) remains only for a single bar wider than the box, and in
-  browsers without `subgrid`, `mod()` and `round()` (before Chrome 125,
+  the label column empty (keeping its width) and starts with a bar line; a
+  repeat count follows the last bar. A bar is never drawn narrower than its
+  chords. Sideways scrolling inside the chart (0.23.1) remains where the label
+  column and the widest bar together are wider than the box (Shenandoah's
+  `Vox.Mel` on a 320 to 360 px phone, though its widest bar alone fits), and
+  in browsers without `subgrid`, `mod()` and `round()` (before Chrome 125,
   Firefox 118, Safari 16). A system wraps by the same fit steps and width
-  estimates as a section, from its whole section's bars, every n bars, n from
-  its widest bar, so beside a plain row it may break sooner than that row.
-  Printed too. The markup is as before but for added attributes on a system
+  estimates as a section, from its whole section's bars (with shared columns;
+  from its own parts' shared columns with `columns: "row"`), every n bars.
+  Known limits: n comes from the system's widest bar, so one busy bar puts
+  the whole system at fewer bars a line (a twelve-bar system with one
+  four-chord bar draws a bar a line at 320 to 400 px, where three would fit
+  elsewhere), and the estimate runs a little high (`wideParts` in the browser
+  suite: one bar a line at 500 to 560 px where two fit); beside a plain row a
+  system may break sooner than that row. Printed too. The markup is as before but for added attributes on a system
   (`data-fit` and its sizes), each of its rows (`--bm-p`) and each of its cells
   (`--bm-i`); the reading order and what a screen reader hears are unchanged,
   and a chart without systems is drawn byte for byte as before. `wrap: false`

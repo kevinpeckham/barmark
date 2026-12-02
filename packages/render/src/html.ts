@@ -454,21 +454,23 @@ function metaHtml(d: Directives, beat: TempoBeat, labelled = false): string {
 
 function blockHtml(block: SectionBlock, settings: Settings): string {
 	const label = block.heading === null ? "" : ` aria-label="${escapeHtml(block.heading)}"`;
-	const lines = sectionLines(block, settings);
-	return `<section class="bm-section"${label}>${headingHtml(block)}<div class="bm-grid" style="--bm-cols:${Math.max(1, block.columns)}" data-fit="${fitWidth(block, settings)}">${block.items.map((i) => itemHtml(i, block.columns, settings, lines)).join("")}</div></section>`;
+	const fit = sectionFit(block, settings);
+	return `<section class="bm-section"${label}>${headingHtml(block)}<div class="bm-grid" style="--bm-cols:${Math.max(1, block.columns)}" data-fit="${fitWidth(block, settings)}">${block.items.map((i) => itemHtml(i, block.columns, settings, fit)).join("")}</div></section>`;
 }
 
 /**
- * The cell widths a system's fit is estimated from: with shared columns,
- * every line of its section, the systems' rows too, since an unwrapped
- * system widens the columns it shares; with `rows`, none (its own rows only).
+ * The fit step of a section's systems with shared columns: every line of
+ * the section, the systems' rows too, since a system that does not wrap
+ * widens the columns it shares. The same for each system of the section, so
+ * it is found once. With `rows` there is none: each system's own.
  */
-const sectionLines = (block: SectionBlock, { rows }: Settings): number[][] =>
-	rows
-		? []
-		: block.items.flatMap((i) =>
-				i.kind === "system" ? i.rows.map((p) => rowWidths(p.row)) : [rowWidths(i)],
-			);
+function sectionFit(block: SectionBlock, settings: Settings): number | null {
+	if (settings.rows || !block.items.some((i) => i.kind === "system")) return null;
+	const lines = block.items.flatMap((i) =>
+		i.kind === "system" ? i.rows.map((p) => rowWidths(p.row)) : [rowWidths(i)],
+	);
+	return fitOf(lines, settings);
+}
 
 /**
  * Roughly how many em a section needs, rounded up to a step the stylesheet
@@ -551,7 +553,7 @@ function itemHtml(
 	item: BlockItem,
 	columns: number,
 	settings: Settings,
-	section: number[][],
+	section: number | null,
 ): string {
 	switch (item.kind) {
 		case "row":
@@ -578,7 +580,7 @@ function systemHtml(
 	item: Extract<BlockItem, { kind: "system" }>,
 	columns: number,
 	settings: Settings,
-	section: number[][],
+	section: number | null,
 ): string {
 	const names = escapeHtml(item.rows.map((p) => p.name).join(", "));
 	// The first drawn row carries what the system shares: its number, ×N, the ending's number.
@@ -603,15 +605,15 @@ const partStyle = (part: PartRow | undefined) => (part ? partIndex(part.index) :
 
 /**
  * What the stylesheet needs to wrap a system: its fit step (`data-fit`,
- * estimated as a section's: from its section's lines, systems' rows
- * included, with shared columns; from its own rows with `rows`), and as
+ * estimated as a section's: its section's, found once, with shared
+ * columns; from its own rows, whose parts share columns, with `rows`), and as
  * numbers its cells, its rows, the em of its widest cell and the fit's
  * allowance.
  */
 function systemWrap(
 	item: Extract<BlockItem, { kind: "system" }>,
 	settings: Settings,
-	section: number[][],
+	section: number | null,
 ): string {
 	const lines = item.rows.map((p) => rowWidths(p.row));
 	const cells = Math.max(
@@ -620,7 +622,8 @@ function systemWrap(
 	);
 	const widest = Math.max(MIN_BAR, ...lines.flat());
 	const em = (n: number) => Number(n.toFixed(2));
-	const fit = fitOf(settings.rows ? lines : section, settings);
+	// Its parts share columns even with `rows`: the sum of each column's widest.
+	const fit = section ?? fitOf(lines, { ...settings, rows: false });
 	return ` data-fit="${fit}" style="--bm-c:${cells};--bm-parts:${item.rows.length};--bm-w:${em(widest)};--bm-g:${em(allowance(settings.extra))}"`;
 }
 

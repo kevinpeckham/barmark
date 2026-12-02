@@ -73,6 +73,28 @@ describe("a system's wrap attributes", () => {
 		expect(props(system)["--bm-c"]).toBe(4);
 	});
 
+	test("with columns: \"row\" a system's parts still share columns: its fit sums each column's widest", () => {
+		const text =
+			"part: Gtr = Guitar\npart: Pno = Piano\n## A\n" +
+			"Gtr | Am7(b5)/G D7(b9)/F# | C | F#m7(b5)/E Bbmaj7/F | C | Am7(b5)/G D7(b9)/F# | C |\n" +
+			"Pno | C | Ebmaj7(#11) Abmaj7 | C | Ebmaj7(#11) Abmaj7 | C | Ebmaj7(#11) Abmaj7 |\n";
+		const fit = (options = {}) =>
+			doc(text, options).querySelector(".bm-system")?.getAttribute("data-fit");
+		expect(fit({ columns: "row" })).toBe("76");
+		expect(fit()).toBe("76");
+	});
+
+	test("with shared columns every system of a section has the section's fit, its rows and plain rows counted", () => {
+		const text =
+			"part: Gtr = Guitar\npart: Pno = Piano\n## A\n| C | F | G | Am7(b5)/G D7(b9)/F# |\n" +
+			"Gtr | Am7(b5)/G D7(b9)/F# | C |\nPno | C | C |\nGtr | C | C | C |\nPno | C | Ebmaj7(#11) Abmaj7 | C |\n";
+		const fits = [...doc(text).querySelectorAll(".bm-system")].map((s) =>
+			s.getAttribute("data-fit"),
+		);
+		// Alone, the first system needs 24; beside the plain row and the second system, 44.
+		expect(fits).toEqual(["44", "44"]);
+	});
+
 	test("a chart without systems gains none of them, under any option", () => {
 		for (const text of [EXAMPLE, "| C | D |\n| E |", "## A\n|: C | D |\n|1 E | F :|\n|2 G | A |\n"])
 			for (const options of [{}, { barNumbers: "played" as const }, { columns: "row" as const }]) {
