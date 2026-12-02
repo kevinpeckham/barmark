@@ -164,6 +164,16 @@ describe("parts", () => {
 		expect(sound(importMusicXml(xml, { part: "Gtr" })).text).toBe("## Verse\n| C |\n");
 	});
 
+	test("--part keeps the text lines of barmark's own file, which are the score's, not a part's", () => {
+		const chart =
+			"A slow one.\npart: Gt = Guitar\npart: Bs = Bass\n\n## Verse\nsoftly here\nGt | C | G |\nBs | {C2} | {G1} |\nend note\n";
+		const r = exportMusicXml(chart);
+		if (!r.ok) throw new Error("export failed");
+		expect(sound(importMusicXml(r.xml, { part: "Bass" })).text).toBe(
+			"A slow one.\n\n## Verse\nsoftly here\n| {C2} | {G1} |\nend note\n",
+		);
+	});
+
 	test("--part matches the part's name in any case", () => {
 		expect(sound(importMusicXml(pianoAndBassNoHarmony, { part: "piano" })).text).toBe(
 			"| {C4 E4} | {E4 F4} |\n",

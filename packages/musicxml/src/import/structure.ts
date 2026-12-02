@@ -229,13 +229,15 @@ function chordWords(measures: string[], losses: Losses): void {
 	});
 }
 
-/** A part's marks without its words and text lines: a part `--part` didn't choose. */
-const wordless = (m: MeasureMarks): MeasureMarks => ({
+/**
+ * A part's marks without its words and text lines: a part `--part` didn't
+ * choose. barmark's own top part keeps its text lines, which are the
+ * score's: the export writes the description in the top part alone.
+ */
+const wordless = (m: MeasureMarks, score: boolean): MeasureMarks => ({
 	...m,
 	words: [],
-	textLines: [],
-	leadLines: [],
-	footLines: [],
+	...(score ? {} : { textLines: [], leadLines: [], footLines: [] }),
 });
 
 /**
@@ -253,7 +255,7 @@ export function readStructure(score: ReadScore, losses: Losses, words?: Set<Read
 			const m = p.measures[i];
 			if (!m) return [];
 			const read = readMarks(m, p.name, losses, own, k === 0);
-			return [words && !words.has(p) ? wordless(read) : read];
+			return [words && !words.has(p) ? wordless(read, own && k === 0) : read];
 		}),
 	);
 	const all = marks.flat().flatMap((m) => m.cells);

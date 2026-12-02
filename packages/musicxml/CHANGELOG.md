@@ -16,6 +16,10 @@ package uses [semantic versioning](https://semver.org/).
   plays** as an importer bug ("written bar 3 (measure 3) never plays"):
   bars after a `D.C. al Fine`, or between a To Coda's jump and the Coda,
   that no pass plays in the file need not play in the chart either.
+- **`--part` keeps the text lines of barmark's own file.** A part
+  imported alone lost the chart's description, which the export writes
+  in the top part only; the top part's text lines are the score's, and
+  now come in whichever part is chosen (its words on bars still don't).
 
 ## [0.10.1] - 2026-12-02
 
