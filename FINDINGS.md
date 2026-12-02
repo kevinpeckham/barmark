@@ -465,8 +465,9 @@ below their line; the MusicXML README says so.
   section before it, losing its heading; the same happens on main.
   (Fixed 2026-12-02: in played order a jump into the middle of a
   section takes that section's heading again, `renamed` in
-  `packages/musicxml/src/import/structure.ts`; seeds 2479 and 4318 had
-  the same shape and now pass.)
+  `packages/musicxml/src/import/structure.ts`; seed 4318 had the same
+  shape and now passes; seed 2479 now plays the same and still fails
+  on a text line that comes back twice, as 3839 does.)
   A known limit of any chart written in play order: bars before the
   first heading (the unnamed section) that a jump plays again can't be
   named again, since barmark writes no heading for it mid-chart, so
@@ -3708,7 +3709,10 @@ fixture's `.chart.md` and the exported MusicXML, then traced into the code.
    and not a `<harmony>`. The second is expected (grammar: `?`); the first is
    a candidate.
 6. *Four bars more* (`replay-holds`: measures 16 to 20, notes 137 to 160,
-   rests 35 to 71, harms 33 to 42). This is a `@barmark/musicxml 0.4.0`
+   rests 35 to 71, harms 33 to 40; 42 until 2026-12-02, when a jump
+   into the middle of a section began to take that section's heading
+   again and the Chorus's first bar on its second play stopped
+   restating two chords the original does not write there). This is a `@barmark/musicxml 0.4.0`
    fuzz export (`hand-written.test.ts:134`), not a MuseScore file, with repeats,
    endings, To Coda and a segno. `import/repeats.ts` (`placeStructure`)
    decides barmark can't hold those repeats, and `import/structure.ts`

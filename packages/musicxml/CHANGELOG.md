@@ -11,7 +11,9 @@ package uses [semantic versioning](https://semver.org/).
 - **A `%` in a bar no pass plays** is written as the bar before it, its
   one-bar meter too (grammar 2.3), where it was an empty `<measure/>`
   that came back as a bar of rest: `| F | % |` in a section after a
-  `D.C. al Fine` now comes back `| F | % |`.
+  `D.C. al Fine` now comes back `| F | % |`. Known limit: where a replay
+  heading that plays stands between the two, the unplayed `%` is
+  written as the replay's last bar, not as the bar written before it.
 - **The import's self-check no longer reports a bar the file never
   plays** as an importer bug ("written bar 3 (measure 3) never plays"):
   bars after a `D.C. al Fine`, or between a To Coda's jump and the Coda,
@@ -24,8 +26,11 @@ package uses [semantic versioning](https://semver.org/).
   import writes the bars out in played order: the D.S. return's bars
   came back under the section the jump was in (`## Chorus`, `| F | Am |`
   for `## Intro`'s Am), and now come back under the heading written
-  over them (`## Intro`, `| Am |`). Bars before the first heading still
-  can't be named again.
+  over them (`## Intro`, `| Am |`). The same holds for a repeat that
+  returns across a heading and for a skip forward into the middle of a
+  section. Bars before the first heading still can't be named again,
+  and a later section of the same name may now be written out in full
+  where it was a bare replay heading: it plays the same.
 
 ## [0.10.1] - 2026-12-02
 
