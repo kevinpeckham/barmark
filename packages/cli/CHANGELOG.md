@@ -6,6 +6,24 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-02
+
+### Changed
+
+- **`barmark render`: several parts drawn together wrap as a whole.** A
+  system too wide for the window breaks into as many lines as it needs,
+  every part breaking at the same bar, where it used to scroll sideways.
+  It still scrolls when the part labels and one bar together are wider
+  than the window.
+- **`barmark export --musicxml`** writes a text line once, in the top
+  part; draws a part named for a keyboard on a grand staff only when it
+  names its instrument or writes two or more lines; and marks a part's
+  melody line and a keyboard's two hands so they come back as written.
+- **`barmark import`** of MusicXML keeps the `part:` lines, brings a
+  keyboard's hands back as two lines and a melody beside chords back as
+  its own line. Files from other programs import as before.
+- Uses @barmark/render 0.25.0 and @barmark/musicxml 0.11.0.
+
 ## [0.20.0] - 2026-12-02
 
 ### Added
@@ -608,7 +626,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.20.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.21.0...HEAD
+[0.21.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.20.0...cli-v0.21.0
 [0.20.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.2...cli-v0.20.0
 [0.19.2]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.1...cli-v0.19.2
 [0.19.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.0...cli-v0.19.1

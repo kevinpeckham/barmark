@@ -1,6 +1,6 @@
 {
 	"name": "@barmark/cli",
-	"version": "0.20.0",
+	"version": "0.21.0",
 	"description": "The barmark command: check, format, key, part, render, transpose, export and import barmark chord charts (.chart.md) from the terminal and in CI.",
 	"type": "module",
 	"bin": {
