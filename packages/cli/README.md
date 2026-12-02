@@ -151,8 +151,8 @@ $ barmark export --lyricsheet examples/shenandoah.chart.md
 - uses: actions/setup-node@v4
   with:
     node-version: 22
-- run: npx -y @barmark/cli@0.19.1 check --strict --format github songs
-- run: npx -y @barmark/cli@0.19.1 format --check songs
+- run: npx -y @barmark/cli@0.19.2 check --strict --format github songs
+- run: npx -y @barmark/cli@0.19.2 format --check songs
 ```
 
 Pin the version: a new release can read a chart differently, and a pinned

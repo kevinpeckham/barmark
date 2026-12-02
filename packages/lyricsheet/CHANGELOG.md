@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-02
+
 ### Changed
 
 - The package's npm homepage is its page on barmark.dev,
@@ -128,7 +130,8 @@ package uses [semantic versioning](https://semver.org/).
   quadratic fails, the large shapes also under Node; and every chart of
   the corpus, with and without diagrams.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.4...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.5...HEAD
+[0.1.5]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.4...lyricsheet-v0.1.5
 [0.1.4]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.3...lyricsheet-v0.1.4
 [0.1.3]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.2...lyricsheet-v0.1.3
 [0.1.2]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.1...lyricsheet-v0.1.2

@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-02
+
 ### Changed
 
 - The package's npm homepage is its page on barmark.dev,
@@ -13,6 +15,10 @@ package uses [semantic versioning](https://semver.org/).
   version the site installs.
 - README: its CI example pins the current version; says Barmark for the
   project.
+- Uses barmark 0.29.1, @barmark/render 0.23.2, @barmark/musicxml 0.10.1,
+  @barmark/score 0.11.1, @barmark/midi 0.4.4, @barmark/lyricsheet 0.1.5,
+  @barmark/sync 0.4.6 and @barmark/fretboard 0.1.5: their READMEs and npm
+  pages only, no change to what the command does.
 
 ## [0.19.1] - 2026-12-01
 
@@ -577,7 +583,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.2...HEAD
+[0.19.2]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.1...cli-v0.19.2
 [0.19.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.0...cli-v0.19.1
 [0.19.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.18.0...cli-v0.19.0
 [0.18.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.17.0...cli-v0.18.0

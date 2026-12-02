@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-02
+
 ### Changed
 
 - The package's npm homepage is its page on barmark.dev,
@@ -88,7 +90,8 @@ package uses [semantic versioning](https://semver.org/).
 - `shapeFor` and `shapesFor` take no tuning in 0.1: only standard guitar
   exists, and the parameter comes with the first other tuning.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/fretboard-v0.1.4...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/fretboard-v0.1.5...HEAD
+[0.1.5]: https://github.com/kevinpeckham/barmark/compare/fretboard-v0.1.4...fretboard-v0.1.5
 [0.1.4]: https://github.com/kevinpeckham/barmark/compare/fretboard-v0.1.3...fretboard-v0.1.4
 [0.1.3]: https://github.com/kevinpeckham/barmark/compare/fretboard-v0.1.2...fretboard-v0.1.3
 [0.1.2]: https://github.com/kevinpeckham/barmark/compare/fretboard-v0.1.1...fretboard-v0.1.2
