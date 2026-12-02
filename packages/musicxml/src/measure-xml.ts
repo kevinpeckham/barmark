@@ -70,9 +70,10 @@ export type MeasureContext = {
 
 /**
  * `lines`: a two-staff part whose staves are lines of its own (`Pno.RH`, `Pno.LH`), not
- * one line split between them. Other programs ignore it.
+ * one line split between them. `melody`: a one-staff part whose notes are a line beside
+ * its chords (`Fl |` and `Fl.Mel |`), not their voicings. Other programs ignore both.
  */
-export type PartMark = "lines";
+export type PartMark = "lines" | "melody";
 
 const LETTER_FIFTHS: Record<string, number> = { F: -1, C: 0, G: 1, D: 2, A: 3, E: 4, B: 5 };
 /** How far each mode's key signature sits from its tonic's major one, in fifths. */

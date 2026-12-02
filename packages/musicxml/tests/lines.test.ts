@@ -178,3 +178,12 @@ describe("part lines in MusicXML", () => {
 		expect(placed(measures(xml)[0] ?? "").map(([, v]) => v)).toEqual([1, 1, 1, 5]);
 	});
 });
+
+// The owner's decision (2026-12-02): the import reads a marked part's notes as a melody line.
+test("a one-staff part's melody beside its chords is marked, once; a voiced line is not", () => {
+	const lead = xmlOf("part: Fl = Flute, instrument: flute\nFl | C | G |\nFl.Mel | {C5} | {G5} |\n");
+	expect(lead.match(/<\?barmark melody\?>/g)).toHaveLength(1);
+	expect(xmlOf("part: Fl = Flute, instrument: flute\n| C{C5} | G{G5} |\n")).not.toContain(
+		"<?barmark",
+	);
+});

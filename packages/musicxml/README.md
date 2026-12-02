@@ -51,7 +51,10 @@ lyrics, or a `voice.*` instrument sound) keeps its melody: its chords on
 its bare line (`Vox |`), its notes with verse 1's syllables on a melody
 line (`Vox.Mel | {G4}:maz- / {B4}:ing |`, or the bare line when it has no
 chords), `~` for an elision and `:/` for a melisma, MuseScore's ways of
-writing both included. Later verses are `lyrics N:` rows under each
+writing both included. So does a part of Barmark's own export marked
+`<?barmark melody?>` (a melody line beside its chords, `Fl |` and
+`Fl.Mel |`, with or without words); unmarked, a one-staff part's notes
+under its chord symbols are their voicings. Later verses are `lyrics N:` rows under each
 system; a section sung again to the same notes with new words is a replay
 with its `lyrics:` rows. In a choir each part keeps its own syllables. A
 lyric staff (the export's, or MuseScore's one-line "Lyrics" staff of
@@ -92,7 +95,9 @@ part, "Chart"), at concert pitch except where an instrument transposes:
   staves, a third and fourth line as second voices, the part marked
   `<?barmark lines?>` so the import reads its staves back as its hands
   and not as one line split between them; a one-staff part's lines as
-  voices.
+  voices, a melody line beside a bare line of chords (`Fl |`,
+  `Fl.Mel |`) marked `<?barmark melody?>` so the import reads it back as
+  that line and not as the chords' voicings.
 - **Pedal:** `+` and `*` are pedal marks with playback, under a
   keyboard's lower staff.
 - **Rhythm:** slots, groups (as tuplets, or a dotted figure), holds, silences (rests), `N.C.`,

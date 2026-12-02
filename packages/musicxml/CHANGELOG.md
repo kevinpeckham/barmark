@@ -30,6 +30,14 @@ package uses [semantic versioning](https://semver.org/).
   (`Pno.RH | G{B3 D4 G4} |`, `Pno.LH | {G2} |` came back as one line,
   `G{G2 B3 D4 G4}`). Other programs ignore the mark; their files read as
   before.
+- **A melody beside a part's chords comes back as its own line** (the
+  owner's decision, 2026-12-02). A one-staff part writing a bare line of
+  chords and a melody line (`Fl | C | G |`, `Fl.Mel | {C5} {D5} {E5}
+  {F5} | {G5} |`) is marked `<?barmark melody?>`, and the import reads it
+  as it reads a singing part, words or none: the chords on the bare line,
+  the notes on `Mel`. Unmarked, it came back as the chords voiced with
+  the melody's notes (`| C{C5} {D5} {E5} {F5} | G{G5} |`). The melody
+  line comes back named `Mel`, whatever it was called.
 
 ## [0.10.2] - 2026-12-02
 

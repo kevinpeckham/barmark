@@ -311,7 +311,9 @@ export function importPart(
 	losses: Losses,
 ): ImportedPart | null {
 	const hasChords = part.measures.some((m) => m.harmonies.length > 0);
-	if (singsAt(part)) return importSinging(part, hasChords, losses);
+	// barmark's mark: a melody beside the chords, read as a singing part's is (without words).
+	if (singsAt(part) || part.marks?.includes("melody"))
+		return importSinging(part, hasChords, losses);
 	if (!hasChords && !from.barmark && !from.forced) return null;
 	const decided = decide(part, from, hasChords);
 	report(decided, part, hasChords, losses);

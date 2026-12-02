@@ -172,9 +172,11 @@ function partBars(source: PartSource) {
 	return { first, streams, bare, ...bareAlone(pedalled, first.rhythmicBars, streams, bare) };
 }
 
-/** How the import should read the part: its staves as its hands. */
-const marksOf = (staves: 1 | 2, lines: number): PartMark[] =>
-	staves === 2 && lines > 1 ? ["lines"] : [];
+/** How the import should read the part: its staves as its hands, or its notes as a melody beside its chords. */
+function marksOf(staves: 1 | 2, lines: number, bare: boolean): PartMark[] {
+	if (staves === 2 && lines > 1) return ["lines"];
+	return staves === 1 && bare ? ["melody"] : [];
+}
 
 /** A part's `<part>`, and whether it leaves slash style on; `carried`: the part before did. */
 function partXml(
@@ -189,7 +191,7 @@ function partXml(
 	const slashedBars = bars.map(slashed);
 	const instrument = instrumentOf(source.part);
 	const staves = instrument?.staves ?? 1;
-	const marks = marksOf(staves, streams.length);
+	const marks = marksOf(staves, streams.length, bare !== null);
 	const keys = measures.flatMap((m) => (m.key ? [fifthsOf(m.key)] : []));
 	const written = fitWritten(instrument?.written ?? { diatonic: 0, chromatic: 0 }, keys);
 	const fixed = instrument?.clef;

@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { parseChart, printChart } from "barmark";
 import { exportMusicXml, importMusicXml } from "../../src/index.js";
 import { corpus, NESTED } from "../charts.js";
+import { sounding } from "../sounding.js";
 import { played, texts, usesRhythmFigures } from "./played.js";
 
 const inScope = corpus().filter(([, t]) => !usesRhythmFigures(parseChart(t)));
@@ -247,4 +248,43 @@ test.each([
 			.replace("part: Pno = Piano\n", "part: Pno = Piano, instrument: piano\n")
 			.replace("part: Bs = Bass\n", "part: Bs = Bass, instrument: electric bass\n"),
 	);
+});
+
+// The owner's decision (2026-12-02): a one-staff part's melody line beside its chords is
+// marked (`<?barmark melody?>`), so it comes back as the two lines, not as chords voiced
+// with the melody's notes.
+test.each([
+	[
+		"alone",
+		"part: Fl = Flute, instrument: flute\nFl     | C                   | G    |\nFl.Mel | {C5} {D5} {E5} {F5} | {G5} |\n",
+	],
+	[
+		"beside a bass",
+		"part: Fl = Flute, instrument: flute\npart: Bs = Bass, instrument: electric bass\nFl     | C                   | G D    |\nFl.Mel | {C5} {D5} {E5} {F5} | {G5} / |\nBs     | {C2}                | {G1}   |\n",
+	],
+])("a melody beside its chords survives the round trip: %s", (_name, text) => {
+	const back = roundTrip(text);
+	expect(played(back)).toEqual(played(text));
+	expect(back).toBe(printChart(text));
+});
+
+test("a melody that rests a bar: that bar comes back as the chords alone, sounding the same", () => {
+	const text =
+		"part: Fl = Flute, instrument: flute\nFl     | C    | G    | F  |\nFl.Mel | {C5} | {G5} | -- |\n";
+	const back = roundTrip(text);
+	// A named line not written in a system rests there (grammar 7.6).
+	expect(back).toBe(
+		"part: Fl = Flute, instrument: flute\nFl     | C    | G    |\nFl.Mel | {C5} | {G5} |\n| F |\n",
+	);
+	const sounds = (chart: string) => {
+		const r = exportMusicXml(chart);
+		if (!r.ok) throw new Error(r.diagnostics.map((d) => d.message).join("; "));
+		return sounding(r.xml);
+	};
+	expect(sounds(back)).toEqual(sounds(text));
+});
+
+test("a voiced line with no melody mark still comes back voiced", () => {
+	const text = "part: Fl = Flute, instrument: flute\n| C{C5} {D5} {E5} {F5} | G{G5} |\n";
+	expect(roundTrip(text)).toBe(text);
 });
