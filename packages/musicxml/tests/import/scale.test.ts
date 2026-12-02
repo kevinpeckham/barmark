@@ -291,3 +291,26 @@ test(
 	},
 	TIMEOUT,
 );
+
+/**
+ * Every measure jumps to a segno no measure carries, each to its own (`s0`, `s1`, …), and the
+ * first measure holds ten marks a measure of the file: a sign looked for by scanning the marks
+ * again for each jump would take a hundred times as long for ten times the file.
+ */
+const lostSigns = (count: number) =>
+	score(
+		count,
+		(i) =>
+			`${i === 0 ? `<attributes><divisions>1</divisions></attributes>${'<sound tempo="100"/>'.repeat(10 * count)}` : ""}${harmony}${slash}<sound dalsegno="s${i}"/>`,
+	);
+
+test(
+	"thousands of jumps to signs that are not there, beside a measure of thousands of marks, import in linear time",
+	() => {
+		const r = importMusicXml(lostSigns(2000));
+		expect(r.text.split("|").length).toBeGreaterThan(2000);
+		expect(r.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+		expect(importGrowth(lostSigns(300), lostSigns(3000))).toBeLessThan(25);
+	},
+	TIMEOUT,
+);

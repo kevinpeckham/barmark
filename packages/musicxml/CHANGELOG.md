@@ -6,6 +6,36 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `%` in a bar no pass plays** is written as the bar before it, its
+  one-bar meter too (grammar 2.3), where it was an empty `<measure/>`
+  that came back as a bar of rest: `| F | % |` in a section after a
+  `D.C. al Fine` now comes back `| F | % |`. Known limit: where a replay
+  heading that plays stands between the two, the unplayed `%` is
+  written as the replay's last bar, not as the bar written before it.
+- **The import's self-check no longer reports a bar the file never
+  plays** as an importer bug ("written bar 3 (measure 3) never plays"):
+  bars after a `D.C. al Fine`, or between a To Coda's jump and the Coda,
+  that no pass plays in the file need not play in the chart either.
+- **A file naming thousands of signs that are not there imports in
+  linear time.** The play order now reads each measure's marks once and
+  finds a jump's sign by lookup, where each jump searched every mark of
+  the part again.
+- **`--part` keeps the text lines of barmark's own file.** A part
+  imported alone lost the chart's description, which the export writes
+  in the top part only; the top part's text lines are the score's, and
+  now come in whichever part is chosen (its words on bars still don't).
+- **A jump back into an earlier section keeps its heading** when the
+  import writes the bars out in played order: the D.S. return's bars
+  came back under the section the jump was in (`## Chorus`, `| F | Am |`
+  for `## Intro`'s Am), and now come back under the heading written
+  over them (`## Intro`, `| Am |`). The same holds for a repeat that
+  returns across a heading and for a skip forward into the middle of a
+  section. Bars before the first heading still can't be named again,
+  and a later section of the same name may now be written out in full
+  where it was a bare replay heading: it plays the same.
+
 ## [0.10.1] - 2026-12-02
 
 ### Changed

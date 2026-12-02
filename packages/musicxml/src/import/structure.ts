@@ -43,6 +43,8 @@ export type BarInfo = {
 	closes: number | "open" | null;
 	/** The ending (5.1) this bar is part of: on every bar from its start to its stop. */
 	ending: number[] | null;
+	/** The file's own play order never reaches it, so the chart needn't play it either (bars in written order only). */
+	unplayed?: true;
 };
 
 export type Structure = {
@@ -227,13 +229,15 @@ function chordWords(measures: string[], losses: Losses): void {
 	});
 }
 
-/** A part's marks without its words and text lines: a part `--part` didn't choose. */
-const wordless = (m: MeasureMarks): MeasureMarks => ({
+/**
+ * A part's marks without its words and text lines: a part `--part` didn't
+ * choose. barmark's own top part keeps its text lines, which are the
+ * score's: the export writes the description in the top part alone.
+ */
+const wordless = (m: MeasureMarks, score: boolean): MeasureMarks => ({
 	...m,
 	words: [],
-	textLines: [],
-	leadLines: [],
-	footLines: [],
+	...(score ? {} : { textLines: [], leadLines: [], footLines: [] }),
 });
 
 /**
@@ -251,7 +255,7 @@ export function readStructure(score: ReadScore, losses: Losses, words?: Set<Read
 			const m = p.measures[i];
 			if (!m) return [];
 			const read = readMarks(m, p.name, losses, own, k === 0);
-			return [words && !words.has(p) ? wordless(read) : read];
+			return [words && !words.has(p) ? wordless(read, own && k === 0) : read];
 		}),
 	);
 	const all = marks.flat().flatMap((m) => m.cells);
@@ -276,20 +280,47 @@ export function readStructure(score: ReadScore, losses: Losses, words?: Set<Read
 	const chordy = own ? [] : chordWordMeasures(bars);
 	chordWords(chordy, losses);
 	const placed = placeStructure(bars.map((b) => ({ ...b, heading: b.heading !== null })));
+	const longest = parts.reduce((a, p) => (p.length > a.length ? p : a), [] as ReadMeasure[]);
 	if (placed.holds)
 		return {
-			bars: withoutCells(bars, placed.dropped, losses),
+			bars: markUnplayed(withoutCells(bars, placed.dropped, losses), longest),
 			writtenOut: false,
 			chordWords: chordy,
 		};
-	const longest = parts.reduce((a, p) => (p.length > a.length ? p : a), [] as ReadMeasure[]);
 	// A play order too long to write out falls back to each bar once, as written.
 	const order = playedOrder(longest, losses) ?? written;
 	if (order !== written) losses.note({ severity: "warning", message: WRITTEN_OUT });
 	const played = directiveLines(states, order);
 	const out = order.map((i, k) => flattened(bars[i] as BarInfo, played[k] ?? null));
+	renamed(bars, order, out);
 	hangUnplayed(bars, order, out);
 	return { bars: out, writtenOut: true, chordWords: chordy };
+}
+
+/** The bars the file's own play order never reaches, marked; none when that order runs too long to work out. */
+function markUnplayed(bars: BarInfo[], longest: ReadMeasure[]): BarInfo[] {
+	const reached = new Set(playedOrder(longest) ?? bars.map((b) => b.index));
+	for (const b of bars) if (!reached.has(b.index)) b.unplayed = true;
+	return bars;
+}
+
+/**
+ * A jump into the middle of another section, in played order: the bar it
+ * lands on takes the heading written over it, which only the section's
+ * first bar carries. The unnamed section before the first heading can't be
+ * named again (grammar 3), so its bars stay under the heading before them.
+ */
+function renamed(bars: BarInfo[], order: number[], out: BarInfo[]): void {
+	const sections: (string | null)[] = [];
+	for (const b of bars) sections.push(b.heading ?? sections.at(-1) ?? null);
+	let current: string | null = null;
+	out.forEach((bar, k) => {
+		const i = order[k] as number;
+		const section = sections[i] ?? null;
+		if (bar.heading === null && k > 0 && order[k - 1] !== i - 1 && section !== current)
+			bar.heading = section;
+		current = bar.heading ?? current;
+	});
 }
 
 /**

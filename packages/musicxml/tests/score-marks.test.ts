@@ -89,6 +89,17 @@ describe("a bar no pass plays", () => {
 		expect(own[2]).toContain("<beats>3</beats><beat-type>4</beat-type>");
 		expect(own[2]).toContain('<sound tempo="90"/>');
 	});
+	test("writes a % as the bar before it, its one-bar meter too (grammar 2.3), not as an empty measure", () => {
+		const chart = "| C | G | Fine |\n| D.C. al Fine |\n\n## Unused\n| [2/4] F | % | G |\n";
+		const xml = xmlOf(chart);
+		expect(xml).not.toContain('<measure number="4" text="4"/>');
+		const ms = measures(xml);
+		expect(ms[3]).toContain("<root-step>F</root-step>");
+		expect(notes(ms[3] ?? "")).toEqual(notes(ms[2] ?? ""));
+		// The copy keeps the one-bar meter, so the bar after it goes back to 4/4.
+		expect(ms[4]).toContain("<beats>4</beats>");
+		expect(play(xml)).toEqual(expected(chart));
+	});
 });
 
 describe("the last ending", () => {

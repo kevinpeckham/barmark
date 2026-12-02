@@ -11,27 +11,58 @@ import type { ReadMeasure } from "./read.js";
 /** The most bars a played order holds: four times the measures, and at least 64. A longer one (a loop in a broken file, a huge `times`) isn't written out. */
 const maxPlayed = (measures: number) => Math.max(4 * measures, 64);
 
-const soundOf = (m: ReadMeasure | undefined, name: string): string | undefined =>
-	m?.marks.find((k) => k.kind === "sound" && k.node.attrs[name] !== undefined)?.node.attrs[name];
+/** What a measure says about the order: each `<sound>` attribute play reads, the first that names it, and the signs drawn in it. */
+type Heard = { sound: Record<string, string>; drawn: Set<string> };
+const SOUNDS = ["dacapo", "dalsegno", "tocoda", "fine", "segno", "coda"];
+const heard = new WeakMap<ReadMeasure, Heard>();
 
-/** The measure a jump goes to: the one whose `<sound>` names the sign, else the first carrying the sign itself. */
-function findSign(ms: ReadMeasure[], sign: "segno" | "coda", value: string): number | undefined {
-	const named = ms.findIndex((m) => soundOf(m, sign) === value);
-	if (named >= 0) return named;
-	const marked = ms.findIndex((m) => m.marks.some((k) => k.kind === sign));
-	return marked >= 0 ? marked : undefined;
+/** A measure's marks read once, however often play passes it or a jump looks through it: a file may hold thousands of marks in one measure. */
+function heardIn(m: ReadMeasure): Heard {
+	let h = heard.get(m);
+	if (h) return h;
+	h = { sound: {}, drawn: new Set() };
+	for (const k of m.marks) {
+		if (k.kind === "segno" || k.kind === "coda") h.drawn.add(k.kind);
+		if (k.kind !== "sound") continue;
+		for (const name of SOUNDS) {
+			const value = k.node.attrs[name];
+			if (value !== undefined && h.sound[name] === undefined) h.sound[name] = value;
+		}
+	}
+	heard.set(m, h);
+	return h;
 }
 
-/** `findSign`, each sign looked for once: a walk may pass a jump many times. */
+const soundOf = (m: ReadMeasure | undefined, name: string): string | undefined =>
+	m ? heardIn(m).sound[name] : undefined;
+
+/** Where each sign is: the first measure whose `<sound>` names it by each value, and the first that draws it. */
+type Signs = { named: Map<string, number>; drawn: Map<string, number> };
+
+/** Every sign in the part, found in one pass over its measures. */
+function signsOf(ms: ReadMeasure[]): Signs {
+	const signs: Signs = { named: new Map(), drawn: new Map() };
+	ms.forEach((m, i) => {
+		const h = heardIn(m);
+		for (const sign of ["segno", "coda"]) {
+			const value = h.sound[sign];
+			const key = `${sign}\u0000${value}`;
+			if (value !== undefined && !signs.named.has(key)) signs.named.set(key, i);
+			if (h.drawn.has(sign) && !signs.drawn.has(sign)) signs.drawn.set(sign, i);
+		}
+	});
+	return signs;
+}
+
+/** The measure a jump goes to: the one whose `<sound>` names the sign, else the first carrying the sign itself. Looked up, not searched for: a file may name thousands of signs that are not there. */
 function signAt(
 	ms: ReadMeasure[],
 	sign: "segno" | "coda",
 	value: string,
 	w: Walk,
 ): number | undefined {
-	const key = `${sign}\u0000${value}`;
-	if (!w.signs.has(key)) w.signs.set(key, findSign(ms, sign, value));
-	return w.signs.get(key);
+	w.signs ??= signsOf(ms);
+	return w.signs.named.get(`${sign}\u0000${value}`) ?? w.signs.drawn.get(sign);
 }
 
 /**
@@ -51,8 +82,8 @@ type Walk = {
 	pass: Map<number, number>;
 	spans: Map<number, number>;
 	endings: Map<number, number>;
-	/** Where each sign is, once looked for. */
-	signs: Map<string, number | undefined>;
+	/** Where each sign is, once one is looked for. */
+	signs?: Signs;
 };
 
 /** Where the repeat being played starts. */
@@ -176,7 +207,6 @@ export function playedOrder(measures: ReadMeasure[], losses?: Losses): number[] 
 		pass: new Map(),
 		spans,
 		endings: endingPasses(measures, spans),
-		signs: new Map(),
 	};
 	const cap = maxPlayed(measures.length);
 	let i: number | null = 0;
