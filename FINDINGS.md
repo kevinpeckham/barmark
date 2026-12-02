@@ -3742,6 +3742,13 @@ fixture's `.chart.md` and the exported MusicXML, then traced into the code.
    (`readStructure`, lines 283-292) writes out the play order
    `import/order.ts` works out, giving 20 literal bars with no repeat marks. Candidate; the extra bars
    also account for the note, rest and harmony counts.
+**Update (2026-12-02, the owner's decision):** the import writes the `part:`
+lines whenever the file has two or more parts, or one with an instrument
+barmark knows, so groups 3 and 4(i) close: `six-guitars` redraws 6 staves
+(its notes 18 to 54, every guitar's slashes drawn), `piano` and
+`dorico-piano` 2 (their lower staff's 4 whole-bar rests now drawn), and
+`dorico-band` 3 (the bass, with no chord symbols, is still left out: group 2;
+notes 72 to 64, its harmonies 16 again).
 **Fix:** none yet; the test pins the gap. To close a group, fix it, then
 update the table and this entry together.
 **Where:** `packages/score/tests/round-trip.test.ts`,

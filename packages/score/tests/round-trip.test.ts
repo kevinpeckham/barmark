@@ -15,18 +15,18 @@ type Field = keyof Music;
 // fixture -> field -> [original, redrawn]; see FINDINGS.md "What the import fixtures lose".
 const KNOWN: Record<string, Partial<Record<Field, [number, number]>>> = {
 	"band.musicxml": { notes: [72, 64] },
-	"dorico-band.musicxml": { notes: [72, 32], rests: [8, 0], harms: [16, 8] },
+	"dorico-band.musicxml": { notes: [72, 64] },
 	"dorico-hymn.musicxml": { harms: [6, 7] },
-	"dorico-piano.musicxml": { notes: [24, 12] },
+	"dorico-piano.musicxml": { notes: [24, 12], rests: [0, 4] },
 	"harmony-edges.musicxml": { notes: [5, 28], rests: [2, 0] },
 	"hymn.musicxml": { harms: [6, 7] },
 	"lead-sheet.musicxml": { harms: [7, 6] },
 	"melody-measure-rest.musicxml": { notes: [4, 20], rests: [3, 0] },
 	"melody-rest.musicxml": { notes: [4, 20], rests: [3, 0] },
 	"part-enters.musicxml": { notes: [12, 48], rests: [4, 12] },
-	"piano.musicxml": { notes: [24, 12] },
+	"piano.musicxml": { notes: [24, 12], rests: [0, 4] },
 	"replay-holds.musicxml": { notes: [137, 160], rests: [35, 73], harms: [33, 40] },
-	"six-guitars.musicxml": { notes: [18, 9], harms: [18, 3] },
+	"six-guitars.musicxml": { notes: [18, 54] },
 	"trading-fours.musicxml": { notes: [8, 32], rests: [8, 16] },
 };
 // Fixtures whose import or export refuses: recorded, never skipped.
@@ -35,11 +35,8 @@ const REFUSED: Record<string, string> = {};
 const MEASURE_KNOWN: Record<string, [number, number]> = { "replay-holds.musicxml": [16, 20] };
 const STAFF_KNOWN: Record<string, [number, number]> = {
 	"band.musicxml": [4, 3],
-	"dorico-band.musicxml": [4, 1],
-	"dorico-piano.musicxml": [2, 1],
+	"dorico-band.musicxml": [4, 3],
 	"part-enters.musicxml": [2, 3],
-	"piano.musicxml": [2, 1],
-	"six-guitars.musicxml": [6, 1],
 	"trading-fours.musicxml": [2, 3],
 };
 

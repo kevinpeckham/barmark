@@ -200,3 +200,25 @@ test("a jump back into an earlier section names it again, imported in played ord
 	);
 	expect(played(r.text)).toEqual(played(text));
 });
+
+// The owner's decision (2026-12-02): the `part:` lines survive the import
+// whenever the file has two or more parts, or one part with a known instrument.
+test.each([
+	[
+		"two parts playing the same chords",
+		"part: G1 = Guitar 1, instrument: acoustic guitar\npart: G2 = Guitar 2, instrument: acoustic guitar\n| C | G |\n",
+	],
+	["two parts with no instrument named", "part: A = Alpha\npart: B = Beta\n| C | G |\n"],
+	[
+		"one part with an instrument",
+		"part: Fl = Flute, instrument: flute\nFl | {C5} {D5} {E5} {F5} | {G5} |\n",
+	],
+])("the parts survive the round trip: %s", (_name, text) => {
+	const back = roundTrip(text);
+	expect(parseChart(back).parts).toEqual(parseChart(text).parts);
+	expect(played(back)).toEqual(played(text));
+});
+
+test("a lone part with no instrument barmark knows writes no part: line", () => {
+	expect(roundTrip("part: A = Alpha\n| C | G |\n")).toBe("| C | G |\n");
+});

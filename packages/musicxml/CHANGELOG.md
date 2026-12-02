@@ -14,6 +14,12 @@ package uses [semantic versioning](https://semver.org/).
   description, headings and jumps (the owner's decision, 2026-12-02). A
   part exported alone (`part`) still writes them, and words on a bar
   stay with their part. The import reads both layouts.
+- **The import keeps the `part:` lines** whenever the file has two or
+  more parts, or one part whose instrument barmark knows, though every
+  bar is tutti (the owner's decision, 2026-12-02). Six guitars playing
+  the same chords came back as one bare line, and a lone piano lost its
+  name and instrument. A part with no chord symbols from another program
+  is still left out, with its warning, and is not named.
 
 ## [0.10.2] - 2026-12-02
 

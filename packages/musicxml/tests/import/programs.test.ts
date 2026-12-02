@@ -93,7 +93,7 @@ describe("MuseScore 4", () => {
 	test("the band's bass comes in as note sets at sounding pitch with --part", () => {
 		const r = sound(importMusicXml(text("band.musicxml"), { part: "El. B." }));
 		expect(r.text).toBe(
-			"# Morning Band\nkey: G, tempo: 96\n\n## Intro\n| {G1} | {C2} | {G1} | {D2} |\n\n## Verse\n| {B1} | {C2} | {E2} | {D2} |\n",
+			"# Morning Band\npart: ElB = Electric Bass, instrument: electric bass\nkey: G, tempo: 96\n\n## Intro\n| {G1} | {C2} | {G1} | {D2} |\n\n## Verse\n| {B1} | {C2} | {E2} | {D2} |\n",
 		);
 		expect(r.diagnostics).toEqual([]);
 	});

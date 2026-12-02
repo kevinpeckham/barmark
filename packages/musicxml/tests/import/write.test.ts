@@ -212,8 +212,13 @@ test("a held bar stays a hold, never %", () => {
 	expect(roundTrip("| C | / | / |")).toBe("| C | / | / |\n");
 });
 
-test("one part throughout has no part: lines", () => {
-	expect(roundTrip("part: Gtr = Guitar\n| C | G |")).toBe("| C | G |\n");
+// The owner's decision (2026-12-02): a lone part keeps its part: line when barmark
+// knows its instrument (here guessed from "Guitar"), and has none when it doesn't.
+test("one part throughout keeps its part: line when its instrument is known", () => {
+	expect(roundTrip("part: Gtr = Guitar\n| C | G |")).toBe(
+		"part: Gtr = Guitar, instrument: electric guitar\n| C | G |\n",
+	);
+	expect(roundTrip("part: A = Alpha\n| C | G |")).toBe("| C | G |\n");
 });
 
 describe("resting parts", () => {
@@ -231,7 +236,7 @@ describe("resting parts", () => {
 
 	test("a bar where every part rests is silence on a tutti line", () => {
 		expect(roundTrip("part: Gtr = Guitar\npart: Pno = Piano\n| C | -- | D |")).toBe(
-			"| C | -- | D |\n",
+			"part: Gtr = Guitar, instrument: electric guitar\npart: Pno = Piano, instrument: piano\n| C | -- | D |\n",
 		);
 	});
 });
