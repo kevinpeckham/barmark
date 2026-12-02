@@ -5,21 +5,21 @@
     "": {
       "name": "barmark-site",
       "dependencies": {
-        "@barmark/render": "0.23.1",
-        "@barmark/score": "0.11.0",
+        "@barmark/render": "0.23.2",
+        "@barmark/score": "0.11.1",
         "@vercel/analytics": "2.0.1",
         "@vercel/speed-insights": "2.0.0",
-        "barmark": "0.29.0",
+        "barmark": "0.29.1",
       },
       "devDependencies": {
-        "@barmark/cli": "0.19.1",
+        "@barmark/cli": "0.19.2",
         "@barmark/engraver": "0.1.2",
-        "@barmark/fretboard": "0.1.4",
-        "@barmark/listen": "0.2.5",
-        "@barmark/lyricsheet": "0.1.4",
-        "@barmark/midi": "0.4.3",
-        "@barmark/musicxml": "0.10.0",
-        "@barmark/sync": "0.4.5",
+        "@barmark/fretboard": "0.1.5",
+        "@barmark/listen": "0.2.6",
+        "@barmark/lyricsheet": "0.1.5",
+        "@barmark/midi": "0.4.4",
+        "@barmark/musicxml": "0.10.1",
+        "@barmark/sync": "0.4.6",
         "@fontsource/noto-mono": "5.3.0",
         "@fontsource/noto-sans": "5.3.0",
         "@fontsource/noto-serif": "5.3.0",
@@ -48,25 +48,25 @@
 
     "@antfu/install-pkg": ["@antfu/install-pkg@2.1.0", "", { "dependencies": { "package-manager-detector": "^1.8.0", "tinyexec": "^1.3.1" } }, "sha512-sdg9NxU3zR4Mnawfbc/x6GB5Wf17WYud5qOuEuxXjaKpYpMkISSJEjItGebXJ2bQ4DIcly4NYH23mtkGJjvKUw=="],
 
-    "@barmark/cli": ["@barmark/cli@0.19.1", "", { "dependencies": { "@barmark/fretboard": "0.1.4", "@barmark/lyricsheet": "0.1.4", "@barmark/midi": "0.4.3", "@barmark/musicxml": "0.10.0", "@barmark/render": "0.23.1", "@barmark/score": "0.11.0", "@barmark/sync": "0.4.5", "barmark": "0.29.0", "verovio": "6.4.1" }, "bin": { "barmark": "dist/cli.js" } }, "sha512-0zFqUX/vpBXCCLqQ8DO2qBIMEgSQ1L65rdDdk2xoorTYKKTbKNxJ7AT/Btk3C5ZQL/iB7/xuBBYah13qpcA1qQ=="],
+    "@barmark/cli": ["@barmark/cli@0.19.2", "", { "dependencies": { "@barmark/fretboard": "0.1.5", "@barmark/lyricsheet": "0.1.5", "@barmark/midi": "0.4.4", "@barmark/musicxml": "0.10.1", "@barmark/render": "0.23.2", "@barmark/score": "0.11.1", "@barmark/sync": "0.4.6", "barmark": "0.29.1", "verovio": "6.4.1" }, "bin": { "barmark": "dist/cli.js" } }, "sha512-R1kD7RCnWpMdlwGanEwd+Pi37F48y+c9x/LjNOCub2R0SXoB4rMTURJUxy+A393uElcgUisvxMUKFwk6FqxAKA=="],
 
     "@barmark/engraver": ["@barmark/engraver@0.1.2", "", {}, "sha512-ZOqcJfkY0SoJ9LZWrNeoioj45MXUTJCuRV9rOyerOgUQZuaqKCsGvzm8dBu2YGMj8IPBdwgRPNihYZeW1uF3MQ=="],
 
-    "@barmark/fretboard": ["@barmark/fretboard@0.1.4", "", { "dependencies": { "barmark": ">=0.26.0 <1.0.0" } }, "sha512-PFIerGEbD4k/2cwJ65EjXjyb8mCQXg5uwfQUpHwAk9VkkXvgliSz2hkskDBlb2NUzadlZElkH/Xn2yt5jZULfQ=="],
+    "@barmark/fretboard": ["@barmark/fretboard@0.1.5", "", { "dependencies": { "barmark": ">=0.26.0 <1.0.0" } }, "sha512-OQ5wHLdTd14WsaBIw/JtMyItrhdYoHlJJtPegRCgNSNDaIN0IWIgdEwVcGyGY9fLtpjzEBTJzwnFqTcLRGhvjg=="],
 
-    "@barmark/listen": ["@barmark/listen@0.2.5", "", { "dependencies": { "@barmark/sync": ">=0.4.0 <1.0.0", "barmark": ">=0.26.0 <1.0.0" } }, "sha512-CZr/q8lade5yoOgHQJeDluEDEFmzDhbINYXquI3P2IpvtqDT+YIWbi+7LlV90dvyoAPoVgBdQpLy7gwzBd3QtQ=="],
+    "@barmark/listen": ["@barmark/listen@0.2.6", "", { "dependencies": { "@barmark/sync": ">=0.4.0 <1.0.0", "barmark": ">=0.26.0 <1.0.0" } }, "sha512-17u9167FT2dxELHdK0dNv/o+rctfQRcx9F/jFksDo0Qbqvs9thR91ZGeL7ILpfmFIBzgdbU/jEPlcDbYuXfcWg=="],
 
-    "@barmark/lyricsheet": ["@barmark/lyricsheet@0.1.4", "", { "dependencies": { "@barmark/fretboard": ">=0.1.0 <1.0.0", "barmark": ">=0.26.0 <1.0.0" } }, "sha512-i1vJrMVhy9shBPpUXom5a644MGq8XJxvRIfSlmj8d8wWz2p/QAWdTxieLPqcR6qkrUbe4j6zT1LwNGDT/j7afA=="],
+    "@barmark/lyricsheet": ["@barmark/lyricsheet@0.1.5", "", { "dependencies": { "@barmark/fretboard": ">=0.1.0 <1.0.0", "barmark": ">=0.26.0 <1.0.0" } }, "sha512-w2ge+5mz4UIYml7XW0zr9wURpvCj9xpm1Z0u2ZRBkhWQe3y2Or0UpCcn5o8W6rluNAxBxiiTVQKpFJZ0HKWPcA=="],
 
-    "@barmark/midi": ["@barmark/midi@0.4.3", "", { "dependencies": { "@barmark/sync": ">=0.4.0 <1.0.0", "barmark": ">=0.26.0 <1.0.0" } }, "sha512-eL/8f73VI8XvsIXO0hsDOOa2vR3DeNliWoCSyATCrJQHkIDTDda+YhQPaupVjQdK03/PaOp2ltTKfuvvEKeDAA=="],
+    "@barmark/midi": ["@barmark/midi@0.4.4", "", { "dependencies": { "@barmark/sync": ">=0.4.0 <1.0.0", "barmark": ">=0.26.0 <1.0.0" } }, "sha512-4N1E1DtXJPwGS7lG2MGecsVBS2/TBdWhKnPQolhPIzFHb2W27ykDRg+ZkUFqyY8r0k4laQcsRwDPiMDPTQyaUQ=="],
 
-    "@barmark/musicxml": ["@barmark/musicxml@0.10.0", "", { "dependencies": { "barmark": ">=0.27.0 <1.0.0", "fast-xml-parser": "5.12.1" } }, "sha512-u8gYT5ARWLti6vXkckZO9o9CfhEptgC4AsrUGp5jGy59rMbpWM800lG2YpiNU88NoV4LPQLowwMugMM/G4TVNg=="],
+    "@barmark/musicxml": ["@barmark/musicxml@0.10.1", "", { "dependencies": { "barmark": ">=0.27.0 <1.0.0", "fast-xml-parser": "5.12.1" } }, "sha512-Z85iCcyW5RN1Or2ITt4bMprQK/vOaRmZ+3BPAUijffXq3hzors5yYh7gn9wO775KOPPWNQTiYNIxHho9wiYOMQ=="],
 
-    "@barmark/render": ["@barmark/render@0.23.1", "", { "dependencies": { "@barmark/fretboard": ">=0.1.0 <1.0.0", "barmark": ">=0.27.0 <1.0.0" } }, "sha512-wkGyKkGcK6NswlhxgKAbyhCoHfjlL4K1hGhavTiKy2/8HJtBUE2dZz/L/BBcXkN/GaprNTY5mqrn9fxCN/f1NQ=="],
+    "@barmark/render": ["@barmark/render@0.23.2", "", { "dependencies": { "@barmark/fretboard": ">=0.1.0 <1.0.0", "barmark": ">=0.27.0 <1.0.0" } }, "sha512-9UXqwhag9MvPGVxFIRdpoid0WoxF+zFh+XcnCY5nOgOzGsElQvvWd1CsZfKeImfY8HMNF3Bh0tw+ehDBkt1ijQ=="],
 
-    "@barmark/score": ["@barmark/score@0.11.0", "", { "dependencies": { "@barmark/engraver": "0.1.2", "@barmark/musicxml": ">=0.10.0 <1.0.0", "@barmark/render": ">=0.23.0 <1.0.0", "barmark": ">=0.27.0 <1.0.0", "verovio": "6.4.1" } }, "sha512-Z0u1jNpWNUNhjvJYqn9+9jYOqXt+HbmN47j8ay1XYpMMKJMDybbkPvG/g4yAkMTdLuOPam/vbCe9t1ZfZhE9Tw=="],
+    "@barmark/score": ["@barmark/score@0.11.1", "", { "dependencies": { "@barmark/engraver": "0.1.2", "@barmark/musicxml": ">=0.10.0 <1.0.0", "@barmark/render": ">=0.23.0 <1.0.0", "barmark": ">=0.27.0 <1.0.0", "verovio": "6.4.1" } }, "sha512-w9OmRI9Nq+tKr+pnJ4L7ssIKqijRzY9ArsEhtX8v498BejG+mg738eXz4Dl0RGBh56fmwV8Do2fqrl3kMnRrKQ=="],
 
-    "@barmark/sync": ["@barmark/sync@0.4.5", "", { "dependencies": { "barmark": ">=0.26.0 <1.0.0" } }, "sha512-6PR5d8lBCM/TfegMHX3sqga5IcoAjik8DVTkkwGraOualwwjus95yjzzsBQaES3YoxArLJU0MCQK5+g6v4fOew=="],
+    "@barmark/sync": ["@barmark/sync@0.4.6", "", { "dependencies": { "barmark": ">=0.26.0 <1.0.0" } }, "sha512-HT1O67Th54RfIgjIkRW43qAFdlSgxWs+38tSqi33Mb6dd6/PRCI6YeAURofu3Gm1x4vGb/+IhLDasuz+ssJLug=="],
 
     "@fontsource/noto-mono": ["@fontsource/noto-mono@5.3.0", "", {}, "sha512-QZieY3OyKEImCXg3HRiF6p6/H0GXX94uEb53ayLyQgCTB20LdkvsyJIgigo6lAGmVw3WEs40DdG5KTqpxfwgGg=="],
 
@@ -266,7 +266,7 @@
 
     "balanced-match": ["balanced-match@4.0.4", "", {}, "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA=="],
 
-    "barmark": ["barmark@0.29.0", "", {}, "sha512-JG88Ng0xuyg5a/D+APx3XF+RIg/Uw7oqfZxQUOBJy/S5+t6wSgzUv1Nl3lsBO+tvgb2K5xfEnr4FHceG5O+oNQ=="],
+    "barmark": ["barmark@0.29.1", "", {}, "sha512-zyhvSK5aZafEsq37ES5IVlw8jM0GEhGZAm3G46O5yUtE9425fxFDrK6RU6FnmVZoSaD0RA91iQrCP8gUyDVLqg=="],
 
     "bindings": ["bindings@1.5.0", "", { "dependencies": { "file-uri-to-path": "1.0.0" } }, "sha512-p2q/t/mhvuOj/UeLlV6566GD/guowlr0hHxClI0W9m7MWYkL1F0hLo+0Aexs9HSPCtR1SXQ0TD3MMKrXZajbiQ=="],
 
