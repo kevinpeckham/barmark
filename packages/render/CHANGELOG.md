@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-02
+
 ### Changed
 
 - **A system too wide for its box wraps as a whole** (with `wrap` on, the
@@ -776,7 +778,8 @@ that needs no script or as the `<barmark-chart>` web component. Requires
   zoom without sideways scrolling, the element renders and re-renders, and
   a screen reader hears "bar 9: D". Run them with `bun run test:browser`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.24.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.25.0...HEAD
+[0.25.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.24.0...render-v0.25.0
 [0.24.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.23.2...render-v0.24.0
 [0.23.2]: https://github.com/kevinpeckham/barmark/compare/render-v0.23.1...render-v0.23.2
 [0.23.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.23.0...render-v0.23.1
