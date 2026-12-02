@@ -27,9 +27,8 @@ function pitchClass(tonic: string): number {
 const scale = (mode: Key["mode"]) =>
 	mode === "ionian" ? "major" : mode === "aeolian" ? "minor" : mode;
 
-/** Whether two keys are one key, however each is spelled. */
-const agree = (a: Key, b: Key) =>
-	pitchClass(a.tonic) === pitchClass(b.tonic) && scale(a.mode) === scale(b.mode);
+/** What makes two keys one key, however each is spelled: the tonic's pitch class and the scale. */
+const identity = (k: Key) => `${pitchClass(k.tonic)} ${scale(k.mode)}`;
 
 /** Clear at KEY_SURE, a rounding short of it included: 0.09999999999999998 is 0.1. */
 const sure = (margin: number) => margin >= KEY_SURE - 1e-9;
@@ -59,7 +58,9 @@ type Verdict = "agrees" | "differs" | "unsettled" | "modal" | "unread";
 function verdictOf(read: ChartKeyRead, declared: Declared[]): Verdict {
 	if (!declared.length || !read.keys.length) return "unread";
 	if (declared.some((d) => !["major", "minor"].includes(scale(d.key.mode)))) return "modal";
-	const misses = read.keys.filter((k) => !declared.some((d) => agree(d.key, k.key)));
+	// Each side is walked once: a chart may declare, and the read may name, thousands of keys.
+	const said = new Set(declared.map((d) => identity(d.key)));
+	const misses = read.keys.filter((k) => !said.has(identity(k.key)));
 	if (!misses.length) return "agrees";
 	return misses.some((k) => sure(k.margin)) ? "differs" : "unsettled";
 }
@@ -79,8 +80,15 @@ const words = (k: Key) => `${k.tonic} ${k.mode}`;
 const certainty = (name: string, margin: number, runnerUp: Key | null, clear: string) =>
 	sure(margin) || !runnerUp ? `${name}${clear}` : `${name}, or ${words(runnerUp)} (unsure)`;
 
-/** Plain output shows this many keys at most; JSON shows them all. */
+/** Plain output shows this many keys at most, in each place it lists them; JSON shows them all. */
 const MAX_KEY_LINES = 12;
+
+/** The first dozen of a list joined with "then", and how many more there are. */
+function listed(items: string[], more = ""): string {
+	const rest = items.length - MAX_KEY_LINES;
+	const shown = items.slice(0, MAX_KEY_LINES).join(", then ");
+	return rest > 0 ? `${shown}, … and ${rest} more${more}` : shown;
+}
 
 /** Each key with the played bar its window starts in, when there are several. */
 function keyLines(read: ChartKeyRead): string[] {
@@ -97,12 +105,15 @@ function keyLines(read: ChartKeyRead): string[] {
 
 /** The chart's own keys, and what the read makes of them. */
 function declaredLine(read: ChartKeyRead, declared: Declared[], verdict: Verdict): string {
-	const said = declared
-		.map((d, i) => `${printKey(d.key)}${i || d.bar > 1 ? ` (bar ${d.bar})` : ""}`)
-		.join(", then ");
+	const said = listed(
+		declared.map((d, i) => `${printKey(d.key)}${i || d.bar > 1 ? ` (bar ${d.bar})` : ""}`),
+	);
 	const tail: Record<Verdict, string> = {
 		agrees: ", as its chords read",
-		differs: `; its chords read ${read.keys.map((k) => words(k.key)).join(", then ")}`,
+		differs: `; its chords read ${listed(
+			read.keys.map((k) => words(k.key)),
+			" (use --json)",
+		)}`,
 		unsettled: "; its chords do not settle it",
 		modal: "; this read names only major and minor keys",
 		unread: "",

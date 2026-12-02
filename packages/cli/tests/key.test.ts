@@ -239,3 +239,38 @@ describe("the README's key example", () => {
 		expect(io.out()).toBe(output);
 	});
 });
+
+describe("key: a chart that changes key ten thousand times", () => {
+	// Vercel's review of the first version: every read key was compared with every declared key,
+	// 100 million comparisons for a 150 KB chart. At tempo 12 a 4/4 bar is twenty seconds, so each
+	// bar is two of the read's ten-second windows and its own key.
+	const hostile = (pairs: number) =>
+		`tempo: 12\n${"key: D\n| C |\nkey: E\n| F# |\n".repeat(pairs)}`;
+
+	test("is compared in time linear in its keys: no slower than reading it", async () => {
+		const text = hostile(5000);
+		const parse = parseChart(text);
+		expect(keyFromChart(parse).keys.length).toBe(10_000);
+		const started = performance.now();
+		keyFromChart(parseChart(text));
+		const reading = performance.now() - started;
+		const again = performance.now();
+		const { code, out } = await run(["--json", "s.chart.md"], { "s.chart.md": text });
+		const whole = performance.now() - again;
+		expect(code).toBe(0);
+		expect(JSON.parse(out).agrees).toBe(false);
+		// The command reads the chart once and compares: with a quadratic comparison it took
+		// many times the reading.
+		expect(whole).toBeLessThan(reading * 3 + 500);
+	}, 60_000);
+	test("its plain answer stays short: a dozen declared keys and a dozen read ones, then a count", async () => {
+		const { out } = await run(["s.chart.md"], { "s.chart.md": hostile(5000) });
+		const all = lines(out);
+		expect(all.length).toBeLessThan(20);
+		expect(Math.max(...all.map((line) => line.length))).toBeLessThan(500);
+		const said = all.at(-1) ?? "";
+		expect(said.startsWith("the chart says key: D, then E (bar 2), then D (bar 3)")).toBe(true);
+		expect(said).toContain("… and 9988 more; its chords read ");
+		expect(said.endsWith("… and 9988 more (use --json)")).toBe(true);
+	}, 60_000);
+});
