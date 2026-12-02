@@ -329,3 +329,18 @@ test("Morning Song's piano comes back named, not declared: one staff again", () 
 		[1, "1"],
 	]);
 });
+
+// A part mark is read only as the export writes it: `<?barmark melody off?>` is not the mark.
+test.each([
+	["the exact mark", "<?barmark melody?>", "Fl.Mel"],
+	["other words after it", "<?barmark melody off?>", null],
+])("the melody mark is read exactly: %s", (_name, pi, line) => {
+	const text =
+		"part: Fl = Flute, instrument: flute\nFl     | C                   | G    |\nFl.Mel | {C5} {D5} {E5} {F5} | {G5} |\n";
+	const r = exportMusicXml(text);
+	if (!r.ok) throw new Error(r.diagnostics.map((d) => d.message).join("; "));
+	expect(r.xml).toContain("<?barmark melody?>");
+	const back = importMusicXml(r.xml.replace("<?barmark melody?>", pi)).text;
+	if (line) expect(back).toContain(line);
+	else expect(back).not.toContain(".Mel");
+});

@@ -623,12 +623,14 @@ type Meta = {
 	sound: string | null;
 };
 
+/** The part marks barmark's export writes, each read only as written, as `barmark lyrics` is. */
+const PART_MARKS = ["lines", "melody"];
+
 /** barmark's marks on a part's first measure (`<?barmark lines?>`), as their words. */
-const partMarks = (node: XNode): string[] =>
-	(children(node, "measure")[0]?.pis ?? []).flatMap((pi) => {
-		const [owner, mark] = pi.split(" ");
-		return owner === "barmark" && mark && mark !== "lyrics" ? [mark] : [];
-	});
+const partMarks = (node: XNode): string[] => {
+	const pis = children(node, "measure")[0]?.pis ?? [];
+	return PART_MARKS.filter((mark) => pis.includes(`barmark ${mark}`));
+};
 
 /** The name barmark's export gives a lyric row's staff, which MuseScore keeps. */
 const LYRICS_NAME = "Lyrics";
