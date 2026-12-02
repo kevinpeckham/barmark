@@ -46,7 +46,13 @@ endings and jumps, words, parts, and the voicings, note sets and part
 lines of parts whose notes act as chords. The parts keep their `part:`
 lines whenever the file has two or more, or one whose instrument Barmark
 knows, even where they all play the same; a lone part Barmark can't name
-an instrument for is written bare. A part that sings (it has
+an instrument for is written bare. A one-staff part whose instrument is
+the one its name alone gives the export (a "Piano", an "Electric
+Guitar") comes back named but not declared (`part: Pno = Piano`), so it
+exports again on the same staves with the same sound. Where the name
+doesn't give it, the instrument is declared (`instrument: organ` on a
+part named "Lead"), and the staves can then change on the way back: a
+one-staff organ exports again on the organ's grand staff. A part that sings (it has
 lyrics, or a `voice.*` instrument sound) keeps its melody: its chords on
 its bare line (`Vox |`), its notes with verse 1's syllables on a melody
 line (`Vox.Mel | {G4}:maz- / {B4}:ing |`, or the bare line when it has no

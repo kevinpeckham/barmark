@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { parseChart, printChart } from "barmark";
 import { exportMusicXml, importMusicXml } from "../../src/index.js";
-import { corpus, NESTED } from "../charts.js";
+import { corpus, examples, NESTED } from "../charts.js";
 import { sounding } from "../sounding.js";
 import { played, texts, usesRhythmFigures } from "./played.js";
 
@@ -244,9 +244,7 @@ test.each([
 	const back = roundTrip(text);
 	expect(played(back)).toEqual(played(text));
 	expect(back).toBe(
-		printChart(text)
-			.replace("part: Pno = Piano\n", "part: Pno = Piano, instrument: piano\n")
-			.replace("part: Bs = Bass\n", "part: Bs = Bass, instrument: electric bass\n"),
+		printChart(text).replace("part: Pno = Piano\n", "part: Pno = Piano, instrument: piano\n"),
 	);
 });
 
@@ -260,7 +258,7 @@ test.each([
 	],
 	[
 		"beside a bass",
-		"part: Fl = Flute, instrument: flute\npart: Bs = Bass, instrument: electric bass\nFl     | C                   | G D    |\nFl.Mel | {C5} {D5} {E5} {F5} | {G5} / |\nBs     | {C2}                | {G1}   |\n",
+		"part: Fl = Flute, instrument: flute\npart: Bs = Bass\nFl     | C                   | G D    |\nFl.Mel | {C5} {D5} {E5} {F5} | {G5} / |\nBs     | {C2}                | {G1}   |\n",
 	],
 ])("a melody beside its chords survives the round trip: %s", (_name, text) => {
 	const back = roundTrip(text);
@@ -287,4 +285,47 @@ test("a melody that rests a bar: that bar comes back as the chords alone, soundi
 test("a voiced line with no melody mark still comes back voiced", () => {
 	const text = "part: Fl = Flute, instrument: flute\n| C{C5} {D5} {E5} {F5} | G{G5} |\n";
 	expect(roundTrip(text)).toBe(text);
+});
+
+/** Each part's staff count and MIDI program, as the export writes them. */
+function staffing(xml: string) {
+	const programs = (xml.match(/<score-part [\s\S]*?<\/score-part>/g) ?? []).map(
+		(sp) => /<midi-program>(\d+)<\/midi-program>/.exec(sp)?.[1] ?? null,
+	);
+	return xml
+		.split('<part id="')
+		.slice(1)
+		.map((part, i) => [Number(/<staves>(\d+)<\/staves>/.exec(part)?.[1] ?? 1), programs[i]]);
+}
+
+/** The export, then the export of the chart its import gives back. */
+function twice(text: string): [string, string] {
+	const first = exportMusicXml(text);
+	if (!first.ok) throw new Error(first.diagnostics.map((d) => d.message).join("; "));
+	const again = exportMusicXml(importMusicXml(first.xml).text);
+	if (!again.ok) throw new Error(again.diagnostics.map((d) => d.message).join("; "));
+	return [first.xml, again.xml];
+}
+
+// The owner's ruling (2026-12-02): a one-staff part whose instrument its name alone already
+// gives comes back without `instrument:`, so it exports again on the same staves, same sound.
+test.each([
+	...examples,
+	[
+		"a voiced piano line beside a bass",
+		"part: Pno = Piano\npart: Bs = Bass\nPno | G{G2 B3 D4 G4} | C{C3 C4 E4 G4} |\nBs  | {G1}           | {C2}           |\n",
+	],
+])("%s: the staves and sounds survive export, import and export", (_name, text) => {
+	const [first, again] = twice(text);
+	expect(staffing(again)).toEqual(staffing(first));
+});
+
+test("Morning Song's piano comes back named, not declared: one staff again", () => {
+	const morning = examples.find(([name]) => name === "morning-song.chart.md")?.[1] ?? "";
+	const back = roundTrip(morning);
+	expect(back).toContain("part: Pno = Piano\n");
+	expect(staffing(twice(morning)[1])).toEqual([
+		[1, "28"],
+		[1, "1"],
+	]);
 });

@@ -4,6 +4,7 @@
  * are left out and its chords read alone.
  */
 import { INSTRUMENTS, type InstrumentName, instrumentInfo, MAX_LINES, type Meter } from "barmark";
+import { instrumentOf as exportedAs } from "../instruments.js";
 import { type Bar, type LineRead, readLine, type Unread } from "./cells.js";
 import { harmonyOf } from "./chords.js";
 import type { Losses } from "./losses.js";
@@ -20,6 +21,8 @@ export type ImportedPart = {
 	name: string;
 	label: string;
 	instrument: InstrumentName | null;
+	/** A one-staff part whose name alone gives that instrument: its `part:` line need not declare it. */
+	implied?: true;
 	/** `lines[0]` carries the chords; one line named `null` for a part written bare. */
 	lines: LineBars[];
 	lyrics: ReadPart["measures"];
@@ -213,6 +216,31 @@ function labelOf(name: string, abbreviation: string | null): string {
 	return rest ? rest + digits : `P${digits}`;
 }
 
+/**
+ * The owner's ruling (2026-12-02): a one-staff part whose instrument is the one its name
+ * alone gives the export (the same sound and transposition) comes back named, not
+ * declared, so it exports again as it was: a piano named and not declared on one staff
+ * would otherwise come back `instrument: piano` and export on a grand staff.
+ */
+function impliedBy(part: ReadPart, instrument: InstrumentName | null): { implied?: true } {
+	if (instrument === null || part.staves !== 1) return {};
+	const guess = exportedAs({ name: part.name });
+	const declared = exportedAs({ name: part.name, instrument });
+	const same =
+		guess !== null &&
+		declared !== null &&
+		guess.program === declared.program &&
+		guess.written.diatonic === declared.written.diatonic &&
+		guess.written.chromatic === declared.written.chromatic;
+	return same ? { implied: true } : {};
+}
+
+/** The part's instrument and whether its name implies it. */
+function instrumentFields(part: ReadPart) {
+	const instrument = instrumentOf(part);
+	return { instrument, ...impliedBy(part, instrument) };
+}
+
 /** The instrument barmark knows by the part's instrument name, else by its General MIDI program. */
 function instrumentOf(part: ReadPart): InstrumentName | null {
 	const byName = part.instrumentName ? instrumentInfo(part.instrumentName) : null;
@@ -288,7 +316,7 @@ function importSinging(part: ReadPart, hasChords: boolean, losses: Losses): Impo
 	return {
 		name: part.name,
 		label: labelOf(part.name, part.abbreviation),
-		instrument: instrumentOf(part),
+		...instrumentFields(part),
 		lines: [...first, ...voices.lines],
 		lyrics: part.measures,
 		hasChords,
@@ -320,7 +348,7 @@ export function importPart(
 	return {
 		name: part.name,
 		label: labelOf(part.name, part.abbreviation),
-		instrument: instrumentOf(part),
+		...instrumentFields(part),
 		lines: named(decided, part.staves),
 		lyrics: part.measures,
 		hasChords,

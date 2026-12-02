@@ -19,7 +19,11 @@ package uses [semantic versioning](https://semver.org/).
   bar is tutti (the owner's decision, 2026-12-02). Six guitars playing
   the same chords came back as one bare line, and a lone piano lost its
   name and instrument. A part with no chord symbols from another program
-  is still left out, with its warning, and is not named.
+  is still left out, with its warning, and is not named. A one-staff
+  part whose instrument its name alone gives (Morning Song's "Piano",
+  an "Electric Guitar") comes back without `instrument:`, so it exports
+  again on the same staves with the same sound; declared, a piano on one
+  staff came back `instrument: piano` and exported on two.
 - **A keyboard's staves follow its lines** (the owner's decision,
   2026-12-02). A part with no `instrument:` that its name makes a
   keyboard ("Piano") gets a grand staff only when it writes two or more

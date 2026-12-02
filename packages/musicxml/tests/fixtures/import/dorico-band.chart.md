@@ -1,5 +1,5 @@
 # Morning Band
-part: ElGtr = Electric Guitar, instrument: electric guitar
+part: ElGtr = Electric Guitar
 part: Pno = Piano, instrument: piano
 key: G, tempo: 96
 

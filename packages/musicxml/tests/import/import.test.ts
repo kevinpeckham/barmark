@@ -170,7 +170,7 @@ describe("parts", () => {
 		const r = exportMusicXml(chart);
 		if (!r.ok) throw new Error("export failed");
 		expect(sound(importMusicXml(r.xml, { part: "Bass" })).text).toBe(
-			"part: Bs = Bass, instrument: electric bass\nA slow one.\n\n## Verse\nsoftly here\n| {C2} | {G1} |\nend note\n",
+			"part: Bs = Bass\nA slow one.\n\n## Verse\nsoftly here\n| {C2} | {G1} |\nend note\n",
 		);
 	});
 

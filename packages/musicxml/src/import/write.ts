@@ -324,7 +324,7 @@ export function writeChart(
 	const named = parts.length > 1 || parts[0]?.instrument != null;
 	const labelled = voiced || named || systems.some((s) => !s.tutti);
 	const header = labelled
-		? parts.map((p, i) => partLine(labels[i] ?? p.label, p.name, p.instrument))
+		? parts.map((p, i) => partLine(labels[i] ?? p.label, p.name, p.implied ? null : p.instrument))
 		: [];
 	const w: Writer = {
 		src,
