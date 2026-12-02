@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-02
+
 ### Fixed
 
 - **A `%` in a bar no pass plays** is written as the bar before it, its
@@ -757,7 +759,8 @@ and each grammar example's sounding notes and chord symbols.
 - **Errors:** a chart with errors, or with no bars, returns its
   diagnostics and no XML; characters XML can't hold are left out.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.10.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.10.2...HEAD
+[0.10.2]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.10.1...musicxml-v0.10.2
 [0.10.1]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.10.0...musicxml-v0.10.1
 [0.10.0]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.9.5...musicxml-v0.10.0
 [0.9.5]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.9.4...musicxml-v0.9.5

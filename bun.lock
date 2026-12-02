@@ -27,7 +27,7 @@
     },
     "packages/cli": {
       "name": "@barmark/cli",
-      "version": "0.19.2",
+      "version": "0.20.0",
       "bin": {
         "barmark": "./dist/cli.js",
       },
@@ -86,7 +86,7 @@
     },
     "packages/musicxml": {
       "name": "@barmark/musicxml",
-      "version": "0.10.1",
+      "version": "0.10.2",
       "dependencies": {
         "barmark": "workspace:>=0.27.0 <1.0.0",
         "fast-xml-parser": "5.12.1",
@@ -94,7 +94,7 @@
     },
     "packages/render": {
       "name": "@barmark/render",
-      "version": "0.23.2",
+      "version": "0.24.0",
       "dependencies": {
         "@barmark/fretboard": "workspace:>=0.1.0 <1.0.0",
         "barmark": "workspace:>=0.27.0 <1.0.0",
@@ -102,11 +102,11 @@
     },
     "packages/score": {
       "name": "@barmark/score",
-      "version": "0.11.1",
+      "version": "0.12.0",
       "dependencies": {
         "@barmark/engraver": "workspace:*",
         "@barmark/musicxml": "workspace:>=0.10.0 <1.0.0",
-        "@barmark/render": "workspace:>=0.23.0 <1.0.0",
+        "@barmark/render": "workspace:>=0.24.0 <1.0.0",
         "barmark": "workspace:>=0.27.0 <1.0.0",
         "verovio": "6.4.1",
       },
