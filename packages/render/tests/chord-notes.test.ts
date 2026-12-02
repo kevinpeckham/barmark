@@ -3,7 +3,7 @@ import { transposeChart } from "barmark";
 import { parseHTML } from "linkedom";
 import { optionsFromAttributes } from "../src/element.js";
 import { type RenderOptions, renderChart, renderChartUnwrapped, stylesheet } from "../src/index.js";
-import { CHORD_NOTES_CSS } from "../src/styles.js";
+import { CHORD_NOTES_CSS, SYSTEM_WRAP_CSS } from "../src/styles.js";
 import { AMAZING_GRACE, EXAMPLE } from "./fixtures.js";
 
 const doc = (html: string) =>
@@ -219,10 +219,11 @@ describe("chordNotes: the element and renderChart agree", () => {
 });
 
 describe("chordNotes: the stylesheet", () => {
-	test("its rules are the stylesheet's last block", () => {
+	test("its rules are the stylesheet's last block but the system wrap's, and only they name its classes", () => {
 		expect(CHORD_NOTES_CSS).toContain(".bm-cn");
-		expect(stylesheet.endsWith(CHORD_NOTES_CSS)).toBe(true);
-		expect(stylesheet.slice(0, -CHORD_NOTES_CSS.length)).not.toMatch(
+		expect(stylesheet.endsWith(CHORD_NOTES_CSS + SYSTEM_WRAP_CSS)).toBe(true);
+		expect(SYSTEM_WRAP_CSS).not.toMatch(/bm-cn|bm-noted|bm-bar-notes|tabindex/);
+		expect(stylesheet.slice(0, -(CHORD_NOTES_CSS + SYSTEM_WRAP_CSS).length)).not.toMatch(
 			/bm-cn|bm-noted|bm-bar-notes|tabindex/,
 		);
 	});

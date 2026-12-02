@@ -1,7 +1,7 @@
 /** Many systems after a chart's expansion has stopped: finding each system's lines may not read the rest of the chart. */
 import { expect, test } from "bun:test";
 import { growth, TIMING_TIMEOUT } from "../../../test-support/growth.js";
-import { layoutChart } from "../src/index.js";
+import { layoutChart, renderChart } from "../src/index.js";
 
 /**
  * Ten times the systems may cost at most 15 times as long: linear measures
@@ -34,6 +34,37 @@ test(
 				{ balance: 10, under: LINEAR },
 			),
 		).toBeLessThan(LINEAR);
+	},
+	TIMING_TIMEOUT,
+);
+
+/**
+ * `count` two-part, four-bar systems in ONE section: each system's fit step
+ * (`data-fit`) is its section's, so drawing a system may not read the rest of
+ * the section (Vercel's security review of the system wrap, pull request 418).
+ * Ten times the systems may cost at most 12 times as long. Measured on the
+ * VM (500 and 5,000 eight-bar systems): about 8.6 with the fit found once a
+ * section (8.58, 8.89, 8.33), 15.4 to 17.4 with it found again for every
+ * system (17.00, 17.37, 16.98, 15.35): the rest of the drawing is linear and
+ * large, so the quadratic part shows less here than above, and the limit
+ * sits lower, between the two.
+ */
+const ONE_SECTION = 12;
+const oneSection = (count: number) =>
+	`part: Gtr = Guitar\npart: Pno = Piano\n## A\n${"Gtr | C | F | G | Am7 | C | F | G | Am7 |\nPno | {C2} | {F2} | {G2} | {A2} | {C2} | {F2} | {G2} | {A2} |\n".repeat(count)}`;
+
+test(
+	"two-part systems in one section draw in linear time",
+	() => {
+		const small = oneSection(500);
+		const large = oneSection(5000);
+		expect(
+			growth(
+				() => renderChart(small),
+				() => renderChart(large),
+				{ balance: 10, under: ONE_SECTION },
+			),
+		).toBeLessThan(ONE_SECTION);
 	},
 	TIMING_TIMEOUT,
 );

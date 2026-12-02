@@ -141,8 +141,8 @@ type Settings = {
 };
 /** Description ids: unique in a chart, and between charts of different text on one page. */
 type NoteIds = { prefix: string; next: number };
-/** A system's row: the part it draws, and whether it is the system's first. */
-type PartRow = { label: string; name: string; first: boolean };
+/** A system's row: the part it draws, whether it is the system's first, and its place among the system's rows. */
+type PartRow = { label: string; name: string; first: boolean; index: number };
 /**
  * How a bar's slots draw: chords as numerals (the style, and the key of its
  * bar); on a singing line, note sets as pitch names over the syllables sung.
@@ -454,7 +454,22 @@ function metaHtml(d: Directives, beat: TempoBeat, labelled = false): string {
 
 function blockHtml(block: SectionBlock, settings: Settings): string {
 	const label = block.heading === null ? "" : ` aria-label="${escapeHtml(block.heading)}"`;
-	return `<section class="bm-section"${label}>${headingHtml(block)}<div class="bm-grid" style="--bm-cols:${Math.max(1, block.columns)}" data-fit="${fitWidth(block, settings)}">${block.items.map((i) => itemHtml(i, block.columns, settings)).join("")}</div></section>`;
+	const fit = sectionFit(block, settings);
+	return `<section class="bm-section"${label}>${headingHtml(block)}<div class="bm-grid" style="--bm-cols:${Math.max(1, block.columns)}" data-fit="${fitWidth(block, settings)}">${block.items.map((i) => itemHtml(i, block.columns, settings, fit)).join("")}</div></section>`;
+}
+
+/**
+ * The fit step of a section's systems with shared columns: every line of
+ * the section, the systems' rows too, since a system that does not wrap
+ * widens the columns it shares. The same for each system of the section, so
+ * it is found once. With `rows` there is none: each system's own.
+ */
+function sectionFit(block: SectionBlock, settings: Settings): number | null {
+	if (settings.rows || !block.items.some((i) => i.kind === "system")) return null;
+	const lines = block.items.flatMap((i) =>
+		i.kind === "system" ? i.rows.map((p) => rowWidths(p.row)) : [rowWidths(i)],
+	);
+	return fitOf(lines, settings);
 }
 
 /**
@@ -462,13 +477,20 @@ function blockHtml(block: SectionBlock, settings: Settings): string {
  * knows; narrower than that, its rows wrap. With shared columns that is the
  * widest cell of each column, added up; with `rows`, the widest row.
  */
-function fitWidth(block: SectionBlock, { rows, extra }: Settings): number {
-	const lines = block.items.map(rowWidths);
+function fitWidth(block: SectionBlock, settings: Settings): number {
+	return fitOf(block.items.map(rowWidths), settings);
+}
+
+/** The fit step for lines of cell widths: the sum of each column's widest (with `rows`, the widest line), and the gutter's allowance. */
+function fitOf(lines: number[][], { rows, extra }: Settings): number {
 	const sum = (widths: number[]) => widths.reduce((a, b) => a + b, 0);
 	const needed = rows ? Math.max(0, ...lines.map(sum)) : sum(widest(lines));
-	const total = 5 + extra + needed;
+	const total = allowance(extra) + needed;
 	return FIT_STEPS.find((step) => step >= total) ?? FIT_STEPS.at(-1) ?? 0;
 }
+
+/** The em a section's fit allows beyond its cells: the gutter and the chart's padding, roughly, and a played gutter's extra. */
+const allowance = (extra: number) => 5 + extra;
 
 /** Em per cell of a row: its bar, or the words under it when they are wider. None for anything else. */
 function rowWidths(item: BlockItem): number[] {
@@ -527,12 +549,17 @@ function repeatHtml(repeat: Repeat): string {
 		: ` <span class="bm-times" aria-hidden="true">×${repeat}</span><span class="bm-sr">play ${repeat} times</span>`;
 }
 
-function itemHtml(item: BlockItem, columns: number, settings: Settings): string {
+function itemHtml(
+	item: BlockItem,
+	columns: number,
+	settings: Settings,
+	section: number | null,
+): string {
 	switch (item.kind) {
 		case "row":
 			return rowHtml(item, columns, settings);
 		case "system":
-			return systemHtml(item, columns, settings);
+			return systemHtml(item, columns, settings, section);
 		case "text":
 			return `<p class="bm-text${item.note ? " bm-note" : ""}" part="text">${escapeHtml(item.text)}</p>`;
 		case "directive":
@@ -543,9 +570,9 @@ function itemHtml(item: BlockItem, columns: number, settings: Settings): string 
 	}
 }
 
-function errorHtml(source: string, messages: string[]): string {
+function errorHtml(source: string, messages: string[], attributes = ""): string {
 	const message = escapeHtml(messages.join("; "));
-	return `<div class="bm-error" title="${message}"><code>${escapeHtml(source)}</code><span class="bm-sr">Error: ${message}</span></div>`;
+	return `<div class="bm-error" title="${message}"${attributes}><code>${escapeHtml(source)}</code><span class="bm-sr">Error: ${message}</span></div>`;
 }
 
 /** A system: its parts' rows stacked, sharing the section's columns (barmark's grammar 7.4). */
@@ -553,16 +580,51 @@ function systemHtml(
 	item: Extract<BlockItem, { kind: "system" }>,
 	columns: number,
 	settings: Settings,
+	section: number | null,
 ): string {
 	const names = escapeHtml(item.rows.map((p) => p.name).join(", "));
 	// The first drawn row carries what the system shares: its number, ×N, the ending's number.
 	const lead = item.rows.findIndex((p) => p.row.kind === "row");
 	const rows = item.rows.map((p, i) =>
 		p.row.kind === "error"
-			? errorHtml(p.row.source, p.row.messages)
-			: rowHtml(p.row, columns, settings, { label: p.label, name: p.name, first: i === lead }),
+			? errorHtml(p.row.source, p.row.messages, partIndex(i))
+			: rowHtml(p.row, columns, settings, {
+					label: p.label,
+					name: p.name,
+					first: i === lead,
+					index: i,
+				}),
 	);
-	return `<div class="bm-system" role="group" aria-label="${names}">${rows.join("")}</div>`;
+	return `<div class="bm-system" role="group" aria-label="${names}"${systemWrap(item, settings, section)}>${rows.join("")}</div>`;
+}
+
+/** A system row's place among the system's rows, which the stylesheet reads to wrap it (`--bm-p`). */
+const partIndex = (i: number) => ` style="--bm-p:${i}"`;
+/** A row's place, in a system; nothing on a row on its own. */
+const partStyle = (part: PartRow | undefined) => (part ? partIndex(part.index) : "");
+
+/**
+ * What the stylesheet needs to wrap a system: its fit step (`data-fit`,
+ * estimated as a section's: its section's, found once, with shared
+ * columns; from its own rows, whose parts share columns, with `rows`), and as
+ * numbers its cells, its rows, the em of its widest cell and the fit's
+ * allowance.
+ */
+function systemWrap(
+	item: Extract<BlockItem, { kind: "system" }>,
+	settings: Settings,
+	section: number | null,
+): string {
+	const lines = item.rows.map((p) => rowWidths(p.row));
+	const cells = Math.max(
+		1,
+		...item.rows.map((p) => (p.row.kind === "row" ? p.row.cells.length : 0)),
+	);
+	const widest = Math.max(MIN_BAR, ...lines.flat());
+	const em = (n: number) => Number(n.toFixed(2));
+	// Its parts share columns even with `rows`: the sum of each column's widest.
+	const fit = section ?? fitOf(lines, { ...settings, rows: false });
+	return ` data-fit="${fit}" style="--bm-c:${cells};--bm-parts:${item.rows.length};--bm-w:${em(widest)};--bm-g:${em(allowance(settings.extra))}"`;
 }
 
 /** The left column: the bar number, and in a system the part's label. */
@@ -586,13 +648,14 @@ const GLYPH_EM: Record<string, number> = { " ": 0.33, "·": 0.33, "…": 1.02, "
 const gutterWidth = (text: string) => [...text].reduce((w, c) => w + (GLYPH_EM[c] ?? 0.66), 0);
 
 /** A row's cells; a tacet row says "tacet" in its first bar. Each bar says its own number, or with `played` its own played numbers. */
-function rowCells(row: Row, settings: Settings, ending: string): string[] {
+function rowCells(row: Row, settings: Settings, ending: string, part?: PartRow): string[] {
 	const played = settings.played !== null;
 	let n = row.barNumber;
 	const firstTacet = row.cells.findIndex(isTacetCell);
 	const firstBar = row.cells.findIndex((c) => c.kind === "slots");
 	return row.cells.map((cell, i) => {
-		const marks = repeatMarks(row, i) + (i === 0 ? ending : "");
+		const marks =
+			repeatMarks(row, i) + (i === 0 ? ending : "") + (part ? ` style="--bm-i:${i}"` : "");
 		const sung: Sung = {
 			pitches: row.sings === true,
 			words: [wordsOn(row.verses, i, "sung"), wordsOn(row.lyrics, i, "words")]
@@ -643,14 +706,14 @@ const leads = (part: PartRow | undefined) => !part || part.first;
 
 function rowHtml(row: Row, columns: number, settings: Settings, part?: PartRow): string {
 	const label = row.ending && leads(part) ? endingLabel(row.ending) : null;
-	const cells = rowCells(row, settings, label ? ` data-ending="${label.shown}"` : "");
+	const cells = rowCells(row, settings, label ? ` data-ending="${label.shown}"` : "", part);
 	const goesOn =
 		row.continues && leads(part) ? `${endingLabel(row.continues).spoken}, continued` : "";
 	const empty = `<span class="bm-empty" aria-hidden="true"></span>`.repeat(
 		Math.max(0, columns - row.cells.length),
 	);
 	const said = rowOpening(row, part, label?.spoken ?? goesOn);
-	return `<div class="${rowClasses(row, part)}">${said}${gutterHtml(row, settings, part)}${cells.join("")}${empty}<span class="bm-repeat">${leads(part) ? rowRepeatHtml(row) : ""}</span></div>`;
+	return `<div class="${rowClasses(row, part)}"${partStyle(part)}>${said}${gutterHtml(row, settings, part)}${cells.join("")}${empty}<span class="bm-repeat">${leads(part) ? rowRepeatHtml(row) : ""}</span></div>`;
 }
 
 /** An ending's passes as printed, "1.", "1.–3.", "1., 3.", and spoken, "ending for passes 1 to 3". */
