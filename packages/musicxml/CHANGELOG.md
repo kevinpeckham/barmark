@@ -43,6 +43,14 @@ package uses [semantic versioning](https://semver.org/).
   the melody's notes (`| C{C5} {D5} {E5} {F5} | G{G5} |`). The melody
   line comes back named `Mel`, whatever it was called.
 
+### Known limits
+
+- **A part's line names don't survive the round trip**, and the export
+  doesn't warn: the file doesn't carry them, so a melody line beside the
+  chords comes back `Mel` (`Fl.Tune` as `Fl.Mel`), a keyboard's staves
+  `RH` and `LH`, and other lines by number (`Fl.Hi` and `Fl.Lo` as
+  `Fl.1` and `Fl.2`). The README says so.
+
 ## [0.10.2] - 2026-12-02
 
 ### Fixed

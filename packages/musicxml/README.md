@@ -52,7 +52,12 @@ Guitar") comes back named but not declared (`part: Pno = Piano`), so it
 exports again on the same staves with the same sound. Where the name
 doesn't give it, the instrument is declared (`instrument: organ` on a
 part named "Lead"), and the staves can then change on the way back: a
-one-staff organ exports again on the organ's grand staff. A part that sings (it has
+one-staff organ exports again on the organ's grand staff. A part's line
+names are not in the file, so they come back as the import names them:
+a melody line beside the chords as `Mel` (`Fl.Tune` comes back
+`Fl.Mel`), a keyboard's two staves as `RH` and `LH`, other lines by
+number (`Fl.Hi` and `Fl.Lo` come back `Fl.1` and `Fl.2`). The export
+doesn't warn about it. A part that sings (it has
 lyrics, or a `voice.*` instrument sound) keeps its melody: its chords on
 its bare line (`Vox |`), its notes with verse 1's syllables on a melody
 line (`Vox.Mel | {G4}:maz- / {B4}:ing |`, or the bare line when it has no
