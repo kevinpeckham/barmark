@@ -20,6 +20,12 @@ package uses [semantic versioning](https://semver.org/).
   imported alone lost the chart's description, which the export writes
   in the top part only; the top part's text lines are the score's, and
   now come in whichever part is chosen (its words on bars still don't).
+- **A jump back into an earlier section keeps its heading** when the
+  import writes the bars out in played order: the D.S. return's bars
+  came back under the section the jump was in (`## Chorus`, `| F | Am |`
+  for `## Intro`'s Am), and now come back under the heading written
+  over them (`## Intro`, `| Am |`). Bars before the first heading still
+  can't be named again.
 
 ## [0.10.1] - 2026-12-02
 

@@ -463,6 +463,10 @@ below their line; the MusicXML README says so.
   the import, falling back to played order (it can't hold an unplayed
   `## Chorus x2` after a To Coda), writes the D.S.'s return into the
   section before it, losing its heading; the same happens on main.
+  (Fixed 2026-12-02: in played order a jump into the middle of a
+  section takes that section's heading again, `renamed` in
+  `packages/musicxml/src/import/structure.ts`; seeds 2479 and 4318 had
+  the same shape and now pass.)
   A known limit of any chart written in play order: bars before the
   first heading (the unnamed section) that a jump plays again can't be
   named again, since barmark writes no heading for it mid-chart, so

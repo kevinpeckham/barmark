@@ -292,6 +292,7 @@ export function readStructure(score: ReadScore, losses: Losses, words?: Set<Read
 	if (order !== written) losses.note({ severity: "warning", message: WRITTEN_OUT });
 	const played = directiveLines(states, order);
 	const out = order.map((i, k) => flattened(bars[i] as BarInfo, played[k] ?? null));
+	renamed(bars, order, out);
 	hangUnplayed(bars, order, out);
 	return { bars: out, writtenOut: true, chordWords: chordy };
 }
@@ -301,6 +302,25 @@ function markUnplayed(bars: BarInfo[], longest: ReadMeasure[]): BarInfo[] {
 	const reached = new Set(playedOrder(longest) ?? bars.map((b) => b.index));
 	for (const b of bars) if (!reached.has(b.index)) b.unplayed = true;
 	return bars;
+}
+
+/**
+ * A jump into the middle of another section, in played order: the bar it
+ * lands on takes the heading written over it, which only the section's
+ * first bar carries. The unnamed section before the first heading can't be
+ * named again (grammar 3), so its bars stay under the heading before them.
+ */
+function renamed(bars: BarInfo[], order: number[], out: BarInfo[]): void {
+	const sections: (string | null)[] = [];
+	for (const b of bars) sections.push(b.heading ?? sections.at(-1) ?? null);
+	let current: string | null = null;
+	out.forEach((bar, k) => {
+		const i = order[k] as number;
+		const section = sections[i] ?? null;
+		if (bar.heading === null && k > 0 && order[k - 1] !== i - 1 && section !== current)
+			bar.heading = section;
+		current = bar.heading ?? current;
+	});
 }
 
 /**
