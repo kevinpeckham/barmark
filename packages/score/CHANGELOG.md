@@ -6,11 +6,18 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-02
+
 ### Added
 
 - The grid follows `chord-notes` (`@barmark/render`'s chord notes: a chord
   symbol's notes on hover, a bar's on focus or tap), and Escape hides them
   as in `<barmark-chart>`. The score view ignores it.
+
+### Changed
+
+- Requires `@barmark/render` 0.24.0: the element takes its chord-notes
+  handling from it.
 
 ## [0.11.1] - 2026-12-02
 
@@ -464,7 +471,8 @@ First release.
   needs no config; Vite 7 needs `optimizeDeps.exclude` and
   `worker.format: "es"`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.11.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.0...HEAD
+[0.12.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.11.1...score-v0.12.0
 [0.11.1]: https://github.com/kevinpeckham/barmark/compare/score-v0.11.0...score-v0.11.1
 [0.11.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.3...score-v0.11.0
 [0.10.3]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.2...score-v0.10.3

@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-02
+
 ### Added
 
 - `barmark key <file> [--json]`: the key a chart's chords are in, read by
@@ -25,6 +27,9 @@ package uses [semantic versioning](https://semver.org/).
 
 - The package's npm description names every command, `part`, `import`
   and `key` included.
+- Uses @barmark/render 0.24.0 (chord notes, off unless asked for),
+  @barmark/score 0.12.0 and @barmark/musicxml 0.10.2 (four round-trip
+  fixes in `barmark import` and `barmark export`).
 
 ## [0.19.2] - 2026-12-02
 
@@ -603,7 +608,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.2...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.20.0...HEAD
+[0.20.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.2...cli-v0.20.0
 [0.19.2]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.1...cli-v0.19.2
 [0.19.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.0...cli-v0.19.1
 [0.19.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.18.0...cli-v0.19.0
