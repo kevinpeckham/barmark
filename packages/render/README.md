@@ -211,10 +211,10 @@ needs the chart's text, as the web component section says for `numerals`.
 With `chordNotes: true` (`chord-notes` on the element), a reader can see
 the notes of a chord symbol:
 
-- **Pointing** at a chord shows its notes in a small label over it. The
+- **Pointing** at a chord shows its notes in a small label under it. The
   label stays while the pointer is on the label itself.
 - **The keyboard** reaches each bar that holds a chord symbol: it is one
-  tab stop, and while it has focus a box over the bar shows every chord
+  tab stop, and while it has focus a box under the bar shows every chord
   there with its notes, in order. Tab onward and they go.
 - **A tap** on a bar focuses it, so it shows the same box; a tap elsewhere
   hides it.
@@ -233,7 +233,7 @@ chord's notes; in a numeral view the notes are still the chord's real
 notes. Holds, `%` drawn as its sign, N.C., stops, `?`, a slot that can't
 be read and note sets (which show their notes already) have none; a bar of
 only those is not a tab stop. Labels are never printed. Style them through
-`::part(chord-notes)`. The feature adds about 1.1 KB gzipped to the element.
+`::part(chord-notes)`. The feature adds about 1.2 KB gzipped to the element.
 
 ```js
 renderChart("| C7 / F/A G |", { chordNotes: true });
@@ -311,15 +311,19 @@ and Windows High Contrast keeps bar lines and marks visible.
   of its own, since that would change its markup.
 - Every bar has a spoken name built from the parsed chart: "bar 9: A seven
   sus four, hold", "triplet: D, E, F sharp minor", "note E", "C over E".
-- With `chordNotes` on, there is one tab stop per bar that holds a chord
-  symbol (none when it is off). The bar is a group described
-  (`aria-describedby`) by its chords' notes in words, "C seven: C, E, G, B
-  flat; F over A: F, A, C"; the description's element is `hidden`, so it is
-  read only as the description, never in the reading order. What a screen
-  reader hears in the chart, and in what order, does not change. The
-  labels drawn on screen are hidden from it, as the drawn chords are.
-  Escape dismisses the notes in the element (WCAG 1.4.13); the static HTML
-  cannot.
+- With `chordNotes` on, every bar that holds a chord symbol is a tab stop
+  of its own: a 60-bar chart has 60, and there is no way to skip past
+  them. With it off there are none. Each such bar is exposed as a group
+  with no name of its own (`role="group"`, `tabindex="0"`), described
+  (`aria-describedby`) by its chords' notes in words: "C seven: C, E, G, B
+  flat; F over A: F, A, C". The description's element is `hidden`, so it
+  is not in the reading order. The chart's text, its order and the bar's
+  spoken sentence are the same as with the option off, and the labels
+  drawn on screen are hidden from assistive technology, as the drawn
+  chords are. What a screen reader announces when a bar takes focus (the
+  group, its contents, the description) depends on the screen reader, and
+  this has not been checked with a real one. Escape dismisses the notes in
+  the elements (WCAG 1.4.13); the static HTML cannot.
   Sections are labelled by their headings, and repeats are spoken ("play
   2 times").
 

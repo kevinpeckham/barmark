@@ -10,14 +10,16 @@ package uses [semantic versioning](https://semver.org/).
 
 - **Chord notes** (`chordNotes: true`, `chord-notes` on the element), off by
   default: a chord symbol's notes, as the parser spells them
-  (`ChordRecord.pitches`), in a small label over the chord while it is
+  (`ChordRecord.pitches`), in a small label under the chord while it is
   pointed at; and while a bar that holds a chord symbol has focus (Tab, or
-  a tap), every chord there with its notes in a box over the bar. Each such
+  a tap), every chord there with its notes in a box under the bar. Each such
   bar is one tab stop, a group described by its chords' notes in words
   ("C seven: C, E, G, B flat"). No script is needed but for Escape, which
   hides them in `<barmark-chart>` and leaves focus where it is. Never
   printed; styled through `::part(chord-notes)`. With it off, every chart's
-  markup is as before; its rules join the stylesheet's end.
+  markup is as before and the element listens for nothing new: its rules
+  join the stylesheet's end. A bar that has focus keeps it when the element
+  draws the chart again (a new theme, say).
 
 ## [0.23.2] - 2026-12-02
 

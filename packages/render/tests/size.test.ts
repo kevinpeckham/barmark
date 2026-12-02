@@ -70,9 +70,14 @@ const ROOT = join(import.meta.dir, "../../..");
  * on focus, its description, the attribute and property, Escape): 56,351 on
  * main, 57,422 with it, 1,071 more: about 221 the rules at the stylesheet's
  * end, about 236 the element's Escape handling, the rest (about 614) the
- * markup, the description and the option.
+ * markup, the description and the option. Then 57,532 after the review
+ * (110 more): Escape listened for only while `chord-notes` is set, and
+ * reaching a bar inside another shadow root; focus kept through a new
+ * drawing; the part and melody in the description ids; the boxes opening
+ * downward, and a scrolling chart's scrollbar gutter; less the
+ * `data-notes` attribute and the set of charts pointed at.
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (50,672) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (50,782) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -95,7 +100,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 50_672;
+const BEFORE_DIAGRAMS = 50_782;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -162,7 +167,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 57,422 bytes gzipped (a limit re-anchored at 50,672 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 57,532 bytes gzipped (a limit re-anchored at 50,782 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);

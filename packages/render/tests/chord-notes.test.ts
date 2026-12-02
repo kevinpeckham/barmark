@@ -45,7 +45,7 @@ describe("chordNotes on: which bars and chords", () => {
 		const [bar] = bars("| C7 / F/A G |");
 		expect(bar?.getAttribute("tabindex")).toBe("0");
 		expect(bar?.getAttribute("role")).toBe("group");
-		expect(bar?.hasAttribute("data-notes")).toBe(true);
+		expect(bar?.hasAttribute("aria-describedby")).toBe(true);
 	});
 
 	test("holds, N.C., silence, ?, an unreadable slot and note sets give no notes; a bar of only those is no tab stop", () => {
@@ -175,6 +175,32 @@ describe("chordNotes on: markup for assistive technology", () => {
 	});
 });
 
+describe("chordNotes: one chart drawn as two parts on one page", () => {
+	const CHART = "part: Gtr = Guitar\npart: Pno = Piano\n\nGtr | C | D |\nPno | Am | Bm |\n";
+	test("each part's bars have their own ids and are described by their own chords", () => {
+		const page = doc(
+			renderChartUnwrapped(CHART, { chordNotes: true, part: "Gtr" }) +
+				renderChartUnwrapped(CHART, { chordNotes: true, part: "Pno" }),
+		);
+		const bars = [...page.querySelectorAll("[aria-describedby]")];
+		const ids = bars.map((b) => b.getAttribute("aria-describedby"));
+		expect(new Set(ids).size).toBe(ids.length);
+		// What a browser does: the first element in the page with the id.
+		expect(
+			bars.map((b) => page.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent),
+		).toEqual(["C: C, E, G", "D: D, F sharp, A", "A minor: A, C, E", "B minor: B, D, F sharp"]);
+	});
+
+	test("with the melody left out, a lead sheet's ids differ from the full chart's", () => {
+		const lead = "part: Vox = Voice\nVox | C | G |\nVox.Mel | {E4} / / / | {D4} / / / |\n";
+		const id = (o: RenderOptions) =>
+			doc(renderChartUnwrapped(lead, { chordNotes: true, ...o }))
+				.querySelector("[aria-describedby]")
+				?.getAttribute("aria-describedby");
+		expect(id({})).not.toBe(id({ melody: false }));
+	});
+});
+
 describe("chordNotes: the element and renderChart agree", () => {
 	test("chord-notes is a boolean attribute; renderChart writes it on the element", () => {
 		const el = (attrs: Record<string, string>) => ({
@@ -197,7 +223,7 @@ describe("chordNotes: the stylesheet", () => {
 		expect(CHORD_NOTES_CSS).toContain(".bm-cn");
 		expect(stylesheet.endsWith(CHORD_NOTES_CSS)).toBe(true);
 		expect(stylesheet.slice(0, -CHORD_NOTES_CSS.length)).not.toMatch(
-			/bm-cn|bm-noted|bm-bar-notes|data-notes/,
+			/bm-cn|bm-noted|bm-bar-notes|tabindex/,
 		);
 	});
 

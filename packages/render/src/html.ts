@@ -252,10 +252,17 @@ function chartHtml(text: string, options: RenderOptions): string {
 	return `${own}<div class="bm-chart" data-theme="${themeOf(options)}"${gutterAttributes(parts ? widest : null, played)}${layoutAttributes(options, settings)}>${headerHtml(model)}${diagramsHtml(model.diagrams, settings.numerals, handOf(options))}${blocks}${copyrightHtml(model)}${options.diagnostics ? diagnosticsHtml(model) : ""}</div>`;
 }
 
-/** A description id's prefix: a hash of what the descriptions say (the text, and the numerals that speak degrees). */
+/**
+ * A description id's prefix: a hash of what decides the descriptions, so two
+ * charts on one page share no id unless they say the same: the text, the part
+ * drawn, whether the melody is left out (both change which bars there are),
+ * and the numerals that speak degrees. Deterministic, so the server and the
+ * element draw the same ids.
+ */
 function notePrefix(text: string, options: RenderOptions): string {
 	let h = 5381;
-	for (const c of `${numeralsOf(options)}\n${text}`) h = (h * 33) ^ (c.codePointAt(0) ?? 0);
+	const key = [numeralsOf(options), options.part, options.melody === false, text];
+	for (const c of JSON.stringify(key)) h = (h * 33) ^ (c.codePointAt(0) ?? 0);
 	return `bm-n${(h >>> 0).toString(36)}`;
 }
 
@@ -912,9 +919,9 @@ const notesLabel = (record: ChordRecord, attributes = "") =>
 /** The slots a bar draws one after another: a group's members each. */
 const membersOf = (slot: Slot): SimpleSlot[] => (slot.kind === "group" ? slot.members : [slot]);
 
-/** A bar's chord symbols, in slot order: none where it is drawn as `%`, nor a note set, which shows its notes already. */
+/** A bar's chord symbols, in slot order (a bar drawn as `%` has no slots): no note set, which shows its notes already. */
 const notedChords = (cell: CellModel): ChordRecord[] =>
-	cell.kind !== "slots" || cell.simile
+	cell.kind !== "slots"
 		? []
 		: cell.slots
 				.flatMap(membersOf)
@@ -937,7 +944,7 @@ function barNotes(noted: ChordRecord[], view: View, ids: NoteIds): [string, stri
 		.map((r) => `<span class="bm-bar-note">${chordHtml(r, view)} ${notesLabel(r)}</span>`)
 		.join("");
 	return [
-		` tabindex="0" role="group" aria-describedby="${id}" data-notes`,
+		` tabindex="0" role="group" aria-describedby="${id}"`,
 		`<span class="bm-bar-notes" part="chord-notes" aria-hidden="true">${items}</span><span id="${id}" hidden>${escapeHtml(said)}</span>`,
 	];
 }

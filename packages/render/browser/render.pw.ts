@@ -1579,7 +1579,7 @@ test.describe("chord notes", () => {
 			}),
 		);
 
-	test("pointing at a chord shows its notes over it; they stay while the pointer is on them, and go when it leaves", async ({
+	test("pointing at a chord shows its notes under it; they stay while the pointer is on them, and go when it leaves", async ({
 		page,
 	}) => {
 		await page.goto(URL);
@@ -1591,9 +1591,9 @@ test.describe("chord notes", () => {
 		await expect(label).toHaveText("C E G B♭");
 		const chord = await rect(noted.locator(".bm-chord"));
 		const shown = await rect(label);
-		// Over the chord, never on it.
-		expect(shown.y + shown.height).toBeLessThanOrEqual(chord.y + 0.5);
-		// The pointer moves up onto the notes, crossing no gap.
+		// Under the chord, never on it.
+		expect(shown.y).toBeGreaterThanOrEqual(chord.y + chord.height - 0.5);
+		// The pointer moves down onto the notes, crossing no gap.
 		await page.mouse.move(shown.x + 4, shown.y + shown.height / 2, { steps: 12 });
 		await expect(label).toBeVisible();
 		await page.mouse.move(2, 2);
@@ -1632,9 +1632,10 @@ test.describe("chord notes", () => {
 						a.y + a.height <= b.y + 0.5 ||
 						b.y + b.height <= a.y + 0.5,
 				).toBe(true);
+		// The box opens under the bar.
 		const whole = await rect(box(page, 0));
-		for (const chord of await bars(page).nth(0).locator(".bm-bar-body .bm-chord").all())
-			expect(whole.y + whole.height).toBeLessThanOrEqual((await rect(chord)).y + 0.5);
+		const bar = await rect(bars(page).nth(0));
+		expect(whole.y).toBeGreaterThanOrEqual(bar.y + bar.height - 0.5);
 		expect(await barBoxes(page)).toEqual(before);
 		await page.locator(".bm-noted").nth(3).hover();
 		expect(await barBoxes(page)).toEqual(before);
@@ -1667,6 +1668,8 @@ test.describe("chord notes", () => {
 		await page.locator("h2").first().click();
 		const noted = page.locator(".bm-noted");
 		for (let i = 0; i < (await noted.count()); i++) {
+			// Away first: the label just shown may lie over the next chord, as it would for a reader.
+			await page.mouse.move(1, 1);
 			await noted.nth(i).locator(".bm-chord").hover();
 			inside(await rect(noted.nth(i).locator(".bm-cn")));
 		}
@@ -1756,6 +1759,168 @@ test.describe("chord notes", () => {
 		await expect(chords.nth(0).locator(".bm-cn")).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(chords.nth(0).locator(".bm-cn")).toBeHidden();
+	});
+
+	/**
+	 * Focuses bar `i`, scrolls its box into view as a reader would (the page,
+	 * or the chart that scrolls), and returns the box and the area it must be
+	 * inside: the viewport, and the chart's box when the chart scrolls.
+	 */
+	async function reach(page: Page, i: number) {
+		await bars(page).nth(i).focus();
+		await box(page, i).scrollIntoViewIfNeeded();
+		const shown = await rect(box(page, i));
+		const view = page.viewportSize() ?? { width: 0, height: 0 };
+		return { shown, view };
+	}
+	const inView = (
+		r: { x: number; y: number; width: number; height: number },
+		v: { width: number; height: number },
+	) => {
+		expect(r.x).toBeGreaterThanOrEqual(-0.5);
+		expect(r.y).toBeGreaterThanOrEqual(-0.5);
+		expect(r.x + r.width).toBeLessThanOrEqual(v.width + 0.5);
+		expect(r.y + r.height).toBeLessThanOrEqual(v.height + 0.5);
+	};
+	const AT_TOP = `css=${encodeURIComponent("body{margin:0}barmark-chart{margin:0}")}`;
+
+	test("a first-row bar with no title above: its box can be seen whole, at 360px with the chart at the page's top", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 360, height: 640 });
+		await page.goto(`/chart?chart=topBusy&notes&${AT_TOP}`);
+		await page.evaluate(() => document.fonts.ready);
+		const { shown, view } = await reach(page, 0);
+		inView(shown, view);
+	});
+
+	test("a last-row bar and a narrow bar: their boxes can be scrolled into view whole", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 360, height: 400 });
+		await page.goto(`/chart?chart=notes&notes&${AT_TOP}`);
+		await page.evaluate(() => document.fonts.ready);
+		const last = (await bars(page).count()) - 1;
+		const lastRow = await reach(page, last);
+		inView(lastRow.shown, lastRow.view);
+		await page.goto(`/chart?chart=narrow&notes&${AT_TOP}`);
+		await page.evaluate(() => document.fonts.ready);
+		const narrow = await reach(page, 0);
+		inView(narrow.shown, narrow.view);
+	});
+
+	test("in a chart that scrolls (a system, 360px), every box can be scrolled into view inside the chart, and no bar moves", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 360, height: 640 });
+		await page.goto(`/chart?chart=wideParts&notes&${AT_TOP}`);
+		await page.evaluate(() => document.fonts.ready);
+		const relative = () =>
+			inChart(page, (root) => {
+				const all = [...root.querySelectorAll(".bm-bar")].map((b) => b.getBoundingClientRect());
+				const first = all[0] as DOMRect;
+				return all.map((r) => [r.x - first.x, r.y - first.y, r.width, r.height].map(Math.round));
+			});
+		const before = await relative();
+		const count = await bars(page).count();
+		for (let i = 0; i < count; i++) {
+			const { shown, view } = await reach(page, i);
+			inView(shown, view);
+			const chart = await rect(page.locator(".bm-chart"));
+			expect(shown.y).toBeGreaterThanOrEqual(chart.y - 0.5);
+			// Scrolled to whole pixels: within one.
+			expect(shown.y + shown.height).toBeLessThanOrEqual(chart.y + chart.height + 1);
+			expect(await relative()).toEqual(before);
+		}
+	});
+
+	test("an item in the box breaks only when it alone is wider than the box", async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 640 });
+		await page.goto("/chart?chart=wideParts&notes");
+		await page.evaluate(() => document.fonts.ready);
+		for (const i of [0, 1, 2, 3, 4, 5, 6, 7]) {
+			await bars(page).nth(i).focus();
+			const broken = await box(page, i).evaluate(
+				(b) =>
+					[...b.querySelectorAll(".bm-bar-note")].filter((item) => {
+						const one = item.getBoundingClientRect();
+						const probe = item.cloneNode(true) as HTMLElement;
+						probe.style.cssText =
+							"position:absolute;width:max-content;max-width:none;visibility:hidden";
+						b.append(probe);
+						const natural = probe.getBoundingClientRect();
+						probe.remove();
+						const room = b.clientWidth - Number.parseFloat(getComputedStyle(b).paddingLeft) * 2;
+						return one.height > natural.height + 1 && natural.width <= room;
+					}).length,
+			);
+			expect(broken).toBe(0);
+		}
+	});
+
+	test("a keyboard-focused bar shows a focus ring; data-quiet hides the notes", async ({
+		page,
+	}) => {
+		await page.goto(URL);
+		await page.keyboard.press("Tab");
+		const ring = await bars(page)
+			.nth(0)
+			.evaluate((b) => getComputedStyle(b).outlineStyle);
+		expect(ring).not.toBe("none");
+		await expect(box(page, 0)).toBeVisible();
+		await inChart(page, (root) => root.querySelector(".bm-chart")?.setAttribute("data-quiet", ""));
+		await expect(box(page, 0)).toBeHidden();
+	});
+
+	test("the element: Escape hides a focused bar's notes inside another shadow root, focus staying", async ({
+		page,
+	}) => {
+		await page.goto("/element");
+		const bar = page.locator("#nested .bm-grid .bm-bar").first();
+		await bar.focus();
+		const shown = page.locator("#nested .bm-bar-notes").first();
+		await expect(shown).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(shown).toBeHidden();
+		await expect(bar).toBeFocused();
+	});
+
+	test("the element: pointed at, Escape, gone in one jump and back: the chord's notes show again", async ({
+		page,
+	}) => {
+		await page.goto("/element");
+		const chord = page.locator("#notes .bm-noted").first();
+		await chord.locator(".bm-chord").hover();
+		await expect(chord.locator(".bm-cn")).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(chord.locator(".bm-cn")).toBeHidden();
+		const at = await rect(chord.locator(".bm-chord"));
+		await page.mouse.move(1, 1);
+		await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+		await expect(chord.locator(".bm-cn")).toBeVisible();
+	});
+
+	test("the element: a new theme keeps focus on the bar that had it", async ({ page }) => {
+		await page.goto("/element");
+		const bar = page.locator("#notes .bm-grid .bm-bar").first();
+		await bar.focus();
+		await page.evaluate(() => document.querySelector("#notes")?.setAttribute("theme", "dark"));
+		await expect(page.locator("#notes .bm-chart")).toHaveAttribute("data-theme", "dark");
+		await expect(page.locator("#notes .bm-grid .bm-bar").first()).toBeFocused();
+	});
+
+	test("the element without chord-notes: pointer and Escape change nothing", async ({ page }) => {
+		await page.goto("/element");
+		const el = page.locator("#inline");
+		await expect(el.locator(".bm-heading")).toHaveText("Verse");
+		const markup = () => el.evaluate((e) => (e as HTMLElement).shadowRoot?.innerHTML);
+		const before = await markup();
+		await el.locator(".bm-chord").first().hover();
+		await page.keyboard.press("Escape");
+		await el.locator(".bm-bar").first().click();
+		await page.keyboard.press("Escape");
+		expect(await markup()).toBe(before);
+		expect(await el.locator(".bm-chart").evaluate((c) => c.hasAttribute("data-quiet"))).toBe(false);
 	});
 
 	test.describe("touch", () => {

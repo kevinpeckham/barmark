@@ -92,36 +92,49 @@ const notedIn = (target: EventTarget | null) =>
 /** Marks a chart quiet: its chord notes hidden, until focus moves or the pointer comes to another chord. */
 const quiet = (host: Element, on: boolean) =>
 	host.shadowRoot?.querySelector(".bm-chart")?.toggleAttribute("data-quiet", on);
-/** The charts with chord notes that the pointer is over: Escape reaches the page, not them, when focus is elsewhere. */
-const pointedAt = new Set<Element>();
-const known = new WeakSet<Element>();
 
-function onEscape(e: KeyboardEvent): void {
-	const focused = (e.currentTarget as Document).activeElement;
-	if (e.key !== "Escape") return;
-	for (const host of [...pointedAt, focused]) if (host && known.has(host)) quiet(host, true);
+/**
+ * Escape hides the chord notes shown (WCAG 1.4.13, dismissible) and moves
+ * nothing: the chart is quiet until focus moves, or the pointer comes to a
+ * chord it was not on. A focused bar's Escape reaches the host whatever
+ * shadow roots hold it; a pointed-at chord's reaches only the document, so
+ * that one asks whether the host is under the pointer. Returns what stops it all.
+ */
+function listenForNotes(host: HTMLElement): () => void {
+	const stop = new AbortController();
+	const on = { signal: stop.signal };
+	const onEscape = (focused: boolean) => (e: KeyboardEvent) => {
+		if (e.key === "Escape" && (focused || host.matches(":hover"))) quiet(host, true);
+	};
+	host.addEventListener("keydown", onEscape(true), on);
+	host.ownerDocument.addEventListener("keydown", onEscape(false), on);
+	host.addEventListener("focusin", () => quiet(host, false), on);
+	// The chord last pointed at: moving within it keeps the notes hidden, coming to another (or back) shows them.
+	let last: Element | null = null;
+	host.addEventListener(
+		"pointerover",
+		(e) => {
+			const at = notedIn(e.composedPath()[0] ?? null);
+			if (at !== last && at) quiet(host, false);
+			last = at;
+		},
+		on,
+	);
+	host.addEventListener("pointerleave", () => (last = null), on);
+	return () => stop.abort();
 }
 
 /**
- * Escape hides the chord notes shown (WCAG 1.4.13, dismissible), by pointer
- * or by focus, and moves nothing: the chart is quiet until focus moves or the
- * pointer comes to another chord. Set on the host, so it holds for a shadow
- * root the server drew and one the element draws, and for `@barmark/score`.
+ * Listens for chord notes only while the element has `chord-notes` and is in
+ * a document, so one without it behaves as if the feature did not exist.
+ * Takes what stops the current listening (null for none) and returns the new
+ * one. For `<barmark-chart>` and `@barmark/score`'s element.
  */
-export function hideNotesOnEscape(host: HTMLElement): void {
-	// One listener a document: the same function added again is not added twice.
-	host.ownerDocument.addEventListener("keydown", onEscape);
-	known.add(host);
-	host.addEventListener("focusin", () => quiet(host, false));
-	host.addEventListener("pointerenter", () => pointedAt.add(host));
-	host.addEventListener("pointerleave", () => pointedAt.delete(host));
-	// The chord last pointed at: moving within it keeps the notes hidden, coming to another shows them.
-	let last: Element | null = null;
-	host.addEventListener("pointerover", (e) => {
-		const at = notedIn(e.composedPath()[0] ?? null);
-		if (at !== last && at) quiet(host, false);
-		last = at;
-	});
+export function syncChordNotes(host: HTMLElement, stop: (() => void) | null): (() => void) | null {
+	const wanted = host.isConnected && host.hasAttribute("chord-notes");
+	if (wanted === (stop !== null)) return stop;
+	stop?.();
+	return wanted ? listenForNotes(host) : null;
 }
 
 function defineElement(): void {
@@ -147,12 +160,10 @@ function defineElement(): void {
 		#fetched: { src: string; text: Promise<string> } | null = null;
 		#text: string | null = null;
 
-		constructor() {
-			super();
-			hideNotesOnEscape(this);
-		}
+		#notes: (() => void) | null = null;
 
 		connectedCallback() {
+			this.#notes = syncChordNotes(this, this.#notes);
 			// Text set before the element was defined landed on the instance: route it through the setter.
 			if (Object.hasOwn(this, "text")) {
 				const text = (this as { text?: string | null }).text ?? null;
@@ -165,8 +176,10 @@ function defineElement(): void {
 		}
 		disconnectedCallback() {
 			this.#observer.disconnect();
+			this.#notes = syncChordNotes(this, this.#notes);
 		}
 		attributeChangedCallback() {
+			this.#notes = syncChordNotes(this, this.#notes);
 			if (this.isConnected) this.#schedule();
 		}
 
@@ -291,7 +304,12 @@ function defineElement(): void {
 			const render = ++this.#renders;
 			const content = await this.#content(source, script, options);
 			if (render !== this.#renders) return;
-			(this.shadowRoot ?? this.attachShadow({ mode: "open" })).innerHTML = content;
+			const root = this.shadowRoot ?? this.attachShadow({ mode: "open" });
+			// A bar with focus keeps it through the new drawing (a new theme, say): the same stop, by its place.
+			const stops = () => [...root.querySelectorAll<HTMLElement>("[tabindex]")];
+			const focused = stops().indexOf(root.activeElement as HTMLElement);
+			root.innerHTML = content;
+			if (focused >= 0) stops()[focused]?.focus();
 		}
 
 		async #content(
