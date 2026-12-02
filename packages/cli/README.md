@@ -1,6 +1,6 @@
 # @barmark/cli
 
-The `barmark` command: check, format, part, render, transpose, export and import
+The `barmark` command: check, format, key, part, render, transpose, export and import
 [Barmark](https://www.barmark.dev) chord charts (`.chart.md` files) in a
 terminal or in CI. It runs the same `barmark` parser and `@barmark/render`
 renderer as barmark.dev, `@barmark/musicxml` for MusicXML,
@@ -44,6 +44,7 @@ barmark check --strict --format github songs   # warnings fail too; PR annotatio
 barmark format song.chart.md             # print it in standard form
 barmark format --write songs             # rewrite the files that change
 barmark format --check songs             # list them and fail, for CI
+barmark key song.chart.md                # the key its chords are in
 barmark part Bass song.chart.md          # one part of a chart of several
 barmark render song.chart.md --out song.html   # a standalone page, font included
 barmark render --score song.chart.md --out song.html   # the full engraved score
@@ -135,6 +136,26 @@ $ barmark export --lyricsheet examples/shenandoah.chart.md
 
 {start_of_verse: label="Verse"}
 [*N.C.]Oh [C]Shenandoah [C]I long to hear [F]you
+```
+
+`key` reads the key a chart's chords are in (`barmark`'s `keyFromChart`)
+and prints it, one fact a line: the home key, clear or unsure (an unsure
+read, under the library's `KEY_SURE`, names the key it could be taken
+for); each key with the played bar it starts at, when the chords move
+through more than one; and the chart's own `key:` line beside it, when
+it has one, which agrees when it names the same key however it is spelled
+(`key: Gb` and F# major). It changes nothing, and exits 0 whether or not
+the two agree: it reports. A chart with no chords prints `no key: the
+chart has no chords`, exit 0. A chart's problems go to stderr, as
+`check` prints them, and an error exits 1, the read printed all the same.
+`--json` prints the library's read as it is (`keys`, `home`,
+`homeMargin`, `homeRunnerUp`, `margin`) with `declared` (the chart's
+key, or null) and `agrees` (null when either key is missing).
+
+```sh
+$ barmark key examples/blues-in-f.chart.md
+F major, or G minor (unsure)
+the chart says key: F, as its chords read
 ```
 
 ## Exit codes

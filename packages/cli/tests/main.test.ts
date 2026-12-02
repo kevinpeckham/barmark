@@ -14,7 +14,7 @@ describe("main", () => {
 		const io = fakeIo();
 		expect(await main([], io)).toBe(2);
 		expect(io.err()).toContain("Usage: barmark <command>");
-		for (const command of ["check", "format", "render", "transpose"])
+		for (const command of ["check", "format", "key", "render", "transpose"])
 			expect(io.err()).toContain(command);
 	});
 	test("--help exits 0 with help on stdout", async () => {
@@ -49,6 +49,7 @@ describe("main", () => {
 		const flags: Record<string, string[]> = {
 			check: ["--strict", "--format"],
 			format: ["--write", "--check"],
+			key: ["--json"],
 			render: [
 				"--out",
 				"--theme",

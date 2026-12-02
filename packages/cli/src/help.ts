@@ -7,6 +7,7 @@ Commands:
   export <file>        Write a chart as MusicXML, MIDI or a lyric sheet (--musicxml, --midi, --lyricsheet)
   format <paths…>      Print or rewrite charts in standard form
   import <file>        Read a MusicXML score or a MIDI file as a chart
+  key <file>           Read a chart's key from its chords
   part <label> <file>  Print one part of a chart of several
   render <file>        Write a chart as a standalone HTML page (--score: a full score)
   transpose <file>     Print a chart in another key
@@ -105,6 +106,18 @@ not read stdin.
                            comma-separated (default: chosen)
   --chords                 MIDI: read chords from a file that is one line of
                            notes, instead of writing its notes
+`,
+	key: `Usage: barmark key <file> [options]
+
+The key a chart's chords are in, read as barmark's keyFromChart reads it:
+the home key, and whether the read is clear or unsure (then with the key
+it could be taken for); each key and the played bar it starts at, when
+the chords move through more than one; and the chart's own key: line
+beside it. Changes nothing. Problems go to stderr; a chart with errors
+exits 1. - reads stdin.
+
+  --json                   The read as JSON: keys, home, homeMargin,
+                           homeRunnerUp, margin, declared and agrees
 `,
 	part: `Usage: barmark part <label> <file> [options]
 

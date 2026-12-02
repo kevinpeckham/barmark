@@ -6,6 +6,17 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `barmark key <file> [--json]`: the key a chart's chords are in, read by
+  barmark's `keyFromChart`: the home key, clear or unsure (then with the
+  key it could be taken for), each key and the played bar it starts at
+  when the chords move through more than one, and whether the chart's own
+  `key:` line agrees, by pitch and mode, however it is spelled. It changes
+  nothing and exits 0 whether or not they agree; a chart with no chords
+  says so, exit 0; a chart with errors prints them to stderr and exits 1.
+  `--json` gives the library's read as it is with `declared` and `agrees`.
+
 ## [0.19.2] - 2026-12-02
 
 ### Changed
