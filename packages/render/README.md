@@ -57,8 +57,9 @@ server by `renderChart` keeps its music until it has a source of its own,
 and still follows `theme`, `bar-numbers`, `wrap` and `columns` (its bar
 numbers hide and show again, but stay written or played as they were
 drawn: changing between the two needs the chart's text); a change to
-`numerals`, `rehearsal-letters`, `melody`, `show-part`, `chord-diagrams` or
-`diagram-hand` needs the chart's text, so it waits for a source.
+`numerals`, `rehearsal-letters`, `melody`, `show-part`, `chord-diagrams`,
+`diagram-hand` or `chord-notes` needs the chart's text, so it waits for a
+source.
 
 For a live editor, set `text`:
 
@@ -92,6 +93,7 @@ the element loads, with `<style data-barmark-font>` holding
 | `part` | `show-part` (`showPart`) | none | draw only the part with this label, as one player reads it: tutti bars, its own bars, and "tacet" where it rests. The attribute isn't `part`, which HTML keeps for `::part()` styling |
 | `chordDiagrams` | `chord-diagrams="guitar"` (`chordDiagrams`) | none | `"guitar"`: a strip of guitar chord diagrams after the header, one for each distinct chord (below). Any other value is off |
 | `diagramHand` | `diagram-hand="left"` (`diagramHand`) | `"right"` | `"left"` mirrors the diagrams for a left hand: the low string on the right. Any other value is right |
+| `chordNotes` | `chord-notes` (`chordNotes`) | `false` | show a chord symbol's notes when it is pointed at, or when its bar has focus or is tapped (below) |
 | `diagnostics` | | `false` | list the chart's errors and warnings below it |
 | `fontUrl` | | none | emit Edwin's `@font-face` rule before the chart |
 | (the `text` argument) | (`text`) | `null` | the chart to draw; wins over `src` and the script child |
@@ -204,6 +206,41 @@ The strip adds about 6.6 KB gzipped to the element (most of it the shape
 finder). On a chart rendered on the server, setting `chord-diagrams` later
 needs the chart's text, as the web component section says for `numerals`.
 
+### Chord notes
+
+With `chordNotes: true` (`chord-notes` on the element), a reader can see
+the notes of a chord symbol:
+
+- **Pointing** at a chord shows its notes in a small label under it. The
+  label stays while the pointer is on the label itself.
+- **The keyboard** reaches each bar that holds a chord symbol: it is one
+  tab stop, and while it has focus a box under the bar shows every chord
+  there with its notes, in order. Tab onward and they go.
+- **A tap** on a bar focuses it, so it shows the same box; a tap elsewhere
+  hides it.
+- **Escape** hides what is shown and leaves focus where it is, on
+  `<barmark-chart>` and `<barmark-score>` only: it takes their script, so
+  the static HTML from `renderChart` cannot do it. Everything else needs
+  no script.
+
+The notes are the parser's reading of the symbol (`ChordRecord.pitches`),
+as it spells and orders them: the root first, then the chord's tones, and
+a slash chord's bass last when it is not one of them (C/E is C E G, C/B♭ is
+C E G B♭). The renderer adds and reorders nothing, so C7alt shows its shell,
+C E B♭, and C11 has no third, as the parser reads them. A transposed chart
+(transpose it with `transposeChart` before rendering) shows the transposed
+chord's notes; in a numeral view the notes are still the chord's real
+notes. Holds, `%` drawn as its sign, N.C., stops, `?`, a slot that can't
+be read and note sets (which show their notes already) have none; a bar of
+only those is not a tab stop. Labels are never printed. Style them through
+`::part(chord-notes)`. The feature adds about 1.2 KB gzipped to the element.
+
+```js
+renderChart("| C7 / F/A G |", { chordNotes: true });
+// <barmark-chart chord-notes>… the bar: tabindex="0" role="group" aria-describedby="…"
+// its description: "C seven: C, E, G, B flat; F over A: F, A, C; G: G, B, D"
+```
+
 ### Spoken names
 
 `speakChord(record, key?)` gives a chord the name a screen reader hears
@@ -250,7 +287,8 @@ barmark-chart::part(heading) {
 ```
 
 `::part()` names: `title`, `meta`, `heading`, `bar`, `chord`, `text`,
-`bar-number`, `rehearsal`, `diagrams`, `diagram`, `lyrics` (each verse's line of words, inside
+`bar-number`, `rehearsal`, `diagrams`, `diagram`, `chord-notes` (a chord's
+notes, and a focused bar's box of them), `lyrics` (each verse's line of words, inside
 its `bar`), `unread` (a slot that can't be read, drawn as written). These, the custom properties and the
 attributes are the public surface: changing them is a breaking change.
 
@@ -273,6 +311,19 @@ and Windows High Contrast keeps bar lines and marks visible.
   of its own, since that would change its markup.
 - Every bar has a spoken name built from the parsed chart: "bar 9: A seven
   sus four, hold", "triplet: D, E, F sharp minor", "note E", "C over E".
+- With `chordNotes` on, every bar that holds a chord symbol is a tab stop
+  of its own: a 60-bar chart has 60, and there is no way to skip past
+  them. With it off there are none. Each such bar is exposed as a group
+  with no name of its own (`role="group"`, `tabindex="0"`), described
+  (`aria-describedby`) by its chords' notes in words: "C seven: C, E, G, B
+  flat; F over A: F, A, C". The description's element is `hidden`, so it
+  is not in the reading order. The chart's text, its order and the bar's
+  spoken sentence are the same as with the option off, and the labels
+  drawn on screen are hidden from assistive technology, as the drawn
+  chords are. What a screen reader announces when a bar takes focus (the
+  group, its contents, the description) depends on the screen reader, and
+  this has not been checked with a real one. Escape dismisses the notes in
+  the elements (WCAG 1.4.13); the static HTML cannot.
   Sections are labelled by their headings, and repeats are spoken ("play
   2 times").
 

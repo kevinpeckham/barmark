@@ -389,6 +389,37 @@ describe("<barmark-score>", () => {
 		expect(strip()).toBeNull();
 	});
 
+	test("the grid follows chord-notes: its bars with chords become tab stops showing their notes", async () => {
+		const el = await make();
+		const { grid } = parts(el);
+		expect(grid.querySelector("[tabindex]")).toBeNull();
+		el.setAttribute("chord-notes", "");
+		await flush();
+		expect(grid.querySelector('.bm-bar[tabindex="0"][aria-describedby]')).not.toBeNull();
+		expect(grid.querySelector(".bm-noted .bm-cn")).not.toBeNull();
+		el.removeAttribute("chord-notes");
+		await flush();
+		expect(grid.querySelector("[tabindex]")).toBeNull();
+	});
+
+	/** An Escape key press reaching the element, from inside its shadow root. */
+	const pressEscape = (el: Element) => {
+		const press = new Event("keydown", { bubbles: true });
+		Object.defineProperty(press, "key", { value: "Escape" });
+		el.dispatchEvent(press);
+	};
+
+	test("Escape hides the grid's chord notes; without chord-notes it changes nothing", async () => {
+		const el = await make();
+		const { grid } = parts(el);
+		pressEscape(el);
+		expect(el.shadowRoot?.querySelector("[data-quiet]")).toBeNull();
+		el.setAttribute("chord-notes", "");
+		await flush();
+		pressEscape(el);
+		expect(grid.querySelector(".bm-chart")?.hasAttribute("data-quiet")).toBe(true);
+	});
+
 	test("melody is observed; the grid leaves the melody out, the engraving is the same", async () => {
 		const ctor = window.customElements.get("barmark-score") as unknown as {
 			observedAttributes: string[];

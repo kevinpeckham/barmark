@@ -19,6 +19,7 @@ import {
 	chartSource,
 	inlineChartText,
 	optionsFromAttributes,
+	syncChordNotes,
 } from "@barmark/render/element";
 import { parseChart } from "barmark";
 import { isIntegrity } from "./download.js";
@@ -113,6 +114,7 @@ const OBSERVED = [
 	"melody",
 	"chord-diagrams",
 	"diagram-hand",
+	"chord-notes",
 	...["view", "verovio-url", "verovio-integrity", "verovio-wasm-integrity", "preload"],
 ];
 
@@ -225,7 +227,11 @@ function defineElement(): void {
 		/** The pending idle preload's cancel, if one is armed. */
 		#idle: (() => void) | null = null;
 
+		/** What stops listening for chord notes' Escape; null while the element does not show them. */
+		#notes: (() => void) | null = null;
+
 		connectedCallback() {
+			this.#notes = syncChordNotes(this, this.#notes);
 			const early = takeEarlyText(this);
 			if (early) this.#text = early.text;
 			addFont(this.ownerDocument);
@@ -238,6 +244,7 @@ function defineElement(): void {
 			this.#armIdle();
 		}
 		disconnectedCallback() {
+			this.#notes = syncChordNotes(this, this.#notes);
 			this.#idle?.();
 			this.#idle = null;
 			this.#observer.disconnect();
@@ -246,6 +253,7 @@ function defineElement(): void {
 			clearTimeout(this.#resizeTimer);
 		}
 		attributeChangedCallback(name: string, old: string | null, value: string | null) {
+			this.#notes = syncChordNotes(this, this.#notes);
 			if (!this.isConnected || old === value) return;
 			// A new URL may be the fix: the Score radio works again, as after a new chart.
 			if (VEROVIO_ATTRIBUTES.has(name)) this.#clearFailure();

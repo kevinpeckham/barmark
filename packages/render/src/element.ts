@@ -46,6 +46,7 @@ export function optionsFromAttributes(el: Attributes): RenderOptions {
 		...(hand ? { diagramHand: hand } : {}),
 		// Only "row" changes the layout; anything else, or none, keeps the shared columns.
 		...(el.getAttribute("columns") === "row" ? { columns: "row" as const } : {}),
+		...(el.hasAttribute("chord-notes") ? { chordNotes: true } : {}),
 	};
 }
 
@@ -84,6 +85,58 @@ async function fetchText(src: string): Promise<string> {
 	return response.text();
 }
 
+/** The chord with notes an event reached inside the shadow root, or null. */
+const notedIn = (target: EventTarget | null) =>
+	(target as Element | null)?.closest?.(".bm-noted") ?? null;
+
+/** Marks a chart quiet: its chord notes hidden, until focus moves or the pointer comes to another chord. */
+const quiet = (host: Element, on: boolean) =>
+	host.shadowRoot?.querySelector(".bm-chart")?.toggleAttribute("data-quiet", on);
+
+/**
+ * Escape hides the chord notes shown (WCAG 1.4.13, dismissible) and moves
+ * nothing: the chart is quiet until focus moves, or the pointer comes to a
+ * chord it was not on. A focused bar's Escape reaches the host whatever
+ * shadow roots hold it; a pointed-at chord's reaches only the document, so
+ * that one asks whether the host is under the pointer. Returns what stops it all.
+ */
+function listenForNotes(host: HTMLElement): () => void {
+	const stop = new AbortController();
+	const on = { signal: stop.signal };
+	const onEscape = (focused: boolean) => (e: KeyboardEvent) => {
+		if (e.key === "Escape" && (focused || host.matches(":hover"))) quiet(host, true);
+	};
+	host.addEventListener("keydown", onEscape(true), on);
+	host.ownerDocument.addEventListener("keydown", onEscape(false), on);
+	host.addEventListener("focusin", () => quiet(host, false), on);
+	// The chord last pointed at: moving within it keeps the notes hidden, coming to another (or back) shows them.
+	let last: Element | null = null;
+	host.addEventListener(
+		"pointerover",
+		(e) => {
+			const at = notedIn(e.composedPath()[0] ?? null);
+			if (at !== last && at) quiet(host, false);
+			last = at;
+		},
+		on,
+	);
+	host.addEventListener("pointerleave", () => (last = null), on);
+	return () => stop.abort();
+}
+
+/**
+ * Listens for chord notes only while the element has `chord-notes` and is in
+ * a document, so one without it behaves as if the feature did not exist.
+ * Takes what stops the current listening (null for none) and returns the new
+ * one. For `<barmark-chart>` and `@barmark/score`'s element.
+ */
+export function syncChordNotes(host: HTMLElement, stop: (() => void) | null): (() => void) | null {
+	const wanted = host.isConnected && host.hasAttribute("chord-notes");
+	if (wanted === (stop !== null)) return stop;
+	stop?.();
+	return wanted ? listenForNotes(host) : null;
+}
+
 function defineElement(): void {
 	class BarmarkChart extends HTMLElement {
 		static observedAttributes = [
@@ -98,6 +151,7 @@ function defineElement(): void {
 			"columns",
 			"chord-diagrams",
 			"diagram-hand",
+			"chord-notes",
 		];
 		#observer = new MutationObserver(() => this.#schedule());
 		#renders = 0;
@@ -106,7 +160,10 @@ function defineElement(): void {
 		#fetched: { src: string; text: Promise<string> } | null = null;
 		#text: string | null = null;
 
+		#notes: (() => void) | null = null;
+
 		connectedCallback() {
+			this.#notes = syncChordNotes(this, this.#notes);
 			// Text set before the element was defined landed on the instance: route it through the setter.
 			if (Object.hasOwn(this, "text")) {
 				const text = (this as { text?: string | null }).text ?? null;
@@ -119,8 +176,10 @@ function defineElement(): void {
 		}
 		disconnectedCallback() {
 			this.#observer.disconnect();
+			this.#notes = syncChordNotes(this, this.#notes);
 		}
 		attributeChangedCallback() {
+			this.#notes = syncChordNotes(this, this.#notes);
 			if (this.isConnected) this.#schedule();
 		}
 
@@ -209,6 +268,14 @@ function defineElement(): void {
 			else this.removeAttribute("diagram-hand");
 		}
 
+		/** Whether a chord's notes show when it is pointed at or its bar has focus. */
+		get chordNotes() {
+			return this.hasAttribute("chord-notes");
+		}
+		set chordNotes(v: boolean) {
+			this.toggleAttribute("chord-notes", v);
+		}
+
 		/** The label of the part to draw on its own, or null for the whole chart. */
 		get showPart() {
 			return this.getAttribute("show-part");
@@ -237,7 +304,12 @@ function defineElement(): void {
 			const render = ++this.#renders;
 			const content = await this.#content(source, script, options);
 			if (render !== this.#renders) return;
-			(this.shadowRoot ?? this.attachShadow({ mode: "open" })).innerHTML = content;
+			const root = this.shadowRoot ?? this.attachShadow({ mode: "open" });
+			// A bar with focus keeps it through the new drawing (a new theme, say): the same stop, by its place.
+			const stops = () => [...root.querySelectorAll<HTMLElement>("[tabindex]")];
+			const focused = stops().indexOf(root.activeElement as HTMLElement);
+			root.innerHTML = content;
+			if (focused >= 0) stops()[focused]?.focus();
 		}
 
 		async #content(

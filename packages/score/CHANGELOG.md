@@ -6,6 +6,12 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The grid follows `chord-notes` (`@barmark/render`'s chord notes: a chord
+  symbol's notes on hover, a bar's on focus or tap), and Escape hides them
+  as in `<barmark-chart>`. The score view ignores it.
+
 ## [0.11.1] - 2026-12-02
 
 ### Changed

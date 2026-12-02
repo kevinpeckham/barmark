@@ -76,6 +76,12 @@ const CHARTS: Record<string, string> = {
 	// A plain row as wide as a system in the same section: the section wraps by its plain row.
 	mixed:
 		"# Mixed\npart: Gtr = Guitar\npart: Pno = Piano\n## A\n| Am7(b5)/G D7(b9)/F# | Gm7/F C7(b9)/E | F#m7(b5)/E Bbmaj7/F | G7 C6/G |\nGtr | Am7(b5)/G D7(b9)/F# | Gm7/F C7(b9)/E | F#m7(b5)/E Bbmaj7/F | G7 C6/G |\nPno | Cmaj9 Fmaj9 | Dm11 G13 | Ebmaj7(#11) Abmaj7 | Db9 C6/9 |\n",
+	// Chord notes: bars of several chords, a bar of nothing with notes (holds, N.C., a note set), a long chord at a row's end.
+	notes:
+		"# Notes\n## A\n| C7 / F/A G | / N.C. {C4 E4 G4} / | Am7 | Cm13 Bb7(#9,b13) |\n| D | E | F | G |",
+	// A busy first row with no title or heading above it; a bar of eight long chords.
+	topBusy: "| Am7(b5)/G D7(b9)/F# Gm7/F C7(b9)/E |\n| C |",
+	narrow: "| C | C13(#11) C13(#11) C13(#11) C13(#11) C13(#11) C13(#11) C13(#11) C13(#11) |\n| C |",
 	long: "# Long\n## A\n| A | B | C | D | E | F | G | A | B | C | D | E |\n| A / B / | C / D / | E / F / | G / A / | B / C / | D / E / |",
 };
 const HOSTILE = `*{margin:2em!important;padding:0!important;font-family:"Comic Sans MS",cursive!important;line-height:3!important}
@@ -119,6 +125,13 @@ function drawnAs(p: URLSearchParams, html: string): string {
 	return html.replace(SYSTEM_FIT_CSS, "");
 }
 
+/** `diagrams=guitar`, `hand=left` and `notes`: what the page draws for each chord. */
+const chordOptions = (p: URLSearchParams): RenderOptions => ({
+	...(p.get("diagrams") === "guitar" ? { chordDiagrams: "guitar" as const } : {}),
+	...(p.get("hand") === "left" ? { diagramHand: "left" as const } : {}),
+	...(p.has("notes") ? { chordNotes: true } : {}),
+});
+
 function chartPage(url: URL, hostile: boolean): Response {
 	const p = url.searchParams;
 	const options: RenderOptions = {
@@ -129,8 +142,7 @@ function chartPage(url: URL, hostile: boolean): Response {
 		wrap: p.get("wrap") !== "off",
 		// Passed through as given, so a page can check that an unknown value falls back to shared.
 		columns: p.get("columns") as NonNullable<RenderOptions["columns"]>,
-		...(p.get("diagrams") === "guitar" ? { chordDiagrams: "guitar" as const } : {}),
-		...(p.get("hand") === "left" ? { diagramHand: "left" as const } : {}),
+		...chordOptions(p),
 	};
 	const chart = CHARTS[param(p, "chart", "example")] ?? "";
 	const charts = drawnAs(p, renderChart(chart, options)).repeat(Number(param(p, "count", "1")));
@@ -176,6 +188,15 @@ function elementPage(): Response {
 			## Verse
 			| C | Am | G |
 		</script></barmark-chart>
+		<barmark-chart id="notes" chord-notes><script type="text/barmark">
+			| C7 F | / |
+		</script></barmark-chart>
+		<div id="shadowHost"></div>
+		<script type="module">
+			const root = document.querySelector("#shadowHost").attachShadow({ mode: "open" });
+			root.innerHTML = '<barmark-chart id="nested" chord-notes></barmark-chart>';
+			root.querySelector("barmark-chart").text = "| C7 F | / |";
+		</script>
 		<barmark-chart id="early"></barmark-chart>
 		<script>document.querySelector("#early").text = "## Early\\n| E |";</script>
 		<textarea id="editor"></textarea>

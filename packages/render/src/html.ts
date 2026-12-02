@@ -33,6 +33,7 @@ import {
 	type BarName,
 	barLabel,
 	speakBar,
+	speakChordNotes,
 	speakDiagram,
 	speakVerses,
 	UNPLAYABLE,
@@ -113,6 +114,13 @@ export type RenderOptions = {
 	chordDiagrams?: "guitar";
 	/** The diagrams' hand: `"left"` mirrors the strings, low string on the right. Any other value is right. */
 	diagramHand?: "right" | "left";
+	/**
+	 * Show a chord symbol's notes, as the parser spells them: over the chord
+	 * while it is pointed at, and over its bar, for every chord there, while
+	 * the bar has focus. Each bar holding a chord symbol becomes a tab stop
+	 * described by its chords' notes. Off by default.
+	 */
+	chordNotes?: boolean;
 };
 
 export type Columns = "shared" | "row";
@@ -128,7 +136,11 @@ type Settings = {
 	gutter: boolean;
 	numerals: Numerals | null;
 	rows: boolean;
+	/** With `chordNotes`: the ids its bars' descriptions take, a prefix from the chart and a count; else null. */
+	notes: NoteIds | null;
 };
+/** Description ids: unique in a chart, and between charts of different text on one page. */
+type NoteIds = { prefix: string; next: number };
 /** A system's row: the part it draws, and whether it is the system's first. */
 type PartRow = { label: string; name: string; first: boolean };
 /**
@@ -141,6 +153,8 @@ type View = {
 	sung: SungBar | null;
 	/** The bar's unreadable slots' messages still to draw, taken in order (barmark's grammar 2.3). */
 	unread?: string[];
+	/** With `chordNotes`, in a bar with a chord symbol: on in `cellHtml`, then the slot being drawn and how many the bar has. */
+	notes?: true | { at: number; of: number };
 };
 
 export function renderChart(text: string, options: RenderOptions = {}): string {
@@ -160,6 +174,7 @@ function elementAttributes(options: RenderOptions): string {
 		options.part ? ` show-part="${escapeHtml(options.part)}"` : "",
 		byRow(options) ? ' columns="row"' : "",
 		diagramAttributes(options),
+		options.chordNotes ? " chord-notes" : "",
 	].join("");
 }
 
@@ -229,11 +244,26 @@ function chartHtml(text: string, options: RenderOptions): string {
 		gutter: barNumbers || parts,
 		numerals: numeralsOf(options),
 		rows: byRow(options),
+		notes: options.chordNotes ? { prefix: notePrefix(text, options), next: 0 } : null,
 	};
 	const blocks = model.blocks.map((b) => blockHtml(b, settings)).join("");
 	// Played numbers bring their own rules, so a chart of written numbers is styled as before.
 	const own = played ? `<style>${PLAYED_CSS}</style>` : "";
 	return `${own}<div class="bm-chart" data-theme="${themeOf(options)}"${gutterAttributes(parts ? widest : null, played)}${layoutAttributes(options, settings)}>${headerHtml(model)}${diagramsHtml(model.diagrams, settings.numerals, handOf(options))}${blocks}${copyrightHtml(model)}${options.diagnostics ? diagnosticsHtml(model) : ""}</div>`;
+}
+
+/**
+ * A description id's prefix: a hash of what decides the descriptions, so two
+ * charts on one page share no id unless they say the same: the text, the part
+ * drawn, whether the melody is left out (both change which bars there are),
+ * and the numerals that speak degrees. Deterministic, so the server and the
+ * element draw the same ids.
+ */
+function notePrefix(text: string, options: RenderOptions): string {
+	let h = 5381;
+	const key = [numeralsOf(options), options.part, options.melody === false, text];
+	for (const c of JSON.stringify(key)) h = (h * 33) ^ (c.codePointAt(0) ?? 0);
+	return `bm-n${(h >>> 0).toString(36)}`;
 }
 
 /** The widest played numbers any gutter shows, in em of their text: each row's, a system's first row's. */
@@ -556,7 +586,8 @@ const GLYPH_EM: Record<string, number> = { " ": 0.33, "·": 0.33, "…": 1.02, "
 const gutterWidth = (text: string) => [...text].reduce((w, c) => w + (GLYPH_EM[c] ?? 0.66), 0);
 
 /** A row's cells; a tacet row says "tacet" in its first bar. Each bar says its own number, or with `played` its own played numbers. */
-function rowCells(row: Row, numerals: Numerals | null, ending: string, played: boolean): string[] {
+function rowCells(row: Row, settings: Settings, ending: string): string[] {
+	const played = settings.played !== null;
 	let n = row.barNumber;
 	const firstTacet = row.cells.findIndex(isTacetCell);
 	const firstBar = row.cells.findIndex((c) => c.kind === "slots");
@@ -574,7 +605,7 @@ function rowCells(row: Row, numerals: Numerals | null, ending: string, played: b
 		const name: BarName = played && cell.kind === "slots" ? (cell.playedNumbers ?? []) : n;
 		const html = isTacetCell(cell)
 			? tacetHtml(cell, name, marks, i === firstTacet)
-			: cellHtml(cell, name, marks, numerals, sung);
+			: cellHtml(cell, name, marks, settings, sung);
 		if (n !== null && cell.kind === "slots") n++;
 		return html;
 	});
@@ -612,12 +643,7 @@ const leads = (part: PartRow | undefined) => !part || part.first;
 
 function rowHtml(row: Row, columns: number, settings: Settings, part?: PartRow): string {
 	const label = row.ending && leads(part) ? endingLabel(row.ending) : null;
-	const cells = rowCells(
-		row,
-		settings.numerals,
-		label ? ` data-ending="${label.shown}"` : "",
-		settings.played !== null,
-	);
+	const cells = rowCells(row, settings, label ? ` data-ending="${label.shown}"` : "");
 	const goesOn =
 		row.continues && leads(part) ? `${endingLabel(row.continues).spoken}, continued` : "";
 	const empty = `<span class="bm-empty" aria-hidden="true"></span>`.repeat(
@@ -674,7 +700,7 @@ function cellHtml(
 	cell: CellModel,
 	barNumber: BarName,
 	marks: string,
-	numerals: Numerals | null,
+	{ numerals, notes: ids }: Settings,
 	sung: Sung,
 ): string {
 	const numeral =
@@ -683,18 +709,35 @@ function cellHtml(
 	const spoken = `<span class="bm-sr">${escapeHtml(said.filter(Boolean).join(", "))}</span>`;
 	if (cell.kind !== "slots") return betweenBarsHtml(cell, spoken, marks);
 	const change = cell.tempoChange ? ` data-tempo-change="${cell.tempoChange}"` : "";
-	const [body, end] = barBody(cell, { numeral, pitches: sung.pitches, sung: sung.bar });
+	const notes = notesOf(cell, { numeral, pitches: sung.pitches, sung: sung.bar }, ids);
+	const [body, end] = barBody(cell, notes.view);
 	const numbers = sung.first ? verseNumbersHtml(sung.bar) : "";
 	const drawn = `<span class="bm-bar-body" aria-hidden="true">${body}</span>`;
 	// A lyric row's lines go under the bar body, in a stack that wraps with the bar.
 	const stack = sung.beats ? `<span class="bm-bar-stack">${drawn}${sung.beats}</span>` : drawn;
-	return `<div class="bm-bar" part="bar"${cell.cut ? " data-cut" : ""}${change}${marks}>${spoken}${numbers}${stack}${end}</div>`;
+	return `<div class="bm-bar" part="bar"${cell.cut ? " data-cut" : ""}${change}${marks}${notes.stop}>${spoken}${numbers}${stack}${end}${notes.shown}</div>`;
+}
+
+/**
+ * A bar's chord notes: the view its slots draw with, the keyboard stop's
+ * attributes and what follows the body. Nothing changes without
+ * `chordNotes`, or in a bar with no chord symbol.
+ */
+function notesOf(cell: CellModel, view: View, ids: NoteIds | null) {
+	const noted = ids ? notedChords(cell) : [];
+	if (!ids || noted.length === 0) return { view, stop: "", shown: "" };
+	const [stop, shown] = barNotes(noted, view, ids);
+	return { view: { ...view, notes: true as const }, stop, shown };
 }
 
 /** What a bar shows: its meter, its slots (or `%`), and "cut"; then the words after its last slot. */
 function barBody(cell: Extract<CellModel, { kind: "slots" }>, given: View): [string, string] {
 	// Each unreadable slot takes its message in turn (barmark's grammar 2.3).
-	const view = { ...given, unread: [...(cell.unread ?? [])] };
+	const view = {
+		...given,
+		unread: [...(cell.unread ?? [])],
+		...(given.notes && { notes: { at: 0, of: cell.slots.flatMap(membersOf).length } }),
+	};
 	const meter = cell.meter
 		? `<span class="bm-meter"><span>${cell.meter.n}</span><span>${cell.meter.d}</span></span>`
 		: "";
@@ -818,6 +861,12 @@ function groupHtml(members: SimpleSlot[], view: View): string {
 }
 
 function unmarkedSlotHtml(slot: Slot, view: View): string {
+	const html = slotBodyHtml(slot, view);
+	if (typeof view.notes === "object" && slot.kind !== "group") view.notes.at++;
+	return html;
+}
+
+function slotBodyHtml(slot: Slot, view: View): string {
 	switch (slot.kind) {
 		case "chord":
 			return chordHtml(slot.chord, view);
@@ -848,10 +897,56 @@ function unknownHtml(text: string | undefined, view: View): string {
 function chordHtml(record: ChordRecord, view: View): string {
 	if (record.kind === "notes" && view.pitches) return pitchHtml(record);
 	if (record.kind === "notes" || !record.parts) return notesHtml(record);
-	const { numeral } = view;
-	const pieces = numeral ? typesetNumeral(record.parts, numeral.key, numeral.style) : null;
-	if (!pieces) return piecesHtml(typesetChord(record.parts), "");
+	const html = namedHtml(record.parts, view.numeral);
+	return typeof view.notes === "object" ? notedHtml(record, html, view.notes) : html;
+}
+
+/** A chord symbol as drawn: its name, or its numeral in the bar's key. */
+function namedHtml(parts: NonNullable<ChordRecord["parts"]>, numeral: View["numeral"]): string {
+	const pieces = numeral ? typesetNumeral(parts, numeral.key, numeral.style) : null;
+	if (!pieces) return piecesHtml(typesetChord(parts), "");
 	return piecesHtml(pieces, ` data-numeral="${numeral?.style}"`);
+}
+
+/** A chord with its notes' label; one in the bar's later half shows them from its right edge, so they stay over the bar. */
+const notedHtml = (record: ChordRecord, html: string, notes: { at: number; of: number }) =>
+	`<span class="bm-noted"${notes.at * 2 >= notes.of ? " data-end" : ""}>${html}${notesLabel(record, ' part="chord-notes"')}</span>`;
+
+/** A chord's notes as the parser spells them, with ♯ and ♭: `C E G B♭`. */
+const notesLabel = (record: ChordRecord, attributes = "") =>
+	`<span class="bm-cn"${attributes}>${escapeHtml(record.pitches.map(glyphs).join(" "))}</span>`;
+
+/** The slots a bar draws one after another: a group's members each. */
+const membersOf = (slot: Slot): SimpleSlot[] => (slot.kind === "group" ? slot.members : [slot]);
+
+/** A bar's chord symbols, in slot order (a bar drawn as `%` has no slots): no note set, which shows its notes already. */
+const notedChords = (cell: CellModel): ChordRecord[] =>
+	cell.kind !== "slots"
+		? []
+		: cell.slots
+				.flatMap(membersOf)
+				.flatMap((s) =>
+					s.kind === "chord" && s.chord.kind === "chord" && s.chord.parts ? [s.chord] : [],
+				);
+
+/**
+ * A bar with chord symbols as a keyboard stop: its attributes, and what it
+ * adds after its body. A group (it takes focus, and a focusable element needs
+ * a role) described by an element that is `hidden`, so it is read only as
+ * the description and never in the reading order, and is outside the
+ * aria-hidden body. While the bar has focus, the box over it shows each chord
+ * as drawn with its notes; it is aria-hidden, said by the description instead.
+ */
+function barNotes(noted: ChordRecord[], view: View, ids: NoteIds): [string, string] {
+	const id = `${ids.prefix}-${ids.next++}`;
+	const said = speakChordNotes(noted, view.numeral?.key);
+	const items = noted
+		.map((r) => `<span class="bm-bar-note">${chordHtml(r, view)} ${notesLabel(r)}</span>`)
+		.join("");
+	return [
+		` tabindex="0" role="group" aria-describedby="${id}"`,
+		`<span class="bm-bar-notes" part="chord-notes" aria-hidden="true">${items}</span><span id="${id}" hidden>${escapeHtml(said)}</span>`,
+	];
 }
 
 function piecesHtml(p: ChordPieces, attributes: string): string {
