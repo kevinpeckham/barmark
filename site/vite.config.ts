@@ -36,7 +36,9 @@ export default defineConfig({
 				directives: {
 					"default-src": ["self"],
 					// The app's own chunks; Vercel Analytics and Speed Insights load their scripts from
-					// this origin (/_vercel/insights, /_vercel/speed-insights). /try's shared-link
+					// this origin, at the paths the build's observability config gives them (seen in
+					// production as /<id>/script.js; /_vercel/insights and /_vercel/speed-insights
+					// without that config). /try's shared-link
 					// script is ours, written by {@html}, so SvelteKit cannot hash it: its hash is
 					// added here. No 'wasm-unsafe-eval': Verovio compiles its WebAssembly in the
 					// score's Worker, and a Worker loaded from this origin takes its policy from its
@@ -53,13 +55,17 @@ export default defineConfig({
 					// data: for the music font Verovio embeds in the engraved score as a data: woff2.
 					"font-src": ["self", "data:"],
 					// Fetches from this origin: the charts the pages load, and Analytics and Speed
-					// Insights reporting to /_vercel/*.
+					// Insights reporting to their own paths on it.
 					"connect-src": ["self"],
 					// The score's module Worker, a file of this origin.
 					"worker-src": ["self"],
 					"object-src": ["none"],
 					"base-uri": ["self"],
 					"form-action": ["self"],
+					// Ignored in a page's meta tag, honoured where SvelteKit sends the policy as a
+					// header: the 404 page, which the fallback function renders, and whose own
+					// Content-Security-Policy header replaces vercel.json's there.
+					"frame-ancestors": ["self"],
 				},
 			},
 		}),
