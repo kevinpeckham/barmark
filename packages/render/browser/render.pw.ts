@@ -1737,15 +1737,20 @@ test.describe("chord notes", () => {
 		await expect(box(page, 0)).toBeHidden();
 	});
 
-	test("the element: Escape hides the notes and focus stays on the bar", async ({ page }) => {
-		await page.goto("/element");
-		const bar = page.locator("#notes .bm-bar").first();
+	/** Focus the first bar, see its notes, press Escape: the notes go and the bar keeps focus. */
+	const escapeKeepsFocus = async (page: Page, barAt: string, notesAt: string) => {
+		const bar = page.locator(barAt).first();
 		await bar.focus();
-		const shown = page.locator("#notes .bm-bar-notes").first();
+		const shown = page.locator(notesAt).first();
 		await expect(shown).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(shown).toBeHidden();
 		await expect(bar).toBeFocused();
+	};
+
+	test("the element: Escape hides the notes and focus stays on the bar", async ({ page }) => {
+		await page.goto("/element");
+		await escapeKeepsFocus(page, "#notes .bm-bar", "#notes .bm-bar-notes");
 		// Hovered notes go too, and come back on the next chord pointed at.
 		const chords = page.locator("#notes .bm-noted");
 		await chords.nth(1).locator(".bm-chord").hover();
@@ -1783,13 +1788,17 @@ test.describe("chord notes", () => {
 		expect(r.y + r.height).toBeLessThanOrEqual(v.height + 0.5);
 	};
 	const AT_TOP = `css=${encodeURIComponent("body{margin:0}barmark-chart{margin:0}")}`;
+	/** A chart with its notes on, at the page's very top, 360px wide, its fonts loaded. */
+	const atTop = async (page: Page, chart: string) => {
+		await page.setViewportSize({ width: 360, height: 640 });
+		await page.goto(`/chart?chart=${chart}&notes&${AT_TOP}`);
+		await page.evaluate(() => document.fonts.ready);
+	};
 
 	test("a first-row bar with no title above: its box can be seen whole, at 360px with the chart at the page's top", async ({
 		page,
 	}) => {
-		await page.setViewportSize({ width: 360, height: 640 });
-		await page.goto(`/chart?chart=topBusy&notes&${AT_TOP}`);
-		await page.evaluate(() => document.fonts.ready);
+		await atTop(page, "topBusy");
 		const { shown, view } = await reach(page, 0);
 		inView(shown, view);
 	});
@@ -1812,9 +1821,7 @@ test.describe("chord notes", () => {
 	test("in a chart that scrolls (a system, 360px), every box can be scrolled into view inside the chart, and no bar moves", async ({
 		page,
 	}) => {
-		await page.setViewportSize({ width: 360, height: 640 });
-		await page.goto(`/chart?chart=wideParts&notes&${AT_TOP}`);
-		await page.evaluate(() => document.fonts.ready);
+		await atTop(page, "wideParts");
 		const relative = () =>
 			inChart(page, (root) => {
 				const all = [...root.querySelectorAll(".bm-bar")].map((b) => b.getBoundingClientRect());
@@ -1876,13 +1883,7 @@ test.describe("chord notes", () => {
 		page,
 	}) => {
 		await page.goto("/element");
-		const bar = page.locator("#nested .bm-grid .bm-bar").first();
-		await bar.focus();
-		const shown = page.locator("#nested .bm-bar-notes").first();
-		await expect(shown).toBeVisible();
-		await page.keyboard.press("Escape");
-		await expect(shown).toBeHidden();
-		await expect(bar).toBeFocused();
+		await escapeKeepsFocus(page, "#nested .bm-grid .bm-bar", "#nested .bm-bar-notes");
 	});
 
 	test("the element: pointed at, Escape, gone in one jump and back: the chord's notes show again", async ({
