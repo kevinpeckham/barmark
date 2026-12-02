@@ -1559,3 +1559,215 @@ test.describe("played bar numbers", () => {
 		await expect(page.locator("#serverPlayed .bm-bar-number")).toHaveText("1 · 3");
 	});
 });
+
+test.describe("chord notes", () => {
+	const URL = "/chart?chart=notes&notes";
+	/** The chart's bars, in order (not the cells between bars). */
+	const bars = (page: Page) => page.locator(".bm-grid .bm-bar");
+	const box = (page: Page, i: number) => bars(page).nth(i).locator(".bm-bar-notes");
+	const rect = async (l: ReturnType<Page["locator"]>) => {
+		const b = await l.boundingBox();
+		if (!b) throw new Error("not shown");
+		return b;
+	};
+	/** Every bar's box, rounded to the pixel. */
+	const barBoxes = (page: Page) =>
+		inChart(page, (root) =>
+			[...root.querySelectorAll(".bm-bar")].map((b) => {
+				const r = b.getBoundingClientRect();
+				return [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10);
+			}),
+		);
+
+	test("pointing at a chord shows its notes over it; they stay while the pointer is on them, and go when it leaves", async ({
+		page,
+	}) => {
+		await page.goto(URL);
+		const noted = page.locator(".bm-noted").first();
+		const label = noted.locator(".bm-cn");
+		await expect(label).toBeHidden();
+		await noted.locator(".bm-chord").hover();
+		await expect(label).toBeVisible();
+		await expect(label).toHaveText("C E G B♭");
+		const chord = await rect(noted.locator(".bm-chord"));
+		const shown = await rect(label);
+		// Over the chord, never on it.
+		expect(shown.y + shown.height).toBeLessThanOrEqual(chord.y + 0.5);
+		// The pointer moves up onto the notes, crossing no gap.
+		await page.mouse.move(shown.x + 4, shown.y + shown.height / 2, { steps: 12 });
+		await expect(label).toBeVisible();
+		await page.mouse.move(2, 2);
+		await expect(label).toBeHidden();
+	});
+
+	test("Tab reaches each bar with a chord symbol and shows all its chords' notes; Tab onward hides them; a bar of holds, N.C. and a note set is skipped", async ({
+		page,
+	}) => {
+		await page.goto(URL);
+		await page.keyboard.press("Tab");
+		await expect(bars(page).nth(0)).toBeFocused();
+		await expect(box(page, 0)).toBeVisible();
+		await expect(box(page, 0).locator(".bm-cn")).toHaveText(["C E G B♭", "F A C", "G B D"]);
+		await page.keyboard.press("Tab");
+		await expect(bars(page).nth(2)).toBeFocused();
+		await expect(box(page, 0)).toBeHidden();
+		await expect(box(page, 2)).toBeVisible();
+		await expect(bars(page).nth(1)).not.toHaveAttribute("tabindex");
+	});
+
+	test("labels shown together do not overlap each other or the chords, and the grid does not move", async ({
+		page,
+	}) => {
+		await page.goto(URL);
+		await page.evaluate(() => document.fonts.ready);
+		const before = await barBoxes(page);
+		await bars(page).nth(0).focus();
+		const items = box(page, 0).locator(".bm-bar-note");
+		const shown = await Promise.all([0, 1, 2].map((i) => rect(items.nth(i))));
+		for (const [i, a] of shown.entries())
+			for (const b of shown.slice(i + 1))
+				expect(
+					a.x + a.width <= b.x + 0.5 ||
+						b.x + b.width <= a.x + 0.5 ||
+						a.y + a.height <= b.y + 0.5 ||
+						b.y + b.height <= a.y + 0.5,
+				).toBe(true);
+		const whole = await rect(box(page, 0));
+		for (const chord of await bars(page).nth(0).locator(".bm-bar-body .bm-chord").all())
+			expect(whole.y + whole.height).toBeLessThanOrEqual((await rect(chord)).y + 0.5);
+		expect(await barBoxes(page)).toEqual(before);
+		await page.locator(".bm-noted").nth(3).hover();
+		expect(await barBoxes(page)).toEqual(before);
+		// And the option changes no bar's place at all.
+		await page.goto("/chart?chart=notes");
+		await page.evaluate(() => document.fonts.ready);
+		expect(await barBoxes(page)).toEqual(before);
+	});
+
+	test("on a 360px phone every label stays on the screen, at either end of a row", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.goto(URL);
+		await page.evaluate(() => document.fonts.ready);
+		const inside = (r: { x: number; width: number }) => {
+			expect(r.x).toBeGreaterThanOrEqual(0);
+			expect(r.x + r.width).toBeLessThanOrEqual(360);
+		};
+		for (const i of [0, 2, 3, 4, 7]) {
+			await bars(page).nth(i).focus();
+			const shown = await rect(box(page, i));
+			inside(shown);
+			// Each chord's notes wrap inside the box, never past it.
+			for (const item of await box(page, i).locator(".bm-bar-note").all()) {
+				const r = await rect(item);
+				expect(r.x + r.width).toBeLessThanOrEqual(shown.x + shown.width + 0.5);
+			}
+		}
+		await page.locator("h2").first().click();
+		const noted = page.locator(".bm-noted");
+		for (let i = 0; i < (await noted.count()); i++) {
+			await noted.nth(i).locator(".bm-chord").hover();
+			inside(await rect(noted.nth(i).locator(".bm-cn")));
+		}
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+			360,
+		);
+	});
+
+	test("inside a chart that scrolls sideways, a focused bar's notes stay within the chart's box", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.goto("/chart?chart=wideParts&notes");
+		await page.evaluate(() => document.fonts.ready);
+		const chart = await rect(page.locator(".bm-chart"));
+		for (const i of [0, 3, 4, 7]) {
+			const bar = bars(page).nth(i);
+			await bar.focus();
+			// Scrolled fully into the chart's view, as a reader would, the bar's notes are all in view too.
+			await bar.evaluate((b) => b.scrollIntoView({ block: "nearest", inline: "nearest" }));
+			const shown = await rect(box(page, i));
+			const at = await rect(bar);
+			expect(shown.y).toBeGreaterThanOrEqual(chart.y);
+			expect(shown.x).toBeGreaterThanOrEqual(Math.max(chart.x, at.x) - 0.5);
+			expect(shown.x + shown.width).toBeLessThanOrEqual(
+				Math.min(chart.x + chart.width, at.x + at.width) + 0.5,
+			);
+		}
+	});
+
+	test("the notes' text meets 4.5:1 on its label, light and dark", async ({ page }) => {
+		const ratio = (fg: string, bg: string) => {
+			const lum = (c: string) => {
+				const [r, g, b] = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map((v) => {
+					const s = Number(v) / 255;
+					return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+				});
+				return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+			};
+			const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a);
+			return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+		};
+		for (const theme of ["light", "dark"]) {
+			await page.goto(`${URL}&theme=${theme}`);
+			await bars(page).nth(0).focus();
+			const [fg, bg] = await box(page, 0).evaluate((b) => [
+				getComputedStyle(b.querySelector(".bm-cn") as Element).color,
+				getComputedStyle(b).backgroundColor,
+			]);
+			expect(ratio(fg ?? "", bg ?? "")).toBeGreaterThanOrEqual(4.5);
+			const label = page.locator(".bm-noted").first();
+			await label.locator(".bm-chord").hover();
+			const [lfg, lbg] = await label
+				.locator(".bm-cn")
+				.evaluate((l) => [getComputedStyle(l).color, getComputedStyle(l).backgroundColor]);
+			expect(ratio(lfg ?? "", lbg ?? "")).toBeGreaterThanOrEqual(4.5);
+		}
+	});
+
+	test("a printed chart shows no notes, even for a focused bar", async ({ page }) => {
+		await page.goto(URL);
+		await bars(page).nth(0).focus();
+		await expect(box(page, 0)).toBeVisible();
+		await page.emulateMedia({ media: "print" });
+		await expect(box(page, 0)).toBeHidden();
+	});
+
+	test("the element: Escape hides the notes and focus stays on the bar", async ({ page }) => {
+		await page.goto("/element");
+		const bar = page.locator("#notes .bm-bar").first();
+		await bar.focus();
+		const shown = page.locator("#notes .bm-bar-notes").first();
+		await expect(shown).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(shown).toBeHidden();
+		await expect(bar).toBeFocused();
+		// Hovered notes go too, and come back on the next chord pointed at.
+		const chords = page.locator("#notes .bm-noted");
+		await chords.nth(1).locator(".bm-chord").hover();
+		await expect(chords.nth(1).locator(".bm-cn")).toBeHidden(); // the bar still has focus: its box speaks for it
+		await page
+			.locator("#notes")
+			.evaluate((el) =>
+				((el as HTMLElement).shadowRoot?.activeElement as HTMLElement | null)?.blur(),
+			);
+		await chords.nth(0).locator(".bm-chord").hover();
+		await expect(chords.nth(0).locator(".bm-cn")).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(chords.nth(0).locator(".bm-cn")).toBeHidden();
+	});
+
+	test.describe("touch", () => {
+		test.use({ hasTouch: true, viewport: { width: 360, height: 740 } });
+		test("a tap on a bar shows its notes, a tap elsewhere hides them", async ({ page }) => {
+			await page.goto(URL);
+			await bars(page).nth(0).tap();
+			await expect(bars(page).nth(0)).toBeFocused();
+			await expect(box(page, 0)).toBeVisible();
+			// Below the chart: the box over the bar may cover the title on a phone.
+			await page.touchscreen.tap(180, 720);
+			await expect(box(page, 0)).toBeHidden();
+		});
+	});
+});

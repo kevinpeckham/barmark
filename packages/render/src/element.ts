@@ -46,6 +46,7 @@ export function optionsFromAttributes(el: Attributes): RenderOptions {
 		...(hand ? { diagramHand: hand } : {}),
 		// Only "row" changes the layout; anything else, or none, keeps the shared columns.
 		...(el.getAttribute("columns") === "row" ? { columns: "row" as const } : {}),
+		...(el.hasAttribute("chord-notes") ? { chordNotes: true } : {}),
 	};
 }
 
@@ -84,6 +85,45 @@ async function fetchText(src: string): Promise<string> {
 	return response.text();
 }
 
+/** The chord with notes an event reached inside the shadow root, or null. */
+const notedIn = (target: EventTarget | null) =>
+	(target as Element | null)?.closest?.(".bm-noted") ?? null;
+
+/** Marks a chart quiet: its chord notes hidden, until focus moves or the pointer comes to another chord. */
+const quiet = (host: Element, on: boolean) =>
+	host.shadowRoot?.querySelector(".bm-chart")?.toggleAttribute("data-quiet", on);
+/** The charts with chord notes that the pointer is over: Escape reaches the page, not them, when focus is elsewhere. */
+const pointedAt = new Set<Element>();
+const known = new WeakSet<Element>();
+
+function onEscape(e: KeyboardEvent): void {
+	const focused = (e.currentTarget as Document).activeElement;
+	if (e.key !== "Escape") return;
+	for (const host of [...pointedAt, focused]) if (host && known.has(host)) quiet(host, true);
+}
+
+/**
+ * Escape hides the chord notes shown (WCAG 1.4.13, dismissible), by pointer
+ * or by focus, and moves nothing: the chart is quiet until focus moves or the
+ * pointer comes to another chord. Set on the host, so it holds for a shadow
+ * root the server drew and one the element draws, and for `@barmark/score`.
+ */
+export function hideNotesOnEscape(host: HTMLElement): void {
+	// One listener a document: the same function added again is not added twice.
+	host.ownerDocument.addEventListener("keydown", onEscape);
+	known.add(host);
+	host.addEventListener("focusin", () => quiet(host, false));
+	host.addEventListener("pointerenter", () => pointedAt.add(host));
+	host.addEventListener("pointerleave", () => pointedAt.delete(host));
+	// The chord last pointed at: moving within it keeps the notes hidden, coming to another shows them.
+	let last: Element | null = null;
+	host.addEventListener("pointerover", (e) => {
+		const at = notedIn(e.composedPath()[0] ?? null);
+		if (at !== last && at) quiet(host, false);
+		last = at;
+	});
+}
+
 function defineElement(): void {
 	class BarmarkChart extends HTMLElement {
 		static observedAttributes = [
@@ -98,6 +138,7 @@ function defineElement(): void {
 			"columns",
 			"chord-diagrams",
 			"diagram-hand",
+			"chord-notes",
 		];
 		#observer = new MutationObserver(() => this.#schedule());
 		#renders = 0;
@@ -105,6 +146,11 @@ function defineElement(): void {
 		/** The text fetched for `src`, kept so a change of options does not fetch again. */
 		#fetched: { src: string; text: Promise<string> } | null = null;
 		#text: string | null = null;
+
+		constructor() {
+			super();
+			hideNotesOnEscape(this);
+		}
 
 		connectedCallback() {
 			// Text set before the element was defined landed on the instance: route it through the setter.
@@ -207,6 +253,14 @@ function defineElement(): void {
 		set diagramHand(v: string) {
 			if (v === "left") this.setAttribute("diagram-hand", "left");
 			else this.removeAttribute("diagram-hand");
+		}
+
+		/** Whether a chord's notes show when it is pointed at or its bar has focus. */
+		get chordNotes() {
+			return this.hasAttribute("chord-notes");
+		}
+		set chordNotes(v: boolean) {
+			this.toggleAttribute("chord-notes", v);
 		}
 
 		/** The label of the part to draw on its own, or null for the whole chart. */

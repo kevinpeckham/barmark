@@ -371,4 +371,37 @@ const diagramsCss = `
 /** The strip's rules, between the shared rules and the row rules, so a chart drawn without it is styled byte for byte as before. */
 export const DIAGRAMS_CSS = minify(diagramsCss);
 
-export const stylesheet = minify(css) + DIAGRAMS_CSS + ROW_COLUMNS_CSS + SYSTEM_FIT_CSS;
+/**
+ * `chordNotes`: a chord's notes in a small label. Pointed at, a chord shows
+ * its own over it, from its left edge, or from its right edge in its bar's
+ * later half (`data-end`), so the label stays over its bar; the label is the
+ * chord's child, so the pointer can move onto it and it stays (WCAG 1.4.13).
+ * A focused bar (a tap focuses it too, so `:focus`, not `:focus-visible`)
+ * shows every chord's notes at once in one box over the bar, as wide as the
+ * bar and wrapping inside it, so no label covers another or the chords.
+ * Both are placed absolutely, so the grid never moves, and over the chords,
+ * so a scrolling chart's heading and header leave them room. Never printed.
+ */
+const N = ".bm-noted>.bm-cn";
+const BOX = ".bm-bar-notes";
+const chordNotesCss = `
+.bm-noted{position:relative}
+${N},${BOX}{display:none;position:absolute;z-index:2;bottom:100%;padding:.1em .4em;background:var(--bm-paper);border:.07em solid var(--bm-rule);border-radius:.3em}
+.bm-cn{font:${em(SIZES.barNumber)}/1.3 ${LABEL};color:var(--bm-ink)}
+${N}{left:0;width:max-content;max-width:8em}
+.bm-noted[data-end]>.bm-cn{left:auto;right:0}
+.bm-noted:hover>.bm-cn{display:block}
+${BOX}{left:0;right:0;flex-wrap:wrap;gap:0 .7em}
+${BOX} .bm-chord{color:var(--bm-muted)}
+.bm-bar[data-notes]:focus>${BOX}{display:flex}
+.bm-bar[data-notes]:focus ${N}{display:none}
+.bm-bar[data-notes]:focus-visible{outline:.12em solid var(--bm-ink);outline-offset:-.2em}
+.bm-chart[data-quiet] :is(.bm-cn,${BOX}){display:none!important}
+@media print{.bm-cn,${BOX}{display:none!important}}
+`;
+
+/** The chord notes' rules, at the stylesheet's very end: no chart drawn without `chordNotes` uses them. */
+export const CHORD_NOTES_CSS = minify(chordNotesCss);
+
+export const stylesheet =
+	minify(css) + DIAGRAMS_CSS + ROW_COLUMNS_CSS + SYSTEM_FIT_CSS + CHORD_NOTES_CSS;

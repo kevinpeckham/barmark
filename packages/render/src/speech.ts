@@ -123,6 +123,17 @@ export function speakChord(record: ChordRecord, key?: Key): string {
 	return `${degree ? `${degree}, ` : ""}${speakParts(record.parts)}`;
 }
 
+/**
+ * The notes of a bar's chord symbols, as a focused bar describes them: each
+ * chord as a bar says it, then its notes as the parser spells them, in slot
+ * order: "C seven: C, E, G, B flat; F over A: F, A, C".
+ */
+export function speakChordNotes(records: ChordRecord[], key?: Key): string {
+	return records
+		.map((r) => `${speakChord(r, key)}: ${r.pitches.map(speakPitch).join(", ")}`)
+		.join("; ");
+}
+
 /** A diagram with no shape, shown in its frame and said in its label. */
 export const UNPLAYABLE = "not playable in standard tuning";
 /** A written voicing the diagram replaced with the name's shape, shown under the name and said in its label. */

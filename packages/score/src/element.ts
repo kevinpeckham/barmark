@@ -17,6 +17,7 @@ import {
 import {
 	type ChartSource,
 	chartSource,
+	hideNotesOnEscape,
 	inlineChartText,
 	optionsFromAttributes,
 } from "@barmark/render/element";
@@ -113,6 +114,7 @@ const OBSERVED = [
 	"melody",
 	"chord-diagrams",
 	"diagram-hand",
+	"chord-notes",
 	...["view", "verovio-url", "verovio-integrity", "verovio-wasm-integrity", "preload"],
 ];
 
@@ -224,6 +226,11 @@ function defineElement(): void {
 		#preloaded = false;
 		/** The pending idle preload's cancel, if one is armed. */
 		#idle: (() => void) | null = null;
+
+		constructor() {
+			super();
+			hideNotesOnEscape(this);
+		}
 
 		connectedCallback() {
 			const early = takeEarlyText(this);

@@ -1183,6 +1183,29 @@ order, not just the written marks.
 
 ## Design
 
+### Every chord in the grid sits inside `aria-hidden`, so a chord cannot be a tab stop (2026-12-02, @barmark/render, chord notes)
+
+**Symptom:** the first design for chord notes made each chord a tab stop
+described by its notes. Each bar's markup is a spoken sentence
+(`bm-sr`) and then the drawn body, `aria-hidden="true"`, which holds
+every slot. A focusable chord would sit inside `aria-hidden` (WCAG 4.1.2,
+axe's `aria-hidden-focus`; Chromium also ignores an ancestor's
+`aria-hidden` while a descendant has focus), and taking the chords out
+would make a screen reader hear each one twice.
+
+**Cause:** the bar, not the chord, is what a screen reader hears; the
+chords are drawn for the eye only.
+
+**Fix:** the bar is the stop (`tabindex="0"`, `role="group"`,
+`aria-describedby`), described by a `hidden` element after the body:
+`hidden` keeps it out of the reading order, and a description is still
+computed from it. Two more surprises on the way: `barmark`'s `nameNotes`
+names a chord from notes (the inverse), so the notes come from
+`ChordRecord.pitches`; and a tap on a `tabindex="0"` div focuses it in
+Chromium without matching `:focus-visible`, so showing on tap needs
+`:focus`. In `packages/render/src/html.ts` (`barNotes`), the chord notes
+block of `styles.ts`, and `tests/chord-notes.test.ts`.
+
 ### A bar a pass leaves early drew an earlier bar's chord (2026-11-28, render)
 
 - **The symptom.** On the released renderer (`@barmark/render` 0.21),
