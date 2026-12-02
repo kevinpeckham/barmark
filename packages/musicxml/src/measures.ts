@@ -263,19 +263,24 @@ function runningAfter(m: Measure | undefined): Running {
 	return { meter, key, tempo, feel, ...(swingPercent === undefined ? {} : { swingPercent }) };
 }
 
-/** A bar no pass plays, as written, in the meter, key, tempo and feel of the bar before it. */
+/**
+ * A bar no pass plays, as written, in the meter, key, tempo and feel of the
+ * bar before it; a `%` copies that bar, its one-bar meter too (grammar 2.3).
+ */
 function unplayed(w: Walk, cell: Extract<Cell, { kind: "slots" | "simile" }>): Measure {
-	const running = runningAfter(w.out.at(-1));
-	if (cell.kind === "slots" && cell.meter) {
+	const before = w.out.at(-1);
+	const running = runningAfter(before);
+	const meter = cell.kind === "slots" ? cell.meter : before?.time && before.meter;
+	if (meter) {
 		running.time = running.meter;
-		running.meter = cell.meter;
+		running.meter = meter;
 	}
 	return {
 		...running,
 		shown: w.written + w.shift,
 		written: w.written,
 		played: null,
-		slots: cell.kind === "slots" ? cell.slots : [],
+		slots: cell.kind === "slots" ? cell.slots : (before?.slots ?? []),
 		words: [],
 		tacet: false,
 		tempoChange: null,

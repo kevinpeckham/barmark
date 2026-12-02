@@ -6,6 +6,13 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `%` in a bar no pass plays** is written as the bar before it, its
+  one-bar meter too (grammar 2.3), where it was an empty `<measure/>`
+  that came back as a bar of rest: `| F | % |` in a section after a
+  `D.C. al Fine` now comes back `| F | % |`.
+
 ## [0.10.1] - 2026-12-02
 
 ### Changed
