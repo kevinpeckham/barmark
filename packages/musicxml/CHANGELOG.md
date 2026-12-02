@@ -18,6 +18,10 @@ package uses [semantic versioning](https://semver.org/).
   plays** as an importer bug ("written bar 3 (measure 3) never plays"):
   bars after a `D.C. al Fine`, or between a To Coda's jump and the Coda,
   that no pass plays in the file need not play in the chart either.
+- **A file naming thousands of signs that are not there imports in
+  linear time.** The play order now reads each measure's marks once and
+  finds a jump's sign by lookup, where each jump searched every mark of
+  the part again.
 - **`--part` keeps the text lines of barmark's own file.** A part
   imported alone lost the chart's description, which the export writes
   in the top part only; the top part's text lines are the score's, and
