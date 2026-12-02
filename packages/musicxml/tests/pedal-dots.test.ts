@@ -37,9 +37,9 @@ describe("pedal marks", () => {
 	});
 	test("pedal lifts at a tacet bar", () => {
 		const xml = xmlOf(
-			"part: Pno = Piano\npart: Bs = Bass\nPno | +{G3} | {C4} |\nBs | {G1} | {C2} |\nBs | {D2} |\n",
+			"part: Pno = Piano, instrument: piano\npart: Bs = Bass\nPno | +{G3} | {C4} |\nBs | {G1} | {C2} |\nBs | {D2} |\n",
 		);
-		// "Piano" is a keyboard: two staves, the stop under the lower.
+		// A piano: two staves, the stop under the lower.
 		expect(sequence(measures(xml)[2] ?? "")).toEqual(["stop@2", "rest", "rest"]);
 	});
 	test("the pedal stays down through a bar only the LH plays", () => {

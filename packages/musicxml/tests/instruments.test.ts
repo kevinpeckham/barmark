@@ -35,6 +35,20 @@ describe("instrumentOf", () => {
 });
 
 describe("the export", () => {
+	// The owner's decision (2026-12-02): a name alone gives a grand staff only to a part of two or more lines.
+	test("a keyboard by its name alone: one staff for one line, two for its hands", () => {
+		const one = xmlOf("part: Pno = Piano\nPno | C | {C2 E4} |");
+		expect(one).not.toContain("<staves>");
+		expect(one).toContain("<midi-program>1</midi-program>");
+		const hands = xmlOf("part: Pno = Piano\nPno.RH | {E4} |\nPno.LH | {C2} |");
+		expect(hands).toContain("<staves>2</staves>");
+		// Marked, so the import reads the staves back as the hands (xmlOf validates against the XSD).
+		expect(hands.match(/<\?barmark lines\?>/g)).toHaveLength(1);
+		expect(one).not.toContain("<?barmark lines?>");
+		expect(xmlOf("part: Pno = Piano, instrument: piano\nPno | C |")).toContain(
+			"<staves>2</staves>",
+		);
+	});
 	test("a bass part is written an octave up in bass clef, and sounds where it plays", () => {
 		const xml = xmlOf("part: Bass = Bass Guitar\n| {G2} | {E3} |");
 		const [one = "", two = ""] = measures(xml);

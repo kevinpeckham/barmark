@@ -85,10 +85,14 @@ part, "Chart"), at concert pitch except where an instrument transposes:
   playback sound; a transposing one (trumpet in B♭, alto and tenor sax)
   is written at its pitch with a `<transpose>`. `clef:` fixes a clef,
   alto included. Without either, the instrument is guessed from the
-  part's name ("Acoustic Guitar" is Barmark's acoustic guitar).
+  part's name ("Acoustic Guitar" is Barmark's acoustic guitar); a
+  keyboard guessed from its name ("Piano") gets two staves only when the
+  part writes two or more lines, else one.
 - **Part lines** (`Pno.RH`, `Pno.LH`): a keyboard's hands on its two
-  staves, a third and fourth line as second voices; a one-staff part's
-  lines as voices.
+  staves, a third and fourth line as second voices, the part marked
+  `<?barmark lines?>` so the import reads its staves back as its hands
+  and not as one line split between them; a one-staff part's lines as
+  voices.
 - **Pedal:** `+` and `*` are pedal marks with playback, under a
   keyboard's lower staff.
 - **Rhythm:** slots, groups (as tuplets, or a dotted figure), holds, silences (rests), `N.C.`,

@@ -3748,7 +3748,10 @@ barmark knows, so groups 3 and 4(i) close: `six-guitars` redraws 6 staves
 (its notes 18 to 54, every guitar's slashes drawn), `piano` and
 `dorico-piano` 2 (their lower staff's 4 whole-bar rests now drawn), and
 `dorico-band` 3 (the bass, with no chord symbols, is still left out: group 2;
-notes 72 to 64, its harmonies 16 again).
+notes 72 to 64, its harmonies 16 again). And group 4(ii) closes: a keyboard
+named and not declared gets a grand staff only when it writes two or more
+lines, so `part-enters` and `trading-fours` redraw 2 staves (their rests 4
+and 8 again).
 **Fix:** none yet; the test pins the gap. To close a group, fix it, then
 update the table and this entry together.
 **Where:** `packages/score/tests/round-trip.test.ts`,

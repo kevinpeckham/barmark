@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { MORNING_SONG } from "../../barmark/tests/chart/morning-song.js";
 import { measures, xmlOf } from "./helpers.js";
 
-const piano = (bars: string) => xmlOf(`part: Pno = Piano\n${bars}`);
+const piano = (bars: string) => xmlOf(`part: Pno = Piano, instrument: piano\n${bars}`);
 /** Every <note> of a measure, hidden ones included. */
 const allNotes = (m: string) => m.match(/<note[ >][\s\S]*?<\/note>/g) ?? [];
 /** A staff's notes as text: pitches ("G4", chord members joined by +) or "r", each with its type. */
@@ -21,7 +21,13 @@ function staff(m: string, n: 1 | 2): string[] {
 	}
 	return out;
 }
-const threeParts = readFileSync(new URL("fixtures/three-parts.chart.md", import.meta.url), "utf8");
+// Their pianos are named, not declared, and write one line: one staff since 2026-12-02
+// (the owner's decision), so the tests declare the instrument to keep the grand staff.
+const grand = (chart: string) =>
+	chart.replace("part: Pno = Piano\n", "part: Pno = Piano, instrument: piano\n");
+const threeParts = grand(
+	readFileSync(new URL("fixtures/three-parts.chart.md", import.meta.url), "utf8"),
+);
 
 describe("two staves", () => {
 	test("a note set splits at middle C", () => {
@@ -56,7 +62,9 @@ describe("two staves", () => {
 		// Alone, nothing turned slash style on: no measure-style at all.
 		expect(ms.join("")).not.toContain("<measure-style");
 		// After a slashed part, off in the first measure: Verovio carries slash style on from it.
-		const after = xmlOf("part: Gtr = Guitar\npart: Pno = Piano\n| C | {C3 C4} | D |");
+		const after = xmlOf(
+			"part: Gtr = Guitar\npart: Pno = Piano, instrument: piano\n| C | {C3 C4} | D |",
+		);
 		const [first = "", ...rest] = measures(after, "P2");
 		expect(first).toContain('<measure-style><slash type="stop"/></measure-style>');
 		expect(rest.join("")).not.toContain("<measure-style");
@@ -93,7 +101,7 @@ describe("two staves", () => {
 				).toContain(`<tie type="${tie}"/>`);
 	});
 	test("a tacet bar rests on both staves", () => {
-		const m = measures(xmlOf(MORNING_SONG), "P2")[8] ?? "";
+		const m = measures(xmlOf(grand(MORNING_SONG)), "P2")[8] ?? "";
 		const rests = allNotes(m).filter((n) => n.includes('<rest measure="yes"/>'));
 		expect(rests.map((n) => /<staff>(\d)<\/staff>/.exec(n)?.[1])).toEqual(["1", "2"]);
 		expect(rests.every((n) => !n.includes("print-object"))).toBe(true);

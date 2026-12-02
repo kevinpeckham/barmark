@@ -7,7 +7,8 @@ import { describe, expect, test } from "bun:test";
 import { growth, TIMING_TIMEOUT } from "../../../test-support/growth.js";
 import { exportMusicXml } from "../src/index.js";
 
-const parts = (n: number) => Array.from({ length: n }, (_, i) => `part: P${i} = Piano`).join("\n");
+const parts = (n: number) =>
+	Array.from({ length: n }, (_, i) => `part: P${i} = Piano, instrument: piano`).join("\n");
 
 /** Shapes a size estimate missed, each a few kilobytes that write megabytes. */
 const SHAPES: [string, string][] = [

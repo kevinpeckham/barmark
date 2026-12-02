@@ -65,14 +65,17 @@ export function barsOf(part: ReadPart): Bar[] {
 
 /**
  * The part's lines; a two-staff part whose staves split one line (as the
- * export writes a bare keyboard line), or a one-staff part whose second
+ * export writes a bare keyboard line; never one barmark marks `lines`, whose
+ * staves are its hands), or a one-staff part whose second
  * voice is slashes in the first's gaps (Dorico's comping), is that one line.
  */
 export function linesOf(part: ReadPart): Line[] {
 	const count = Math.max(1, ...part.measures.map((m) => m.lines.length));
 	const lines = Array.from({ length: count }, (_, i) => part.measures.map((m) => m.lines[i] ?? []));
 	const [upper = [], lower = []] = lines;
-	const merged = part.staves === 2 && part.voices === 2 && count === 2 && mergeStaves(upper, lower);
+	const own = part.marks?.includes("lines") === true;
+	const merged =
+		!own && part.staves === 2 && part.voices === 2 && count === 2 && mergeStaves(upper, lower);
 	if (merged) return [merged];
 	const folded = part.staves === 1 && count === 2 && foldRhythm(upper, lower);
 	return folded ? [folded] : lines;

@@ -23,11 +23,11 @@ const KNOWN: Record<string, Partial<Record<Field, [number, number]>>> = {
 	"lead-sheet.musicxml": { harms: [7, 6] },
 	"melody-measure-rest.musicxml": { notes: [4, 20], rests: [3, 0] },
 	"melody-rest.musicxml": { notes: [4, 20], rests: [3, 0] },
-	"part-enters.musicxml": { notes: [12, 48], rests: [4, 12] },
+	"part-enters.musicxml": { notes: [12, 48] },
 	"piano.musicxml": { notes: [24, 12], rests: [0, 4] },
 	"replay-holds.musicxml": { notes: [137, 160], rests: [35, 73], harms: [33, 40] },
 	"six-guitars.musicxml": { notes: [18, 54] },
-	"trading-fours.musicxml": { notes: [8, 32], rests: [8, 16] },
+	"trading-fours.musicxml": { notes: [8, 32] },
 };
 // Fixtures whose import or export refuses: recorded, never skipped.
 const REFUSED: Record<string, string> = {};
@@ -36,8 +36,6 @@ const MEASURE_KNOWN: Record<string, [number, number]> = { "replay-holds.musicxml
 const STAFF_KNOWN: Record<string, [number, number]> = {
 	"band.musicxml": [4, 3],
 	"dorico-band.musicxml": [4, 3],
-	"part-enters.musicxml": [2, 3],
-	"trading-fours.musicxml": [2, 3],
 };
 
 const fields: Field[] = ["notes", "rests", "harms", "verses"];

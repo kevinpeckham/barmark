@@ -73,6 +73,8 @@ export type ReadPart = {
 	sound: string | null;
 	/** A lyric row's staff (barmark's `<?barmark lyrics?>`, or MuseScore's copy of one): its words come in as lyric rows. */
 	lyricStaff: boolean;
+	/** barmark's marks on the part's first measure (`<?barmark lines?>`: `"lines"`); none in another program's file. */
+	marks?: string[];
 	/** Distinct staff/voice pairs seen; more than four cannot be lines. */
 	voices: number;
 	transpose: { chromatic: number; octave: number; diatonic: number | null };
@@ -621,6 +623,13 @@ type Meta = {
 	sound: string | null;
 };
 
+/** barmark's marks on a part's first measure (`<?barmark lines?>`), as their words. */
+const partMarks = (node: XNode): string[] =>
+	(children(node, "measure")[0]?.pis ?? []).flatMap((pi) => {
+		const [owner, mark] = pi.split(" ");
+		return owner === "barmark" && mark && mark !== "lyrics" ? [mark] : [];
+	});
+
 /** The name barmark's export gives a lyric row's staff, which MuseScore keeps. */
 const LYRICS_NAME = "Lyrics";
 
@@ -678,6 +687,7 @@ function readPart(node: XNode, meta: Meta): ReadPart {
 		staves,
 		sound: meta.sound,
 		lyricStaff: isLyricStaff(node, p, measures),
+		marks: partMarks(node),
 		voices: p.places.length,
 		transpose: { chromatic: p.chromatic, octave: p.octave, diatonic: p.diatonic },
 		measures,

@@ -64,7 +64,15 @@ export type MeasureContext = {
 	score: boolean;
 	/** The first measure of a lyric row's staff, marked so the import reads it back as one. */
 	lyricRow?: true;
+	/** Marks on a part's first measure, as `<?barmark …?>`, that tell the import how to read the part. */
+	marks?: PartMark[];
 };
+
+/**
+ * `lines`: a two-staff part whose staves are lines of its own (`Pno.RH`, `Pno.LH`), not
+ * one line split between them. Other programs ignore it.
+ */
+export type PartMark = "lines";
 
 const LETTER_FIFTHS: Record<string, number> = { F: -1, C: 0, G: 1, D: 2, A: 3, E: 4, B: 5 };
 /** How far each mode's key signature sits from its tonic's major one, in fifths. */
@@ -530,6 +538,7 @@ export function measureXml(bar: MeasureEvents, ctx: MeasureContext): string {
 	return el("measure", { ...numbering(ctx), text: m.shown }, [
 		// A processing instruction: other programs ignore it, the importer reads a lyric row.
 		ctx.lyricRow ? "<?barmark lyrics?>" : "",
+		...(ctx.marks ?? []).map((mark) => `<?barmark ${mark}?>`),
 		attributesXml(m, ctx),
 		leftBarlineXml(m.marks),
 		startXml(m, ctx),

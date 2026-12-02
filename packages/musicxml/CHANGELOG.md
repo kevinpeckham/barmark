@@ -20,6 +20,16 @@ package uses [semantic versioning](https://semver.org/).
   the same chords came back as one bare line, and a lone piano lost its
   name and instrument. A part with no chord symbols from another program
   is still left out, with its warning, and is not named.
+- **A keyboard's staves follow its lines** (the owner's decision,
+  2026-12-02). A part with no `instrument:` that its name makes a
+  keyboard ("Piano") gets a grand staff only when it writes two or more
+  lines; one line is one staff, its clef chosen by its bars, as Morning
+  Song's piano now is. A keyboard that writes its hands as lines is
+  marked `<?barmark lines?>` on its first measure, and the import keeps
+  the hands apart even where the left hand's rhythm fits the right's
+  (`Pno.RH | G{B3 D4 G4} |`, `Pno.LH | {G2} |` came back as one line,
+  `G{G2 B3 D4 G4}`). Other programs ignore the mark; their files read as
+  before.
 
 ## [0.10.2] - 2026-12-02
 

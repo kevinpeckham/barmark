@@ -222,3 +222,29 @@ test.each([
 test("a lone part with no instrument barmark knows writes no part: line", () => {
 	expect(roundTrip("part: A = Alpha\n| C | G |\n")).toBe("| C | G |\n");
 });
+
+// The owner's decision (2026-12-02): the export marks a keyboard that writes its hands
+// as lines (`<?barmark lines?>`), so the import keeps them apart even where the left
+// hand's rhythm fits the right hand's; a one-line voiced keyboard still comes back one line.
+test.each([
+	[
+		"a piano",
+		"part: Pno = Piano, instrument: piano\nPno.RH | G{B3 D4 G4} | C{C4 E4 G4} |\nPno.LH | {G2}        | {C3}        |\n",
+	],
+	[
+		"a keyboard by its name, beside a bass",
+		"part: Pno = Piano\npart: Bs = Bass\nPno.RH | G{B3 D4 G4} | C{C4 E4 G4} |\nPno.LH | {G2}        | {C3}        |\nBs     | {G1}        | {C2}        |\n",
+	],
+	[
+		"one voiced line",
+		"part: Pno = Piano, instrument: piano\n| G{G2 B3 D4 G4} | C{C3 C4 E4 G4} |\n",
+	],
+])("a keyboard's lines survive the round trip: %s", (_name, text) => {
+	const back = roundTrip(text);
+	expect(played(back)).toEqual(played(text));
+	expect(back).toBe(
+		printChart(text)
+			.replace("part: Pno = Piano\n", "part: Pno = Piano, instrument: piano\n")
+			.replace("part: Bs = Bass\n", "part: Bs = Bass, instrument: electric bass\n"),
+	);
+});
