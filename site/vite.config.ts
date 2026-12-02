@@ -3,11 +3,24 @@ import adapter from "@sveltejs/adapter-vercel";
 import { sveltekit } from "@sveltejs/kit/vite";
 import UnoCSS from "unocss/vite";
 import { defineConfig } from "vite";
+import { withToolbar } from "./src/lib/csp.ts";
 import { SHARED_LINK_SCRIPT } from "./src/lib/try/shared-link.ts";
 
 /** A CSP hash source for an inline script SvelteKit does not write itself. */
 const sha256 = (script: string) =>
 	`sha256-${createHash("sha256").update(script).digest("base64")}` as const;
+
+/**
+ * On a Vercel preview build (VERCEL_ENV is "preview" there) the page policy also allows the
+ * Vercel toolbar's hosts, so comments work on previews (Kevin, 2026-12-02). A production
+ * build, and a build anywhere else, names no host but its own.
+ */
+type Csp = NonNullable<NonNullable<Parameters<typeof sveltekit>[0]>["csp"]>;
+type Directives = NonNullable<Csp["directives"]>;
+const forThisBuild = (directives: Directives): Directives =>
+	process.env.VERCEL_ENV === "preview"
+		? (withToolbar(directives as Record<string, readonly string[]>) as Directives)
+		: directives;
 
 export default defineConfig({
 	// An ES worker keeps stock Verovio in a chunk of its own, loaded only if the lighter build
@@ -33,7 +46,7 @@ export default defineConfig({
 			// which the site uses. HSTS is Vercel's own and is left alone.
 			csp: {
 				mode: "hash",
-				directives: {
+				directives: forThisBuild({
 					"default-src": ["self"],
 					// The app's own chunks; Vercel Analytics and Speed Insights load their scripts from
 					// this origin, at the paths the build's observability config gives them (seen in
@@ -66,7 +79,7 @@ export default defineConfig({
 					// header: the 404 page, which the fallback function renders, and whose own
 					// Content-Security-Policy header replaces vercel.json's there.
 					"frame-ancestors": ["self"],
-				},
+				}),
 			},
 		}),
 	],
