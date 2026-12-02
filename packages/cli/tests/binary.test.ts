@@ -61,6 +61,13 @@ describe("the compiled binary, with no node_modules beside it", () => {
 			err: "",
 		});
 	});
+	test("key reads the key from the chords", () => {
+		expect(barmark("key", "peaceful-dreams.chart.md")).toEqual({
+			code: 0,
+			out: "D major, or G major (unsure)\nthe chart says key: D, as its chords read\n",
+			err: "",
+		});
+	});
 	test("render embeds the font", () => {
 		expect(barmark("render", "peaceful-dreams.chart.md").out).toContain("data:font/otf;base64,");
 	});

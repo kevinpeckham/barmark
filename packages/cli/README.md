@@ -1,6 +1,6 @@
 # @barmark/cli
 
-The `barmark` command: check, format, part, render, transpose, export and import
+The `barmark` command: check, format, key, part, render, transpose, export and import
 [Barmark](https://www.barmark.dev) chord charts (`.chart.md` files) in a
 terminal or in CI. It runs the same `barmark` parser and `@barmark/render`
 renderer as barmark.dev, `@barmark/musicxml` for MusicXML,
@@ -44,6 +44,7 @@ barmark check --strict --format github songs   # warnings fail too; PR annotatio
 barmark format song.chart.md             # print it in standard form
 barmark format --write songs             # rewrite the files that change
 barmark format --check songs             # list them and fail, for CI
+barmark key song.chart.md                # the key its chords are in
 barmark part Bass song.chart.md          # one part of a chart of several
 barmark render song.chart.md --out song.html   # a standalone page, font included
 barmark render --score song.chart.md --out song.html   # the full engraved score
@@ -135,6 +136,38 @@ $ barmark export --lyricsheet examples/shenandoah.chart.md
 
 {start_of_verse: label="Verse"}
 [*N.C.]Oh [C]Shenandoah [C]I long to hear [F]you
+```
+
+`key` reads the key a chart's chords are in (`barmark`'s `keyFromChart`)
+and prints it, one fact a line. First the key, clear or unsure: an
+unsure read, under the library's `KEY_SURE` (a margin a rounding short of
+it counts as clear), names the key it could be taken for. When the
+chords move through more than one key, that first line names the home
+key (the one held longest), and a line follows for each key (twelve at
+most; `--json` has them all), clear or unsure on its own: `about bar 21:
+G major`, where bar 21 is the played bar the read's ten-second window
+starts in, within a few bars of the change, not the bar of the change
+itself. Last, the keys the chart's `key:` lines declare, each change in
+play order (`the chart says key: Eb, then G (bar 21)`), and what the read
+makes of them: `as its chords read` when every key read matches one of
+them, however it is spelled (`key: Gb` and F# major); `its chords read
+…` when a clearly read key matches none; `its chords do not settle it`
+when only unsure keys miss. A declared mode other than major or minor
+(ionian and aeolian count as major and minor) cannot be confirmed, since
+the read names only major and minor keys. It changes nothing, and exits
+0 whether or not they agree: it reports. A chart with no chord symbols
+prints `no key: the chart has no chord symbols to read`, exit 0. A
+chart's problems go to stderr, as `check` prints them, and an error exits
+1, the read printed all the same. `--json` prints the library's read as
+it is (`keys`, `home`, `homeMargin`, `homeRunnerUp`, `margin`) with
+`declared` (`{ bar, key }` for each declared key, empty when none) and
+`agrees` (`true`, `false`, or `null` when not settled, for a modal key,
+or with nothing declared or nothing read).
+
+```sh
+$ barmark key examples/blues-in-f.chart.md
+F major, or G minor (unsure)
+the chart says key: F, as its chords read
 ```
 
 ## Exit codes

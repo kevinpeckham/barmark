@@ -5,6 +5,7 @@ import { format } from "./format.js";
 import { COMMAND_HELP, HELP } from "./help.js";
 import { importCommand } from "./import.js";
 import { type Io, UsageError } from "./io.js";
+import { key } from "./key.js";
 import { part } from "./part.js";
 import { render } from "./render.js";
 import { transpose } from "./transpose.js";
@@ -17,6 +18,7 @@ export const COMMANDS: Record<string, Command> = {
 	export: exportCommand,
 	format,
 	import: importCommand,
+	key,
 	part,
 	render,
 	transpose,

@@ -4042,3 +4042,25 @@ those never reached, or reached in a repeat with passes enough for their verse (
   place in this module rounding decided an answer (the first was `home`
   on a tie): look for a third before adding another comparison of sums.
 
+### A review fix made the new command quadratic, and Vercel's review caught it (2026-12-02, cli)
+
+- **The symptom.** Vercel's Security Review failed on the `barmark key`
+  pull request: a 150 KB chart that changes its declared key and its
+  chords every bar took the command 25 seconds, where reading the chart
+  takes under one, and its plain answer held a 334,000-character line.
+- **The cause.** The first version compared one declared key with the
+  home key. The review of that version rightly asked for every declared
+  key to be compared with every key read, and the fix did exactly that:
+  `read.keys.filter((k) => !declared.some(...))`, ten thousand by ten
+  thousand. Neither our reviewer nor the 13 mutations looked at size,
+  because the first version had no loop to worry about.
+- **The fix.** The declared keys' identities (pitch class and scale) go
+  in a `Set` once, and each read key is one lookup; the lists in the
+  plain answer stop at twelve with a count (`packages/cli/src/key.ts`).
+  A test runs that chart and holds the command to about the time of
+  reading it.
+- **The rule.** A command over a chart can be handed a chart at the
+  parser's limits (10,000 played bars, each its own key). When a fix
+  turns "one against one" into "each against each", ask how many there
+  can be, and bound what is printed as well as what is computed.
+

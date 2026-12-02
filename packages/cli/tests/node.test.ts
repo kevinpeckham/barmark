@@ -70,6 +70,19 @@ describe("the built bin under Node", () => {
 		expect(out).toContain('role="img"');
 		expect(out).toContain("<svg");
 	});
+	test("key reads the key from the chords", () => {
+		expect(barmark("key", "peaceful-dreams.chart.md")).toEqual({
+			code: 0,
+			out: "D major, or G major (unsure)\nthe chart says key: D, as its chords read\n",
+			err: "",
+		});
+		const json = barmark("key", "--json", "peaceful-dreams.chart.md");
+		expect(json.code).toBe(0);
+		expect(JSON.parse(json.out)).toMatchObject({
+			home: { tonic: "D", mode: "major" },
+			agrees: true,
+		});
+	});
 	test("a usage error is one line on stderr, exit 2", () => {
 		expect(barmark("check", "nope.chart.md")).toEqual({
 			code: 2,

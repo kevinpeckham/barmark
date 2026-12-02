@@ -7,6 +7,7 @@ Commands:
   export <file>        Write a chart as MusicXML, MIDI or a lyric sheet (--musicxml, --midi, --lyricsheet)
   format <paths…>      Print or rewrite charts in standard form
   import <file>        Read a MusicXML score or a MIDI file as a chart
+  key <file>           Read a chart's key from its chords
   part <label> <file>  Print one part of a chart of several
   render <file>        Write a chart as a standalone HTML page (--score: a full score)
   transpose <file>     Print a chart in another key
@@ -105,6 +106,30 @@ not read stdin.
                            comma-separated (default: chosen)
   --chords                 MIDI: read chords from a file that is one line of
                            notes, instead of writing its notes
+`,
+	key: `Usage: barmark key <file> [options]
+
+The key a chart's chords are in, read as barmark's keyFromChart reads it.
+Changes nothing; - reads stdin. One fact a line:
+
+  - The key, clear or unsure (unsure names the key it could be taken
+    for). With several keys, the home key, the one held longest.
+  - When the chords move through more than one key: each, from the
+    played bar its ten-second window starts in (about bar N: within a
+    few bars of the change), each clear or unsure; twelve at most.
+  - The keys the chart's key: lines declare, and whether they agree:
+    every key read matches one declared (however it is spelled), or
+    a clear read matches none, or only unsure ones miss (not settled).
+    A declared mode other than major or minor cannot be confirmed.
+
+Exits 0 whether or not they agree, and for a chart with no chord
+symbols. Problems go to stderr; a chart with errors exits 1.
+
+  --json                   The read as JSON: keys, home, homeMargin,
+                           homeRunnerUp and margin as barmark gives them,
+                           declared ({ bar, key }, every change) and
+                           agrees (true, false, or null: not settled,
+                           a modal key, nothing declared or nothing read)
 `,
 	part: `Usage: barmark part <label> <file> [options]
 
