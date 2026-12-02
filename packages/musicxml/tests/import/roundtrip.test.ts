@@ -169,3 +169,19 @@ test.each([
 ])("a text line written twice comes back twice: %s", (_name, text) => {
 	expect(roundTrip(text)).toBe(text);
 });
+
+// The import's self-check called a bar the file itself never plays an
+// importer bug ("written bar 3 (measure 3) never plays").
+test.each([
+	["after a D.C. al Fine", "| C | G | Fine |\n| D.C. al Fine |\n\n## Unused\n| F | G |\n"],
+	[
+		"between a To Coda's jump and the Coda",
+		"## Intro\n| C | G |\n\n## Verse\n| Segno | Am | To Coda |\n\n## Chorus\n| F | D.S. al Coda |\n\n## Bridge x2\n| E |\n\n## Coda\n| Coda | G7 |\n",
+	],
+])("a bar no pass plays is no importer bug: %s", (_name, text) => {
+	const exported = exportMusicXml(text);
+	if (!exported.ok) throw new Error(exported.diagnostics.map((d) => d.message).join("; "));
+	const back = importMusicXml(exported.xml);
+	expect(back.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+	expect(played(back.text)).toEqual(played(text));
+});

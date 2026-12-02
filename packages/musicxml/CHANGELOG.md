@@ -12,6 +12,10 @@ package uses [semantic versioning](https://semver.org/).
   one-bar meter too (grammar 2.3), where it was an empty `<measure/>`
   that came back as a bar of rest: `| F | % |` in a section after a
   `D.C. al Fine` now comes back `| F | % |`.
+- **The import's self-check no longer reports a bar the file never
+  plays** as an importer bug ("written bar 3 (measure 3) never plays"):
+  bars after a `D.C. al Fine`, or between a To Coda's jump and the Coda,
+  that no pass plays in the file need not play in the chart either.
 
 ## [0.10.1] - 2026-12-02
 
