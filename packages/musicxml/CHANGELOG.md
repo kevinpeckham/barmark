@@ -24,11 +24,13 @@ package uses [semantic versioning](https://semver.org/).
   an "Electric Guitar") comes back without `instrument:`, so it exports
   again on the same staves with the same sound; declared, a piano on one
   staff came back `instrument: piano` and exported on two.
-- **A keyboard's staves follow its lines** (the owner's decision,
-  2026-12-02). A part with no `instrument:` that its name makes a
-  keyboard ("Piano") gets a grand staff only when it writes two or more
-  lines; one line is one staff, its clef chosen by its bars, as Morning
-  Song's piano now is. A keyboard that writes its hands as lines is
+- **A keyboard named but not declared, written on one line, is now drawn
+  on one staff** (the owner's decision, 2026-12-02). A part whose name
+  makes it a keyboard ("Piano"), with no `instrument:` and one line, was
+  a grand staff and is now one staff, its clef chosen by its bars: Morning
+  Song's piano is drawn so in the score (`@barmark/score`) and in
+  `barmark render --score`. `instrument: piano` on the `part:` line gives
+  the grand staff, as does writing the hands as two or more lines. A keyboard that writes its hands as lines is
   marked `<?barmark lines?>` on its first measure, and the import keeps
   the hands apart even where the left hand's rhythm fits the right's
   (`Pno.RH | G{B3 D4 G4} |`, `Pno.LH | {G2} |` came back as one line,
