@@ -91,7 +91,22 @@ const charts: Record<string, string> = {
 	"render:error-row": "## A\n| C | D |\n| E :| F |\n| G7 | G7 C6/G Bbmaj7/F Fmaj9 |\n",
 	"render:ending": "## A\n|: C | D |\n|1 E | F :|\n|2 G | A |\n",
 };
-for (const path of FILES) charts[path] = readFileSync(join(ROOT, path), "utf8");
+/**
+ * The import fixtures whose expected charts gained their `part:` lines on 2026-12-02 (the
+ * owner's decision: the import keeps them) and changed in nothing else. The snapshot
+ * records the renderer on the charts as they were, so they are read without those lines.
+ */
+const PARTS_ADDED = [
+	"packages/musicxml/tests/fixtures/import/comping-guitar.chart.md",
+	"packages/musicxml/tests/fixtures/import/dorico-band.chart.md",
+	"packages/musicxml/tests/fixtures/import/dorico-comping-guitar.chart.md",
+	"packages/musicxml/tests/fixtures/import/dorico-piano.chart.md",
+	"packages/musicxml/tests/fixtures/import/piano.chart.md",
+	"packages/musicxml/tests/fixtures/import/six-guitars.chart.md",
+];
+const asPinned = (path: string, text: string) =>
+	PARTS_ADDED.includes(path) ? text.replace(/^part: .*\n/gm, "") : text;
+for (const path of FILES) charts[path] = asPinned(path, readFileSync(join(ROOT, path), "utf8"));
 
 const OPTIONS: Record<string, RenderOptions> = {
 	default: {},

@@ -319,9 +319,12 @@ export function writeChart(
 				);
 	// A lyric staff's rows are the voice part's only when the chart names its parts (grammar 7.7).
 	const voiced = verses?.from === 1 && verses.owner !== null;
-	const labelled = voiced || systems.some((s) => !s.tutti);
+	// The owner's decision (2026-12-02): the parts are named whenever there are two or more,
+	// or one with an instrument barmark knows, though every bar is tutti.
+	const named = parts.length > 1 || parts[0]?.instrument != null;
+	const labelled = voiced || named || systems.some((s) => !s.tutti);
 	const header = labelled
-		? parts.map((p, i) => partLine(labels[i] ?? p.label, p.name, p.instrument))
+		? parts.map((p, i) => partLine(labels[i] ?? p.label, p.name, p.implied ? null : p.instrument))
 		: [];
 	const w: Writer = {
 		src,

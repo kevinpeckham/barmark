@@ -198,7 +198,8 @@ describe("forVerovio: a measure is numbered as the page numbers it", () => {
 			].map((m) => Number(m[1]));
 		expect(numbers("P1")).toEqual([1, 2, 1, 2, 1, 2, 1, 2, 3, 4]);
 		expect(numbers("P2")).toEqual(numbers("P1"));
-		// Ten measures, the guitar's staff and the piano's two in each.
-		expect(staves(engraved.svg)).toEqual(Array(10).fill(3));
+		// Ten measures, the guitar's staff and the piano's in each: one, since a one-line part
+		// named Piano and not declared is one staff (the owner's decision, 2026-12-02).
+		expect(staves(engraved.svg)).toEqual(Array(10).fill(2));
 	});
 });

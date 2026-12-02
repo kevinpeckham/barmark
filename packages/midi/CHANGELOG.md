@@ -6,6 +6,12 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- README: says why a pickup is written as a short bar with its own time
+  signature (a MIDI file has no pickup measure), and that the import
+  reads it back as the pickup.
+
 ## [0.4.4] - 2026-12-02
 
 ### Changed

@@ -100,8 +100,8 @@ Gtr | G | C | D | G |
 
 test("Morning Song: tutti intro, labelled verse", () => {
 	expect(roundTrip(MORNING_SONG)).toBe(`# Morning Song
-part: Gtr = Electric Guitar 1, instrument: electric guitar
-part: Pno = Piano, instrument: piano
+part: Gtr = Electric Guitar 1
+part: Pno = Piano
 key: G
 
 ## Intro
@@ -212,8 +212,11 @@ test("a held bar stays a hold, never %", () => {
 	expect(roundTrip("| C | / | / |")).toBe("| C | / | / |\n");
 });
 
-test("one part throughout has no part: lines", () => {
-	expect(roundTrip("part: Gtr = Guitar\n| C | G |")).toBe("| C | G |\n");
+// The owner's decision (2026-12-02): a lone part keeps its part: line when barmark
+// knows its instrument (here guessed from "Guitar"), and has none when it doesn't.
+test("one part throughout keeps its part: line when its instrument is known", () => {
+	expect(roundTrip("part: Gtr = Guitar\n| C | G |")).toBe("part: Gtr = Guitar\n| C | G |\n");
+	expect(roundTrip("part: A = Alpha\n| C | G |")).toBe("| C | G |\n");
 });
 
 describe("resting parts", () => {
@@ -221,7 +224,7 @@ describe("resting parts", () => {
 		const chart =
 			"part: Gtr = Guitar\npart: Pno = Piano\npart: Bs = Bass\n| C | G |\nGtr | D | A |\nBs  | D | A |";
 		expect(roundTrip(chart)).toBe(
-			"part: Gtr = Guitar, instrument: electric guitar\npart: Pno = Piano, instrument: piano\npart: Bs = Bass, instrument: electric bass\n| C | G |\nGtr | D | A |\nBs  | D | A |\n",
+			"part: Gtr = Guitar\npart: Pno = Piano\npart: Bs = Bass\n| C | G |\nGtr | D | A |\nBs  | D | A |\n",
 		);
 	});
 
@@ -231,7 +234,7 @@ describe("resting parts", () => {
 
 	test("a bar where every part rests is silence on a tutti line", () => {
 		expect(roundTrip("part: Gtr = Guitar\npart: Pno = Piano\n| C | -- | D |")).toBe(
-			"| C | -- | D |\n",
+			"part: Gtr = Guitar\npart: Pno = Piano\n| C | -- | D |\n",
 		);
 	});
 });
@@ -298,7 +301,7 @@ test("duplicate labels are numbered", () => {
 			"<part-abbreviation>Gtr</part-abbreviation>",
 		);
 	expect(roundTrip(chart, same)).toBe(
-		"part: Gtr1 = Guitar, instrument: electric guitar\npart: Gtr2 = Guitar, instrument: electric guitar\nGtr1 | C |\nGtr2 | D |\n",
+		"part: Gtr1 = Guitar\npart: Gtr2 = Guitar\nGtr1 | C |\nGtr2 | D |\n",
 	);
 });
 
@@ -308,7 +311,7 @@ test("an ending is never split across systems", () => {
 });
 
 test("every labelled line of a system repeats the structure", () => {
-	const chart = `part: Gtr = Guitar, instrument: electric guitar
+	const chart = `part: Gtr = Guitar
 part: Pno = Piano, instrument: piano
 Gtr | Segno | @A | C | [2/4] D | Fine |
 Pno | Segno | @A | Em | [2/4] D | Fine |
@@ -326,7 +329,7 @@ Pno | B | D.S. al Fine |`;
 describe("% needs the same meter and a bar the line played", () => {
 	test("after a tacet bar, the bar is written out", () => {
 		const chart =
-			"part: Gtr = Guitar, instrument: electric guitar\npart: Pno = Piano, instrument: piano\nGtr | C | D |\nPno | E | F |\nGtr | G |\nGtr | A |\nPno | F |";
+			"part: Gtr = Guitar\npart: Pno = Piano, instrument: piano\nGtr | C | D |\nPno | E | F |\nGtr | G |\nGtr | A |\nPno | F |";
 		expect(roundTrip(chart)).toBe(canonical(chart));
 	});
 

@@ -43,12 +43,29 @@ const { text: chart, diagnostics } = importMusicXml(xml); // or { part: "Piano" 
 `importMusicXml` reads a `score-partwise` file into a canonical Barmark
 chart: chord symbols, credits, keys, meters, tempo, sections, repeats,
 endings and jumps, words, parts, and the voicings, note sets and part
-lines of parts whose notes act as chords. A part that sings (it has
+lines of parts whose notes act as chords. The parts keep their `part:`
+lines whenever the file has two or more, or one whose instrument Barmark
+knows, even where they all play the same; a lone part Barmark can't name
+an instrument for is written bare. A one-staff part whose instrument is
+the one its name alone gives the export (a "Piano", an "Electric
+Guitar") comes back named but not declared (`part: Pno = Piano`), so it
+exports again on the same staves with the same sound. Where the name
+doesn't give it, the instrument is declared (`instrument: organ` on a
+part named "Lead"), and the staves can then change on the way back: a
+one-staff organ exports again on the organ's grand staff. A part's line
+names are not in the file, so they come back as the import names them:
+a melody line beside the chords as `Mel` (`Fl.Tune` comes back
+`Fl.Mel`), a keyboard's two staves as `RH` and `LH`, other lines by
+number (`Fl.Hi` and `Fl.Lo` come back `Fl.1` and `Fl.2`). The export
+doesn't warn about it. A part that sings (it has
 lyrics, or a `voice.*` instrument sound) keeps its melody: its chords on
 its bare line (`Vox |`), its notes with verse 1's syllables on a melody
 line (`Vox.Mel | {G4}:maz- / {B4}:ing |`, or the bare line when it has no
 chords), `~` for an elision and `:/` for a melisma, MuseScore's ways of
-writing both included. Later verses are `lyrics N:` rows under each
+writing both included. So does a part of Barmark's own export marked
+`<?barmark melody?>` (a melody line beside its chords, `Fl |` and
+`Fl.Mel |`, with or without words); unmarked, a one-staff part's notes
+under its chord symbols are their voicings. Later verses are `lyrics N:` rows under each
 system; a section sung again to the same notes with new words is a replay
 with its `lyrics:` rows. In a choir each part keeps its own syllables. A
 lyric staff (the export's, or MuseScore's one-line "Lyrics" staff of
@@ -82,10 +99,16 @@ part, "Chart"), at concert pitch except where an instrument transposes:
   playback sound; a transposing one (trumpet in B♭, alto and tenor sax)
   is written at its pitch with a `<transpose>`. `clef:` fixes a clef,
   alto included. Without either, the instrument is guessed from the
-  part's name ("Acoustic Guitar" is Barmark's acoustic guitar).
+  part's name ("Acoustic Guitar" is Barmark's acoustic guitar); a
+  keyboard guessed from its name ("Piano") gets two staves only when the
+  part writes two or more lines, else one.
 - **Part lines** (`Pno.RH`, `Pno.LH`): a keyboard's hands on its two
-  staves, a third and fourth line as second voices; a one-staff part's
-  lines as voices.
+  staves, a third and fourth line as second voices, the part marked
+  `<?barmark lines?>` so the import reads its staves back as its hands
+  and not as one line split between them; a one-staff part's lines as
+  voices, a melody line beside a bare line of chords (`Fl |`,
+  `Fl.Mel |`) marked `<?barmark melody?>` so the import reads it back as
+  that line and not as the chords' voicings.
 - **Pedal:** `+` and `*` are pedal marks with playback, under a
   keyboard's lower staff.
 - **Rhythm:** slots, groups (as tuplets, or a dotted figure), holds, silences (rests), `N.C.`,
@@ -123,8 +146,9 @@ part, "Chart"), at concert pitch except where an instrument transposes:
 - **Text:** section headings, rehearsal marks, words on bars, and every
   text line (free-text lyrics, `###` notes) as words, so nothing written is lost.
   In a score of several parts, the description (the text before the
-  first heading), headings, rehearsal marks, tempo, feel and jumps are
-  written once, over the top part.
+  first heading), every other text line, headings, rehearsal marks,
+  tempo, feel and jumps are written once, over the top part; words on a
+  bar stay with their part.
 - **Credits:** the title as the work's title; composers, lyricists,
   arrangers and copyright lines as the file's creators and rights.
 

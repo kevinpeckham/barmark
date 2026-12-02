@@ -64,7 +64,16 @@ export type MeasureContext = {
 	score: boolean;
 	/** The first measure of a lyric row's staff, marked so the import reads it back as one. */
 	lyricRow?: true;
+	/** Marks on a part's first measure, as `<?barmark …?>`, that tell the import how to read the part. */
+	marks?: PartMark[];
 };
+
+/**
+ * `lines`: a two-staff part whose staves are lines of its own (`Pno.RH`, `Pno.LH`), not
+ * one line split between them. `melody`: a one-staff part whose notes are a line beside
+ * its chords (`Fl |` and `Fl.Mel |`), not their voicings. Other programs ignore both.
+ */
+export type PartMark = "lines" | "melody";
 
 const LETTER_FIFTHS: Record<string, number> = { F: -1, C: 0, G: 1, D: 2, A: 3, E: 4, B: 5 };
 /** How far each mode's key signature sits from its tonic's major one, in fifths. */
@@ -444,12 +453,12 @@ function scoreStartXml(m: Measure, ctx: MeasureContext): string {
 }
 
 /**
- * Before the notes: the score's own (top part only): text before the heading, the chart's
- * description, and its marks; then the part's own text lines. A description in every part
- * was shown once per part.
+ * Before the notes, the score's own (top part only): text before the heading, the chart's
+ * description, its marks, then the text lines after the heading. Text in every part was
+ * shown once per part (the owner's decision, 2026-12-02: text lines are the score's).
  */
 const startXml = (m: Measure, ctx: MeasureContext) =>
-	(ctx.score ? textXml(m.lead) + scoreStartXml(m, ctx) : "") + textXml(m.text);
+	ctx.score ? textXml(m.lead) + scoreStartXml(m, ctx) + textXml(m.text) : "";
 
 /**
  * How far back from the bar's end a repeat's words stand, in divisions: its last beat
@@ -530,6 +539,7 @@ export function measureXml(bar: MeasureEvents, ctx: MeasureContext): string {
 	return el("measure", { ...numbering(ctx), text: m.shown }, [
 		// A processing instruction: other programs ignore it, the importer reads a lyric row.
 		ctx.lyricRow ? "<?barmark lyrics?>" : "",
+		...(ctx.marks ?? []).map((mark) => `<?barmark ${mark}?>`),
 		attributesXml(m, ctx),
 		leftBarlineXml(m.marks),
 		startXml(m, ctx),
@@ -537,7 +547,7 @@ export function measureXml(bar: MeasureEvents, ctx: MeasureContext): string {
 		body,
 		bar.lift === "end" ? pedalXml("stop", ctx.staves === 2 ? 2 : null) : "",
 		endXml(m, ctx),
-		textXml(m.foot),
+		ctx.score ? textXml(m.foot) : "",
 		rightBarlineXml(m.marks),
 	]);
 }

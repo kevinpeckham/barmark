@@ -69,6 +69,29 @@ describe("the description belongs to the score", () => {
 	});
 });
 
+// Decided by the owner (2026-12-02): text lines are the score's, like the description.
+describe("text lines belong to the score", () => {
+	const TEXT = BAND.replace("## Verse\n", "## Verse\nsoftly here\n").concat("end note\n");
+	test("the top part writes each, once: after a heading and at the foot", () => {
+		const xml = xmlOf(TEXT);
+		for (const t of ["softly here", "end note"]) {
+			expect(xml.match(new RegExp(t, "g"))).toHaveLength(1);
+			expect(measures(xml, "P1").join("")).toContain(t);
+			expect(measures(xml, "P2").join("")).not.toContain(t);
+		}
+	});
+	test("a part exported alone writes them", () => {
+		const xml = xmlOf(TEXT, "Bs");
+		expect(xml).toContain("softly here");
+		expect(xml).toContain("end note");
+	});
+	test("words on a bar stay with their part", () => {
+		const xml = xmlOf(BAND.replace("Bs  | @A | {G1}", 'Bs  | @A | {G1} "walk"'));
+		expect(measures(xml, "P2").join("")).toContain("walk");
+		expect(measures(xml, "P1").join("")).not.toContain("walk");
+	});
+});
+
 describe("a bar no pass plays", () => {
 	const CODA =
 		"key: D, time: 3/4, tempo: 90\n| D | To Coda | G |\n| D.C. al Coda | E |\n| Coda | A | D |";

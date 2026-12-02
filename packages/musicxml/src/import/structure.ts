@@ -69,9 +69,9 @@ function once<T>(items: T[], key: (t: T) => string = String): T[] {
 }
 
 /**
- * The parts' text lines as the score's: the export writes them in every
- * part, so each line once, but as many times as one part writes it (a line
- * written twice comes back twice).
+ * The parts' text lines as the score's: a file may write them in every
+ * part (the export did before 2026-12-02), so each line once, but as many
+ * times as one part writes it (a line written twice comes back twice).
  */
 function shared(lists: string[][]): string[] {
 	const out: string[] = [];
@@ -150,7 +150,8 @@ function barInfo(
 	const read = measures.find((m) => m !== undefined) as ReadMeasure;
 	const own = read.oneBar ?? meter;
 	const { heading, rehearsal, extra } = namesOf(marks, read.number, c);
-	// The export writes text lines in every part, the heading in the top part alone.
+	// The export writes text lines and the heading in the top part alone (before 2026-12-02,
+	// text lines in every part); other programs may write a line in each part.
 	// Known limit: the same text before and after a heading collapses to the one before.
 	const leadLines = shared(marks.map((m) => m.leadLines));
 	const lead = new Set(leadLines);

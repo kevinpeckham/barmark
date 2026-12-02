@@ -19,7 +19,7 @@ import {
 } from "./events.js";
 import { type Instrument, instrumentOf } from "./instruments.js";
 import { lyricPartXml, lyricScorePart } from "./lyric-staff.js";
-import { fifthsOf, leavesSlashes, measureXml, placeIn } from "./measure-xml.js";
+import { fifthsOf, leavesSlashes, measureXml, type PartMark, placeIn } from "./measure-xml.js";
 import { writtenMeasures } from "./measures.js";
 import { rhythmic, slashed, soundOf } from "./notes.js";
 import { applyPedals } from "./pedal.js";
@@ -172,6 +172,12 @@ function partBars(source: PartSource) {
 	return { first, streams, bare, ...bareAlone(pedalled, first.rhythmicBars, streams, bare) };
 }
 
+/** How the import should read the part: its staves as its hands, or its notes as a melody beside its chords. */
+function marksOf(staves: 1 | 2, lines: number, bare: boolean): PartMark[] {
+	if (staves === 2 && lines > 1) return ["lines"];
+	return staves === 1 && bare ? ["melody"] : [];
+}
+
 /** A part's `<part>`, and whether it leaves slash style on; `carried`: the part before did. */
 function partXml(
 	source: PartSource,
@@ -185,6 +191,7 @@ function partXml(
 	const slashedBars = bars.map(slashed);
 	const instrument = instrumentOf(source.part);
 	const staves = instrument?.staves ?? 1;
+	const marks = marksOf(staves, streams.length, bare !== null);
 	const keys = measures.flatMap((m) => (m.key ? [fifthsOf(m.key)] : []));
 	const written = fitWritten(instrument?.written ?? { diatonic: 0, chromatic: 0 }, keys);
 	const fixed = instrument?.clef;
@@ -204,6 +211,7 @@ function partXml(
 				written,
 				staves,
 				score: i === 0,
+				...(index === 0 && marks.length > 0 ? { marks } : {}),
 				...(lined
 					? { lines: [bar.events, ...streams.slice(1).map((s) => s.bars[index]?.events ?? [])] }
 					: {}),

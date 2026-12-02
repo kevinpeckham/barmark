@@ -85,7 +85,10 @@ tempo, so it lasts three times as long while the bar grid stays the same.
 
 **Meters, keys, markers, words and lyrics.** Time signatures where the
 meter changes (a one-bar `[2/4]` included), clicking on the meter's
-beat; key signatures where the key changes (a church mode other than
+beat; a pickup (`| [1/4] G | C |` in 3/4) is a bar of its own meter,
+1/4, before the song's 3/4. A MIDI file has no pickup measure, so the
+pickup is written as a short bar of its own, and the import reads that
+short first bar back as the pickup; key signatures where the key changes (a church mode other than
 aeolian as its parent major's, a `mode` loss). Each section heading as a
 marker every time it plays, and each rehearsal mark. Words on a bar are a
 text event on their line's track. Each sung syllable is a lyric event on

@@ -144,7 +144,9 @@ describe("lyrics on notes", () => {
 		expect(measures(xml, "P2").join("")).not.toContain('<lyric number="2"');
 	});
 	test("a keyboard's syllables go on the staff that sounds their note", () => {
-		const xml = xmlOf("part: P = Piano\nP | {C3}:la {E3}:da {C5}:hi {G2 C5}:lo |\n");
+		const xml = xmlOf(
+			"part: P = Piano, instrument: piano\nP | {C3}:la {E3}:da {C5}:hi {G2 C5}:lo |\n",
+		);
 		const words = (staff: number) =>
 			notes(measures(xml)[0] ?? "")
 				.filter((n) => n.includes(`<staff>${staff}</staff>`))

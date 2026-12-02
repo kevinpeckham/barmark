@@ -44,7 +44,13 @@ describe("engraveChart", () => {
 
 	test("a piano's slash bar: slashes on the upper staff, a rest on the lower", () => {
 		// Verovio slashed both staves of a grand staff from <measure-style number="1">.
-		const r = engraveChart(vrv, read("morning-song.chart.md"), { width: 800 });
+		// Morning Song's piano is named, not declared, and writes one line: one staff since
+		// 2026-12-02 (the owner's decision), so the test declares it to keep the grand staff.
+		const chart = read("morning-song.chart.md").replace(
+			"part: Pno = Piano\n",
+			"part: Pno = Piano, instrument: piano\n",
+		);
+		const r = engraveChart(vrv, chart, { width: 800 });
 		if (!r.ok) throw new Error(r.reason);
 		const system = r.svg.split('class="system"')[1] ?? "";
 		const measure = system.split('class="measure"')[1] ?? "";

@@ -6,6 +6,53 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Text lines are written once, in the top part.** A text line after a
+  heading or at a section's foot was a direction in every part, so an
+  engraver showed it once per staff; it is now the score's, like the
+  description, headings and jumps (the owner's decision, 2026-12-02). A
+  part exported alone (`part`) still writes them, and words on a bar
+  stay with their part. The import reads both layouts.
+- **The import keeps the `part:` lines** whenever the file has two or
+  more parts, or one part whose instrument barmark knows, though every
+  bar is tutti (the owner's decision, 2026-12-02). Six guitars playing
+  the same chords came back as one bare line, and a lone piano lost its
+  name and instrument. A part with no chord symbols from another program
+  is still left out, with its warning, and is not named. A one-staff
+  part whose instrument its name alone gives (Morning Song's "Piano",
+  an "Electric Guitar") comes back without `instrument:`, so it exports
+  again on the same staves with the same sound; declared, a piano on one
+  staff came back `instrument: piano` and exported on two.
+- **A keyboard named but not declared, written on one line, is now drawn
+  on one staff** (the owner's decision, 2026-12-02). A part whose name
+  makes it a keyboard ("Piano"), with no `instrument:` and one line, was
+  a grand staff and is now one staff, its clef chosen by its bars: Morning
+  Song's piano is drawn so in the score (`@barmark/score`) and in
+  `barmark render --score`. `instrument: piano` on the `part:` line gives
+  the grand staff, as does writing the hands as two or more lines. A keyboard that writes its hands as lines is
+  marked `<?barmark lines?>` on its first measure, and the import keeps
+  the hands apart even where the left hand's rhythm fits the right's
+  (`Pno.RH | G{B3 D4 G4} |`, `Pno.LH | {G2} |` came back as one line,
+  `G{G2 B3 D4 G4}`). Other programs ignore the mark; their files read as
+  before.
+- **A melody beside a part's chords comes back as its own line** (the
+  owner's decision, 2026-12-02). A one-staff part writing a bare line of
+  chords and a melody line (`Fl | C | G |`, `Fl.Mel | {C5} {D5} {E5}
+  {F5} | {G5} |`) is marked `<?barmark melody?>`, and the import reads it
+  as it reads a singing part, words or none: the chords on the bare line,
+  the notes on `Mel`. Unmarked, it came back as the chords voiced with
+  the melody's notes (`| C{C5} {D5} {E5} {F5} | G{G5} |`). The melody
+  line comes back named `Mel`, whatever it was called.
+
+### Known limits
+
+- **A part's line names don't survive the round trip**, and the export
+  doesn't warn: the file doesn't carry them, so a melody line beside the
+  chords comes back `Mel` (`Fl.Tune` as `Fl.Mel`), a keyboard's staves
+  `RH` and `LH`, and other lines by number (`Fl.Hi` and `Fl.Lo` as
+  `Fl.1` and `Fl.2`). The README says so.
+
 ## [0.10.2] - 2026-12-02
 
 ### Fixed

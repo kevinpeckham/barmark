@@ -7,9 +7,9 @@
  */
 import {
 	type ClefName,
+	type DeclaredPart,
 	type InstrumentInfo,
 	instrumentInfo,
-	type Part,
 	type WrittenInterval,
 } from "barmark";
 import type { Clef } from "./clefs.js";
@@ -94,7 +94,7 @@ const ACOUSTIC_GUITAR: Instrument = acoustic ? { ...listed(acoustic), kind: "gui
  * The part's instrument: the one `instrument:` names, or the one its name
  * suggests, or null. A `clef:` makes it one staff in that clef.
  */
-export function instrumentOf(part: Part | null): Instrument | null {
+export function instrumentOf(part: DeclaredPart | null): Instrument | null {
 	const info = part?.instrument ? instrumentInfo(part.instrument) : null;
 	const instrument = info ? listed(info) : guessed(part);
 	if (!part?.clef) return instrument;
@@ -105,10 +105,17 @@ export function instrumentOf(part: Part | null): Instrument | null {
 }
 
 /** The instrument a part's name names, or null. */
-function guessed(part: Part | null): Instrument | null {
+function guessed(part: DeclaredPart | null): Instrument | null {
 	const words: string[] = (part?.name ?? "").toLowerCase().match(/[a-z]+/g) ?? [];
 	if (words.includes("bass"))
 		return words.every((w) => w === "bass" || BASS_WORDS.has(w)) ? BASS : null;
 	if (words.includes("guitar")) return words.includes("acoustic") ? ACOUSTIC_GUITAR : GUITAR;
-	return words.some((w) => KEYBOARD_WORDS.has(w)) ? KEYBOARD : null;
+	return words.some((w) => KEYBOARD_WORDS.has(w)) ? keyboard(part) : null;
 }
+
+/**
+ * A keyboard its name suggests: a grand staff only for a part of two or more lines
+ * (the owner's decision, 2026-12-02); one line gets one staff, its clef chosen by its bars.
+ */
+const keyboard = (part: DeclaredPart | null): Instrument =>
+	(part?.lines?.length ?? 0) >= 2 ? KEYBOARD : { ...KEYBOARD, staves: 1, clef: null };

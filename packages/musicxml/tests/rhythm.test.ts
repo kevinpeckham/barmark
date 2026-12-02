@@ -59,9 +59,8 @@ describe("attributes", () => {
 		expect(measures(xml, "P1")[0]).toContain(
 			"<clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>",
 		);
-		expect(measures(xml, "P2")[0]).toContain(
-			'<clef number="1"><sign>G</sign><line>2</line></clef>',
-		);
+		// Its piano, named and not declared, writes one line: one staff (the owner's decision, 2026-12-02).
+		expect(measures(xml, "P2")[0]).toContain("<clef><sign>G</sign><line>2</line></clef>");
 	});
 	test("slash notation is switched on", () => {
 		expect(measures(xmlOf("| C |"))[0]).toContain(
