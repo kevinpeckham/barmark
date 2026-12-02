@@ -109,15 +109,27 @@ not read stdin.
 `,
 	key: `Usage: barmark key <file> [options]
 
-The key a chart's chords are in, read as barmark's keyFromChart reads it:
-the home key, and whether the read is clear or unsure (then with the key
-it could be taken for); each key and the played bar it starts at, when
-the chords move through more than one; and the chart's own key: line
-beside it. Changes nothing. Problems go to stderr; a chart with errors
-exits 1. - reads stdin.
+The key a chart's chords are in, read as barmark's keyFromChart reads it.
+Changes nothing; - reads stdin. One fact a line:
+
+  - The key, clear or unsure (unsure names the key it could be taken
+    for). With several keys, the home key, the one held longest.
+  - When the chords move through more than one key: each, from the
+    played bar its ten-second window starts in (about bar N: within a
+    few bars of the change), each clear or unsure; twelve at most.
+  - The keys the chart's key: lines declare, and whether they agree:
+    every key read matches one declared (however it is spelled), or
+    a clear read matches none, or only unsure ones miss (not settled).
+    A declared mode other than major or minor cannot be confirmed.
+
+Exits 0 whether or not they agree, and for a chart with no chord
+symbols. Problems go to stderr; a chart with errors exits 1.
 
   --json                   The read as JSON: keys, home, homeMargin,
-                           homeRunnerUp, margin, declared and agrees
+                           homeRunnerUp and margin as barmark gives them,
+                           declared ({ bar, key }, every change) and
+                           agrees (true, false, or null: not settled,
+                           a modal key, nothing declared or nothing read)
 `,
 	part: `Usage: barmark part <label> <file> [options]
 

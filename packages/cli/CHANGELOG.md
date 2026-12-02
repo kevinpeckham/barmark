@@ -9,13 +9,22 @@ package uses [semantic versioning](https://semver.org/).
 ### Added
 
 - `barmark key <file> [--json]`: the key a chart's chords are in, read by
-  barmark's `keyFromChart`: the home key, clear or unsure (then with the
-  key it could be taken for), each key and the played bar it starts at
-  when the chords move through more than one, and whether the chart's own
-  `key:` line agrees, by pitch and mode, however it is spelled. It changes
-  nothing and exits 0 whether or not they agree; a chart with no chords
-  says so, exit 0; a chart with errors prints them to stderr and exits 1.
-  `--json` gives the library's read as it is with `declared` and `agrees`.
+  barmark's `keyFromChart`: the key, clear or unsure (then with the key it
+  could be taken for); when the chords move, the home key and each key
+  from about the played bar its window starts in, each clear or unsure,
+  twelve lines at most; and every key the chart's `key:` lines declare,
+  with whether the read agrees (every key read matches one, by pitch and
+  mode however spelled), differs (a clear key matches none) or does not
+  settle it (only unsure keys miss). A declared mode other than major or
+  minor cannot be confirmed. It changes nothing and exits 0 whether or not
+  they agree; a chart with no chord symbols says so, exit 0; a chart with
+  errors prints them to stderr and exits 1. `--json` gives the library's
+  read as it is with `declared` (`{ bar, key }[]`) and `agrees`.
+
+### Changed
+
+- The package's npm description names every command, `part`, `import`
+  and `key` included.
 
 ## [0.19.2] - 2026-12-02
 
