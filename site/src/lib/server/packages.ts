@@ -16,9 +16,15 @@ export const MUSICXML_LINES = 25;
 /** The folder npm installed a package into: the site's own node_modules. */
 const installed = (name: string) => join(process.cwd(), "node_modules", name);
 
+/** The installed package's package.json. */
+const manifest = (name: string): { version: string; license: string } =>
+	JSON.parse(readFileSync(join(installed(name), "package.json"), "utf8"));
+
 /** The version of a package the site installs, from its package.json. */
-export const installedVersion = (name: string): string =>
-	JSON.parse(readFileSync(join(installed(name), "package.json"), "utf8")).version;
+export const installedVersion = (name: string): string => manifest(name).version;
+
+/** The installed package's licence, its SPDX identifier as its package.json gives it. */
+export const installedLicense = (name: string): string => manifest(name).license;
 
 /** The README the installed package carries. */
 export const installedReadme = (name: string): string =>

@@ -7,6 +7,7 @@ import Segmented from "#lib/components/Segmented.svelte";
 import SourceEditor from "#lib/components/SourceEditor.svelte";
 import Window from "#lib/components/Window.svelte";
 import { EXAMPLES, type Example, exampleFile, flipped, viewOf } from "#lib/examples.js";
+import { jsonLdScript, webSite } from "#lib/jsonld.js";
 import { chartKey } from "#lib/key.js";
 import { HEADLINE, LINKS, TAGLINE_AFTER, TAGLINE_BEFORE, TAGLINE_LINK, VALUE } from "#lib/site.js";
 
@@ -88,6 +89,7 @@ const description =
 	<meta property="og:url" content="{LINKS.origin}/" />
 	<meta property="og:title" content="Barmark: plain-text chord charts" />
 	<meta property="og:description" content={description} />
+	{@html jsonLdScript(webSite(description))}
 </svelte:head>
 
 <main class="page-x-padding grid grid-cols-1 gap-16 main-y-padding w-full overflow-x-clip">

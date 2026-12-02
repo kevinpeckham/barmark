@@ -3,6 +3,7 @@ import ChartRender from "#lib/components/ChartRender.svelte";
 import Code from "#lib/components/Code.svelte";
 import ReadmeBody from "#lib/components/ReadmeBody.svelte";
 import Window from "#lib/components/Window.svelte";
+import { jsonLdScript, packageBreadcrumbs, packageSourceCode } from "#lib/jsonld.js";
 import { INSTALL, packageLinks } from "#lib/packages/index.js";
 import { LINKS } from "#lib/site.js";
 import {
@@ -22,6 +23,21 @@ const example = $derived(data.example);
 const links = $derived(packageLinks(pkg, data.version));
 const title = $derived(`${pkg.name} · Barmark`);
 const url = $derived(`${LINKS.origin}/packages/${pkg.slug}`);
+// Structured data: the trail to this page, and the package itself at the version installed.
+const structured = $derived(
+	jsonLdScript(packageBreadcrumbs(pkg.name, url)) +
+		jsonLdScript(
+			packageSourceCode({
+				name: pkg.name,
+				description: pkg.does,
+				version: data.version,
+				license: data.license,
+				url,
+				npm: links.npm,
+				source: links.source,
+			}),
+		),
+);
 const link = "underline decoration-accent/60 underline-offset-3 hover-text-accent";
 const code = "font-mono text-accent";
 const label = "text-xs uppercase tracking-wider opacity-60";
@@ -35,6 +51,7 @@ const label = "text-xs uppercase tracking-wider opacity-60";
 	<meta property="og:url" content={url} />
 	<meta property="og:title" content={title} />
 	<meta property="og:description" content={pkg.does} />
+	{@html structured}
 </svelte:head>
 
 <main class="page-x-padding py-10 flex flex-col gap-10 min-w-0">
