@@ -6,6 +6,15 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Text lines are written once, in the top part.** A text line after a
+  heading or at a section's foot was a direction in every part, so an
+  engraver showed it once per staff; it is now the score's, like the
+  description, headings and jumps (the owner's decision, 2026-12-02). A
+  part exported alone (`part`) still writes them, and words on a bar
+  stay with their part. The import reads both layouts.
+
 ## [0.10.2] - 2026-12-02
 
 ### Fixed

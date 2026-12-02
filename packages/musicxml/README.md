@@ -123,8 +123,9 @@ part, "Chart"), at concert pitch except where an instrument transposes:
 - **Text:** section headings, rehearsal marks, words on bars, and every
   text line (free-text lyrics, `###` notes) as words, so nothing written is lost.
   In a score of several parts, the description (the text before the
-  first heading), headings, rehearsal marks, tempo, feel and jumps are
-  written once, over the top part.
+  first heading), every other text line, headings, rehearsal marks,
+  tempo, feel and jumps are written once, over the top part; words on a
+  bar stay with their part.
 - **Credits:** the title as the work's title; composers, lyricists,
   arrangers and copyright lines as the file's creators and rights.
 

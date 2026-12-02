@@ -444,12 +444,12 @@ function scoreStartXml(m: Measure, ctx: MeasureContext): string {
 }
 
 /**
- * Before the notes: the score's own (top part only): text before the heading, the chart's
- * description, and its marks; then the part's own text lines. A description in every part
- * was shown once per part.
+ * Before the notes, the score's own (top part only): text before the heading, the chart's
+ * description, its marks, then the text lines after the heading. Text in every part was
+ * shown once per part (the owner's decision, 2026-12-02: text lines are the score's).
  */
 const startXml = (m: Measure, ctx: MeasureContext) =>
-	(ctx.score ? textXml(m.lead) + scoreStartXml(m, ctx) : "") + textXml(m.text);
+	ctx.score ? textXml(m.lead) + scoreStartXml(m, ctx) + textXml(m.text) : "";
 
 /**
  * How far back from the bar's end a repeat's words stand, in divisions: its last beat
@@ -537,7 +537,7 @@ export function measureXml(bar: MeasureEvents, ctx: MeasureContext): string {
 		body,
 		bar.lift === "end" ? pedalXml("stop", ctx.staves === 2 ? 2 : null) : "",
 		endXml(m, ctx),
-		textXml(m.foot),
+		ctx.score ? textXml(m.foot) : "",
 		rightBarlineXml(m.marks),
 	]);
 }
