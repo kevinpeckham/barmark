@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.23.2] - 2026-12-02
+
 ### Changed
 
 - The package's npm homepage is its page on barmark.dev,
@@ -730,7 +732,8 @@ that needs no script or as the `<barmark-chart>` web component. Requires
   zoom without sideways scrolling, the element renders and re-renders, and
   a screen reader hears "bar 9: D". Run them with `bun run test:browser`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.23.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.23.2...HEAD
+[0.23.2]: https://github.com/kevinpeckham/barmark/compare/render-v0.23.1...render-v0.23.2
 [0.23.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.23.0...render-v0.23.1
 [0.23.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.22.3...render-v0.23.0
 [0.22.3]: https://github.com/kevinpeckham/barmark/compare/render-v0.22.2...render-v0.22.3
