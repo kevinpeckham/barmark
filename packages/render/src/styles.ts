@@ -265,7 +265,10 @@ export const ROW_COLUMNS_CSS = minify(rowCss);
  * count's, an unreadable row's) and they no longer widen the page. On
  * screen only: a printed chart is drawn as it was. Appended after the "row"
  * rules, selecting with `:has()`, so no chart's markup changes and a chart
- * without systems is styled byte for byte as before.
+ * without systems is styled byte for byte as before. Where the system wrap's
+ * rules (below, at the stylesheet's end) are supported, a system too wide
+ * wraps instead, and these rules are what is left for a single bar wider
+ * than the box.
  */
 const HAS_SYSTEM = ":has(>.bm-system)";
 const WRAPS = '.bm-chart:not([data-wrap="off"])';
@@ -407,8 +410,66 @@ ${BOX} .bm-chord{color:var(--bm-muted)}
 @media print{.bm-cn,${BOX}{display:none!important}}
 `;
 
-/** The chord notes' rules, at the stylesheet's very end: no chart drawn without `chordNotes` uses them. */
+/** The chord notes' rules, before the system wrap's: no chart drawn without `chordNotes` uses them. */
 export const CHORD_NOTES_CSS = minify(chordNotesCss);
 
+/**
+ * A system too wide for its box wraps as a whole: every part's line breaks
+ * at the same bar, each line of the system holding the same bars of every
+ * part, one part under another. The markup stays part by part, as a screen
+ * reader reads it; `html.ts` gives the system its fit step (`data-fit`,
+ * estimated as a section's: from its whole section's lines with shared
+ * columns, which it widens while it keeps them; from its own rows with
+ * `columns: "row"`) and as numbers its cells
+ * (`--bm-c`), its rows (`--bm-parts`), its widest cell's em (`--bm-w`) and
+ * the fit's allowance (`--bm-g`); each row its place (`--bm-p`) and each
+ * cell its index (`--bm-i`). The system is a grid of its own: on the
+ * section's column tracks (`subgrid`) while the section is a grid, so its
+ * bars line up with the plain rows' as before, and on tracks of its own
+ * where the section wraps or the system does. Each cell goes to line `i / n` and column `i mod
+ * n`, `n` (`--bm-n`) being every cell (one line) until the container
+ * reaches the system's fit step, then as many of its widest cell as the
+ * step's room (`--bm-room`, the step less 4em, the least the container can
+ * be there) holds past the allowance. Labels and the bar number are on the
+ * first line only; a later line leaves the label column empty and starts
+ * with a bar line, as a wrapped plain row's lines do, and a wider gap than
+ * between parts comes before it. A bar wider than the box still scrolls
+ * inside the chart (the rules above). Gated on `subgrid`, `mod()` and
+ * `round()` (Chrome 125, Firefox 118, Safari 16): an older browser keeps the
+ * sideways scroll. In print too, where nothing scrolls. Appended at the
+ * stylesheet's very end; a chart without systems has nothing they select.
+ */
+const SYS = `${WRAPS} .bm-system`;
+/** The gap before a wrapped system's later line, in chord sizes: three times a row's. */
+const LINE_GAP = ROW_GAP * 3;
+const LINE = "var(--bm-l)";
+const sysWrapCss = `
+@supports (grid-template-columns:subgrid) and (order:mod(3,2)) and (order:round(down,3.5,1)){
+${SYS}{display:grid;grid-column:1/-1;justify-content:start;--bm-n:var(--bm-c);--bm-gt:calc(${em(GUTTER + 0.9)} + var(--bm-label-chars) * .62em)}
+${WRAPS}:not([data-columns="row"]) .bm-system{grid-template-columns:subgrid}
+${SYS} .bm-empty{display:none}
+${SYS} .bm-bar{max-width:none;margin-left:0}
+${SYS} .bm-bar :is(.bm-bar-body,.bm-group,.bm-notes){flex-wrap:nowrap}
+${SYS} .bm-bar-body>:not(.bm-meter,.bm-cut){flex:1 1 0;min-width:max-content}
+${SYS}>*>.bm-bar{--bm-l:round(down,var(--bm-i)/var(--bm-n));grid-column:calc(mod(var(--bm-i),var(--bm-n)) + 2);grid-row:calc(${LINE} * var(--bm-parts) + var(--bm-p) + 1)}
+${SYS}>*>.bm-bar:not([data-repeat-start]){border-left:calc((1 - min(mod(var(--bm-i),var(--bm-n)),1)) * .075em) solid var(--bm-rule)}
+${SYS}>*>.bm-bar-number{grid-area:calc(var(--bm-p) + 1)/1}
+${SYS}>.bm-error{grid-row:calc(var(--bm-p) + 1)}
+${SYS}>*>.bm-repeat{grid-column:-2/-1;grid-row:calc((round(up,var(--bm-c)/var(--bm-n)) - 1) * var(--bm-parts) + var(--bm-p) + 1)}
+${SYS}>.bm-row:first-child>.bm-bar{margin-top:calc(min(${LINE},1) * ${em(LINE_GAP)})}
+${WRAPS} :is(.bm-row,.bm-system,.bm-error)+.bm-system>.bm-row:first-child>.bm-bar{margin-top:calc(${em(ROW_GAP * 2)} + min(${LINE},1) * ${em(LINE_GAP - ROW_GAP * 2)})}
+${[...FIT_STEPS]
+	.reverse()
+	.map((w) => {
+		const own = `${WRAPS} .bm-grid>.bm-system[data-fit="${w}"]`;
+		return `@container bm (max-width:${w}em){.bm-system{--bm-room:${w - 4}}${own}{--bm-n:clamp(1,round(down,(var(--bm-room) - var(--bm-g))/var(--bm-w)),var(--bm-c))}${WRAPS} .bm-section>.bm-grid[data-fit="${w}"]>.bm-system,${own}{display:grid;grid-template-columns:minmax(var(--bm-gt),auto) repeat(var(--bm-n),auto) auto}}`;
+	})
+	.join("\n")}
+}
+`;
+
+/** The system wrap's rules, at the stylesheet's very end. */
+export const SYSTEM_WRAP_CSS = minify(sysWrapCss);
+
 export const stylesheet =
-	minify(css) + DIAGRAMS_CSS + ROW_COLUMNS_CSS + SYSTEM_FIT_CSS + CHORD_NOTES_CSS;
+	minify(css) + DIAGRAMS_CSS + ROW_COLUMNS_CSS + SYSTEM_FIT_CSS + CHORD_NOTES_CSS + SYSTEM_WRAP_CSS;

@@ -14,7 +14,7 @@ import {
 	renderChartUnwrapped,
 	stylesheet,
 } from "../src/index.js";
-import { SYSTEM_FIT_CSS } from "../src/styles.js";
+import { SYSTEM_FIT_CSS, SYSTEM_WRAP_CSS } from "../src/styles.js";
 import { AMAZING_GRACE, EAT_ALL_THE_CLOCKS, EXAMPLE } from "../tests/fixtures.js";
 import { MORNING_SONG } from "../tests/morning-song.js";
 
@@ -76,6 +76,13 @@ const CHARTS: Record<string, string> = {
 	// A plain row as wide as a system in the same section: the section wraps by its plain row.
 	mixed:
 		"# Mixed\npart: Gtr = Guitar\npart: Pno = Piano\n## A\n| Am7(b5)/G D7(b9)/F# | Gm7/F C7(b9)/E | F#m7(b5)/E Bbmaj7/F | G7 C6/G |\nGtr | Am7(b5)/G D7(b9)/F# | Gm7/F C7(b9)/E | F#m7(b5)/E Bbmaj7/F | G7 C6/G |\nPno | Cmaj9 Fmaj9 | Dm11 G13 | Ebmaj7(#11) Abmaj7 | Db9 C6/9 |\n",
+	// Three parts in a system wider than a phone: a tutti row over it and under it, a push, repeat
+	// signs, lyrics under the system, and two endings, each a system of its own.
+	threeParts:
+		"# Features\npart: Gtr = Guitar\npart: Pno = Piano\npart: Bs = Bass\nkey: C, time: 4/4\n## A\n| C | F | G | C |\nGtr |: Am7(b5)/G <D7(b9)/F# | Gm7/F C7(b9)/E | F#m7(b5)/E Bbmaj7/F | G7 C6/G |\nPno |: Cmaj9 Fmaj9 | Dm11 G13 | Ebmaj7(#11) Abmaj7 | Db9 C6/9 |\nBs |: {C2} | {D2} | {F2} | {G2} |\nlyrics: | Some words here | and more words | sung along now | to the end |\nGtr |1 Am7(b5)/G D7(b9)/F# | Gm7/F C7(b9)/E :|\nPno |1 Cmaj9 Fmaj9 | Dm11 G13 :|\nBs |1 {C2} | {D2} :|\nGtr |2 F#m7(b5)/E Bbmaj7/F | G7 C6/G |\nPno |2 Ebmaj7(#11) Abmaj7 | Db9 C6/9 |\nBs |2 {F2} | {G2} |\n| C | % | G | C |\n",
+	// A system with one bar wider than a phone: wrapped to a bar a line, that bar still scrolls.
+	wideBar:
+		"# Wide Bar\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr | Am7(b5)/G D7(b9)/F# Gm7/F C7(b9)/E F#m7(b5)/E Bbmaj7/F | C |\nPno | Cmaj9 | F |\n",
 	// Chord notes: bars of several chords, a bar of nothing with notes (holds, N.C., a note set), a long chord at a row's end.
 	notes:
 		"# Notes\n## A\n| C7 / F/A G | / N.C. {C4 E4 G4} / | Am7 | Cm13 Bb7(#9,b13) |\n| D | E | F | G |",
@@ -117,12 +124,20 @@ const param = (p: URLSearchParams, name: string, fallback: string) => p.get(name
 const numbersOf = (p: URLSearchParams): boolean | "played" =>
 	p.get("numbers") === "played" ? "played" : p.get("numbers") !== "off";
 
-/** `before`: the chart as it was drawn before the system rules (the same markup, without them); a chart that does not carry them is an error, not a silent copy. */
+/**
+ * `before`: the chart as it was drawn before the system rules that scroll a
+ * wide system (the same markup, without them); `unwrapped`: as it was drawn
+ * before a system wrapped as a whole (without the wrap's rules, its
+ * attributes then select nothing). A chart that does not carry the rules is
+ * an error, not a silent copy.
+ */
 function drawnAs(p: URLSearchParams, html: string): string {
-	if (!p.has("before")) return html;
-	if (!html.includes(SYSTEM_FIT_CSS))
-		throw new Error("before: the system rules are not in the markup");
-	return html.replace(SYSTEM_FIT_CSS, "");
+	const without = (name: string, rules: string, from: string) => {
+		if (!p.has(name)) return from;
+		if (!from.includes(rules)) throw new Error(`${name}: the rules are not in the markup`);
+		return from.replace(rules, "");
+	};
+	return without("unwrapped", SYSTEM_WRAP_CSS, without("before", SYSTEM_FIT_CSS, html));
 }
 
 /** `diagrams=guitar`, `hand=left` and `notes`: what the page draws for each chord. */

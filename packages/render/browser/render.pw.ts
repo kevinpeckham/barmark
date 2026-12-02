@@ -30,6 +30,26 @@ function countFetches(page: Page, path: string): { count: number } {
 	return fetches;
 }
 
+/** How far any chord reaches past the right edge of its own bar, in px. */
+const spillIn = (page: Page) =>
+	inChart(page, (root) =>
+		Math.max(
+			0,
+			...[...root.querySelectorAll(".bm-bar")].flatMap((bar) =>
+				[...bar.querySelectorAll(".bm-chord")].map(
+					(c) => c.getBoundingClientRect().right - bar.getBoundingClientRect().right,
+				),
+			),
+		),
+	);
+
+/** Whether the chart scrolls sideways inside its own box. */
+const chartScrolls = (page: Page) =>
+	inChart(page, (root) => {
+		const chart = root.querySelector(".bm-chart") as Element;
+		return chart.scrollWidth > chart.clientWidth;
+	});
+
 const paper = (page: Page) =>
 	inChart(
 		page,
@@ -799,47 +819,225 @@ test.describe("several parts", () => {
 	/** How far chords reach past their bars, each system's part rows' bar lines, and who scrolls, at a viewport width. */
 	const systemAt = async (page: Page, chart: string, width: number) => {
 		await openAt(page, `chart=${chart}`, width);
-		const drawn = await inChart(page, (root) => {
-			const chart = root.querySelector(".bm-chart") as Element;
-			return {
-				// How far any chord reaches past the right edge of its own bar, in px.
-				spill: Math.max(
-					0,
-					...[...root.querySelectorAll(".bm-system .bm-bar")].flatMap((bar) =>
-						[...bar.querySelectorAll(".bm-chord")].map(
-							(c) => c.getBoundingClientRect().right - bar.getBoundingClientRect().right,
-						),
-					),
+		const rows = await inChart(page, (root) =>
+			[...root.querySelectorAll(".bm-system")].map((system) =>
+				[...system.querySelectorAll(":scope>.bm-part-row")].map((row) =>
+					[...row.querySelectorAll(":scope>.bm-bar")].map((b) => b.getBoundingClientRect().left),
 				),
-				rows: [...root.querySelectorAll(".bm-system")].map((system) =>
-					[...system.querySelectorAll(":scope>.bm-part-row")].map((row) =>
-						[...row.querySelectorAll(":scope>.bm-bar")].map((b) => b.getBoundingClientRect().left),
-					),
-				),
-				scrolls: chart.scrollWidth > chart.clientWidth,
-			};
-		});
+			),
+		);
 		const sideways = await page.evaluate(() => ({
 			scroll: document.documentElement.scrollWidth,
 			client: document.documentElement.clientWidth,
 		}));
-		return { ...drawn, ...sideways };
+		return { spill: await spillIn(page), rows, scrolls: await chartScrolls(page), ...sideways };
 	};
 
-	// A section of systems too wide for its box used to squeeze its columns until chords ran into the next bar.
+	// A section of systems too wide for its box used to squeeze its columns until chords ran into the
+	// next bar; then (render 0.23.1) it kept its columns and scrolled inside the chart. Now the system
+	// wraps as a whole: neither the chart nor the page scrolls, and its parts' bar lines stay together.
 	for (const width of [560, 460, 360])
-		test(`a system too wide for its box keeps its chords in their bars and scrolls inside the chart (${width}px)`, async ({
+		test(`a system too wide for its box keeps its chords in their bars and wraps, its parts together (${width}px)`, async ({
 			page,
 		}) => {
 			const drawn = await systemAt(page, "wideParts", width);
 			expect(drawn.spill).toBeLessThanOrEqual(0.5);
 			expect(drawn.scroll).toBeLessThanOrEqual(drawn.client);
-			expect(drawn.scrolls).toBe(true);
+			expect(drawn.scrolls).toBe(false);
 			for (const rows of drawn.rows)
 				for (const row of rows)
 					for (const [i, x] of row.entries())
 						expect(Math.abs(x - (rows[0]?.[i] ?? 0))).toBeLessThanOrEqual(1);
 		});
+
+	/** Each system's lines at a viewport width: per line, per part, its bars' left edges and tops. */
+	const linesAt = async (page: Page, query: string, width: number) => {
+		await openAt(page, query, width);
+		// Each system's parts, each part's lines: its bars grouped by their top.
+		const systems = await inChart(page, (root) =>
+			[...root.querySelectorAll(".bm-system")].map((system) =>
+				[...system.querySelectorAll(":scope>.bm-part-row")].map((row) => {
+					const lines: { left: number; top: number }[][] = [];
+					for (const b of row.querySelectorAll(":scope>.bm-bar")) {
+						const { left, top } = b.getBoundingClientRect();
+						const line = lines.find((l) => Math.abs((l[0] as { top: number }).top - top) < 2);
+						if (line) line.push({ left, top });
+						else lines.push([{ left, top }]);
+					}
+					return lines;
+				}),
+			),
+		);
+		const sideways = await page.evaluate(
+			() => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+		);
+		return { systems, spill: await spillIn(page), scrolls: await chartScrolls(page), sideways };
+	};
+
+	type Lines = Awaited<ReturnType<typeof linesAt>>["systems"][number];
+	type Bar = { left: number; top: number };
+
+	/** How many bars each part has on each line. */
+	const lineCounts = (lines: Lines) => lines.map((part) => part.map((l) => l.length));
+	/** How far each bar's left edge is from the first part's bar in the same place. */
+	const offsets = (lines: Lines) => {
+		const first = (lines[0] ?? []).flat();
+		return lines.map((part) =>
+			part.flat().map((b, i) => Math.abs(b.left - (first[i] as Bar).left)),
+		);
+	};
+	/** Line k of every part, part under part, then line k + 1: the first bar's tops in that order. */
+	const lineTops = (lines: Lines) =>
+		(lines[0] ?? []).flatMap((_, k) => lines.map((part) => ((part[k] as Bar[])[0] as Bar).top));
+
+	/** Every part has the same bars on each line, the bars of a line share their left edges, and the lines come in order. */
+	const expectWhole = (lines: Lines, label: string) => {
+		const counts = lineCounts(lines);
+		for (const part of counts) expect(part, label).toEqual(counts[0]);
+		for (const part of offsets(lines)) expect(Math.max(0, ...part), label).toBeLessThanOrEqual(1);
+		const tops = lineTops(lines);
+		expect(tops, label).toEqual([...tops].sort((a, b) => a - b));
+		expect(new Set(tops.map(Math.round)).size, label).toBe(tops.length);
+	};
+
+	for (const chart of ["wideParts", "parts", "threeParts"])
+		test(`a wrapped system keeps every part's bars together, line by line (${chart})`, async ({
+			page,
+		}) => {
+			let wrapped = 0;
+			for (const width of [320, 360, 460, 560, 700, 1200]) {
+				const drawn = await linesAt(page, `chart=${chart}`, width);
+				const label = `${chart} at ${width}px`;
+				expect(drawn.spill, label).toBeLessThanOrEqual(0.5);
+				expect(drawn.sideways, label).toBe(false);
+				expect(drawn.scrolls, label).toBe(false);
+				for (const lines of drawn.systems) {
+					expectWhole(lines, label);
+					if ((lines[0]?.length ?? 0) > 1) wrapped++;
+					// At 1200 every system is one line, as before.
+					if (width === 1200) expect(lines[0], label).toHaveLength(1);
+				}
+			}
+			expect(wrapped).toBeGreaterThan(0);
+		});
+
+	test("a wrapped system leaves more room between its lines than between its parts", async ({
+		page,
+	}) => {
+		await openAt(page, "chart=threeParts", 360);
+		// The gaps between the first system's grid rows, top to bottom: parts, then a line, and so on.
+		const gaps = await inChart(page, (root) => {
+			const bars = [...(root.querySelector(".bm-system") as Element).querySelectorAll(".bm-bar")];
+			const boxes = bars.map((b) => b.getBoundingClientRect());
+			const tops = [...new Set(boxes.map((b) => Math.round(b.top)))].sort((a, b) => a - b);
+			const bottom = (top: number) =>
+				Math.max(...boxes.filter((b) => Math.round(b.top) === top).map((b) => b.bottom));
+			return tops.slice(1).map((top, i) => top - bottom(tops[i] as number));
+		});
+		// Three parts a line: two gaps between parts, then one between lines.
+		expect(gaps.length).toBeGreaterThan(3);
+		const parts = gaps.filter((_, i) => i % 3 !== 2);
+		const lines = gaps.filter((_, i) => i % 3 === 2);
+		expect(Math.min(...lines)).toBeGreaterThan(Math.max(...parts) + 8);
+	});
+
+	test("with played numbers, columns row or no numbers, a system wraps whole too", async ({
+		page,
+	}) => {
+		for (const options of ["&numbers=played", "&columns=row", "&numbers=off"])
+			for (const width of [360, 560]) {
+				const drawn = await linesAt(page, `chart=threeParts${options}`, width);
+				const label = `${options} at ${width}px`;
+				expect(drawn.sideways, label).toBe(false);
+				expect(drawn.scrolls, label).toBe(false);
+				for (const lines of drawn.systems) expectWhole(lines, label);
+				expect(drawn.systems[0]?.[0]?.length, label).toBeGreaterThan(1);
+			}
+	});
+
+	// The plain row breaks where its bars run out of room (a flex line); a system breaks every n bars,
+	// n from its widest bar's estimate, so it breaks no later than its plain rows (README, "What it draws").
+	test("a mixed section's system wraps whole beside its plain row, never wider than the box", async ({
+		page,
+	}) => {
+		for (const width of [360, 460, 560, 700]) {
+			const drawn = await linesAt(page, "chart=mixed", width);
+			const label = `mixed at ${width}px`;
+			expect(drawn.sideways, label).toBe(false);
+			expect(drawn.scrolls, label).toBe(false);
+			const plain = await inChart(page, (root) => {
+				const bars = [...root.querySelectorAll(".bm-grid>.bm-row>.bm-bar")];
+				return new Set(bars.map((b) => Math.round(b.getBoundingClientRect().top))).size;
+			});
+			const lines = drawn.systems[0] ?? [];
+			expectWhole(lines, label);
+			expect(lines[0]?.length ?? 0, label).toBeGreaterThanOrEqual(plain);
+		}
+	});
+
+	test("a single bar wider than the box still scrolls inside the chart, not the page", async ({
+		page,
+	}) => {
+		const drawn = await linesAt(page, "chart=wideBar", 360);
+		expect(drawn.scrolls).toBe(true);
+		expect(drawn.sideways).toBe(false);
+		expect(drawn.spill).toBeLessThanOrEqual(0.5);
+		for (const lines of drawn.systems) {
+			expectWhole(lines, "wideBar");
+			expect(lines[0]).toHaveLength(2);
+		}
+	});
+
+	test("with wrap off a system draws as before the wrap, at every width", async ({ page }) => {
+		for (const chart of ["wideParts", "threeParts", "mixed"])
+			for (const width of [360, 560, 1200]) {
+				const before = await layoutAt(page, `chart=${chart}&wrap=off&unwrapped`, width);
+				const now = await layoutAt(page, `chart=${chart}&wrap=off`, width);
+				expect(now, `${chart} at ${width}px`).toEqual(before);
+			}
+	});
+
+	test("with room, a system draws as before the wrap", async ({ page }) => {
+		for (const chart of ["wideParts", "parts", "threeParts", "piano"]) {
+			const before = await layoutAt(page, `chart=${chart}&unwrapped`, 1200);
+			const now = await layoutAt(page, `chart=${chart}`, 1200);
+			expect(now, chart).toEqual(before);
+		}
+	});
+
+	test("printed on a narrow page, a system wraps whole too", async ({ page }) => {
+		await page.emulateMedia({ media: "print" });
+		const drawn = await linesAt(page, "chart=wideParts", 360);
+		expect(drawn.spill).toBeLessThanOrEqual(0.5);
+		for (const lines of drawn.systems) {
+			expectWhole(lines, "print");
+			expect(lines[0]?.length).toBeGreaterThan(1);
+		}
+	});
+
+	test("with chord notes, Tab still follows the reading order, part by part", async ({ page }) => {
+		await openAt(page, "chart=wideParts&notes", 360);
+		const order = await inChart(page, (root) =>
+			[...root.querySelectorAll(".bm-bar[tabindex]")].map(
+				(b) => b.querySelector(".bm-sr")?.textContent,
+			),
+		);
+		expect(order.length).toBe(8);
+		const reached: (string | null | undefined)[] = [];
+		await page.locator(".bm-chart").evaluate(() => {});
+		await page.keyboard.press("Tab");
+		for (let i = 0; i < order.length; i++) {
+			reached.push(
+				await page.evaluate(() => {
+					const host = document.querySelector("barmark-chart");
+					const el = host?.shadowRoot?.activeElement ?? document.activeElement;
+					return el?.querySelector(".bm-sr")?.textContent;
+				}),
+			);
+			await page.keyboard.press("Tab");
+		}
+		expect(reached).toEqual(order);
+	});
 
 	test("Morning Song's systems on a phone neither overlap nor push the page sideways", async ({
 		page,
@@ -1079,17 +1277,29 @@ test.describe("columns", () => {
 			const { scroll, client } = await phone(page, `chart=${chart}&columns=row`);
 			expect(scroll).toBeLessThanOrEqual(client);
 		});
-	// Morning Song's widest system is wider than a phone in either layout (a system does not wrap): the
-	// chart scrolls inside its own box, so compare how far it scrolls, not the page.
+	// Morning Song's widest system is wider than a phone in either layout. It used to scroll inside the
+	// chart's box (a system did not wrap); now it wraps whole in both, so neither chart scrolls, and
+	// row's widest system is still no wider than shared's.
 	test("row: systems on a phone are no wider than shared", async ({ page }) => {
-		const chartScroll = () =>
-			inChart(page, (root) => (root.querySelector(".bm-chart") as Element).scrollWidth);
+		const widths = () =>
+			inChart(page, (root) => {
+				const chart = root.querySelector(".bm-chart") as Element;
+				const systems = [...root.querySelectorAll(".bm-system")].map(
+					(s) => s.getBoundingClientRect().width,
+				);
+				return {
+					scroll: chart.scrollWidth,
+					client: chart.clientWidth,
+					widest: Math.max(...systems),
+				};
+			});
 		await phone(page, "chart=parts");
-		const shared = await chartScroll();
+		const shared = await widths();
 		await phone(page, "chart=parts&columns=row");
-		const row = await chartScroll();
-		expect(shared).toBeGreaterThan(360);
-		expect(row).toBeLessThanOrEqual(shared);
+		const row = await widths();
+		expect(shared.scroll).toBeLessThanOrEqual(shared.client);
+		expect(row.scroll).toBeLessThanOrEqual(row.client);
+		expect(row.widest).toBeLessThanOrEqual(shared.widest + 0.5);
 	});
 
 	test("row: a screen reader hears the same chart", async ({ page }) => {
@@ -1682,9 +1892,12 @@ test.describe("chord notes", () => {
 		page,
 	}) => {
 		await page.setViewportSize({ width: 360, height: 740 });
-		await page.goto("/chart?chart=wideParts&notes");
+		// A system wraps whole now, so wideParts scrolls only where the wrap's rules are not supported: drawn
+		// without them (`unwrapped`), as such a browser draws it.
+		await page.goto("/chart?chart=wideParts&notes&unwrapped");
 		await page.evaluate(() => document.fonts.ready);
 		const chart = await rect(page.locator(".bm-chart"));
+		expect(await chartScrolls(page)).toBe(true);
 		for (const i of [0, 3, 4, 7]) {
 			const bar = bars(page).nth(i);
 			await bar.focus();
@@ -1789,9 +2002,9 @@ test.describe("chord notes", () => {
 	};
 	const AT_TOP = `css=${encodeURIComponent("body{margin:0}barmark-chart{margin:0}")}`;
 	/** A chart with its notes on, at the page's very top, 360px wide, its fonts loaded. */
-	const atTop = async (page: Page, chart: string) => {
+	const atTop = async (page: Page, chart: string, more = "") => {
 		await page.setViewportSize({ width: 360, height: 640 });
-		await page.goto(`/chart?chart=${chart}&notes&${AT_TOP}`);
+		await page.goto(`/chart?chart=${chart}&notes${more}&${AT_TOP}`);
 		await page.evaluate(() => document.fonts.ready);
 	};
 
@@ -1821,7 +2034,8 @@ test.describe("chord notes", () => {
 	test("in a chart that scrolls (a system, 360px), every box can be scrolled into view inside the chart, and no bar moves", async ({
 		page,
 	}) => {
-		await atTop(page, "wideParts");
+		// Drawn without the wrap's rules (`unwrapped`), as a browser without them draws it: it scrolls.
+		await atTop(page, "wideParts", "&unwrapped");
 		const relative = () =>
 			inChart(page, (root) => {
 				const all = [...root.querySelectorAll(".bm-bar")].map((b) => b.getBoundingClientRect());

@@ -23,6 +23,25 @@ package uses [semantic versioning](https://semver.org/).
   join the stylesheet's end. A bar that has focus keeps it when the element
   draws the chart again (a new theme, say).
 
+### Changed
+
+- **A system too wide for its box wraps as a whole** (with `wrap` on, the
+  default): every part's line breaks at the same bar, each line holding the
+  same bars of every part, one part under another, bar lines aligned within
+  a line and across lines, and a wider gap between lines than between parts.
+  Part labels and the bar number are on the first line; a later line leaves
+  the label column empty and starts with a bar line. Sideways scrolling inside
+  the chart (0.23.1) remains only for a single bar wider than the box, and in
+  browsers without `subgrid`, `mod()` and `round()` (before Chrome 125,
+  Firefox 118, Safari 16). A system wraps by the same fit steps and width
+  estimates as a section, from its whole section's bars, every n bars, n from
+  its widest bar, so beside a plain row it may break sooner than that row.
+  Printed too. The markup is as before but for added attributes on a system
+  (`data-fit` and its sizes), each of its rows (`--bm-p`) and each of its cells
+  (`--bm-i`); the reading order and what a screen reader hears are unchanged,
+  and a chart without systems is drawn byte for byte as before. `wrap: false`
+  is as before.
+
 ## [0.23.2] - 2026-12-02
 
 ### Changed

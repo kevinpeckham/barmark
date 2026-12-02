@@ -1188,6 +1188,36 @@ order, not just the written marks.
 
 ## Design
 
+### A wrapped section's rules reached into its systems, and a system that fit alone still widened its section (2026-12-02, @barmark/render, system wrap)
+
+**Symptom:** with a system wrapping as a whole, two things went wrong in
+the browser. In a section whose plain rows wrap (Mixed at 700px) the
+system's tracks fell to each bar's least width and its chords stacked
+inside their bars, though the line had room. And in a section of a tutti
+row and three systems (the browser suite's `threeParts` at 460px), the
+chart scrolled sideways although every system's own estimate fit the box.
+
+**Cause:** the section's wrap rules (one per fit step in `styles.ts`)
+select `.bm-bar`, `.bm-bar-body>*` and `:is(.bm-bar-body,…)` as
+descendants of the grid, so they reach the bars inside a system too:
+`max-width:100%`, `flex-wrap:wrap` and `min-width:auto` let a grid track
+size to the bar's least content. Second, a system that does not wrap sits
+on the section's column tracks (`subgrid`), so its widest bar in each
+column widens the plain rows' columns: the section is as wide as the sum
+of each column's widest across rows and systems, which neither the
+section's estimate (plain rows only, `fitWidth`) nor a system's own counted.
+
+**Fix:** the system wrap's rules reset those properties inside a system,
+with selectors at least as specific (`.bm-system .bm-bar :is(…)`, since a
+`:is()` takes its argument's weight). A system's fit step (`data-fit` on
+`.bm-system`) is estimated, with shared columns, from its whole section's
+lines, systems' rows included, so where the shared columns would overflow
+it leaves them for tracks of its own. Both are pinned by the browser suite
+("a wrapped system keeps every part's bars together, line by line").
+Checking Firefox: the repository's Playwright wants a Firefox build not
+installed on the VM; `playwright-core` 1.64.1 drives the installed
+`firefox-1555`, and WebKit lacks system libraries here, so it was not run.
+
 ### Every chord in the grid sits inside `aria-hidden`, so a chord cannot be a tab stop (2026-12-02, @barmark/render, chord notes)
 
 **Symptom:** the first design for chord notes made each chord a tab stop

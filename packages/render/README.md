@@ -87,7 +87,7 @@ the element loads, with `<style data-barmark-font>` holding
 | `barNumbers` | `bar-numbers="off"` or `"played"` (`barNumbers`) | `true` | bar numbers at the start of each row: `true` the bars counted down the page, a replayed section counted as written again; `false` or `"off"` none; `"played"` numbers in play order (below). Any other attribute value is the default |
 | `rehearsalLetters` | `rehearsal-letters` (`rehearsalLetters`) | `false` | boxed A, B, C… on each section as played; none when the chart writes a rehearsal mark of its own (below) |
 | `numerals` | `numerals` (`numerals`) | none | `"nashville"` (6m⁷) or `"roman"` (vi⁷): each chord as its degree in its bar's key |
-| `wrap` | `wrap="off"` (`wrap`) | `true` | wrap a section's rows when it is wider than the chart's box (a section of systems does not wrap: it scrolls sideways inside the chart's box instead, see [What it draws](#what-it-draws)); off, rows keep their columns and the chart overflows, for its page to scroll |
+| `wrap` | `wrap="off"` (`wrap`) | `true` | wrap a section's rows when it is wider than the chart's box, and a system as a whole, every part breaking at the same bar (see [What it draws](#what-it-draws)); off, rows and systems keep their columns and the chart overflows, for its page to scroll |
 | `melody` | `melody="off"` (`melody`) | `true` | `false` leaves a voice part's singing line out of the grid; its words stay, drawn by beat under the chords. The melody is left out only beside a line that draws its bars; a melody on its own stays, and so does a line with a problem or one that writes chord names, `N.C.` or `?`. A melisma's held place is not drawn where the melody is left out, so the words take the space they would with no melody written. In a one-part lead sheet the chord line then draws as a plain row with no label. `@barmark/score`'s score view still shows it |
 | `columns` | `columns="row"` (`columns`) | `"shared"` | `"shared"`: a section's rows share column tracks, so bar lines line up down the section; `"row"`: each row sizes its own bars (below). Any other value is `"shared"` |
 | `part` | `show-part` (`showPart`) | none | draw only the part with this label, as one player reads it: tutti bars, its own bars, and "tacet" where it rests. The attribute isn't `part`, which HTML keeps for `::part()` styling |
@@ -303,12 +303,15 @@ and Windows High Contrast keeps bar lines and marks visible.
 
 - Everything is sized in em from `--barmark-size`, so text size and zoom
   scale the chart; a section too wide for its container wraps its rows
-  instead of scrolling sideways. A system of several parts is the
-  exception: a chart holding a system too wide for its box becomes, on
-  screen, a region that scrolls sideways. Chromium and Firefox let the
-  keyboard reach such a region by default (Tab stops on it, then the
-  arrow keys scroll it); Safari does not. The chart adds no `tabindex`
-  of its own, since that would change its markup.
+  instead of scrolling sideways, and a system of several parts wraps as a
+  whole. The markup stays part by part, so a screen reader still reads each
+  part's bars in order and Tab (with `chordNotes`) follows that order, while
+  the eye reads a wrapped system line by line. Only a single bar wider than
+  the box, or a system in a browser older than Chrome 125, Firefox 118 or
+  Safari 16, makes the chart, on screen, a region that scrolls sideways.
+  Chromium and Firefox let the keyboard reach such a region by default (Tab
+  stops on it, then the arrow keys scroll it); Safari does not. The chart
+  adds no `tabindex` of its own, since that would change its markup.
 - Every bar has a spoken name built from the parsed chart: "bar 9: A seven
   sus four, hold", "triplet: D, E, F sharp minor", "note E", "C over E".
 - With `chordNotes` on, every bar that holds a chord symbol is a tab stop
@@ -380,15 +383,40 @@ an empty row that says "tacet" in its first bar, so every system keeps its
 shape; a tutti line is one row. The header lists the parts' names, and
 each part row is announced by name to a screen reader.
 
-A system does not wrap. On a screen too narrow for it, its bars keep their
-width, its parts keep their bar lines together, and the chart scrolls
+A system too wide for its box wraps as a whole: every part's line breaks
+at the same bar, so each line of the system holds the same bars of every
+part, one part under another, with their bar lines together and a wider
+gap before the next line than between parts. On a phone a two-part,
+four-bar system that fits two bars a line reads:
+
+```
+Gtr | Am7   | D7   |
+Pno | Cmaj9 | Dm11 |
+
+    | Gm7    | C7  |
+    | Ebmaj7 | Db9 |
+```
+
+The part labels and the bar number are on the first line only; a later
+line leaves the label column empty and starts with a bar line, as a
+wrapped plain row's later lines carry no number. Repeat signs, endings,
+words, lyrics and chord notes stay with their bars. A system wraps by the
+same fit steps and width estimates as a section (with shared columns,
+estimated from its whole section, since an unwrapped system shares the
+section's columns), then puts as many bars on a line as its widest bar
+leaves room for; a plain row breaks where its own bars run out of room, so
+beside a plain row a system can break sooner, at other bars. While a
+system fits it keeps the section's columns, lined up with the plain rows'.
+Only a single bar wider than the box still makes the chart scroll
 sideways inside its own box; the page itself does not scroll, and no
-chord runs into the next bar. Text, notes, directives and unreadable
-rows beside or inside a system still wrap at the chart's box. A section
-that also holds a plain row too wide for the box wraps as any section
-does: each bar of its systems then takes a full-width line of its own,
-under its part's label on a line of its own, so the parts no longer line
-up. A printed chart is laid out as before.
+chord runs into the next bar. Text, notes, directives and unreadable rows
+beside or inside a system still wrap at the chart's box. A printed chart
+wraps its systems the same way. With `wrap: false` nothing wraps. Wrapping
+needs `subgrid`, `mod()` and `round()` (Chrome 125, Firefox 118, Safari
+16); an older browser keeps the system's columns and scrolls the chart
+sideways instead. Only the layout changes: the markup stays part by part
+(it gains attributes the stylesheet reads), and what a screen reader hears
+is the same.
 
 A voice line (Barmark's grammar 4.3 and 7.7: the line a part sings on,
 such as `Vox.Mel` under a lead sheet's bare `Vox` chord line) draws each
