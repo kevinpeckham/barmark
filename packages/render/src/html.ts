@@ -39,7 +39,7 @@ import {
 	UNPLAYABLE,
 	VOICING_REPLACED,
 } from "./speech.js";
-import { FIT_STEPS, MIN_BAR, PLAYED_CSS, playedGutterExtra, stylesheet } from "./styles.js";
+import { FIT_STEPS, MIN_BAR, PLAYED_CSS, playedGutterExtra, SIZES, stylesheet } from "./styles.js";
 import type {
 	BlockItem,
 	CellModel,
@@ -633,26 +633,59 @@ function systemWrap(
 	);
 	// Its parts share columns even with `rows`: the sum of each column's widest.
 	const fit = section ?? fitOf(lines, { ...settings, rows: false });
-	return ` data-fit="${fit}" style="${sizes(cells, lines.flat(), settings, item.rows.length)}"`;
+	return ` data-fit="${fit}" style="${sizes(cells, lines.flat(), allowance(settings.extra), item.rows.length)}"`;
 }
 
-/** A wrapping line's sizes: its cells, its rows (a system's), the em of its widest cell and the fit's allowance. */
-function sizes(cells: number, widths: number[], settings: Settings, parts?: number): string {
-	const em = (n: number) => Number(n.toFixed(2));
+/** A wrapping line's sizes: its cells, its rows (a system's), the em of its widest cell and what it needs beyond its cells. */
+function sizes(cells: number, widths: number[], beyond: number, parts?: number): string {
 	const widest = widths.reduce((a, b) => Math.max(a, b), MIN_BAR);
 	const rows = parts === undefined ? "" : `;--bm-parts:${parts}`;
-	return `--bm-c:${cells}${rows};--bm-w:${em(widest)};--bm-g:${em(allowance(settings.extra))}`;
+	return `--bm-c:${cells}${rows};--bm-w:${em2(widest)};--bm-g:${em2(beyond)}`;
 }
+
+const em2 = (n: number) => Number(n.toFixed(2));
 
 /**
  * A plain row's sizes, which the stylesheet reads to wrap it as it wraps a
- * system; nothing with `wrap: false`, or on a system's row.
+ * system; nothing with `wrap: false`, or on a system's row. Its cells up to
+ * its last bar (`--bm-c`) are what it shares among its lines; the cells after
+ * it (`--bm-e`, a fermata or a jump at the row's end) follow the last bar on
+ * its line, where it and they fit (`--bm-wl`, the last bar's em), else on
+ * the next. What it needs beyond its bars and gutter (`--bm-g`): those cells
+ * and its repeat count, only when it has them.
  */
-const rowWrap = (row: Row, settings: Settings, part: PartRow | undefined) =>
-	settings.wrap && !part ? ` style="${sizes(row.cells.length, rowWidths(row), settings)}"` : "";
+function rowWrap(row: Row, settings: Settings, part: PartRow | undefined): string {
+	if (!settings.wrap || part) return "";
+	const widths = rowWidths(row);
+	const lastBar = row.cells.findLastIndex((c) => c.kind === "slots");
+	const bars = lastBar < 0 ? row.cells.length : lastBar + 1;
+	const after = widths.slice(bars).reduce((a, b) => a + b, 0);
+	const trailing = row.cells.length - bars;
+	const beyond = after + countWidth(row.repeat);
+	const last =
+		beyond > 0 && bars > 0 ? `;--bm-wl:${em2(Math.max(MIN_BAR, widths[bars - 1] ?? 0))}` : "";
+	return ` style="${sizes(bars, widths.slice(0, bars), beyond)}${trailing ? `;--bm-e:${trailing}` : ""}${last}"`;
+}
 
-/** Text as a CSS string in an attribute: JSON's quotes and escapes are CSS's too. */
-const cssString = (text: string) => escapeHtml(JSON.stringify(text));
+/** The em a row's repeat count takes after its last bar (`×3`, `× as needed`), with its gap; none without one. */
+function countWidth(repeat: Repeat): number {
+	if (repeat === null) return 0;
+	const text = repeat === "open" ? "× as needed" : `×${repeat}`;
+	return 0.4 + SIZES.repeat * 0.6 * text.length;
+}
+
+/**
+ * Text as a CSS string in a double-quoted attribute: a backslash before `"`
+ * and `\\`, a control character as its hex escape and a space; then
+ * HTML-escaped for the attribute.
+ */
+export const cssString = (text: string) => escapeHtml(`"${[...text].map(cssChar).join("")}"`);
+
+const cssChar = (c: string) => {
+	const code = c.codePointAt(0) ?? 0;
+	if (c === '"' || c === "\\") return `\\${c}`;
+	return code < 0x20 || code === 0x7f ? `\\${code.toString(16)} ` : c;
+};
 
 /** The left column: the bar number, and in a system the part's label. */
 function gutterHtml(row: Row, settings: Settings, part?: PartRow): string {

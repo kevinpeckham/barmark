@@ -13,7 +13,7 @@ import { FONT_FAMILY } from "./font.js";
  * nothing a reader needs is under 12px. The superscript is a fraction of its
  * chord and the octave of its note name; everything else of the chord size.
  */
-const SIZES = {
+export const SIZES = {
 	title: 1.16,
 	meta: 1,
 	directive: 0.97,
@@ -300,9 +300,7 @@ export const SYSTEM_FIT_CSS = minify(systemFitCss);
  * `playedIndent` is that minimum in the em of text at `size`: headings, text
  * lines and directives start where the bars do, as they do with written
  * numbers. Part labels' charts keep the written indent, as they do with
- * written numbers. `--bm-gw` is that gutter's least width in chord sizes,
- * the column a wrapped line's later lines draw their number in (the system
- * wrap's rules, at the stylesheet's end).
+ * written numbers.
  */
 const playedIndent = (size: number) =>
 	`calc(max(${at(SIZES.barNumber, GUTTER)},var(--bm-played-width) * 1em + .5em) * ${Number((SIZES.barNumber / size).toFixed(4))})`;
@@ -315,8 +313,6 @@ ${PLAYED}[data-parts] .bm-bar-number{min-width:calc(var(--bm-label-chars) * .62e
 ${PLAYED}:not([data-parts]) .bm-heading{margin-left:${playedIndent(SIZES.heading)}}
 ${PLAYED}:not([data-parts]) .bm-text{margin-left:${playedIndent(SIZES.text)}}
 ${PLAYED}:not([data-parts]) .bm-directive{margin-left:${playedIndent(SIZES.directive)}}
-${PLAYED}{--bm-gw:max(${em(GUTTER)},calc(var(--bm-played-width) * ${em(SIZES.barNumber)} + ${em(0.5 * SIZES.barNumber)}))}
-${PLAYED}[data-parts]{--bm-gw:max(${em(GUTTER + 0.9)} + var(--bm-label-chars) * .62em,(var(--bm-label-chars) * .62 + var(--bm-played-width) + 1.4) * ${em(SIZES.barNumber)})}
 `;
 export const PLAYED_CSS = minify(playedCss);
 
@@ -438,18 +434,20 @@ export const CHORD_NOTES_CSS = minify(chordNotesCss);
  * lines as that needs, the bars shared evenly (`ceil(c / ceil(c / m))`).
  * A plain row wraps the same way once its section reaches its fit step
  * (Kevin, 2026-12-04, in place of the flex wrapping before it), with its
- * own sizes, from the box's actual width (`100cqi`, as a number of em by
- * `tan(atan2(…))`) less its gutter and repeat count, so a row that fits
- * stays one line. Every later line starts as the first does (Kevin,
- * 2026-12-04): the bar number of its first bar (`--bm-b` on each cell, the
- * number the bar is spoken by) and in a system every part's label
- * (`--bm-lb` on each part row), drawn as generated text in the gutter from
- * the line's first cell's aria-hidden drawing, so nothing new is spoken;
- * `--bm-gw` is the gutter's width. The number's own em is smaller than a
- * chord's, and a custom property's lengths resolve where it is used, so on
- * a plain row the number counts the room and the bars a line again in its
- * own em (`--bm-cq`, `84cqi`), or it would find more bars a line than its
- * row and show on the wrong cell. Where even one bar beside the gutter is
+ * own sizes and a finer room: the box's width in whole em (`--bm-pr`, one
+ * container step an em from 10em to 60em), less its gutter (`--bm-gn`, the
+ * gutter's width as a number) and what the row needs beyond its bars
+ * (`--bm-g`: a repeat count and the cells after its last bar, only when it
+ * has them). Those cells (`--bm-e` of them) are not shared among the lines:
+ * they follow the last bar on its line, before the repeat count. Every
+ * later line starts as the first does (Kevin, 2026-12-04): the bar number
+ * of its first bar (`--bm-b` on each cell, the number the bar is spoken by)
+ * and in a system every part's label (`--bm-lb` on each part row), drawn as
+ * generated text in the gutter from the line's first cell's aria-hidden
+ * drawing, so nothing new is spoken; `--bm-gw` is the gutter's width.
+ * Everything that decides a line is a plain number, never a length, so the
+ * row, its cells and the number drawn on a cell (in a smaller type) read the
+ * same count (`--bm-n`, and `--bm-k`, a cell's place on its line). Where even one bar beside the gutter is
  * wider than the box (large text), a plain row's gutter takes a line of its
  * own (`--bm-f` 0) and its bars go under it. A later line starts with a bar
  * line, and a wider gap than between parts comes before a system's; a
@@ -472,40 +470,54 @@ const PLAIN = `${WRAPS} .bm-grid>.bm-row`;
 /** What a cell draws, aria-hidden: a later line's label and number are drawn on it, so they are never spoken. */
 const DRAWN = ":is(.bm-bar-body,:is(.bm-fermata,.bm-mark,.bm-direction)>[aria-hidden])";
 const GUTTER_TEXT = `${WRAPS} ${DRAWN}::before,${WRAPS} ${DRAWN}::after`;
-/** The label column's width in chord sizes, with part labels. */
-const LABELS = `calc(${em(GUTTER + 0.9)} + var(--bm-label-chars) * .62em)`;
+/** The label column's width in chord sizes, with part labels: a number. */
+const LABELS = `calc(${GUTTER + 0.9} + var(--bm-label-chars) * .62)`;
 /**
- * Bars a line at a fit step: as many of the widest as the room holds
- * (`--bm-m`), then as few lines as that needs, the bars shared evenly among
- * them.
+ * Bars a line at a fit step: as many of the widest as the room left
+ * (`--bm-free`) holds (`--bm-m`), then as few lines as that needs, the bars
+ * shared evenly among them. Plain numbers only, so every element that reads
+ * `--bm-n` reads the same count. Every `round()` writes its step, as the
+ * gate tests it: Firefox before 125 and Safari before late 2024 drop a
+ * declaration whose `round()` has none.
  */
 const BALANCED =
-	"--bm-m:clamp(1,round(down,(var(--bm-room) - var(--bm-g))/var(--bm-w)),var(--bm-c));--bm-n:round(up,var(--bm-c)/round(up,var(--bm-c)/var(--bm-m)))";
+	"--bm-m:clamp(1,round(down,var(--bm-free)/var(--bm-w),1),var(--bm-c));--bm-n:round(up,var(--bm-c)/round(up,var(--bm-c)/var(--bm-m),1),1)";
+/**
+ * A plain row's room, in em of the box: the widest `n` the box is at least
+ * (`@container (min-width:n)`), every em from 10 to 60; past that the fit
+ * step's. Measured on the examples at 320 to 430 px (2026-12-04): steps of
+ * 2em cost the same gzipped and broke two rows more; of half an em, 3 bytes
+ * more and one row fewer, for twice the rules.
+ */
+const ROOM_STEPS = Array.from({ length: 51 }, (_, i) => 10 + i);
 const sysWrapCss = `
 @supports (grid-template-columns:subgrid) and (order:mod(3,2)) and (order:round(down,3.5,1)){
-.bm-chart{--bm-gw:${em(GUTTER)}}
-.bm-chart[data-parts]{--bm-gw:${LABELS}}
-.bm-chart[data-bar-numbers="off"]:not([data-parts]){--bm-gw:0em}
-${SYS}{display:grid;grid-column:1/-1;justify-content:start;--bm-n:var(--bm-c);--bm-t:minmax(max-content,auto)}
+.bm-chart{--bm-gn:${GUTTER};--bm-gw:calc(var(--bm-gn) * 1em)}
+.bm-chart[data-parts]{--bm-gn:${LABELS}}
+.bm-chart[data-bar-numbers="off"]:not([data-parts]){--bm-gn:0}
+${PLAYED}{--bm-gn:max(${GUTTER},var(--bm-played-width) * ${SIZES.barNumber} + ${0.5 * SIZES.barNumber})}
+${PLAYED}[data-parts]{--bm-gn:max(${LABELS},(var(--bm-label-chars) * .62 + var(--bm-played-width) + 1.4) * ${SIZES.barNumber})}
+.bm-grid{--bm-pr:0}
+${SYS}{display:grid;grid-column:1/-1;justify-content:start;--bm-n:var(--bm-c);--bm-t:minmax(max-content,auto);--bm-free:calc(var(--bm-room) - var(--bm-g))}
 ${WRAPS}:not([data-columns="row"]) .bm-system{grid-template-columns:subgrid}
 ${SYS} .bm-empty{display:none}
 ${SYS} .bm-bar{max-width:none;margin-left:0}
 ${SYS} .bm-bar :is(.bm-bar-body,.bm-group,.bm-notes){flex-wrap:nowrap}
 ${SYS} .bm-bar-body>:not(.bm-meter,.bm-cut){flex:1 1 0;min-width:max-content}
-${SYS}>*>.bm-bar{--bm-l:round(down,var(--bm-i)/var(--bm-n));grid-column:calc(mod(var(--bm-i),var(--bm-n)) + 2);grid-row:calc(${LINE} * var(--bm-parts) + var(--bm-p) + 1)}
+${SYS}>*>.bm-bar{--bm-l:round(down,var(--bm-i)/var(--bm-n),1);--bm-k:mod(var(--bm-i),var(--bm-n));grid-column:calc(mod(var(--bm-i),var(--bm-n)) + 2);grid-row:calc(${LINE} * var(--bm-parts) + var(--bm-p) + 1)}
 ${SYS}>*>.bm-bar:not([data-repeat-start]){border-left:calc((1 - min(mod(var(--bm-i),var(--bm-n)),1)) * .075em) solid var(--bm-rule)}
 ${SYS}>*>.bm-bar-number{grid-area:calc(var(--bm-p) + 1)/1}
 ${SYS}>.bm-error{grid-row:calc(var(--bm-p) + 1)}
-${SYS}>*>.bm-repeat{--bm-l:round(down,(var(--bm-c) - 1)/var(--bm-n));--bm-wr:min(var(--bm-c) - var(--bm-n),1);grid-column:calc(var(--bm-wr) * (mod(var(--bm-c) - 1,var(--bm-n)) + 3) + (1 - var(--bm-wr)) * (var(--bm-cols) + 2));grid-row:calc(${LINE} * var(--bm-parts) + var(--bm-p) + 1)}
+${SYS}>*>.bm-repeat{--bm-l:round(down,(var(--bm-c) - 1)/var(--bm-n),1);--bm-wr:min(var(--bm-c) - var(--bm-n),1);grid-column:calc(var(--bm-wr) * (mod(var(--bm-c) - 1,var(--bm-n)) + 3) + (1 - var(--bm-wr)) * (var(--bm-cols) + 2));grid-row:calc(${LINE} * var(--bm-parts) + var(--bm-p) + 1)}
 ${SYS}>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(min(${LINE},1) * ${em(LINE_GAP)})}
 ${WRAPS} :is(.bm-row,.bm-system,.bm-error)+.bm-system>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(${em(ROW_GAP * 2)} + min(${LINE},1) * ${em(LINE_GAP - ROW_GAP * 2)})}
-${PLAIN}{--bm-cq:100cqi;--bm-t:minmax(min-content,max-content);justify-content:start}
-${PLAIN},${PLAIN} ${DRAWN}::after{--bm-room:calc(tan(atan2(var(--bm-cq) - var(--bm-gw) - 1.6em,1em)) + var(--bm-g));--bm-f:clamp(0,round(down,(var(--bm-room) - var(--bm-g))/var(--bm-w)),1)}
-${PLAIN}>.bm-bar{margin-left:0;max-width:none;grid-column:calc(mod(var(--bm-i),var(--bm-n)) + 1 + var(--bm-f));grid-row:calc(round(down,var(--bm-i)/var(--bm-n)) + 2 - var(--bm-f))}
-${PLAIN}>.bm-bar:not([data-repeat-start]){border-left-width:calc((1 - min(mod(var(--bm-i),var(--bm-n,1)),1)) * .075em)}
-${PLAIN}>.bm-repeat{grid-column:calc(mod(var(--bm-c) - 1,var(--bm-n)) + 2 + var(--bm-f));grid-row:calc(round(down,(var(--bm-c) - 1)/var(--bm-n)) + 2 - var(--bm-f))}
-${GUTTER_TEXT}{position:absolute;box-sizing:border-box;top:0;right:100%;width:calc(var(--bm-gw) / ${SIZES.barNumber});padding-top:${at(SIZES.barNumber, 0.65)};font:${em(SIZES.barNumber)}/${Number((1.3 / SIZES.barNumber).toFixed(3))} ${SANS};color:var(--bm-muted);margin-right:${at(SIZES.barNumber, 0.075)};white-space:nowrap;pointer-events:none;opacity:calc((1 - min(mod(var(--bm-i,0),var(--bm-n,9e9)),1)) * min(var(--bm-i,0),1) * var(--bm-f,1))}
-${PLAIN} ${DRAWN}::after{--bm-cq:${Math.round(SIZES.barNumber * 100)}cqi}
+${PLAIN}{--bm-t:minmax(min-content,max-content);justify-content:start;--bm-room0:calc(max(var(--bm-pr),var(--bm-room)) - var(--bm-gn));--bm-f:clamp(0,round(down,var(--bm-room0)/var(--bm-w),1),1);--bm-x:clamp(0,round(down,(var(--bm-room0) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-g))/var(--bm-wl,var(--bm-w)),1),1);--bm-free:calc(var(--bm-room0) - var(--bm-x) * var(--bm-g));--bm-z:calc(var(--bm-c) - 1);--bm-y:calc(round(down,var(--bm-z)/var(--bm-n),1) + 2 - var(--bm-f))}
+${PLAIN}>.bm-bar{margin-left:0;max-width:none;--bm-j:min(var(--bm-i),var(--bm-z));--bm-u:max(var(--bm-i) - var(--bm-z),0);--bm-k:calc(var(--bm-x) * (mod(var(--bm-j),var(--bm-n)) + var(--bm-u)) + (1 - var(--bm-x)) * (mod(var(--bm-j),var(--bm-n)) * (1 - min(var(--bm-u),1)) + max(var(--bm-u) - 1,0)));grid-column:calc(var(--bm-k) + 2);grid-row:calc(round(down,var(--bm-j)/var(--bm-n),1) + 2 - var(--bm-f) + (1 - var(--bm-x)) * min(var(--bm-u),1))}
+${PLAIN}>.bm-bar:not([data-repeat-start]){border-left-width:calc((1 - min(var(--bm-k),1)) * .075em)}
+${PLAIN}>.bm-bar-number{grid-area:1/1/2/calc(2 + (1 - var(--bm-f)) * var(--bm-n))}
+${PLAIN}>.bm-repeat{grid-column:calc(var(--bm-x) * (mod(var(--bm-z),var(--bm-n)) + 1) + var(--bm-e,0) + 2);grid-row:calc(var(--bm-y) + 1 - var(--bm-x))}
+${PLAIN}>.bm-repeat:not(:has(.bm-times)){padding:0}
+${GUTTER_TEXT}{position:absolute;box-sizing:border-box;top:0;right:100%;width:calc(var(--bm-gw) / ${SIZES.barNumber});padding-top:${at(SIZES.barNumber, 0.65)};font:${em(SIZES.barNumber)}/${Number((1.3 / SIZES.barNumber).toFixed(3))} ${SANS};color:var(--bm-muted);margin-right:round(down,${at(SIZES.barNumber, 0.075)},1px);white-space:nowrap;pointer-events:none;opacity:calc((1 - min(var(--bm-k,1),1)) * min(var(--bm-i,0),1) * var(--bm-f,1))}
 ${WRAPS} ${DRAWN}::before{content:var(--bm-lb);padding-left:.35em;font-family:${LABEL};font-weight:600;color:var(--bm-ink)}
 ${WRAPS} ${DRAWN}::after{content:var(--bm-b)}
 ${WRAPS}[data-parts] ${DRAWN}::after{text-align:end;padding-right:.45em}
@@ -515,9 +527,10 @@ ${[...FIT_STEPS]
 	.map((w) => {
 		const own = `${WRAPS} .bm-grid>.bm-system[data-fit="${w}"]`;
 		const rows = `${WRAPS} .bm-grid[data-fit="${w}"]>.bm-row`;
-		return `@container bm (max-width:${w}em){.bm-grid{--bm-room:${w - 4}}${own},${rows},${rows} ${DRAWN}::after{${BALANCED}}${WRAPS} .bm-section>.bm-grid[data-fit="${w}"]>.bm-system,${own},${rows}{display:grid;grid-template-columns:minmax(calc(var(--bm-f,1) * var(--bm-gw)),auto) repeat(var(--bm-n),var(--bm-t)) auto}}`;
+		return `@container bm (max-width:${w}em){.bm-grid{--bm-room:${w - 4}}${own},${rows}{${BALANCED}}${WRAPS} .bm-section>.bm-grid[data-fit="${w}"]>.bm-system,${own},${rows}{display:grid;grid-template-columns:minmax(calc(var(--bm-f,1) * var(--bm-gw)),auto) repeat(var(--bm-n),var(--bm-t)) auto}}`;
 	})
 	.join("\n")}
+${ROOM_STEPS.map((n) => `@container bm (min-width:${n}em){.bm-grid{--bm-pr:${n}}}`).join("\n")}
 }
 `;
 

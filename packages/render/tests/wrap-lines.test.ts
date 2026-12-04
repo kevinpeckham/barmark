@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { parseHTML } from "linkedom";
+import { cssString } from "../src/html.js";
 import { type RenderOptions, renderChartUnwrapped } from "../src/index.js";
+import { stylesheet } from "../src/styles.js";
 import { MORNING_SONG } from "./morning-song.js";
 
 // A wrapped line shows its first bar's number, and in a system every part's
@@ -22,7 +25,8 @@ describe("a plain row's wrap attributes", () => {
 	test("the row carries its cells, widest cell and allowance; each cell its index and number", () => {
 		const row = doc("| C | F | G | Am7(b5)/G D7(b9)/F# |").querySelector(".bm-grid>.bm-row");
 		const style = styleOf(row) ?? "";
-		expect(style).toMatch(/^--bm-c:4;--bm-w:[\d.]+;--bm-g:5$/);
+		// No repeat count, nothing after the last bar: the row needs nothing beyond its bars and gutter.
+		expect(style).toMatch(/^--bm-c:4;--bm-w:[\d.]+;--bm-g:0$/);
 		expect(Number(style.match(/--bm-w:([\d.]+)/)?.[1])).toBeGreaterThan(8);
 		expect(cellsOf(row).map(styleOf)).toEqual([
 			'--bm-i:0;--bm-b:"1"',
@@ -114,5 +118,91 @@ describe("a system's labels and numbers", () => {
 		const html = renderChartUnwrapped(MORNING_SONG, { wrap: false });
 		expect(html).toContain("--bm-p:0");
 		expect(html).not.toMatch(/--bm-(b|lb):/);
+	});
+});
+
+describe("a plain row's own needs", () => {
+	const rowStyle = (text: string, at = 0) =>
+		styleOf(doc(text).querySelectorAll(".bm-grid>.bm-row")[at]) ?? "";
+
+	test("a repeat count is reserved only on a row that has one", () => {
+		expect(rowStyle("| C | F | G | Am |")).toContain("--bm-g:0");
+		const counted = rowStyle("|: C | F | G | Am :| x2");
+		const reserve = Number(counted.match(/--bm-g:([\d.]+)/)?.[1]);
+		expect(reserve).toBeGreaterThan(1);
+		expect(reserve).toBeLessThan(3);
+	});
+
+	test("the cells after the last bar are not counted as bars, and are reserved for", () => {
+		// Greensleeves' last row: a fermata after bar 16.
+		const style = rowStyle("| C | G | Am E/G# | Am | ... |");
+		expect(style).toMatch(/^--bm-c:4;--bm-w:[\d.]+;--bm-g:[\d.]+;--bm-e:1;--bm-wl:4.68$/);
+		expect(Number(style.match(/--bm-g:([\d.]+)/)?.[1])).toBeGreaterThan(0);
+		// A cell between bars inside the row still counts.
+		expect(rowStyle("| C | Segno | D | D.S. |")).toMatch(/^--bm-c:3;.*;--bm-e:1;--bm-wl:[\d.]+$/);
+		expect(rowStyle("| C | Segno | D |\n| E | D.S. |")).toMatch(
+			/^--bm-c:3;--bm-w:[\d.]+;--bm-g:0$/,
+		);
+	});
+});
+
+describe("the stylesheet", () => {
+	test("every round() writes its step, as the gate tests it", () => {
+		const stepless = roundCalls(stylesheet).filter((args) => {
+			const strategy = ["up", "down", "nearest", "to-zero"].includes(args[0]?.trim() ?? "");
+			return args.length !== (strategy ? 3 : 2);
+		});
+		expect(stepless).toEqual([]);
+	});
+});
+
+/** Every `round()` in some CSS, as its arguments at the top level. */
+function roundCalls(css: string): string[][] {
+	const calls: string[][] = [];
+	for (let at = css.indexOf("round("); at >= 0; at = css.indexOf("round(", at + 1))
+		calls.push(argumentsOf(css.slice(at + 6)));
+	return calls;
+}
+
+/** A call's arguments, from just inside its opening parenthesis: split at its own commas, up to its own closing one. */
+function argumentsOf(rest: string): string[] {
+	const args = [""];
+	let depth = 0;
+	for (const c of rest) {
+		if (c === ")" && depth === 0) break;
+		depth += c === "(" ? 1 : c === ")" ? -1 : 0;
+		if (c === "," && depth === 0) args.push("");
+		else args[args.length - 1] += c;
+	}
+	return args;
+}
+
+describe("with wrap off", () => {
+	test("played numbers draw byte for byte as before wrapped lines (main at 92a5da3)", () => {
+		const html = renderChartUnwrapped(
+			"## A x3\n| C | F | G | Am |\n| [1/4] G | C | Segno | D.S. |\n",
+			{ wrap: false, barNumbers: "played" },
+		);
+		expect(createHash("sha256").update(html).digest("hex")).toBe(
+			"9b1c3a5cfe59999c01dcb2dbdfe1f125c6f66d55918984f12d332e2f95d0bcc6",
+		);
+	});
+});
+
+describe("a label as a CSS string", () => {
+	test("quotes and backslashes take a backslash, control characters their hex and a space", () => {
+		expect(cssString('A\tB"C\\D</style>\u0000')).toBe(
+			"&quot;A\\9 B\\&quot;C\\\\D&lt;/style&gt;\\0 &quot;",
+		);
+	});
+
+	test("a part's label is written so", () => {
+		const text =
+			'part: "Q\\</style> = Two\npart: B\u0007x = One\n"Q\\</style> | D |\nB\u0007x | C |\n';
+		const rows = [...doc(text).querySelectorAll(".bm-part-row")];
+		expect(rows.map(styleOf)).toEqual([
+			'--bm-p:0;--bm-lb:"\\"Q\\\\</style>"',
+			'--bm-p:1;--bm-lb:"B\\7 x"',
+		]);
 	});
 });

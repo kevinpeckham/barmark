@@ -1294,7 +1294,7 @@ test.describe("wrapped lines", () => {
 			expect(
 				Math.abs(text[edge] - first[edge]),
 				`${which} ${text.text} ${edge}`,
-			).toBeLessThanOrEqual(1);
+			).toBeLessThanOrEqual(0.5);
 			expect(Math.abs(text.top - first.top), `${which} ${text.text} top`).toBeLessThanOrEqual(1);
 		}
 	};
@@ -1380,6 +1380,143 @@ test.describe("wrapped lines", () => {
 			alignedWithFirst(gtr, "number", "right");
 		});
 
+	/** The bars' numbers each line starts with, from the first line's gutter and the later lines' drawn number. */
+	const firstNumbers = (lines: Line[]) => numbers(lines);
+
+	// 695 to 697: where Firefox once counted the row and its number apart; 678 and 679: where the row goes to one line here.
+	for (const width of [678, 679, 695, 696, 697])
+		test(`eight bars at ${width}px: every later line has its first bar's number`, async ({
+			page,
+		}) => {
+			await openAt(page, "chart=eight", width);
+			const [lines] = (await inChart(page, linesIn)) as Line[][];
+			let first = 1;
+			const expected = (lines as Line[]).map((l) => {
+				const n = String(first);
+				first += l.bars;
+				return n;
+			});
+			expect(firstNumbers(lines as Line[])).toEqual(expected);
+			for (const line of lines as Line[]) expect(line.others).toBe(0);
+		});
+
+	for (const width of [320, 414])
+		test(`rehearsal marks between bars: each line's number is its first bar's, and no other cell draws one (${width}px)`, async ({
+			page,
+		}) => {
+			await openAt(page, "chart=marks", width);
+			const [lines] = (await inChart(page, linesIn)) as Line[][];
+			expect((lines as Line[]).length).toBeGreaterThan(1);
+			// C F @B G Am @C Dm G ... C: the bars are C 1, F 2, G 3, Am 4, Dm 5, G 6, C 7.
+			const cells = ["C", "F", "@B", "G", "Am", "@C", "Dm", "G", "...", "C"];
+			const barNumber = (i: number) => {
+				for (let k = i; k < cells.length; k++)
+					if (!["@B", "@C", "..."].includes(cells[k] as string))
+						return String(
+							cells.slice(0, k + 1).filter((c) => !["@B", "@C", "..."].includes(c)).length,
+						);
+				return null;
+			};
+			let at = 0;
+			const expected = (lines as Line[]).map((l) => {
+				const n = barNumber(at);
+				at += l.bars;
+				return n;
+			});
+			expect(numbers(lines as Line[])).toEqual(expected);
+			for (const line of lines as Line[]) expect(line.others).toBe(0);
+		});
+
+	test("a row of four bars is one line at 375px, as before, and a counted row keeps its count beside its last bar", async ({
+		page,
+	}) => {
+		await openAt(page, "chart=four", 375);
+		expect(counts((await inChart(page, linesIn)) as Line[][])).toEqual([[4]]);
+		for (const width of [320, 375, 430]) {
+			await openAt(page, "chart=counted", width);
+			const where = await inChart(page, (root) => {
+				const row = root.querySelector(".bm-grid>.bm-row") as Element;
+				const bars = [...row.querySelectorAll(":scope>.bm-bar")].map((b) =>
+					b.getBoundingClientRect(),
+				);
+				const count = (row.querySelector(".bm-times") as Element).getBoundingClientRect();
+				const last = bars.at(-1) as DOMRect;
+				return {
+					sameLine:
+						Math.abs(count.top + count.height / 2 - (last.top + last.height / 2)) < last.height / 2,
+					after: count.left >= last.right - 0.5,
+					inBox:
+						count.right <=
+						(root.querySelector(".bm-chart") as Element).getBoundingClientRect().right + 0.5,
+				};
+			});
+			expect(where, `${width}px`).toEqual({ sameLine: true, after: true, inBox: true });
+		}
+	});
+
+	test("Greensleeves' last row at 390px: two lines, the fermata after bar 16 on its line", async ({
+		page,
+	}) => {
+		await openAt(page, "chart=greensleeves", 390);
+		const rows = (await inChart(page, linesIn)) as Line[][];
+		const last = rows.at(-1) as Line[];
+		expect(last.length).toBe(2);
+		const fermata = await inChart(page, (root) => {
+			const row = [...root.querySelectorAll(".bm-grid>.bm-row")].at(-1) as Element;
+			const bars = [...row.querySelectorAll(":scope>.bm-bar")];
+			const f = (bars.at(-1) as Element).getBoundingClientRect();
+			const b16 = (bars.at(-2) as Element).getBoundingClientRect();
+			return {
+				isFermata: (bars.at(-1) as Element).classList.contains("bm-fermata"),
+				top: Math.abs(f.top - b16.top),
+				after: f.left >= b16.right - 1,
+			};
+		});
+		expect(fermata).toEqual({ isFermata: true, top: 0, after: true });
+	});
+
+	test("no line of a wrapped row is only the cells after its last bar", async ({ page }) => {
+		for (const chart of ["greensleeves", "jump", "marks"])
+			for (const width of [240, 320, 360, 390, 430, 560]) {
+				await openAt(page, `chart=${chart}`, width);
+				const alone = await inChart(page, (root) =>
+					[...root.querySelectorAll(".bm-grid>.bm-row")].some((row) => {
+						const cells = [...row.querySelectorAll(":scope>.bm-bar")];
+						const lastBar = cells.findLastIndex(
+							(c) => !c.matches(".bm-fermata,.bm-mark,.bm-direction"),
+						);
+						const top = (c: Element) => Math.round(c.getBoundingClientRect().top);
+						const after = cells.slice(lastBar + 1);
+						return (
+							after.length > 0 && after.every((c) => top(c) !== top(cells[lastBar] as Element))
+						);
+					}),
+				);
+				expect(alone, `${chart} at ${width}px`).toBe(false);
+			}
+	});
+
+	test("with columns by row at large text, a bar is never narrower than its chords", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 240, height: 900 });
+		await page.goto(
+			`/chart?chart=longBar&columns=row&css=${encodeURIComponent("html{font-size:32px}body{margin:0}barmark-chart{margin:0}")}`,
+		);
+		await page.evaluate(() => document.fonts.ready);
+		// Each chord inside its bar: from the bar line to the next.
+		const outside = await inChart(page, (root) =>
+			[...root.querySelectorAll(".bm-grid>.bm-row>.bm-bar")].flatMap((bar) => {
+				const box = bar.getBoundingClientRect();
+				return [...bar.querySelectorAll(".bm-chord")]
+					.map((c) => c.getBoundingClientRect())
+					.filter((c) => c.left < box.left - 0.5 || c.right > box.right + 0.5)
+					.map((c) => [c.left, c.right, box.left, box.right]);
+			}),
+		);
+		expect(outside).toEqual([]);
+	});
+
 	test("on one line nothing more is shown", async ({ page }) => {
 		for (const chart of ["four", "eight", "wideParts", "jump"]) {
 			await openAt(page, `chart=${chart}`, 1200);
@@ -1397,7 +1534,8 @@ test.describe("wrapped lines", () => {
 		for (const part of [gtr, pno] as Line[][]) expect(numbers(part).filter(Boolean)).toEqual([]);
 		await openAt(page, "chart=eight&numbers=off", 360);
 		const [lines] = (await inChart(page, linesIn)) as Line[][];
-		expect((lines as Line[]).length).toBe(3);
+		// No gutter, so more bars a line than with numbers (3, 3, 2): still wrapped.
+		expect(counts([lines as Line[]])).toEqual([[4, 4]]);
 		expect(numbers(lines as Line[]).filter(Boolean)).toEqual([]);
 	});
 

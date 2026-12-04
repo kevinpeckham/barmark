@@ -112,6 +112,17 @@ const CHARTS: Record<string, string> = {
 	jump: "# Jump\n| C | Segno | D | E | F | D.S. |\n",
 	// Played three times: each bar's played numbers.
 	thrice: "# Thrice\n## A x3\n| C | F | G | Am |\n",
+	// Rehearsal marks between bars, drawn in their own type.
+	marks: "# Marks\n| C | F | @B | G | Am | @C | Dm | G | ... | C |\n",
+	// A repeat count after the last bar.
+	counted: "# Counted\n|: C | F | G | Am :| x2\n",
+	greensleeves: readFileSync(
+		join(import.meta.dir, "../../../examples/greensleeves.chart.md"),
+		"utf8",
+	),
+	// One bar wider than a phone at large text.
+	longBar:
+		"# Long\n| Am7(b5)/G D7(b9)/F# Gm7/F C7(b9)/E F#m7(b5)/E Bbmaj7/F G7 C6/G |\n| C | F |\n",
 };
 const HOSTILE = `*{margin:2em!important;padding:0!important;font-family:"Comic Sans MS",cursive!important;line-height:3!important}
 sup{vertical-align:top}div{color:red}
