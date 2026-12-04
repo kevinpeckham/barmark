@@ -192,8 +192,13 @@ function chartPage(url: URL, hostile: boolean): Response {
 		columns: p.get("columns") as NonNullable<RenderOptions["columns"]>,
 		...chordOptions(p),
 	};
+	// `text`: charts given in the address, each drawn in turn, for the tests that walk many rows.
+	const given = p.getAll("text");
 	const chart = CHARTS[param(p, "chart", "example")] ?? "";
-	const charts = drawnAs(p, renderChart(chart, options)).repeat(Number(param(p, "count", "1")));
+	const drawn = given.length
+		? given.map((t) => renderChart(t, options)).join("")
+		: renderChart(chart, options);
+	const charts = drawnAs(p, drawn).repeat(Number(param(p, "count", "1")));
 	const { css, body } = placed(charts, Number(param(p, "width", "0")), hostile);
 	return page(`<style>${pageStyle(p, hostile)}${css}</style>`, body);
 }
