@@ -1913,6 +1913,27 @@ and round-trip it through `format`.
 
 ## Tooling
 
+### The dev site ran packages two weeks old: nothing reinstalls `site/node_modules` in the main checkout (2026-12-04, barmark.dev)
+
+- **The symptom.** Turning wrapping on for the site's charts, the site's
+  build failed in the main checkout (`marked` could not be resolved), and
+  its installed `@barmark/render` was 0.21.1 where `site/package.json`
+  pins 0.25.0. barmark.bench.lj.dev had been drawing every chart with
+  that older renderer.
+- **The cause.** The site is not a workspace member: it has its own
+  `node_modules`, filled only by `bun install` in `site/`. Site bumps are
+  made in worktrees and merged, and `git pull` in the main checkout
+  changes `site/package.json` and `site/bun.lock` but installs nothing.
+  The dev server (`barmark-dev`, started 2026-11-20) serves the main
+  checkout, so it kept the packages of its last install.
+- **The fix.** Before judging anything on the dev site, or running the
+  site's tests in the main checkout: `cd site && bun install
+  --frozen-lockfile`, then `systemctl --user restart barmark-dev` (Vite
+  keeps its pre-bundled copies of the old packages until it restarts).
+  A local-only folder there, `site/static/dorico-tests/` (in
+  `.git/info/exclude`), also fails the site's `build.test.ts` in the main
+  checkout only: it is built as a page the test does not know.
+
 ### Verovio prints a measure's `number`, never its `text` (2026-11-28, score)
 
 - **The symptom.** After a replayed section, the Score view's measure

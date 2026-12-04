@@ -2,6 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { chartHtml, scoreHtml } from "../src/lib/chart.ts";
 
+/** The drawn chart's own element, and one told not to wrap (the stylesheet names `data-wrap` too). */
+const CHART = /<div class="bm-chart"[^>]*>/;
+const UNWRAPPED = /<div class="bm-chart"[^>]*data-wrap/;
+
 // The ratio is of alternated best-of-three timings; the timeout only keeps a loaded machine from
 // cutting a run short.
 const TIMEOUT = 60_000;
@@ -81,8 +85,11 @@ describe("chartHtml", () => {
 		expect(host(chartHtml("| C |", { barNumbers: false }))).toContain('bar-numbers="off"');
 		expect(host(chartHtml("| C |"))).not.toContain("bar-numbers");
 	});
-	test("charts never wrap their rows: a wide section scrolls", () => {
-		expect(chartHtml("| C |")).toContain('wrap="off"');
+	test("charts wrap: a section or a system wider than its box breaks onto more lines", () => {
+		const html = chartHtml("| C |");
+		expect(html.slice(0, html.indexOf(">") + 1)).not.toContain("wrap");
+		expect(html).toMatch(CHART);
+		expect(html).not.toMatch(UNWRAPPED);
 	});
 	test("charts use the dark palette", () => {
 		expect(chartHtml(demo)).toContain('data-theme="dark"');
@@ -151,10 +158,12 @@ describe("scoreHtml", () => {
 		expect(html).toContain('data-view="grid" aria-checked="true"');
 		expect(html).toContain("Peaceful Dreams");
 	});
-	test("draws the grid as chartHtml does: dark, lettered, never wrapping", () => {
+	test("draws the grid as chartHtml does: dark, lettered, wrapping", () => {
 		const html = scoreHtml(demo);
 		const host = html.slice(0, html.indexOf(">") + 1);
-		expect(host).toContain('wrap="off"');
+		expect(host).not.toContain("wrap");
+		expect(html).toMatch(CHART);
+		expect(html).not.toMatch(UNWRAPPED);
 		expect(host).toContain('theme="dark"');
 		expect(html).toContain('data-theme="dark"');
 		expect(html).toContain('<span class="bm-rehearsal"');

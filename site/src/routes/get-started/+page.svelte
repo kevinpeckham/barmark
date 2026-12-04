@@ -121,7 +121,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 		<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
 			<Code title="example-song.chart.md" code={SAMPLE_CHART} />
 			<Window title="Rendered">
-				<div class="p-4 min-w-[26rem]">
+				<div class="p-4 min-w-0">
 					<ChartRender text={SAMPLE_CHART} label="The example song, rendered" />
 				</div>
 			</Window>
@@ -186,7 +186,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 		</p>
 		<Code title="Terminal" code={INSTALL_SCORE} />
 		<Window title="The example song · press Score">
-			<div class="p-4 min-w-[26rem]">
+			<div class="p-4 min-w-0">
 				<ChartRender text={SAMPLE_CHART} score label="The example song, as a grid or a score" />
 			</div>
 		</Window>

@@ -76,10 +76,13 @@ describe("the home page, prerendered", () => {
 		expect(button?.getAttribute("aria-label")).toBe("Key: Am");
 		expect(button?.textContent?.trim()).toBe("Am");
 	});
-	test("the render window's chart scrolls rather than wrapping its rows", () => {
+	test("the render window's chart wraps its rows rather than scrolling", () => {
 		const chart = doc.querySelector("main barmark-score");
-		expect(chart?.getAttribute("wrap")).toBe("off");
-		expect(chart?.querySelector("template")?.innerHTML).toContain('data-wrap="off"');
+		expect(chart).not.toBeNull();
+		expect(chart?.hasAttribute("wrap")).toBe(false);
+		const drawn = chart?.querySelector("template")?.innerHTML ?? "";
+		expect(drawn).toMatch(/<div class="bm-chart"[^>]*>/);
+		expect(drawn).not.toMatch(/<div class="bm-chart"[^>]*data-wrap/);
 	});
 	test("the render window offers chord names, Nashville numbers and Roman numerals, names first", () => {
 		const group = doc.querySelector('[role="radiogroup"][aria-label="Chord spelling"]');

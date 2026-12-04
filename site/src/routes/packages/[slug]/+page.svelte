@@ -99,7 +99,7 @@ const label = "text-xs uppercase tracking-wider opacity-60";
 			<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
 				<Code title="example-song.chart.md" code={SAMPLE_CHART} />
 				<Window title="Rendered">
-					<div class="p-4 min-w-[26rem]">
+					<div class="p-4 min-w-0">
 						<ChartRender text={SAMPLE_CHART} label="The example song, rendered" />
 					</div>
 				</Window>
@@ -109,7 +109,7 @@ const label = "text-xs uppercase tracking-wider opacity-60";
 				The example song in <code class={code}>&lt;barmark-score&gt;</code>. Press Score to engrave it.
 			</p>
 			<Window title="The example song · press Score">
-				<div class="p-4 min-w-[26rem]">
+				<div class="p-4 min-w-0">
 					<ChartRender text={SAMPLE_CHART} score label="The example song, as a grid or a score" />
 				</div>
 			</Window>
@@ -124,7 +124,7 @@ const label = "text-xs uppercase tracking-wider opacity-60";
 				each shape from this package.
 			</p>
 			<Window title="With guitar chord diagrams">
-				<div class="p-4 min-w-[26rem]">
+				<div class="p-4 min-w-0">
 					<ChartRender text={SAMPLE_CHART} diagrams label="The example song, with guitar chord diagrams" />
 				</div>
 			</Window>

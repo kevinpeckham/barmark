@@ -204,8 +204,8 @@ const description =
 						<DiagramSwitch bind:on={diagrams} disabled={view === "score"} />
 					</div>
 				{/snippet}
-				<!-- Four ordinary bars' width (the renderer's 24em step) and the padding: narrower, the window scrolls. -->
-				<div class="p-4 min-w-[26rem] bg-white/95">
+				<!-- As wide as the window: a row or a system too wide for it wraps (the renderer's default). -->
+				<div class="p-4 min-w-0 bg-white/95">
 					<ChartRender
 						{text}
 						score
