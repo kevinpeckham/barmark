@@ -96,9 +96,11 @@ const ROOT = join(import.meta.dir, "../../..");
  * rules) in place of a measured width, the gutter's width as a number, the
  * cells after a row's last bar kept beside it where they fit (and the last
  * bar's width in the markup to tell), every `round()` with its step, and a
- * label's CSS string escaped by hand.
+ * label's CSS string escaped by hand. Then 59,582 (100 more) once the
+ * cells after a row's last bar answer only on its last line, where the last
+ * bar moves down with them when that line lacks the room.
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (52,732) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (52,832) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -121,7 +123,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 52_732;
+const BEFORE_DIAGRAMS = 52_832;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -188,7 +190,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 59,482 bytes gzipped (a limit re-anchored at 52,732 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 59,582 bytes gzipped (a limit re-anchored at 52,832 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);
