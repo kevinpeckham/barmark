@@ -133,13 +133,15 @@ describe("a plain row's own needs", () => {
 		expect(reserve).toBeLessThan(3);
 	});
 
-	test("the cells after the last bar are not counted as bars, and are reserved for", () => {
-		// Greensleeves' last row: a fermata after bar 16.
-		const style = rowStyle("| C | G | Am E/G# | Am | ... |");
-		expect(style).toMatch(/^--bm-c:4;--bm-w:[\d.]+;--bm-g:[\d.]+;--bm-e:1;--bm-wl:4.68$/);
-		expect(Number(style.match(/--bm-g:([\d.]+)/)?.[1])).toBeGreaterThan(0);
+	test("the cells after the last bar are not counted as bars, and only the last line answers for them", () => {
+		// Greensleeves' last row: a fermata after bar 16; no count, so nothing is kept on every line.
+		expect(rowStyle("| C | G | Am E/G# | Am | ... |")).toMatch(
+			/^--bm-c:4;--bm-w:[\d.]+;--bm-g:0;--bm-e:1;--bm-h:4.68;--bm-wl:4.68$/,
+		);
 		// A cell between bars inside the row still counts.
-		expect(rowStyle("| C | Segno | D | D.S. |")).toMatch(/^--bm-c:3;.*;--bm-e:1;--bm-wl:[\d.]+$/);
+		expect(rowStyle("| C | Segno | D | D.S. |")).toMatch(
+			/^--bm-c:3;--bm-w:[\d.]+;--bm-g:0;--bm-e:1;--bm-h:[\d.]+;--bm-wl:[\d.]+$/,
+		);
 		expect(rowStyle("| C | Segno | D |\n| E | D.S. |")).toMatch(
 			/^--bm-c:3;--bm-w:[\d.]+;--bm-g:0$/,
 		);

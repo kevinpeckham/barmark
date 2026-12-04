@@ -1475,6 +1475,60 @@ test.describe("wrapped lines", () => {
 		expect(fermata).toEqual({ isFermata: true, top: 0, after: true });
 	});
 
+	/** Greensleeves' last row's lines, its cells a line, and whether the fermata is on its last bar's line, after it. */
+	const greensleevesEnd = async (page: Page, width: number, size: string) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto(
+			`/chart?chart=greensleeves&css=${encodeURIComponent(`body{margin:0}barmark-chart{margin:0;--barmark-size:${size}}`)}`,
+		);
+		await page.evaluate(() => document.fonts.ready);
+		const last = ((await inChart(page, linesIn)) as Line[][]).at(-1) as Line[];
+		const fermata = await inChart(page, (root) => {
+			const row = [...root.querySelectorAll(".bm-grid>.bm-row")].at(-1) as Element;
+			const cells = [...row.querySelectorAll(":scope>.bm-bar")];
+			const f = (cells.at(-1) as Element).getBoundingClientRect();
+			const bar = (cells.at(-2) as Element).getBoundingClientRect();
+			return Math.abs(f.top - bar.top) < 1 && f.left >= bar.right - 1;
+		});
+		return { cells: last.map((l) => l.bars), numbers: numbers(last), fermata };
+	};
+
+	test("Greensleeves' last row in a 322px box at 15.5px: bar 16 moves down with its fermata, no line squeezed", async ({
+		page,
+	}) => {
+		// Bars 13 and 14; bar 15; bar 16 and the fermata (two cells).
+		expect(await greensleevesEnd(page, 322, "15.5px")).toEqual({
+			cells: [2, 1, 2],
+			numbers: ["13", "15", "16"],
+			fermata: true,
+		});
+	});
+
+	test("Greensleeves' last row where its last line has room: 2 + 2, the fermata beside bar 16", async ({
+		page,
+	}) => {
+		expect(await greensleevesEnd(page, 360, "1rem")).toEqual({
+			cells: [2, 3],
+			numbers: ["13", "15"],
+			fermata: true,
+		});
+	});
+
+	test("a four-bar row, and the same row with a count, at 320, 375 and 430px", async ({ page }) => {
+		const lines = async (chart: string, width: number) => {
+			await openAt(page, `chart=${chart}`, width);
+			return counts((await inChart(page, linesIn)) as Line[][])[0];
+		};
+		// Unchanged by the trailing cells' rule.
+		expect(await lines("four", 320)).toEqual([2, 2]);
+		expect(await lines("four", 375)).toEqual([4]);
+		expect(await lines("four", 430)).toEqual([4]);
+		// The count (×2, about 1.6em) is kept on every line: at 375px four bars leave 0.3em, so it needs the room.
+		expect(await lines("counted", 320)).toEqual([2, 2]);
+		expect(await lines("counted", 375)).toEqual([2, 2]);
+		expect(await lines("counted", 430)).toEqual([4]);
+	});
+
 	test("no line of a wrapped row is only the cells after its last bar", async ({ page }) => {
 		for (const chart of ["greensleeves", "jump", "marks"])
 			for (const width of [240, 320, 360, 390, 430, 560]) {

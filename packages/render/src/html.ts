@@ -648,23 +648,23 @@ const em2 = (n: number) => Number(n.toFixed(2));
 /**
  * A plain row's sizes, which the stylesheet reads to wrap it as it wraps a
  * system; nothing with `wrap: false`, or on a system's row. Its cells up to
- * its last bar (`--bm-c`) are what it shares among its lines; the cells after
- * it (`--bm-e`, a fermata or a jump at the row's end) follow the last bar on
- * its line, where it and they fit (`--bm-wl`, the last bar's em), else on
- * the next. What it needs beyond its bars and gutter (`--bm-g`): those cells
- * and its repeat count, only when it has them.
+ * its last bar (`--bm-c`) are what it shares among its lines, and its repeat
+ * count (`--bm-g`, only when it has one) is kept room for on every line. The
+ * cells after its last bar (`--bm-e` of them, `--bm-h` em: a fermata or a
+ * jump at the row's end) follow the last bar (`--bm-wl` em) on its line
+ * where that line has room for them, else the last bar starts a line with
+ * them.
  */
 function rowWrap(row: Row, settings: Settings, part: PartRow | undefined): string {
 	if (!settings.wrap || part) return "";
 	const widths = rowWidths(row);
 	const lastBar = row.cells.findLastIndex((c) => c.kind === "slots");
 	const bars = lastBar < 0 ? row.cells.length : lastBar + 1;
-	const after = widths.slice(bars).reduce((a, b) => a + b, 0);
 	const trailing = row.cells.length - bars;
-	const beyond = after + countWidth(row.repeat);
-	const last =
-		beyond > 0 && bars > 0 ? `;--bm-wl:${em2(Math.max(MIN_BAR, widths[bars - 1] ?? 0))}` : "";
-	return ` style="${sizes(bars, widths.slice(0, bars), beyond)}${trailing ? `;--bm-e:${trailing}` : ""}${last}"`;
+	const after = trailing
+		? `;--bm-e:${trailing};--bm-h:${em2(widths.slice(bars).reduce((a, b) => a + b, 0))};--bm-wl:${em2(Math.max(MIN_BAR, widths[bars - 1] ?? 0))}`
+		: "";
+	return ` style="${sizes(bars, widths.slice(0, bars), countWidth(row.repeat))}${after}"`;
 }
 
 /** The em a row's repeat count takes after its last bar (`×3`, `× as needed`), with its gap; none without one. */
