@@ -4163,7 +4163,7 @@ those never reached, or reached in a repeat with passes enough for their verse (
   can be, and bound what is printed as well as what is computed.
 
 
-### A grid had no way to know its own width, until `tan(atan2())` (2026-12-04, render)
+### A grid had no way to know its own width, until `tan(atan2())`, which we then took out (2026-12-04, render)
 
 - **The symptom.** Plain rows moved from flex wrapping to the systems'
   arithmetic (bars a line from the room at the section's fit step, less a
@@ -4196,9 +4196,28 @@ those never reached, or reached in a repeat with passes enough for their verse (
   640 px: plain-row bars set `max-width:none`. And at 400% text a bar
   beside the gutter is wider than the box, so the gutter takes its own
   line (`--bm-f` 0) rather than push the page sideways.
-- **The rule.** Before estimating a box's width in em in CSS, use
-  `tan(atan2(<length>, 1em))`; it is in every browser that has `round()`.
-  Where it is used under another font size, count again there.
+- **Then taken out.** The review found the measured width wrong in three
+  ways. The number's second count, in its own em, could round apart from
+  the row's (Firefox at 696 px: the row 4 + 4, the second line with no
+  number). A rehearsal mark's box (`font:700 .85em`) and a host's
+  `::part(bar)` font size change the em again, so the count on that cell
+  differed and a stray number was drawn inside a bar. And whether Safari
+  takes a number made from a length in `repeat()` and `grid-column` could
+  not be checked here. The room is now a plain number set by container
+  steps an em apart (`@container bm (min-width:Nem){.bm-grid{--bm-pr:N}}`,
+  10em to 60em), the gutter's width a number too (`--bm-gn`), so `--bm-n`
+  holds no length and is the same wherever it is read; the pseudo-element
+  only inherits it.
+- **And the gate.** The wrap rules' `@supports` tested
+  `round(down,3.5,1)`, but the rules wrote `round(down,x)` with no step,
+  which Firefox before 125 and Safari before late 2024 reject: those
+  browsers passed the gate and then dropped the declarations. A unit test
+  now holds every `round()` in the stylesheet to its step.
+- **The rule.** A number that decides layout is computed from numbers,
+  never from a length, when more than one element reads it: a length's
+  units resolve where the custom property is used, in that element's own
+  em, so two readers can disagree. And a gate is only as good as its
+  likeness to the rules behind it: test the exact form the rules use.
   And Firefox and WebKit cannot be run with the repository's Playwright on
   the VM (its pinned builds are not installed, and WebKit lacks system
   libraries): Firefox was checked with playwright-core 1.64.1 against the

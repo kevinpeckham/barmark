@@ -405,10 +405,12 @@ spoken by, so a line after a jump or a repeat shows that bar's own number,
 and with `barNumbers: "played"` its played numbers (`3 · 7 · 11`). With bar
 numbers off, the labels still repeat and no line has a number. A plain row
 wraps the same way, by the same arithmetic: as few lines as its widest bar
-allows at the box's width, the bars shared evenly among them (four bars on
-two lines are 2 + 2, eight on three are 3, 3, 2), each later line starting
-with its first bar's number. Repeat signs, endings, words, lyrics and chord
-notes stay with their bars, and a repeat count follows the last bar. A
+allows at the box's width (counted in whole em of the box), the bars shared
+evenly among them (four bars on two lines are 2 + 2, eight on three are 3,
+3, 2), each later line starting with its first bar's number. Repeat signs,
+endings, words, lyrics and chord notes stay with their bars; a fermata,
+segno or jump after a row's last bar stays beside it, and a repeat count
+follows them, on the last bar's line, where they fit beside it. A
 system wraps by the same fit steps and
 width estimates as a section (with shared columns, estimated from its whole
 section, since an unwrapped system shares the section's columns; with
@@ -423,11 +425,13 @@ whole system, so a twelve-bar system with one four-chord bar draws one bar
 a line on a 320 to 400 px phone where three would fit; the estimate runs a
 little high (a system of two-chord bars can go to one bar a line where two
 would fit); a plain row's count, too, comes from its widest bar, so a row
-with one busy bar can take a line more than its bars need; and a plain row
-counts from the box's actual width while a system counts from its fit step,
-so beside a plain row a system can break sooner, at other bars. Where one
-bar beside the gutter is already wider than the box (very large text), a
-plain row's number takes a line of its own above its bars. A bar is never
+with one busy bar can take a line more than its bars need, and a row's
+count reserves room on every line for what follows its last bar; a plain
+row counts from the box's width to the em while a system counts from its
+coarser fit step, so beside a plain row a system can break sooner, at other
+bars. Where one bar beside the gutter is already wider than the box (very
+large text), a plain row's first number takes a line of its own above its
+bars, and its later lines show no number. A bar is never
 drawn narrower than its chords: where the label column and the widest bar
 together are wider than the box (Shenandoah's `Vox.Mel` label on a 320 to
 360 px phone, though its widest bar alone fits), the chart scrolls sideways

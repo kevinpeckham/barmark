@@ -19,20 +19,33 @@ package uses [semantic versioning](https://semver.org/).
   generated text on the line's first bar's aria-hidden drawing, so a screen
   reader hears nothing new (the accessibility tree is unchanged).
 - **A plain row wraps as a system does, balanced**, in place of flex
-  wrapping: as few lines as its widest bar allows at the box's actual
-  width, the bars shared evenly (four bars on two lines are 2 + 2, eight on
-  three are 3, 3, 2). A bar is never narrower than its chords; where one bar
-  beside the gutter is wider than the box (very large text), the row's
-  number takes a line of its own above its bars. A row with one busy bar
-  can take a line more than flex wrapping gave it, since every bar is
-  counted as wide as its widest.
+  wrapping: as few lines as its widest bar allows at the box's width (in
+  whole em, from container steps an em apart), the bars shared evenly (four
+  bars on two lines are 2 + 2, eight on three are 3, 3, 2). A fermata,
+  segno or jump after the row's last bar stays beside it on its line, and a
+  repeat count after them, where they fit; room is kept for the count only
+  on a row that has one. A bar is never narrower than its chords; where one
+  bar beside the gutter is wider than the box (very large text), the row's
+  number takes a line of its own above its bars and later lines show none.
+  A row with one busy bar can take a line more than flex wrapping gave it,
+  since every bar is counted as wide as its widest.
 - The markup gains attributes only: on a plain row its sizes (`--bm-c`,
-  `--bm-w`, `--bm-g`), on each of its cells its index (`--bm-i`), on each
+  `--bm-w`, `--bm-g`, and `--bm-e` and `--bm-wl` when cells or a count
+  follow its last bar), on each of its cells its index (`--bm-i`), on each
   bar of a row or a system's first drawn row the number its line would show
   (`--bm-b`, a CSS string), and on each part row its label (`--bm-lb`).
   `wrap: false` markup is byte for byte as before. Needs `subgrid`, `mod()`
   and `round()`, as system wrapping does; an older browser wraps a plain row
   as before, with no number on its later lines.
+
+### Fixed
+
+- **A system wraps in Firefox before 125 and Safari before late 2024 too.**
+  The wrap rules' `round()` calls left out their step, which those
+  browsers require although they pass the rules' own `@supports` gate
+  (`round(down,3.5,1)`): they dropped the declarations and drew a wrapped
+  system with its parts' bars piled under the labels, one under another,
+  the labels and the bars apart. Every `round()` now writes its step.
 
 ## [0.25.0] - 2026-12-02
 
