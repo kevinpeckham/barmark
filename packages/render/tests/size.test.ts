@@ -91,9 +91,14 @@ const ROOT = join(import.meta.dir, "../../..");
  * width, the gutter's width, a later line's label and number drawn on its
  * first cell, the gutter on its own line when a bar fills the room), and
  * the markup that tells them a plain row's sizes, each cell's index and
- * number, and each part row's label.
+ * number, and each part row's label. Then 59,482 after the review (398
+ * more): a plain row's room from container steps an em apart (51 small
+ * rules) in place of a measured width, the gutter's width as a number, the
+ * cells after a row's last bar kept beside it where they fit (and the last
+ * bar's width in the markup to tell), every `round()` with its step, and a
+ * label's CSS string escaped by hand.
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (52,334) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (52,732) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -116,7 +121,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 52_334;
+const BEFORE_DIAGRAMS = 52_732;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -183,7 +188,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 59,084 bytes gzipped (a limit re-anchored at 52,334 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 59,482 bytes gzipped (a limit re-anchored at 52,732 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);
