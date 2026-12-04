@@ -32,6 +32,15 @@ export const SIZES = {
 	cut: 0.77,
 };
 
+/**
+ * A rehearsal mark's box, in chord sizes. A later line's number hangs on the
+ * cell that starts the line, in em of what it hangs on: every such cell is
+ * drawn at the chord size but this box, so the number on it is divided by
+ * this. Not `--barmark-size`, which in `em` or `%` would resolve against the
+ * cell, not the host.
+ */
+const MARK_BOX = 0.85;
+
 /** Lengths, in chord sizes: the bar-number gutter, the narrowest bar (a D7sus4 bar), the gap under a heading. */
 const GUTTER = 2.06;
 export const MIN_BAR = 4.68;
@@ -167,7 +176,7 @@ const css = `
 .bm-sign{display:inline-block;vertical-align:middle}
 .bm-direction-words{font:italic ${em(SIZES.repeat)}/1.2 Georgia,serif;white-space:nowrap}
 .bm-row>div.bm-mark{min-width:0;padding-inline:.3em;border-right:none;align-items:flex-start}
-.bm-box{display:inline-block;padding:.05em .3em;border:.08em solid var(--bm-ink);border-radius:.15em;font:700 .85em/1.1 system-ui,sans-serif;color:var(--bm-ink)}
+.bm-box{display:inline-block;padding:.05em .3em;border:.08em solid var(--bm-ink);border-radius:.15em;font:700 ${String(MARK_BOX).replace(/^0/, "")}em/1.1 system-ui,sans-serif;color:var(--bm-ink)}
 .bm-worded{position:relative}
 .bm-marked{position:relative;display:inline-flex;align-items:baseline}
 .bm-push{font:700 .8em/1 system-ui,sans-serif;color:var(--bm-muted);margin-right:.08em}
@@ -459,7 +468,12 @@ export const CHORD_NOTES_CSS = minify(chordNotesCss);
  * same count (`--bm-n`, and `--bm-k`, a cell's place on its line). Where even one bar beside the gutter is
  * wider than the box (large text), a plain row's gutter takes a line of its
  * own (`--bm-f` 0) and its bars go under it. A later line starts with a bar
- * line, and a wider gap than between parts comes before a system's; a
+ * line: a plain row's cell draws one where it starts a line (`--bm-k` 0, or
+ * off the fit step its own first-cell rule, `--bm-k0`). That rule leaves out
+ * a `|:` cell only so as not to undo an unwrapped row's sign: at the fit
+ * step the flexible-wrap rule's plain `.075em` line outweighs the sign, so
+ * a wrapped `|:` draws a plain bar line, as it does on main (the `:|` keeps
+ * its double line). And a wider gap than between parts comes before a system's; a
  * repeat count follows the last bar, on
  * its row (`--bm-wr` is 1 where the system wraps, 0 where it keeps every
  * cell on one line and the count keeps the last column). A bar's track is
@@ -525,12 +539,13 @@ ${PLAIN}>.bm-bar{margin-left:0;max-width:none;--bm-k0:1;--bm-k:mod(var(--bm-i),v
 ${PLAIN}>div.bm-bar:first-of-type{--bm-k0:0}
 ${PLAIN}>.bm-bar:not([data-repeat-start]){border-left:calc((1 - min(var(--bm-k,var(--bm-k0)),1)) * .075em) solid var(--bm-rule)}
 ${PLAIN}>.bm-bar-number{grid-area:1/1/2/calc(2 + (1 - var(--bm-f)) * var(--bm-n))}
-${PLAIN}>.bm-repeat{padding:0;--bm-vi:var(--bm-z);--bm-q:clamp(0,round(down,(var(--bm-room0) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-w) - var(--bm-g))/1000 + 1,1) + 1 - min(var(--bm-g),1),1);grid-column:calc(var(--bm-q) * (mod(var(--bm-vi),var(--bm-n)) + 1 + var(--bm-xe,0)) + 2);grid-row:calc(round(down,var(--bm-vi)/var(--bm-n),1) + 3 - var(--bm-f) - var(--bm-q))}
+${PLAIN}>.bm-repeat{padding-left:calc(.4em - min(var(--bm-n,0),1) * .4em);--bm-vi:var(--bm-z);--bm-q:clamp(0,round(down,(var(--bm-room0) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-w) - var(--bm-g))/1000 + 1,1) + 1 - min(var(--bm-g),1),1);grid-column:calc(var(--bm-q) * (mod(var(--bm-vi),var(--bm-n)) + 1 + var(--bm-xe,0)) + 2);grid-row:calc(round(down,var(--bm-vi)/var(--bm-n),1) + 3 - var(--bm-f) - var(--bm-q))}
 ${PLAIN}[style*="--bm-e:"]{--bm-kl:mod(var(--bm-z),var(--bm-n));--bm-x:clamp(0,round(down,(var(--bm-free) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-kl) * var(--bm-w) - var(--bm-wl) - var(--bm-h))/1000 + 1,1),1);--bm-s:calc((1 - var(--bm-x)) * clamp(0,var(--bm-kl) + var(--bm-e) - var(--bm-n) + 1,1) * clamp(0,var(--bm-n) - var(--bm-e),1) * (var(--bm-n) - var(--bm-kl)))}
 ${PLAIN}>.bm-bar[style*="--bm-r:"]{--bm-vi:calc(var(--bm-z) + var(--bm-s) + var(--bm-r));--bm-k:calc(var(--bm-x) * (var(--bm-kl) + var(--bm-r)) + (1 - var(--bm-x)) * mod(var(--bm-vi),var(--bm-n)));--bm-ln:calc(var(--bm-x) * round(down,var(--bm-z)/var(--bm-n),1) + (1 - var(--bm-x)) * round(down,var(--bm-vi)/var(--bm-n),1))}
 ${PLAIN}[style*="--bm-e:"]>.bm-repeat{--bm-vi:calc(var(--bm-z) + (1 - var(--bm-x)) * (var(--bm-s) + var(--bm-e)));--bm-xe:calc(var(--bm-x) * var(--bm-e))}
-${PLAIN} .bm-times{margin-left:${at(SIZES.repeat, 0.4)}}
-${GUTTER_TEXT}{position:absolute;box-sizing:border-box;top:0;right:100%;width:calc(var(--bm-gw) / ${SIZES.barNumber});padding-top:${at(SIZES.barNumber, 0.65)};font:calc(var(--barmark-size,1rem) * ${SIZES.barNumber})/${Number((1.3 / SIZES.barNumber).toFixed(3))} ${SANS};color:var(--bm-muted);margin-right:round(down,${at(SIZES.barNumber, 0.075)},1px);white-space:nowrap;pointer-events:none;opacity:calc((1 - min(var(--bm-k,1),1)) * min(var(--bm-i,0),1) * var(--bm-f,1))}
+${PLAIN} .bm-times{margin-left:calc(min(var(--bm-n,0),1) * ${at(SIZES.repeat, 0.4)})}
+${GUTTER_TEXT}{position:absolute;box-sizing:border-box;top:0;right:100%;width:calc(var(--bm-gw) / ${SIZES.barNumber});padding-top:${at(SIZES.barNumber, 0.65)};font:${em(SIZES.barNumber)}/${Number((1.3 / SIZES.barNumber).toFixed(3))} ${SANS};color:var(--bm-muted);margin-right:round(down,${at(SIZES.barNumber, 0.075)},1px);white-space:nowrap;pointer-events:none;opacity:calc((1 - min(var(--bm-k,1),1)) * min(var(--bm-i,0),1) * var(--bm-f,1))}
+${WRAPS} .bm-row>.bm-mark>.bm-box::before,${WRAPS} .bm-row>.bm-mark>.bm-box::after{font-size:${em(Number((SIZES.barNumber / MARK_BOX).toFixed(4)))}}
 ${WRAPS} ${DRAWN}::before{content:var(--bm-lb);padding-left:.35em;font-family:${LABEL};font-weight:600;color:var(--bm-ink)}
 ${WRAPS} ${DRAWN}::after{content:var(--bm-b)}
 ${WRAPS}[data-parts] ${DRAWN}::after{text-align:end;padding-right:.45em}

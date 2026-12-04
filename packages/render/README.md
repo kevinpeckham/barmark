@@ -451,7 +451,9 @@ wraps its systems the same way. With `wrap: false` nothing wraps. Wrapping
 needs `subgrid`, `mod()` and `round()` (Chrome 125, Firefox 118, Safari
 16); an older browser keeps the system's columns and scrolls the chart
 sideways instead, and wraps a plain row where its bars run out of room,
-with no number on its later lines. Only the layout changes: the markup stays part by part
+with no number on its later lines. `::part(bar-number)` styles the first
+line's number only: a later line's number is generated text and takes the
+stylesheet's own size and colour. Only the layout changes: the markup stays part by part
 (it gains attributes the stylesheet reads), and what a screen reader hears
 is the same.
 

@@ -49,7 +49,8 @@ package uses [semantic versioning](https://semver.org/).
 
 - A later line's number, where a rehearsal mark, fermata or direction
   starts the line, is the size and at the place of every other line's
-  (it took the mark's smaller type).
+  (it took the mark's smaller type), whether `--barmark-size` is given in
+  px, rem, em or %.
 - With `columns: "row"` and `barNumbers: "played"`, a wrapped row's
   columns are the wrap's, not the played numbers' (its chords ran out of
   their bars).

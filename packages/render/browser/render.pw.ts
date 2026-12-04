@@ -1672,8 +1672,8 @@ test.describe("wrapped lines", () => {
 		);
 	};
 
-	/** Every chart on the page, its plain rows as drawn. */
-	const everyChart = (page: Page) =>
+	/** Every chart on the page, what `fn` reads of it. */
+	const everyChart = <T>(page: Page, fn: (root: ShadowRoot) => T) =>
 		page
 			.locator("barmark-chart")
 			.evaluateAll(
@@ -1681,13 +1681,27 @@ test.describe("wrapped lines", () => {
 					els.map((el) =>
 						new Function("root", `return (${src})(root)`)((el as HTMLElement).shadowRoot),
 					),
-				drawnRows.toString(),
-			) as Promise<DrawnRow[][]>;
+				fn.toString(),
+			) as Promise<T[]>;
+
+	/** Each later line's number whose left edge is not the first line's, within half a pixel. */
+	const strayNumbers = (rows: Line[][], label: string) =>
+		rows.flatMap((lines) => {
+			const shown = lines.filter((l) => l.number);
+			const first = shown[0]?.number as Text;
+			return shown
+				.slice(1)
+				.filter((l) => Math.abs((l.number as Text).left - first.left) > 0.5)
+				.map(
+					(l) =>
+						`${label}: number ${l.number?.text} at ${l.number?.left}, the first at ${first.left}`,
+				);
+		});
 
 	test("every wrapped plain row keeps its invariants: 1 to 13 bars, with endings and counts, 240 to 800px", async ({
 		page,
 	}) => {
-		test.setTimeout(60_000);
+		test.setTimeout(90_000);
 		const rows = invariantRows();
 		// One chart a row, since a chart takes one jump; the jump's `Fine` in a row before it.
 		const query = rows
@@ -1697,16 +1711,24 @@ test.describe("wrapped lines", () => {
 			})
 			.join("&");
 		const found: string[] = [];
-		for (let width = 240; width <= 800; width += 40) {
-			await openAt(page, query, width);
-			const charts = await everyChart(page);
+		// Default options every 40 px; played numbers and columns by row every 80.
+		const runs = [0, 1, 2].flatMap((v) =>
+			Array.from({ length: v ? 8 : 15 }, (_, k) => ({
+				options: ["", "&numbers=played", "&columns=row"][v] as string,
+				width: 240 + k * (v ? 80 : 40),
+			})),
+		);
+		for (const { options, width } of runs) {
+			await openAt(page, `${query}${options}`, width);
+			const charts = await everyChart(page, drawnRows);
 			expect(charts.length).toBe(rows.length);
+			const at = (k: number) => `${rows[k]}${options} at ${width}px`;
 			found.push(
 				...charts.flatMap((drawn, k) =>
-					drawn.flatMap((row) => [
-						...problems(row, `${rows[k]} at ${width}px`),
-						...trailingKept(row, `${rows[k]} at ${width}px`),
-					]),
+					drawn.flatMap((row) => [...problems(row, at(k)), ...trailingKept(row, at(k))]),
+				),
+				...(await everyChart(page, linesIn)).flatMap((lines, k) =>
+					strayNumbers(lines as Line[][], at(k)),
 				),
 			);
 			const sideways = await page.evaluate(
@@ -1717,11 +1739,25 @@ test.describe("wrapped lines", () => {
 		expect(found).toEqual([]);
 	});
 
-	test("an unwrapped row draws every bar line as before the wrap rules, shared and by row", async ({
+	test("an unwrapped chart draws as before the wrap rules: bar lines, rows, grids and counts, shared and by row", async ({
 		page,
 	}) => {
-		const lines = async (query: string) =>
-			(await inChart(page, drawnRows)).map((r) => r.cells.map((c) => [c.bl, c.br]));
+		const drawn = async () => ({
+			lines: (await inChart(page, drawnRows)).map((r) => r.cells.map((c) => [c.bl, c.br])),
+			boxes: await inChart(page, (root) => {
+				const width = (q: string) =>
+					[...root.querySelectorAll(q)].map(
+						(e) => Math.round(e.getBoundingClientRect().width * 100) / 100,
+					);
+				return {
+					grids: width(".bm-grid"),
+					rows: width(".bm-grid>.bm-row"),
+					counts: [...root.querySelectorAll(".bm-repeat")].map(
+						(e) => getComputedStyle(e).paddingLeft,
+					),
+				};
+			}),
+		});
 		for (const text of [
 			"# A\n| C | F | G | Am |\n| D | E | F | G |\n",
 			"# B\n|: C | F | G | Am :| x2\n",
@@ -1730,9 +1766,9 @@ test.describe("wrapped lines", () => {
 				for (const width of [500, 900, 1600]) {
 					const query = `text=${encodeURIComponent(text)}${columns}`;
 					await openAt(page, `${query}&unwrapped`, width);
-					const before = await lines(query);
+					const before = await drawn();
 					await openAt(page, query, width);
-					expect(await lines(query), `${text} ${columns} ${width}px`).toEqual(before);
+					expect(await drawn(), `${text} ${columns} ${width}px`).toEqual(before);
 				}
 	});
 
@@ -1759,27 +1795,51 @@ test.describe("wrapped lines", () => {
 		expect(await cellsByLine()).toEqual([3, 1, 3]);
 	});
 
-	test("every later line's number is the same size and at the same left edge, whatever cell starts the line", async ({
+	test("every later line's number is the same size and at the same left edge, whatever cell starts the line, however the size is given", async ({
 		page,
 	}) => {
-		for (const [chart, width] of [
-			["marks", 300],
-			["marks", 320],
-			["jump", 300],
-			["greensleeves", 240],
-		] as const) {
-			await openAt(page, `chart=${chart}`, width);
-			const rows = (await inChart(page, linesIn)) as Line[][];
-			for (const lines of rows) {
-				const shown = lines.filter((l) => l.number);
-				if (shown.length > 1) alignedWithFirst(shown, "number", "left");
+		test.setTimeout(60_000);
+		const text = encodeURIComponent(
+			"# K\n## A\n| C | F | @B | G | Am | ... | Dm | @C | G | C | Segno | E | F | G | ... | Am | D.S. |\n",
+		);
+		const starts = new Set<string>();
+		for (const size of ["20px", "1.25rem", "1.25em", "125%"])
+			for (let width = 260; width <= 460; width += 25) {
+				await page.setViewportSize({ width, height: 900 });
+				await page.goto(
+					`/chart?text=${text}&css=${encodeURIComponent(`body{margin:0}barmark-chart{margin:0;--barmark-size:${size}}`)}`,
+				);
+				await page.evaluate(() => document.fonts.ready);
+				const label = `${size} at ${width}px`;
+				const [lines] = (await inChart(page, linesIn)) as Line[][];
+				const shown = (lines as Line[]).filter((l) => l.number);
+				for (const line of shown.slice(1)) {
+					const first = (shown[0] as Line).number as Text;
+					expect(Math.abs((line.number as Text).left - first.left), label).toBeLessThanOrEqual(0.5);
+				}
+				const sizes = await inChart(page, (root) => {
+					const row = root.querySelector(".bm-grid>.bm-row") as Element;
+					const first = Number.parseFloat(
+						getComputedStyle(row.querySelector(".bm-bar-number") as Element).fontSize,
+					);
+					const later = [...row.querySelectorAll(":scope>.bm-bar")].flatMap((cell) => {
+						const drawn =
+							cell.querySelector(":scope>.bm-bar-body") ??
+							(cell.querySelector(":scope>[aria-hidden]") as Element);
+						const after = getComputedStyle(drawn, "::after");
+						if (Number(after.opacity) === 0 || ["none", "normal"].includes(after.content))
+							return [];
+						const kind = cell.className.match(/bm-(mark|fermata|direction)/)?.[1] ?? "bar";
+						return [{ kind, font: Number.parseFloat(after.fontSize) }];
+					});
+					return { first, later };
+				});
+				for (const { kind, font } of sizes.later) {
+					starts.add(kind);
+					expect(Math.abs(font - sizes.first), `${kind}, ${label}`).toBeLessThanOrEqual(0.05);
+				}
 			}
-			const drawn = await inChart(page, drawnRows);
-			for (const row of drawn)
-				for (const c of row.cells)
-					if (c.shown !== null)
-						expect(c.font, `${chart} at ${width}px`).toBeCloseTo(row.fs * 0.84, 1);
-		}
+		expect([...starts].sort()).toEqual(["bar", "direction", "fermata", "mark"]);
 	});
 
 	test("a count that cannot sit beside one bar takes a line of its own, and the page does not scroll", async ({
