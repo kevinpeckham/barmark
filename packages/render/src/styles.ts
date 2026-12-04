@@ -438,12 +438,17 @@ export const CHORD_NOTES_CSS = minify(chordNotesCss);
  * container step an em from 10em to 60em), less its gutter (`--bm-gn`, the
  * gutter's width as a number) and its repeat count (`--bm-g`, only when it
  * has one). The cells after its last bar (`--bm-e` of them, `--bm-h` em) are
- * not shared among the lines and narrow none: they follow the last bar on
- * its line where, by the estimates, that line has room (`--bm-x`: its other
- * bars at the widest, the last bar's `--bm-wl`, them), else the last bar
- * starts a line with them (`--bm-y` its line), and where even the last bar
- * and they are wider than the box (`--bm-v` 0) they take the next line, so
- * the page never scrolls sideways; the repeat count follows. Every
+ * not shared among the lines and narrow none. The last bar and each of them
+ * say their place after it (`--bm-r`, 0 for the bar). Where, by the
+ * estimates, its line has room for them (`--bm-x`: its other bars at the
+ * widest, the last bar's `--bm-wl`, them), they follow it there; else they
+ * are cells like any other, flowing after it in the `n` columns, and the last
+ * bar moves to a new line (`--bm-s`) only where that puts it and them on one
+ * line: whenever there are fewer of them than columns, they are on the last
+ * bar's line. The repeat count follows the last cell on its line, or, where
+ * even one bar and the count are wider than the room (`--bm-q` 0), takes a
+ * line of its own. A bar is never narrower than its chords, so text larger
+ * than the box can still scroll the page sideways. Every
  * later line starts as the first does (Kevin, 2026-12-04): the bar number
  * of its first bar (`--bm-b` on each cell, the number the bar is spoken by)
  * and in a system every part's label (`--bm-lb` on each part row), drawn as
@@ -515,13 +520,17 @@ ${SYS}>.bm-error{grid-row:calc(var(--bm-p) + 1)}
 ${SYS}>*>.bm-repeat{--bm-l:round(down,(var(--bm-c) - 1)/var(--bm-n),1);--bm-wr:min(var(--bm-c) - var(--bm-n),1);grid-column:calc(var(--bm-wr) * (mod(var(--bm-c) - 1,var(--bm-n)) + 3) + (1 - var(--bm-wr)) * (var(--bm-cols) + 2));grid-row:calc(${LINE} * var(--bm-parts) + var(--bm-p) + 1)}
 ${SYS}>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(min(${LINE},1) * ${em(LINE_GAP)})}
 ${WRAPS} :is(.bm-row,.bm-system,.bm-error)+.bm-system>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(${em(ROW_GAP * 2)} + min(${LINE},1) * ${em(LINE_GAP - ROW_GAP * 2)})}
-${PLAIN}{--bm-t:minmax(min-content,max-content);justify-content:start;--bm-room0:calc(max(var(--bm-pr),var(--bm-room)) - var(--bm-gn));--bm-f:clamp(0,round(down,var(--bm-room0)/var(--bm-w),1),1);--bm-free:calc(var(--bm-room0) - var(--bm-g));--bm-av:calc(var(--bm-free) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-wl,var(--bm-w)) - var(--bm-h,0));--bm-z:calc(var(--bm-c) - 1);--bm-q:mod(var(--bm-z),var(--bm-n));--bm-x:clamp(0,round(down,(var(--bm-av) - var(--bm-q) * var(--bm-w))/1000 + 1,1),1);--bm-v:clamp(0,round(down,(var(--bm-av))/1000 + 1,1),1);--bm-kl:calc(var(--bm-x) * var(--bm-q));--bm-y:calc(round(down,var(--bm-z)/var(--bm-n),1) + 2 - var(--bm-f) + (1 - var(--bm-x)) * min(var(--bm-q),1))}
-${PLAIN}>.bm-bar{margin-left:0;max-width:none;--bm-a:clamp(0,var(--bm-i) - var(--bm-z) + 1,1);--bm-u:min(max(var(--bm-i) - var(--bm-z),0),1);--bm-k:calc((1 - var(--bm-a)) * mod(var(--bm-i),var(--bm-n)) + var(--bm-a) * (var(--bm-kl) + var(--bm-u) * (var(--bm-i) - var(--bm-z) - (1 - var(--bm-v)) * (1 + var(--bm-kl)))));grid-column:calc(var(--bm-k) + 2);grid-row:calc((1 - var(--bm-a)) * (round(down,var(--bm-i)/var(--bm-n),1) + 2 - var(--bm-f)) + var(--bm-a) * (var(--bm-y) + var(--bm-u) * (1 - var(--bm-v))))}
-${PLAIN}>.bm-bar:not([data-repeat-start]){border-left-width:calc((1 - min(var(--bm-k),1)) * .075em)}
+${PLAIN}{--bm-t:minmax(min-content,max-content);justify-content:start;--bm-room0:calc(max(var(--bm-pr),var(--bm-room)) - var(--bm-gn));--bm-f:clamp(0,round(down,var(--bm-room0)/var(--bm-w),1),1);--bm-free:calc(var(--bm-room0) - var(--bm-g));--bm-z:calc(var(--bm-c) - 1)}
+${PLAIN}>.bm-bar{margin-left:0;max-width:none;--bm-k0:1;--bm-k:mod(var(--bm-i),var(--bm-n));--bm-ln:round(down,var(--bm-i)/var(--bm-n),1);grid-column:calc(var(--bm-k) + 2);grid-row:calc(var(--bm-ln) + 2 - var(--bm-f))}
+${PLAIN}>div.bm-bar:first-of-type{--bm-k0:0}
+${PLAIN}>.bm-bar:not([data-repeat-start]){border-left:calc((1 - min(var(--bm-k,var(--bm-k0)),1)) * .075em) solid var(--bm-rule)}
 ${PLAIN}>.bm-bar-number{grid-area:1/1/2/calc(2 + (1 - var(--bm-f)) * var(--bm-n))}
-${PLAIN}>.bm-repeat{padding:0;grid-column:calc(var(--bm-e,0) + 3 + var(--bm-v) * var(--bm-kl) - (1 - var(--bm-v)) * min(var(--bm-e,0),1));grid-row:calc(var(--bm-y) + (1 - var(--bm-v)) * min(var(--bm-e,0),1))}
+${PLAIN}>.bm-repeat{padding:0;--bm-vi:var(--bm-z);--bm-q:clamp(0,round(down,(var(--bm-room0) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-w) - var(--bm-g))/1000 + 1,1) + 1 - min(var(--bm-g),1),1);grid-column:calc(var(--bm-q) * (mod(var(--bm-vi),var(--bm-n)) + 1 + var(--bm-xe,0)) + 2);grid-row:calc(round(down,var(--bm-vi)/var(--bm-n),1) + 3 - var(--bm-f) - var(--bm-q))}
+${PLAIN}[style*="--bm-e:"]{--bm-kl:mod(var(--bm-z),var(--bm-n));--bm-x:clamp(0,round(down,(var(--bm-free) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-kl) * var(--bm-w) - var(--bm-wl) - var(--bm-h))/1000 + 1,1),1);--bm-s:calc((1 - var(--bm-x)) * clamp(0,var(--bm-kl) + var(--bm-e) - var(--bm-n) + 1,1) * clamp(0,var(--bm-n) - var(--bm-e),1) * (var(--bm-n) - var(--bm-kl)))}
+${PLAIN}>.bm-bar[style*="--bm-r:"]{--bm-vi:calc(var(--bm-z) + var(--bm-s) + var(--bm-r));--bm-k:calc(var(--bm-x) * (var(--bm-kl) + var(--bm-r)) + (1 - var(--bm-x)) * mod(var(--bm-vi),var(--bm-n)));--bm-ln:calc(var(--bm-x) * round(down,var(--bm-z)/var(--bm-n),1) + (1 - var(--bm-x)) * round(down,var(--bm-vi)/var(--bm-n),1))}
+${PLAIN}[style*="--bm-e:"]>.bm-repeat{--bm-vi:calc(var(--bm-z) + (1 - var(--bm-x)) * (var(--bm-s) + var(--bm-e)));--bm-xe:calc(var(--bm-x) * var(--bm-e))}
 ${PLAIN} .bm-times{margin-left:${at(SIZES.repeat, 0.4)}}
-${GUTTER_TEXT}{position:absolute;box-sizing:border-box;top:0;right:100%;width:calc(var(--bm-gw) / ${SIZES.barNumber});padding-top:${at(SIZES.barNumber, 0.65)};font:${em(SIZES.barNumber)}/${Number((1.3 / SIZES.barNumber).toFixed(3))} ${SANS};color:var(--bm-muted);margin-right:round(down,${at(SIZES.barNumber, 0.075)},1px);white-space:nowrap;pointer-events:none;opacity:calc((1 - min(var(--bm-k,1),1)) * min(var(--bm-i,0),1) * var(--bm-f,1))}
+${GUTTER_TEXT}{position:absolute;box-sizing:border-box;top:0;right:100%;width:calc(var(--bm-gw) / ${SIZES.barNumber});padding-top:${at(SIZES.barNumber, 0.65)};font:calc(var(--barmark-size,1rem) * ${SIZES.barNumber})/${Number((1.3 / SIZES.barNumber).toFixed(3))} ${SANS};color:var(--bm-muted);margin-right:round(down,${at(SIZES.barNumber, 0.075)},1px);white-space:nowrap;pointer-events:none;opacity:calc((1 - min(var(--bm-k,1),1)) * min(var(--bm-i,0),1) * var(--bm-f,1))}
 ${WRAPS} ${DRAWN}::before{content:var(--bm-lb);padding-left:.35em;font-family:${LABEL};font-weight:600;color:var(--bm-ink)}
 ${WRAPS} ${DRAWN}::after{content:var(--bm-b)}
 ${WRAPS}[data-parts] ${DRAWN}::after{text-align:end;padding-right:.45em}
@@ -530,7 +539,7 @@ ${[...FIT_STEPS]
 	.reverse()
 	.map((w) => {
 		const own = `${WRAPS} .bm-grid>.bm-system[data-fit="${w}"]`;
-		const rows = `${WRAPS} .bm-grid[data-fit="${w}"]>.bm-row`;
+		const rows = `${WRAPS} .bm-section>.bm-grid[data-fit="${w}"]>.bm-row`;
 		return `@container bm (max-width:${w}em){.bm-grid{--bm-room:${w - 4}}${own},${rows}{${BALANCED}}${WRAPS} .bm-section>.bm-grid[data-fit="${w}"]>.bm-system,${own},${rows}{display:grid;grid-template-columns:minmax(calc(var(--bm-f,1) * var(--bm-gw)),auto) repeat(var(--bm-n),var(--bm-t)) auto}}`;
 	})
 	.join("\n")}

@@ -741,20 +741,41 @@ const shownName = (name: BarName) =>
 	typeof name === "object" && name !== null ? playedText(name) : name ? String(name) : "";
 
 /** A cell's index, which the stylesheet reads to wrap its row, and the number its line shows. */
-function cellStyle(i: number, number: string | undefined, settings: Settings, part?: PartRow) {
+function cellStyle(
+	i: number,
+	number: string | undefined,
+	settings: Settings,
+	part?: PartRow,
+	place = "",
+) {
 	if (!part && !settings.wrap) return "";
-	return ` style="--bm-i:${i}${number ? `;--bm-b:${cssString(number)}` : ""}"`;
+	return ` style="--bm-i:${i}${number ? `;--bm-b:${cssString(number)}` : ""}${place}"`;
+}
+
+/**
+ * On a plain row with cells after its last bar, the last bar and each of
+ * those cells say their place after it (`--bm-r`, 0 for the bar), which the
+ * stylesheet places by; -1 where no cell says one.
+ */
+function tailOf(row: Row, settings: Settings, part?: PartRow): number {
+	if (!settings.wrap || part) return -1;
+	const last = row.cells.findLastIndex((c) => c.kind === "slots");
+	return last >= 0 && last < row.cells.length - 1 ? last : -1;
 }
 
 /** A row's cells; a tacet row says "tacet" in its first bar. Each bar says its own number, or with `played` its own played numbers. */
 function rowCells(row: Row, settings: Settings, ending: string, part?: PartRow): string[] {
 	const names = barNames(row, settings.played !== null);
 	const numbers = lineNumbers(names, settings, part);
+	const tail = tailOf(row, settings, part);
+	const place = (i: number) => (tail >= 0 && i >= tail ? `;--bm-r:${i - tail}` : "");
 	const firstTacet = row.cells.findIndex(isTacetCell);
 	const firstBar = row.cells.findIndex((c) => c.kind === "slots");
 	return row.cells.map((cell, i) => {
 		const marks =
-			repeatMarks(row, i) + (i === 0 ? ending : "") + cellStyle(i, numbers?.[i], settings, part);
+			repeatMarks(row, i) +
+			(i === 0 ? ending : "") +
+			cellStyle(i, numbers?.[i], settings, part, place(i));
 		const sung: Sung = {
 			pitches: row.sings === true,
 			words: [wordsOn(row.verses, i, "sung"), wordsOn(row.lyrics, i, "words")]

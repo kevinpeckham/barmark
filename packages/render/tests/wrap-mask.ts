@@ -2,7 +2,8 @@
  * Markup with the wrapped lines' attributes taken out (render's
  * [Unreleased], 2026-12-04): each in the one form the renderer writes it, and
  * nothing else. A plain row's sizes (`style="--bm-c:…;--bm-w:…;--bm-g:…"`,
- * then `;--bm-e:…;--bm-h:…;--bm-wl:…` when cells follow its last bar, on
+ * then `;--bm-e:…;--bm-h:…;--bm-wl:…` when cells follow its last bar, and
+ * on such a row its last bar's and those cells' places (`;--bm-r:…`, last), on
  * a `bm-row` that is not a part row), the number a cell's line shows
  * (`;--bm-b:"…"` after a cell's index, the quotes written `&quot;`), a plain row's cell's index (`style=
  * "--bm-i:…"` on a bar of a row that is not a part row), and a part row's
@@ -14,6 +15,7 @@ const STRING = String.raw`&quot;(?:\\\\|\\&quot;|(?!&quot;)[^\\])*&quot;`;
 
 export const withoutLineMarks = (html: string) =>
 	html
+		.replace(/(<div class="bm-bar[^>]*? style="--bm-i:\d+[^"]*?);--bm-r:\d+"/g, '$1"')
 		.replace(
 			/(<div class="bm-row(?! bm-part-row)[^"]*") style="--bm-c:\d+;--bm-w:[\d.]+;--bm-g:[\d.]+(?:;--bm-e:\d+;--bm-h:[\d.]+;--bm-wl:[\d.]+)?"/g,
 			"$1",

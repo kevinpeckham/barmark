@@ -46,8 +46,9 @@ describe("a plain row's wrap attributes", () => {
 			// A cell between bars shows the number of the bar after it; at the row's end, none.
 			'--bm-i:2;--bm-b:"5"',
 			'--bm-i:3;--bm-b:"5"',
-			'--bm-i:4;--bm-b:"6"',
-			"--bm-i:5",
+			// The last bar and the cells after it say their place after it.
+			'--bm-i:4;--bm-b:"6";--bm-r:0',
+			"--bm-i:5;--bm-r:1",
 		]);
 		for (const cell of cells.filter(
 			(c) => c.classList.contains("bm-bar") && !c.matches(".bm-direction"),
