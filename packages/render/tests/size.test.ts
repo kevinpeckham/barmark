@@ -85,8 +85,15 @@ const ROOT = join(import.meta.dir, "../../..");
  * after the review (62 more): a bar track never narrower than its chords,
  * the repeat count after the last bar on its row, and the section's fit
  * found once for all its systems.
+ * Re-anchored 2026-12-04 for wrapped lines (render's [Unreleased]): 58,289
+ * before, 59,084 with them, 795 more: the rules at the stylesheet's end
+ * (plain rows placed as systems are, balanced bars a line from the box's
+ * width, the gutter's width, a later line's label and number drawn on its
+ * first cell, the gutter on its own line when a bar fills the room), and
+ * the markup that tells them a plain row's sizes, each cell's index and
+ * number, and each part row's label.
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (51,539) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (52,334) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -109,7 +116,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 51_539;
+const BEFORE_DIAGRAMS = 52_334;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -176,7 +183,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 58,289 bytes gzipped (a limit re-anchored at 51,539 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 59,084 bytes gzipped (a limit re-anchored at 52,334 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);
