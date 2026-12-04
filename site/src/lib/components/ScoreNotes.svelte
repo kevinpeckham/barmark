@@ -19,7 +19,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 		only the grid.
 	</p>
 	<Window title="A lead sheet · press Score">
-		<div class="p-4 min-w-[26rem]">
+		<div class="p-4 min-w-0">
 			<ChartRender text={SCORE_EXAMPLE} score label="A lead sheet, as a grid or a score" />
 		</div>
 	</Window>

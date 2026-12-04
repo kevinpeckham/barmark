@@ -1314,44 +1314,69 @@ test.describe("without JavaScript", () => {
 test.describe("on a phone", () => {
 	test.use({ viewport: { width: 360, height: 800 } });
 
-	test("the rendered chart keeps four bars' width and scrolls inside its window", async ({
+	/** The first chart under `main`: its width against its window's, and each grid row's bars by line. */
+	const wrapped = (page: Page) =>
+		page.evaluate(() => {
+			const chart = document.querySelector("main :is(barmark-chart, barmark-score)") as HTMLElement;
+			const body = chart.closest(".overflow-x-auto") as HTMLElement;
+			const lines = (cells: Element[]) => {
+				const tops = cells.map((c) => Math.round(c.getBoundingClientRect().top));
+				return [...new Set(tops)].map((t) => tops.filter((x) => x === t).length);
+			};
+			const root = chart.shadowRoot;
+			return {
+				fits: body.scrollWidth <= body.clientWidth,
+				chart: chart.getBoundingClientRect().width,
+				window: body.clientWidth,
+				rows: [...(root?.querySelectorAll(".bm-grid > .bm-row") ?? [])].map((r) =>
+					lines([...r.querySelectorAll(".bm-bar")]),
+				),
+				parts: [...(root?.querySelectorAll(".bm-system > [style*='--bm-p']") ?? [])].map((r) =>
+					lines([...r.querySelectorAll("[style*='--bm-i']")]),
+				),
+			};
+		});
+
+	test("the rendered chart is as wide as its window and wraps its rows: nothing scrolls sideways", async ({
 		page,
 	}) => {
 		await page.goto("/");
-		const sizes = await page.evaluate(() => {
-			const chart = document.querySelector("main :is(barmark-chart, barmark-score)") as HTMLElement;
-			const body = chart.closest(".overflow-x-auto") as HTMLElement;
-			const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-			return {
-				chart: chart.getBoundingClientRect().width / rem,
-				scrolls: body.scrollWidth > body.clientWidth,
-			};
-		});
-		expect(sizes.chart).toBeGreaterThanOrEqual(24);
-		expect(sizes.scrolls).toBe(true);
+		await expect.poll(async () => (await wrapped(page)).rows.length).toBeGreaterThan(0);
+		const drawn = await wrapped(page);
+		expect(drawn.chart).toBeLessThanOrEqual(drawn.window);
+		expect(drawn.fits).toBe(true);
+		// A four-bar row does not fit a phone: it breaks, and no bar is lost.
+		expect(drawn.rows.some((r) => r.length > 1)).toBe(true);
 	});
 
-	const WIDE = `?q=${encodeURIComponent("| C | F | G | C | Am | F | G | C |")}`;
-	for (const path of ["/", "/syntax", `/try${WIDE}`])
-		test(`${path.split("?")[0]} charts keep their rows in columns rather than wrapping them`, async ({
-			page,
-		}) => {
-			await page.goto(path);
-			await expect
-				.poll(() =>
-					page.evaluate(() => [
-						...new Set(
-							[...document.querySelectorAll("main :is(barmark-chart, barmark-score)")].flatMap(
-								(chart) =>
-									[...(chart.shadowRoot?.querySelectorAll(".bm-grid") ?? [])].map(
-										(g) => getComputedStyle(g).display,
-									),
-							),
-						),
-					]),
-				)
-				.toEqual(["grid"]);
-		});
+	const WIDE = `?q=${encodeURIComponent("| Cmaj7 | Fmaj7 | G7sus4 | Cmaj7 | Am7 | Fmaj7 | G7sus4 | Cmaj7 |")}`;
+	test("/try: a row wider than the screen wraps onto more lines, every bar kept", async ({
+		page,
+	}) => {
+		await page.goto(`/try${WIDE}`);
+		// The link's chart is drawn once the page has read it: wait for its eight bars.
+		const bars = async () => (await wrapped(page)).rows.map((r) => r.reduce((a, b) => a + b, 0));
+		await expect.poll(bars).toEqual([8]);
+		const drawn = await wrapped(page);
+		expect(drawn.rows[0]?.length).toBeGreaterThan(1);
+		expect(drawn.fits).toBe(true);
+	});
+
+	const SYSTEM = `?q=${encodeURIComponent(
+		"# T\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr | G | C | G | D | Em | C | G | D |\nPno | G/B | C | Em | D | Em7 | Cmaj7 | G/B | D7 |\n",
+	)}`;
+	test("/try: a system wider than the screen wraps as a whole, each part breaking at the same bars", async ({
+		page,
+	}) => {
+		await page.goto(`/try${SYSTEM}`);
+		const bars = async () => (await wrapped(page)).parts.map((r) => r.reduce((a, b) => a + b, 0));
+		await expect.poll(bars).toEqual([8, 8]);
+		const drawn = await wrapped(page);
+		const [guitar = [], piano = []] = drawn.parts;
+		expect(guitar.length).toBeGreaterThan(1);
+		expect(piano).toEqual(guitar);
+		expect(drawn.fits).toBe(true);
+	});
 
 	for (const path of [
 		"/",

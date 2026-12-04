@@ -1,8 +1,9 @@
 import { renderChart } from "@barmark/render";
 import { renderScoreHtml } from "@barmark/score/server";
 
-// The site's charts never wrap: a section wider than its box keeps its rows, and the box scrolls.
-const options = { rehearsalLetters: true, wrap: false } as const;
+// The site's charts wrap, as the renderer does by default: a section or a system wider than its box
+// breaks onto more lines (Kevin, 2026-12-04; before, they kept their rows and the box scrolled).
+const options = { rehearsalLetters: true } as const;
 
 /** A chart's ground: the site's dark page, or a light panel (the home page's). */
 export type Theme = "dark" | "light";
