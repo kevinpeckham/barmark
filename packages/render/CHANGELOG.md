@@ -6,6 +6,34 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Every line of a wrapped row or system starts as the first does**
+  (with `wrap` on, the default; Kevin, 2026-12-04). A later line of a
+  wrapped system shows every part's label again, and a later line of a
+  wrapped system or plain row shows the number of its own first bar, in the
+  same gutter and type as the first line's: the number the bar is spoken by
+  (a bar after a jump or a repeat keeps its own number), its played numbers
+  with `barNumbers: "played"`, nothing for a pickup. With bar numbers off
+  the labels still repeat and no line has a number. They are drawn as
+  generated text on the line's first bar's aria-hidden drawing, so a screen
+  reader hears nothing new (the accessibility tree is unchanged).
+- **A plain row wraps as a system does, balanced**, in place of flex
+  wrapping: as few lines as its widest bar allows at the box's actual
+  width, the bars shared evenly (four bars on two lines are 2 + 2, eight on
+  three are 3, 3, 2). A bar is never narrower than its chords; where one bar
+  beside the gutter is wider than the box (very large text), the row's
+  number takes a line of its own above its bars. A row with one busy bar
+  can take a line more than flex wrapping gave it, since every bar is
+  counted as wide as its widest.
+- The markup gains attributes only: on a plain row its sizes (`--bm-c`,
+  `--bm-w`, `--bm-g`), on each of its cells its index (`--bm-i`), on each
+  bar of a row or a system's first drawn row the number its line would show
+  (`--bm-b`, a CSS string), and on each part row its label (`--bm-lb`).
+  `wrap: false` markup is byte for byte as before. Needs `subgrid`, `mod()`
+  and `round()`, as system wrapping does; an older browser wraps a plain row
+  as before, with no number on its later lines.
+
 ## [0.25.0] - 2026-12-02
 
 ### Changed

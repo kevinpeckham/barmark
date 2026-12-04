@@ -4162,3 +4162,44 @@ those never reached, or reached in a repeat with passes enough for their verse (
   turns "one against one" into "each against each", ask how many there
   can be, and bound what is printed as well as what is computed.
 
+
+### A grid had no way to know its own width, until `tan(atan2())` (2026-12-04, render)
+
+- **The symptom.** Plain rows moved from flex wrapping to the systems'
+  arithmetic (bars a line from the room at the section's fit step, less a
+  5em allowance). Measured on the seven `examples/` charts at 320, 360,
+  390 and 430 px, 121 of 248 rows took more lines than flex wrapping gave
+  them, and none fewer: at 430 px a four-bar row that fits on one line
+  went to two.
+- **The cause.** Two estimates stacked. A fit step is 4em wide, so its
+  room (the step less 4) can be nearly 4em short of the box; and the
+  allowance counts the chart's padding, which the container's width
+  already leaves out. A stylesheet cannot divide a length by a length to
+  get the box's width as a number in most browsers yet.
+- **The fix.** `tan(atan2(100cqi - var(--bm-gw) - 1.6em, 1em))` is the
+  box's width less the gutter and the repeat count, as a plain number of
+  em: `atan2` takes two lengths and `tan` gives back their ratio. Plain
+  rows count their bars from it (`packages/render/src/styles.ts`, the
+  `PLAIN` rule); systems still count from the fit step, as before. With it
+  32 of 248 rows take more lines than flex wrapping, all because a row's
+  every bar is counted as wide as its widest.
+- **Then.** The later lines' numbers vanished: the number is drawn in a
+  smaller type (`.84em`), and a custom property's lengths are resolved
+  where it is finally used, so `1em` in the number's own `--bm-n` was the
+  number's em, it counted four bars a line where its row had two, and its
+  opacity put it on no cell. The number now counts in its own em
+  (`--bm-cq: 84cqi` against `1em`), redeclaring the room, `--bm-f` and
+  `--bm-n` on its pseudo-element. A test that measured the drawn number
+  caught it; a test of the markup could not.
+- **Also.** A grid item's `max-width:100%` caps its max-content
+  contribution, so a bar with chord notes wrapped them inside the bar at
+  640 px: plain-row bars set `max-width:none`. And at 400% text a bar
+  beside the gutter is wider than the box, so the gutter takes its own
+  line (`--bm-f` 0) rather than push the page sideways.
+- **The rule.** Before estimating a box's width in em in CSS, use
+  `tan(atan2(<length>, 1em))`; it is in every browser that has `round()`.
+  Where it is used under another font size, count again there.
+  And Firefox and WebKit cannot be run with the repository's Playwright on
+  the VM (its pinned builds are not installed, and WebKit lacks system
+  libraries): Firefox was checked with playwright-core 1.64.1 against the
+  installed `firefox-1555`, outside the repository.
