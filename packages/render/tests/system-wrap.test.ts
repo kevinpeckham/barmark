@@ -44,11 +44,16 @@ describe("a system's wrap attributes", () => {
 	test("each part row its place, each cell its index; nothing else in the system has a style", () => {
 		const system = doc(MORNING_SONG).querySelector(".bm-system");
 		const rows = [...(system?.querySelectorAll(":scope>.bm-part-row") ?? [])];
-		expect(rows.map((r) => r.getAttribute("style"))).toEqual(["--bm-p:0", "--bm-p:1"]);
+		// Each then its label and its first row's cells their numbers, which wrapped lines show (wrap-lines.test.ts).
+		const first = (el: Element) => el.getAttribute("style")?.split(";")[0];
+		expect(rows.map(first)).toEqual(["--bm-p:0", "--bm-p:1"]);
 		for (const row of rows)
-			expect(
-				[...row.querySelectorAll(":scope>.bm-bar")].map((b) => b.getAttribute("style")),
-			).toEqual(["--bm-i:0", "--bm-i:1", "--bm-i:2", "--bm-i:3"]);
+			expect([...row.querySelectorAll(":scope>.bm-bar")].map(first)).toEqual([
+				"--bm-i:0",
+				"--bm-i:1",
+				"--bm-i:2",
+				"--bm-i:3",
+			]);
 		const styled = [...(system?.querySelectorAll("[style]") ?? [])];
 		expect(styled).toHaveLength(2 + 8);
 	});
@@ -66,7 +71,7 @@ describe("a system's wrap attributes", () => {
 			"part: Gtr = Guitar\npart: Pno = Piano\nGtr | Segno | C | D | D.S. |\nPno | Segno | E | F | D.S. |\n";
 		const system = doc(text).querySelector(".bm-system");
 		const cells = [
-			...(system?.querySelector(".bm-part-row")?.querySelectorAll(":scope>.bm-bar") ?? []),
+			...(system?.querySelectorAll(".bm-part-row")[1]?.querySelectorAll(":scope>.bm-bar") ?? []),
 		];
 		expect(cells.map((c) => c.getAttribute("style"))).toEqual(cells.map((_, i) => `--bm-i:${i}`));
 		expect(cells).toHaveLength(4);
@@ -99,11 +104,27 @@ describe("a system's wrap attributes", () => {
 		for (const text of [EXAMPLE, "| C | D |\n| E |", "## A\n|: C | D |\n|1 E | F :|\n|2 G | A |\n"])
 			for (const options of [{}, { barNumbers: "played" as const }, { columns: "row" as const }]) {
 				const html = renderChartUnwrapped(text, options);
-				expect(html).not.toMatch(/--bm-(i|p|c|parts|w|g):/);
+				// Its plain rows carry their own sizes and their cells' indexes (wrap-lines.test.ts).
+				expect(html).not.toMatch(/--bm-(p|parts|lb):/);
 				expect(html).not.toContain(`class="bm-system"`);
+				expect(renderChartUnwrapped(text, { ...options, wrap: false })).not.toMatch(
+					/--bm-(i|p|c|parts|w|g|b|lb):/,
+				);
 			}
 	});
 });
+
+/** A selector list's selectors: split at its commas outside any parentheses. */
+function topLevel(list: string): string[] {
+	const out = [""];
+	let depth = 0;
+	for (const c of list) {
+		depth += c === "(" ? 1 : c === ")" ? -1 : 0;
+		if (c === "," && depth === 0) out.push("");
+		else out[out.length - 1] += c;
+	}
+	return out;
+}
 
 describe("the system wrap's rules", () => {
 	test("are the stylesheet's very end, gated on subgrid, mod() and round()", () => {
@@ -116,15 +137,22 @@ describe("the system wrap's rules", () => {
 		expect(SYSTEM_WRAP_CSS.endsWith("}")).toBe(true);
 	});
 
-	test("select only systems, and only where the chart wraps", () => {
+	test("select only systems, plain rows and what a bar draws, and only where the chart wraps; elsewhere they only set custom properties", () => {
 		const body = SYSTEM_WRAP_CSS.slice(SYSTEM_WRAP_CSS.indexOf("{") + 1, -1);
-		const selectors = [...body.replace(/@container[^{]*\{/g, "").matchAll(/(?:^|[{}])([^{}@]+)\{/g)]
-			.map((m) => m[1] ?? "")
-			.flatMap((s) => s.split(/,(?![^(]*\))/));
-		expect(selectors.length).toBeGreaterThan(10);
-		for (const selector of selectors) {
-			expect(selector).toContain(".bm-system");
-			if (selector !== ".bm-system") expect(selector).toContain(':not([data-wrap="off"])');
+		const rules = [
+			...body.replace(/@container[^{]*\{/g, "").matchAll(/(?:^|[{}])([^{}@]+)\{([^{}]*)\}/g),
+		];
+		expect(rules.length).toBeGreaterThan(10);
+		let drawing = 0;
+		for (const [, selectorList = "", declarations = ""] of rules) {
+			// The chart's gutter width and the grid's room: custom properties only, which nothing reads outside these rules.
+			if (declarations.split(";").every((d) => d.startsWith("--bm-"))) continue;
+			for (const selector of topLevel(selectorList)) {
+				drawing++;
+				expect(selector).toMatch(/\.bm-system|\.bm-row|\.bm-bar-body/);
+				expect(selector).toContain(':not([data-wrap="off"])');
+			}
 		}
+		expect(drawing).toBeGreaterThan(10);
 	});
 });

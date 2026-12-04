@@ -68,3 +68,27 @@ test(
 	},
 	TIMING_TIMEOUT,
 );
+
+/**
+ * A wrapped line's number: each cell between bars (here fermatas) shows
+ * the bar after it, found in one pass back along the row, so a long row of
+ * them must not be read again for each one. Ten times the cells may cost at
+ * most 15 times as long, as above.
+ */
+const longRow = (count: number) => `## A\n| C | ${"... | ".repeat(count)}D |\n`;
+
+test(
+	"a long row's line numbers, with many cells between bars, draw in linear time",
+	() => {
+		const small = longRow(500);
+		const large = longRow(5000);
+		expect(
+			growth(
+				() => renderChart(small),
+				() => renderChart(large),
+				{ balance: 10, under: LINEAR },
+			),
+		).toBeLessThan(LINEAR);
+	},
+	TIMING_TIMEOUT,
+);
