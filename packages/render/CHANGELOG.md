@@ -22,15 +22,16 @@ package uses [semantic versioning](https://semver.org/).
   wrapping: as few lines as its widest bar allows at the box's width (in
   whole em, from container steps an em apart), the bars shared evenly (four
   bars on two lines are 2 + 2, eight on three are 3, 3, 2). A fermata,
-  segno or jump after the row's last bar stays beside it on its line, and a
-  repeat count after them, where they fit; room is kept for the count only
-  on a row that has one. A bar is never narrower than its chords; where one
+  segno or jump after the row's last bar stays beside it on its line where
+  that line has room, else the last bar starts a new line with it, numbered
+  like any line; no line is narrowed for it. Room is kept on every line
+  only for a repeat count, and only on a row that has one. A bar is never narrower than its chords; where one
   bar beside the gutter is wider than the box (very large text), the row's
   number takes a line of its own above its bars and later lines show none.
   A row with one busy bar can take a line more than flex wrapping gave it,
   since every bar is counted as wide as its widest.
 - The markup gains attributes only: on a plain row its sizes (`--bm-c`,
-  `--bm-w`, `--bm-g`, and `--bm-e` and `--bm-wl` when cells or a count
+  `--bm-w`, `--bm-g`, and `--bm-e`, `--bm-h` and `--bm-wl` when cells
   follow its last bar), on each of its cells its index (`--bm-i`), on each
   bar of a row or a system's first drawn row the number its line would show
   (`--bm-b`, a CSS string), and on each part row its label (`--bm-lb`).

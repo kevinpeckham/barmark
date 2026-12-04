@@ -409,8 +409,9 @@ allows at the box's width (counted in whole em of the box), the bars shared
 evenly among them (four bars on two lines are 2 + 2, eight on three are 3,
 3, 2), each later line starting with its first bar's number. Repeat signs,
 endings, words, lyrics and chord notes stay with their bars; a fermata,
-segno or jump after a row's last bar stays beside it, and a repeat count
-follows them, on the last bar's line, where they fit beside it. A
+segno or jump after a row's last bar stays beside it on the last bar's
+line where that line has room, else the last bar starts a line of its own
+with them, numbered like any line; a repeat count follows them. A
 system wraps by the same fit steps and
 width estimates as a section (with shared columns, estimated from its whole
 section, since an unwrapped system shares the section's columns; with
@@ -425,8 +426,8 @@ whole system, so a twelve-bar system with one four-chord bar draws one bar
 a line on a 320 to 400 px phone where three would fit; the estimate runs a
 little high (a system of two-chord bars can go to one bar a line where two
 would fit); a plain row's count, too, comes from its widest bar, so a row
-with one busy bar can take a line more than its bars need, and a row's
-count reserves room on every line for what follows its last bar; a plain
+with one busy bar can take a line more than its bars need, and a row with
+a repeat count keeps room for it on every line; a plain
 row counts from the box's width to the em while a system counts from its
 coarser fit step, so beside a plain row a system can break sooner, at other
 bars. Where one bar beside the gutter is already wider than the box (very
