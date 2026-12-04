@@ -410,8 +410,12 @@ evenly among them (four bars on two lines are 2 + 2, eight on three are 3,
 3, 2), each later line starting with its first bar's number. Repeat signs,
 endings, words, lyrics and chord notes stay with their bars; a fermata,
 segno or jump after a row's last bar stays beside it on the last bar's
-line where that line has room, else the last bar starts a line of its own
-with them, numbered like any line; a repeat count follows them. A
+line where that line has room; else they flow after it as cells like any
+other, and the last bar moves to a new line only where that puts it and
+them on one line (whenever they are fewer than a line's bars, they share
+the last bar's line). A repeat count follows the last cell on its line, or
+takes a line of its own where even one bar and the count are wider than
+the box. A
 system wraps by the same fit steps and
 width estimates as a section (with shared columns, estimated from its whole
 section, since an unwrapped system shares the section's columns; with
@@ -427,7 +431,9 @@ a line on a 320 to 400 px phone where three would fit; the estimate runs a
 little high (a system of two-chord bars can go to one bar a line where two
 would fit); a plain row's count, too, comes from its widest bar, so a row
 with one busy bar can take a line more than its bars need, and a row with
-a repeat count keeps room for it on every line; a plain
+a repeat count keeps room for it on every line; the bars of a wrapped
+system or row are shared evenly, so two parts of four wide bars that once
+broke 3 + 1 now break 2 + 2; a plain
 row counts from the box's width to the em while a system counts from its
 coarser fit step, so beside a plain row a system can break sooner, at other
 bars. Where one bar beside the gutter is already wider than the box (very
@@ -436,8 +442,10 @@ bars, and its later lines show no number. A bar is never
 drawn narrower than its chords: where the label column and the widest bar
 together are wider than the box (Shenandoah's `Vox.Mel` label on a 320 to
 360 px phone, though its widest bar alone fits), the chart scrolls sideways
-inside its own box; the page itself does not scroll, and no chord runs
-into the next bar. Text, notes, directives and unreadable rows
+inside its own box, and no chord runs into the next bar. Where a single
+chord is wider than the box (very large text on a phone), its bar is too,
+and the page scrolls by the difference, where flexible wrapping let the
+chord run past its bar line. Text, notes, directives and unreadable rows
 beside or inside a system still wrap at the chart's box. A printed chart
 wraps its systems the same way. With `wrap: false` nothing wraps. Wrapping
 needs `subgrid`, `mod()` and `round()` (Chrome 125, Firefox 118, Safari

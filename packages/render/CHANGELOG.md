@@ -23,9 +23,15 @@ package uses [semantic versioning](https://semver.org/).
   whole em, from container steps an em apart), the bars shared evenly (four
   bars on two lines are 2 + 2, eight on three are 3, 3, 2). A fermata,
   segno or jump after the row's last bar stays beside it on its line where
-  that line has room, else the last bar starts a new line with it, numbered
-  like any line; no line is narrowed for it. Room is kept on every line
-  only for a repeat count, and only on a row that has one. A bar is never narrower than its chords; where one
+  that line has room; else the cells after the last bar flow as ordinary
+  cells, the last bar moving to a new line only where that puts it and them
+  together (with fewer of them than a line's bars, they are always on the
+  last bar's line); no line is narrowed for them. Every wrapped line ends
+  with a bar line. Room is kept on every line only for a repeat count, and
+  only on a row that has one; a count wider than the room beside one bar
+  takes a line of its own. Lines are balanced, so a wrapped system's lines
+  can break where they did not (two parts of four wide bars at 760 to
+  800 px: 3 + 1 before, 2 + 2 now). A bar is never narrower than its chords; where one
   bar beside the gutter is wider than the box (very large text), the row's
   number takes a line of its own above its bars and later lines show none.
   A row with one busy bar can take a line more than flex wrapping gave it,
@@ -41,6 +47,12 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Fixed
 
+- A later line's number, where a rehearsal mark, fermata or direction
+  starts the line, is the size and at the place of every other line's
+  (it took the mark's smaller type).
+- With `columns: "row"` and `barNumbers: "played"`, a wrapped row's
+  columns are the wrap's, not the played numbers' (its chords ran out of
+  their bars).
 - **A system wraps in Firefox before 125 and Safari before late 2024 too.**
   The wrap rules' `round()` calls left out their step, which those
   browsers require although they pass the rules' own `@supports` gate

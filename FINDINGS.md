@@ -4222,3 +4222,20 @@ those never reached, or reached in a repeat with passes enough for their verse (
   the VM (its pinned builds are not installed, and WebKit lacks system
   libraries): Firefox was checked with playwright-core 1.64.1 against the
   installed `firefox-1555`, outside the repository.
+- **And a 3px bar line on every chart.** The wrap's bar-line rule,
+  `border-left-width:calc((1 - min(var(--bm-k),1)) * .075em)`, read
+  `--bm-k`, which only the fit step sets (it needs `--bm-n`). Off the fit
+  step, which is every unwrapped row, the `var()` had no value and no
+  fallback, so the declaration was invalid at computed-value time and the
+  width fell back to its initial value, `medium`: 3px. A `grid-column`
+  that fails the same way falls back to `auto` and looks right, which is
+  why the same hole was harmless elsewhere. The whole browser suite passed,
+  because none of its tests compared an unwrapped row's bar lines with the
+  stylesheet before the wrap rules. Now a first cell's bar line comes from
+  `var(--bm-k,var(--bm-k0))` (`--bm-k0` 0 on a row's first cell, 1 on the
+  rest), a test compares every bar line of unwrapped rows, shared and by
+  row, with the stylesheet without the wrap rules, and the invariant test
+  over 36 rows and 15 widths checks each line's first bar line against
+  `main`'s width. The rule: a `var()` read outside the condition that sets
+  it needs a fallback, unless the property's own fallback is what you
+  want; and a layout change needs a test of what it must leave alone.
