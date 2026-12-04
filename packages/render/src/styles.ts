@@ -300,7 +300,9 @@ export const SYSTEM_FIT_CSS = minify(systemFitCss);
  * `playedIndent` is that minimum in the em of text at `size`: headings, text
  * lines and directives start where the bars do, as they do with written
  * numbers. Part labels' charts keep the written indent, as they do with
- * written numbers.
+ * written numbers. `--bm-gw` is that gutter's least width in chord sizes,
+ * the column a wrapped line's later lines draw their number in (the system
+ * wrap's rules, at the stylesheet's end).
  */
 const playedIndent = (size: number) =>
 	`calc(max(${at(SIZES.barNumber, GUTTER)},var(--bm-played-width) * 1em + .5em) * ${Number((SIZES.barNumber / size).toFixed(4))})`;
@@ -313,6 +315,8 @@ ${PLAYED}[data-parts] .bm-bar-number{min-width:calc(var(--bm-label-chars) * .62e
 ${PLAYED}:not([data-parts]) .bm-heading{margin-left:${playedIndent(SIZES.heading)}}
 ${PLAYED}:not([data-parts]) .bm-text{margin-left:${playedIndent(SIZES.text)}}
 ${PLAYED}:not([data-parts]) .bm-directive{margin-left:${playedIndent(SIZES.directive)}}
+${PLAYED}{--bm-gw:max(${em(GUTTER)},calc(var(--bm-played-width) * ${em(SIZES.barNumber)} + ${em(0.5 * SIZES.barNumber)}))}
+${PLAYED}[data-parts]{--bm-gw:max(${em(GUTTER + 0.9)} + var(--bm-label-chars) * .62em,(var(--bm-label-chars) * .62 + var(--bm-played-width) + 1.4) * ${em(SIZES.barNumber)})}
 `;
 export const PLAYED_CSS = minify(playedCss);
 
@@ -428,28 +432,61 @@ export const CHORD_NOTES_CSS = minify(chordNotesCss);
  * bars line up with the plain rows' as before, and on tracks of its own
  * where the section wraps or the system does. Each cell goes to line `i / n` and column `i mod
  * n`, `n` (`--bm-n`) being every cell (one line) until the container
- * reaches the system's fit step, then as many of its widest cell as the
- * step's room (`--bm-room`, the step less 4em, the least the container can
- * be there) holds past the allowance. Labels and the bar number are on the
- * first line only; a later line leaves the label column empty and starts
- * with a bar line, as a wrapped plain row's lines do, and a wider gap than
- * between parts comes before it; a repeat count follows the last bar, on
+ * reaches the system's fit step, then the bars a line balanced: as many of
+ * its widest cell as the step's room (`--bm-room`, the step less 4em, the
+ * least the container can be there) holds past the allowance, then as few
+ * lines as that needs, the bars shared evenly (`ceil(c / ceil(c / m))`).
+ * A plain row wraps the same way once its section reaches its fit step
+ * (Kevin, 2026-12-04, in place of the flex wrapping before it), with its
+ * own sizes, from the box's actual width (`100cqi`, as a number of em by
+ * `tan(atan2(…))`) less its gutter and repeat count, so a row that fits
+ * stays one line. Every later line starts as the first does (Kevin,
+ * 2026-12-04): the bar number of its first bar (`--bm-b` on each cell, the
+ * number the bar is spoken by) and in a system every part's label
+ * (`--bm-lb` on each part row), drawn as generated text in the gutter from
+ * the line's first cell's aria-hidden drawing, so nothing new is spoken;
+ * `--bm-gw` is the gutter's width. The number's own em is smaller than a
+ * chord's, and a custom property's lengths resolve where it is used, so on
+ * a plain row the number counts the room and the bars a line again in its
+ * own em (`--bm-cq`, `84cqi`), or it would find more bars a line than its
+ * row and show on the wrong cell. Where even one bar beside the gutter is
+ * wider than the box (large text), a plain row's gutter takes a line of its
+ * own (`--bm-f` 0) and its bars go under it. A later line starts with a bar
+ * line, and a wider gap than between parts comes before a system's; a
+ * repeat count follows the last bar, on
  * its row (`--bm-wr` is 1 where the system wraps, 0 where it keeps every
  * cell on one line and the count keeps the last column). A bar's track is
  * never narrower than its content (`minmax(max-content,auto)`): where the
  * label column and the widest bar are wider than the box, the chart scrolls
  * inside its box (the rules above). Gated on `subgrid`, `mod()` and
  * `round()` (Chrome 125, Firefox 118, Safari 16): an older browser keeps the
- * sideways scroll. In print too, where nothing scrolls. Appended at the
- * stylesheet's very end; a chart without systems has nothing they select.
+ * sideways scroll, and a plain row its flex wrapping. In print too, where
+ * nothing scrolls. Appended at the stylesheet's very end.
  */
 const SYS = `${WRAPS} .bm-system`;
 /** The gap before a wrapped system's later line, in chord sizes: three times a row's. */
 const LINE_GAP = ROW_GAP * 3;
 const LINE = "var(--bm-l)";
+/** A plain row: a section's own, not a system's part row. */
+const PLAIN = `${WRAPS} .bm-grid>.bm-row`;
+/** What a cell draws, aria-hidden: a later line's label and number are drawn on it, so they are never spoken. */
+const DRAWN = ":is(.bm-bar-body,:is(.bm-fermata,.bm-mark,.bm-direction)>[aria-hidden])";
+const GUTTER_TEXT = `${WRAPS} ${DRAWN}::before,${WRAPS} ${DRAWN}::after`;
+/** The label column's width in chord sizes, with part labels. */
+const LABELS = `calc(${em(GUTTER + 0.9)} + var(--bm-label-chars) * .62em)`;
+/**
+ * Bars a line at a fit step: as many of the widest as the room holds
+ * (`--bm-m`), then as few lines as that needs, the bars shared evenly among
+ * them.
+ */
+const BALANCED =
+	"--bm-m:clamp(1,round(down,(var(--bm-room) - var(--bm-g))/var(--bm-w)),var(--bm-c));--bm-n:round(up,var(--bm-c)/round(up,var(--bm-c)/var(--bm-m)))";
 const sysWrapCss = `
 @supports (grid-template-columns:subgrid) and (order:mod(3,2)) and (order:round(down,3.5,1)){
-${SYS}{display:grid;grid-column:1/-1;justify-content:start;--bm-n:var(--bm-c);--bm-gt:calc(${em(GUTTER + 0.9)} + var(--bm-label-chars) * .62em)}
+.bm-chart{--bm-gw:${em(GUTTER)}}
+.bm-chart[data-parts]{--bm-gw:${LABELS}}
+.bm-chart[data-bar-numbers="off"]:not([data-parts]){--bm-gw:0em}
+${SYS}{display:grid;grid-column:1/-1;justify-content:start;--bm-n:var(--bm-c);--bm-t:minmax(max-content,auto)}
 ${WRAPS}:not([data-columns="row"]) .bm-system{grid-template-columns:subgrid}
 ${SYS} .bm-empty{display:none}
 ${SYS} .bm-bar{max-width:none;margin-left:0}
@@ -462,11 +499,23 @@ ${SYS}>.bm-error{grid-row:calc(var(--bm-p) + 1)}
 ${SYS}>*>.bm-repeat{--bm-l:round(down,(var(--bm-c) - 1)/var(--bm-n));--bm-wr:min(var(--bm-c) - var(--bm-n),1);grid-column:calc(var(--bm-wr) * (mod(var(--bm-c) - 1,var(--bm-n)) + 3) + (1 - var(--bm-wr)) * (var(--bm-cols) + 2));grid-row:calc(${LINE} * var(--bm-parts) + var(--bm-p) + 1)}
 ${SYS}>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(min(${LINE},1) * ${em(LINE_GAP)})}
 ${WRAPS} :is(.bm-row,.bm-system,.bm-error)+.bm-system>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(${em(ROW_GAP * 2)} + min(${LINE},1) * ${em(LINE_GAP - ROW_GAP * 2)})}
+${PLAIN}{--bm-cq:100cqi;--bm-t:minmax(min-content,max-content);justify-content:start}
+${PLAIN},${PLAIN} ${DRAWN}::after{--bm-room:calc(tan(atan2(var(--bm-cq) - var(--bm-gw) - 1.6em,1em)) + var(--bm-g));--bm-f:clamp(0,round(down,(var(--bm-room) - var(--bm-g))/var(--bm-w)),1)}
+${PLAIN}>.bm-bar{margin-left:0;max-width:none;grid-column:calc(mod(var(--bm-i),var(--bm-n)) + 1 + var(--bm-f));grid-row:calc(round(down,var(--bm-i)/var(--bm-n)) + 2 - var(--bm-f))}
+${PLAIN}>.bm-bar:not([data-repeat-start]){border-left-width:calc((1 - min(mod(var(--bm-i),var(--bm-n,1)),1)) * .075em)}
+${PLAIN}>.bm-repeat{grid-column:calc(mod(var(--bm-c) - 1,var(--bm-n)) + 2 + var(--bm-f));grid-row:calc(round(down,(var(--bm-c) - 1)/var(--bm-n)) + 2 - var(--bm-f))}
+${GUTTER_TEXT}{position:absolute;box-sizing:border-box;top:0;right:100%;width:calc(var(--bm-gw) / ${SIZES.barNumber});padding-top:${at(SIZES.barNumber, 0.65)};font:${em(SIZES.barNumber)}/${Number((1.3 / SIZES.barNumber).toFixed(3))} ${SANS};color:var(--bm-muted);margin-right:${at(SIZES.barNumber, 0.075)};white-space:nowrap;pointer-events:none;opacity:calc((1 - min(mod(var(--bm-i,0),var(--bm-n,9e9)),1)) * min(var(--bm-i,0),1) * var(--bm-f,1))}
+${PLAIN} ${DRAWN}::after{--bm-cq:${Math.round(SIZES.barNumber * 100)}cqi}
+${WRAPS} ${DRAWN}::before{content:var(--bm-lb);padding-left:.35em;font-family:${LABEL};font-weight:600;color:var(--bm-ink)}
+${WRAPS} ${DRAWN}::after{content:var(--bm-b)}
+${WRAPS}[data-parts] ${DRAWN}::after{text-align:end;padding-right:.45em}
+${SYS} ${DRAWN}::after{padding-right:.6em}
 ${[...FIT_STEPS]
 	.reverse()
 	.map((w) => {
 		const own = `${WRAPS} .bm-grid>.bm-system[data-fit="${w}"]`;
-		return `@container bm (max-width:${w}em){.bm-system{--bm-room:${w - 4}}${own}{--bm-n:clamp(1,round(down,(var(--bm-room) - var(--bm-g))/var(--bm-w)),var(--bm-c))}${WRAPS} .bm-section>.bm-grid[data-fit="${w}"]>.bm-system,${own}{display:grid;grid-template-columns:minmax(var(--bm-gt),auto) repeat(var(--bm-n),minmax(max-content,auto)) auto}}`;
+		const rows = `${WRAPS} .bm-grid[data-fit="${w}"]>.bm-row`;
+		return `@container bm (max-width:${w}em){.bm-grid{--bm-room:${w - 4}}${own},${rows},${rows} ${DRAWN}::after{${BALANCED}}${WRAPS} .bm-section>.bm-grid[data-fit="${w}"]>.bm-system,${own},${rows}{display:grid;grid-template-columns:minmax(calc(var(--bm-f,1) * var(--bm-gw)),auto) repeat(var(--bm-n),var(--bm-t)) auto}}`;
 	})
 	.join("\n")}
 }

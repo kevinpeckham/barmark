@@ -105,6 +105,13 @@ const CHARTS: Record<string, string> = {
 	topBusy: "| Am7(b5)/G D7(b9)/F# Gm7/F C7(b9)/E |\n| C |",
 	narrow: "| C | C13(#11) C13(#11) C13(#11) C13(#11) C13(#11) C13(#11) C13(#11) C13(#11) |\n| C |",
 	long: "# Long\n## A\n| A | B | C | D | E | F | G | A | B | C | D | E |\n| A / B / | C / D / | E / F / | G / A / | B / C / | D / E / |",
+	// Wrapped lines: rows that break evenly on a phone, each later line numbered by its first bar.
+	four: "# Four\n| C | F | G | Am |\n",
+	eight: "# Eight\n| C | F | G | Am | Dm | G | C | E |\n",
+	// A cell between bars: the bars' numbers are not their cells' indexes.
+	jump: "# Jump\n| C | Segno | D | E | F | D.S. |\n",
+	// Played three times: each bar's played numbers.
+	thrice: "# Thrice\n## A x3\n| C | F | G | Am |\n",
 };
 const HOSTILE = `*{margin:2em!important;padding:0!important;font-family:"Comic Sans MS",cursive!important;line-height:3!important}
 sup{vertical-align:top}div{color:red}
