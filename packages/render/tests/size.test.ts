@@ -85,8 +85,31 @@ const ROOT = join(import.meta.dir, "../../..");
  * after the review (62 more): a bar track never narrower than its chords,
  * the repeat count after the last bar on its row, and the section's fit
  * found once for all its systems.
+ * Re-anchored 2026-12-04 for wrapped lines (render's [Unreleased]): 58,289
+ * before, 59,084 with them, 795 more: the rules at the stylesheet's end
+ * (plain rows placed as systems are, balanced bars a line from the box's
+ * width, the gutter's width, a later line's label and number drawn on its
+ * first cell, the gutter on its own line when a bar fills the room), and
+ * the markup that tells them a plain row's sizes, each cell's index and
+ * number, and each part row's label. Then 59,482 after the review (398
+ * more): a plain row's room from container steps an em apart (51 small
+ * rules) in place of a measured width, the gutter's width as a number, the
+ * cells after a row's last bar kept beside it where they fit (and the last
+ * bar's width in the markup to tell), every `round()` with its step, and a
+ * label's CSS string escaped by hand. Then 59,582 (100 more) once the
+ * cells after a row's last bar answer only on its last line, where the last
+ * bar moves down with them when that line lacks the room. Then 59,727
+ * (145 more) once those cells flow as ordinary cells where they cannot stay
+ * beside it (each saying its place after the last bar), a first cell's bar
+ * line falls back where no fit step applies, and a repeat count too wide
+ * for one bar's line takes a line of its own. Then 59,792 (65 more) once a
+ * later line's number is sized in em of the cell it hangs on (a rehearsal
+ * mark's box divided out), and a row's count keeps main's spacing off the
+ * fit step. Then 59,837 (45 more) once the played gutter is as wide as the
+ * widest number any wrapped line can show (each bar's, not only each row's:
+ * Vercel's review of #425).
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (51,539) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (53,087) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -109,7 +132,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 51_539;
+const BEFORE_DIAGRAMS = 53_087;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -176,7 +199,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 58,289 bytes gzipped (a limit re-anchored at 51,539 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 59,837 bytes gzipped (a limit re-anchored at 53,087 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);

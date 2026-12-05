@@ -4,6 +4,7 @@ import { layoutChart, renderChartUnwrapped } from "../src/index.js";
 import { speakBar } from "../src/speech.js";
 import type { BlockItem, CellModel } from "../src/types.js";
 import { AMAZING_GRACE } from "./fixtures.js";
+import { withoutLineMarks } from "./wrap-mask.js";
 
 type Row = Extract<BlockItem, { kind: "row" }>;
 
@@ -77,8 +78,11 @@ describe("Amazing Grace", () => {
 });
 
 describe("a chart without a pickup", () => {
-	test("renders exactly as before", () => {
-		expect(renderChartUnwrapped("time: 4/4\n\n| G | C |\n| D | G |")).toBe(STORED);
+	// Since wrapped lines show their numbers, a row and its cells carry what the stylesheet reads to wrap them (wrap-mask.ts).
+	test("renders exactly as before, but for what a wrapped line reads", () => {
+		const html = renderChartUnwrapped("time: 4/4\n\n| G | C |\n| D | G |");
+		expect(html).not.toBe(STORED);
+		expect(withoutLineMarks(html)).toBe(STORED);
 	});
 });
 

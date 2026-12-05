@@ -13,6 +13,7 @@ import {
 	SYSTEM_WRAP_CSS,
 } from "../src/styles.js";
 import { AMAZING_GRACE, EXAMPLE } from "./fixtures.js";
+import { withoutLineMarks } from "./wrap-mask.js";
 
 // `columns: "shared"`, the default, draws every chart byte for byte as
 // render 0.18.0 did (Kevin, 2026-11-10), and with `chordDiagrams` off a chart
@@ -54,6 +55,16 @@ import { AMAZING_GRACE, EXAMPLE } from "./fixtures.js";
 // them) are compared, against the same snapshots, through `unwrapped`, which
 // takes out exactly those attributes; every other chart is compared as it
 // is drawn.
+//
+// Since a wrapped line shows its first bar's number and, in a system, every
+// part's label again (render's [Unreleased], 2026-12-04), every chart's
+// markup carries what the stylesheet reads for that, unless `wrap` is
+// false: a plain row its sizes, its cells their indexes, each bar the number
+// its line shows, a part row its label. `asDrawn` takes them out of every
+// chart, with `withoutLineMarks` (wrap-mask.ts says exactly what it strips),
+// before the system wrap's attributes; under "no-wrap" there are none, so
+// the comparison there is of the markup exactly as drawn (but for systems'
+// older attributes, as before).
 
 const ROOT = join(import.meta.dir, "../../..");
 const SNAPSHOT = join(import.meta.dir, "shared-columns.snapshot.json");
@@ -190,9 +201,11 @@ const unwrapped = (html: string) =>
 		.replace(/(<div class="bm-row bm-part-row[^"]*"| title="[^"]*") style="--bm-p:\d+"/g, "$1")
 		.replace(/(<div class="bm-bar[^>]*?) style="--bm-i:\d+"(?=>)/g, "$1");
 
-/** What a chart is compared by: without the system wrap's attributes where it holds a system. */
-const asDrawn = (name: string, html: string) =>
-	SYSTEM_CHARTS.includes(name) ? unwrapped(html) : html;
+/** What a chart is compared by: without the wrapped lines' attributes, and the system wrap's where it holds a system. */
+const asDrawn = (name: string, html: string) => {
+	const lines = withoutLineMarks(html);
+	return SYSTEM_CHARTS.includes(name) ? unwrapped(lines) : lines;
+};
 
 /**
  * Markup with its bar numbers taken out: a row's number as it is seen, and
@@ -313,9 +326,18 @@ describe('columns: "shared" draws as before', () => {
 	test("every other chart draws no system wrap attribute, under every option set", () => {
 		for (const name of Object.keys(charts).filter((n) => !SYSTEM_CHARTS.includes(n)))
 			for (const options of [...Object.values(OPTIONS), { barNumbers: "played" as const }]) {
-				const html = renderChart(charts[name] ?? "", options);
+				const html = withoutLineMarks(renderChart(charts[name] ?? "", options));
 				expect(unwrapped(html)).toBe(html);
-				expect(html).not.toMatch(/--bm-(i|p|c|parts|w|g):/);
+				expect(html).not.toMatch(/--bm-(i|p|c|parts|w|g|b|lb):/);
+			}
+	});
+
+	test("with wrap off no chart draws a wrapped line's attribute: the mask takes out nothing", () => {
+		for (const name of Object.keys(charts))
+			for (const barNumbers of [true, "played" as const]) {
+				const html = renderChart(charts[name] ?? "", { wrap: false, barNumbers });
+				expect(withoutLineMarks(html), name).toBe(html);
+				expect(html, name).not.toMatch(/--bm-(b|lb):/);
 			}
 	});
 
@@ -323,7 +345,7 @@ describe('columns: "shared" draws as before', () => {
 		for (const name of SYSTEM_CHARTS)
 			for (const options of Object.values(OPTIONS)) {
 				const { document } = parseHTML(
-					`<html><body>${renderChart(charts[name] ?? "", options)}</body></html>`,
+					`<html><body>${withoutLineMarks(renderChart(charts[name] ?? "", options))}</body></html>`,
 				);
 				const root = document.querySelector("barmark-chart template")?.innerHTML ?? "";
 				const inner = parseHTML(`<html><body>${root}</body></html>`).document;
@@ -353,9 +375,30 @@ describe('columns: "shared" draws as before', () => {
 		const grid =
 			'<div class="bm-chart" style="--bm-label-chars:3"><div class="bm-grid" style="--bm-cols:4" data-fit="48">';
 		expect(unwrapped(grid)).toBe(grid);
-		const drawn = renderChart(charts["examples/morning-song.chart.md"] ?? "");
-		expect(unwrapped(drawn)).not.toMatch(/--bm-(i|p|c|parts|w|g):|bm-system"[^>]*data-fit/);
+		const drawn = withoutLineMarks(renderChart(charts["examples/morning-song.chart.md"] ?? ""));
+		expect(unwrapped(drawn)).not.toMatch(/--bm-(i|p|c|parts|w|g|b|lb):|bm-system"[^>]*data-fit/);
 		expect(unwrapped(drawn).length).toBeLessThan(drawn.length);
+	});
+
+	test("the wrapped lines' mask takes out a plain row's sizes, its cells' indexes, the numbers and the labels, and nothing else", () => {
+		const row =
+			'<div class="bm-row bm-ending" style="--bm-c:3;--bm-w:4.68;--bm-g:0;--bm-e:1;--bm-h:4.68;--bm-wl:4.68"><span class="bm-bar-number" part="bar-number" aria-hidden="true">1</span>' +
+			'<div class="bm-bar" part="bar" data-ending="1." style="--bm-i:0;--bm-b:&quot;1&quot;"><span class="bm-sr">bar 1: C</span></div>' +
+			'<div class="bm-bar bm-direction" part="direction" data-direction="segno" style="--bm-i:1;--bm-b:&quot;2&quot;;--bm-r:1"></div>' +
+			'<div class="bm-bar" part="bar" style="--bm-i:2"></div><span class="bm-repeat"></span></div>';
+		const system =
+			'<div class="bm-system" role="group" aria-label="Guitar, Piano" data-fit="48" style="--bm-c:4;--bm-parts:2;--bm-w:12.15;--bm-g:5">' +
+			'<div class="bm-row bm-part-row" style="--bm-p:0;--bm-lb:&quot;G\\&quot;tr&quot;"><div class="bm-bar" part="bar" style="--bm-i:0;--bm-b:&quot;1 · 5&quot;"></div></div>' +
+			'<div class="bm-row bm-part-row" style="--bm-p:1;--bm-lb:&quot;Pno&quot;"><div class="bm-bar" part="bar" style="--bm-i:0"></div></div></div>';
+		expect(withoutLineMarks(row + system)).toBe(
+			'<div class="bm-row bm-ending"><span class="bm-bar-number" part="bar-number" aria-hidden="true">1</span>' +
+				'<div class="bm-bar" part="bar" data-ending="1."><span class="bm-sr">bar 1: C</span></div>' +
+				'<div class="bm-bar bm-direction" part="direction" data-direction="segno"></div>' +
+				'<div class="bm-bar" part="bar"></div><span class="bm-repeat"></span></div>' +
+				'<div class="bm-system" role="group" aria-label="Guitar, Piano" data-fit="48" style="--bm-c:4;--bm-parts:2;--bm-w:12.15;--bm-g:5">' +
+				'<div class="bm-row bm-part-row" style="--bm-p:0"><div class="bm-bar" part="bar" style="--bm-i:0"></div></div>' +
+				'<div class="bm-row bm-part-row" style="--bm-p:1"><div class="bm-bar" part="bar" style="--bm-i:0"></div></div></div>',
+		);
 	});
 
 	test('"shared", and any value but "row", is the default', () => {

@@ -1206,6 +1206,782 @@ test.describe("several parts", () => {
 	});
 });
 
+test.describe("wrapped lines", () => {
+	/** A chart page at a viewport width, with no page margins, once its fonts are in. */
+	const openAt = async (page: Page, query: string, width: number) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto(
+			`/chart?${query}&css=${encodeURIComponent("body{margin:0}barmark-chart{margin:0}")}`,
+		);
+		await page.evaluate(() => document.fonts.ready);
+	};
+
+	type Text = { text: string; left: number; right: number; top: number };
+	type Line = { bars: number; label: Text | null; number: Text | null; others: number };
+
+	/**
+	 * Every plain row's and part row's lines: per line its bars, and the label
+	 * and number it shows: the first line's from its gutter, a later line's
+	 * from its first bar's generated text, measured by a span given that
+	 * text's computed style. `others`: how many of the line's other bars show
+	 * any generated text (none should). Tops are from the line's first bar.
+	 */
+	const linesIn = (root: ShadowRoot) => {
+		const textBox = (node: Node) => {
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			return range.getBoundingClientRect();
+		};
+		const at = (node: Node, text: string, bar: Element) => {
+			const r = textBox(node);
+			return { text, left: r.left, right: r.right, top: r.top - bar.getBoundingClientRect().top };
+		};
+		const drawnOf = (bar: Element) =>
+			bar.querySelector(".bm-bar-body") ?? (bar.querySelector(":scope>[aria-hidden]") as Element);
+		const generated = (bar: Element, which: string) => {
+			const style = getComputedStyle(drawnOf(bar), which);
+			if (["none", "normal"].includes(style.content) || Number(style.opacity) === 0) return null;
+			const probe = document.createElement("span");
+			for (const name of style) probe.style.setProperty(name, style.getPropertyValue(name));
+			probe.textContent = JSON.parse(style.content);
+			bar.append(probe);
+			const shown = at(probe, probe.textContent ?? "", bar);
+			probe.remove();
+			return shown;
+		};
+		const gutter = (row: Element, bar: Element) => {
+			const number = row.querySelector(":scope>.bm-bar-number");
+			const label = number?.querySelector(".bm-part-label");
+			const digits = [...(number?.childNodes ?? [])].find((n) => n.nodeType === 3 && n.textContent);
+			return {
+				label: label ? at(label, label.textContent ?? "", bar) : null,
+				number: digits ? at(digits, digits.textContent ?? "", bar) : null,
+			};
+		};
+		return [...root.querySelectorAll(".bm-grid>.bm-row,.bm-part-row")].map((row) => {
+			const lines: Element[][] = [];
+			for (const bar of row.querySelectorAll(":scope>.bm-bar")) {
+				const top = bar.getBoundingClientRect().top;
+				const line = lines.find(
+					(l) => Math.abs((l[0] as Element).getBoundingClientRect().top - top) < 2,
+				);
+				if (line) line.push(bar);
+				else lines.push([bar]);
+			}
+			return lines.map((bars, k) => {
+				const first = bars[0] as Element;
+				const others = bars
+					.slice(1)
+					.filter((b) => generated(b, "::before") || generated(b, "::after")).length;
+				const shown =
+					k === 0
+						? gutter(row, first)
+						: { label: generated(first, "::before"), number: generated(first, "::after") };
+				return { bars: bars.length, ...shown, others };
+			});
+		});
+	};
+
+	const counts = (rows: Line[][]) => rows.map((lines) => lines.map((l) => l.bars));
+	const numbers = (lines: Line[]) => lines.map((l) => l.number?.text ?? null);
+	const labels = (lines: Line[]) => lines.map((l) => l.label?.text ?? null);
+
+	/** Each later line's text where the first line's is, within a pixel: left edge, right edge, height in its line. */
+	const alignedWithFirst = (lines: Line[], which: "label" | "number", edge: "left" | "right") => {
+		const first = lines[0]?.[which] as Text;
+		for (const line of lines.slice(1)) {
+			const text = line[which] as Text;
+			expect(
+				Math.abs(text[edge] - first[edge]),
+				`${which} ${text.text} ${edge}`,
+			).toBeLessThanOrEqual(0.5);
+			expect(Math.abs(text.top - first.top), `${which} ${text.text} top`).toBeLessThanOrEqual(1);
+		}
+	};
+
+	/** Wide Parts' two part rows' lines, wrapped, each line labelled with its part. */
+	const wideParts = async (page: Page) => {
+		const [gtr, pno] = (await inChart(page, linesIn)) as [Line[], Line[]];
+		expect(gtr.length).toBeGreaterThan(1);
+		expect(labels(gtr)).toEqual(gtr.map(() => "Gtr"));
+		expect(labels(pno)).toEqual(pno.map(() => "Pno"));
+		return [gtr, pno] as const;
+	};
+
+	/** The left edge of each line's first bar. */
+	const barLefts = (page: Page) =>
+		inChart(page, (root) =>
+			[...root.querySelectorAll(".bm-grid>.bm-row,.bm-part-row")].map((row) =>
+				[...row.querySelectorAll(":scope>.bm-bar")].map((b) => b.getBoundingClientRect().left),
+			),
+		);
+
+	test("a four-bar row at 360px breaks two and two; the second line shows bar 3's number in the gutter", async ({
+		page,
+	}) => {
+		await openAt(page, "chart=four", 360);
+		const [row] = (await inChart(page, linesIn)) as Line[][];
+		const lines = row as Line[];
+		expect(counts([lines])).toEqual([[2, 2]]);
+		expect(numbers(lines)).toEqual(["1", "3"]);
+		alignedWithFirst(lines, "number", "left");
+		const lefts = (await barLefts(page))[0] as number[];
+		// In the gutter: left of the line's first bar, which starts where the first line's does.
+		expect(lines[1]?.number?.right ?? 0).toBeLessThan(lefts[2] ?? 0);
+		expect(Math.abs((lefts[2] ?? 0) - (lefts[0] ?? 0))).toBeLessThanOrEqual(1);
+		for (const line of lines) expect(line.others).toBe(0);
+	});
+
+	test("an eight-bar row with room for three breaks 3, 3, 2, each line numbered by its first bar", async ({
+		page,
+	}) => {
+		await openAt(page, "chart=eight", 360);
+		const [lines] = (await inChart(page, linesIn)) as Line[][];
+		expect(counts([lines as Line[]])).toEqual([[3, 3, 2]]);
+		expect(numbers(lines as Line[])).toEqual(["1", "4", "7"]);
+		alignedWithFirst(lines as Line[], "number", "left");
+	});
+
+	test("a later line shows its first bar's own number, not the first number plus its index", async ({
+		page,
+	}) => {
+		await openAt(page, "chart=jump", 360);
+		const [lines] = (await inChart(page, linesIn)) as Line[][];
+		// C, Segno, D | E, F, D.S.: E is bar 3, the line's fourth cell.
+		expect(counts([lines as Line[]])).toEqual([[3, 3]]);
+		expect(numbers(lines as Line[])).toEqual(["1", "3"]);
+	});
+
+	test("with played numbers a later line shows its first bar's played numbers", async ({
+		page,
+	}) => {
+		await openAt(page, "chart=thrice&numbers=played", 360);
+		const [lines] = (await inChart(page, linesIn)) as Line[][];
+		expect(counts([lines as Line[]])).toEqual([[2, 2]]);
+		expect(numbers(lines as Line[])).toEqual(["1 · 5 · 9", "3 · 7 · 11"]);
+		alignedWithFirst(lines as Line[], "number", "left");
+	});
+
+	for (const width of [360, 560])
+		test(`a wrapped two-part system shows both labels and its number on every line, lined up with the first (${width}px)`, async ({
+			page,
+		}) => {
+			await openAt(page, "chart=wideParts", width);
+			const [gtr, pno] = await wideParts(page);
+			// The number is the first part's, on its line, as on the first line.
+			const firsts = [1];
+			for (const line of gtr.slice(0, -1)) firsts.push((firsts.at(-1) ?? 0) + line.bars);
+			expect(numbers(gtr)).toEqual(firsts.map(String));
+			expect(numbers(pno)).toEqual(pno.map(() => null));
+			for (const part of [gtr, pno] as Line[][]) {
+				alignedWithFirst(part, "label", "left");
+				for (const line of part) expect(line.others).toBe(0);
+			}
+			alignedWithFirst(gtr, "number", "right");
+		});
+
+	/** The bars' numbers each line starts with, from the first line's gutter and the later lines' drawn number. */
+	const firstNumbers = (lines: Line[]) => numbers(lines);
+
+	// 695 to 697: where Firefox once counted the row and its number apart; 678 and 679: where the row goes to one line here.
+	for (const width of [678, 679, 695, 696, 697])
+		test(`eight bars at ${width}px: every later line has its first bar's number`, async ({
+			page,
+		}) => {
+			await openAt(page, "chart=eight", width);
+			const [lines] = (await inChart(page, linesIn)) as Line[][];
+			let first = 1;
+			const expected = (lines as Line[]).map((l) => {
+				const n = String(first);
+				first += l.bars;
+				return n;
+			});
+			expect(firstNumbers(lines as Line[])).toEqual(expected);
+			for (const line of lines as Line[]) expect(line.others).toBe(0);
+		});
+
+	for (const width of [320, 414])
+		test(`rehearsal marks between bars: each line's number is its first bar's, and no other cell draws one (${width}px)`, async ({
+			page,
+		}) => {
+			await openAt(page, "chart=marks", width);
+			const [lines] = (await inChart(page, linesIn)) as Line[][];
+			expect((lines as Line[]).length).toBeGreaterThan(1);
+			// C F @B G Am @C Dm G ... C: the bars are C 1, F 2, G 3, Am 4, Dm 5, G 6, C 7.
+			const cells = ["C", "F", "@B", "G", "Am", "@C", "Dm", "G", "...", "C"];
+			const barNumber = (i: number) => {
+				for (let k = i; k < cells.length; k++)
+					if (!["@B", "@C", "..."].includes(cells[k] as string))
+						return String(
+							cells.slice(0, k + 1).filter((c) => !["@B", "@C", "..."].includes(c)).length,
+						);
+				return null;
+			};
+			let at = 0;
+			const expected = (lines as Line[]).map((l) => {
+				const n = barNumber(at);
+				at += l.bars;
+				return n;
+			});
+			expect(numbers(lines as Line[])).toEqual(expected);
+			for (const line of lines as Line[]) expect(line.others).toBe(0);
+		});
+
+	test("a row of four bars is one line at 375px, as before, and a counted row keeps its count beside its last bar", async ({
+		page,
+	}) => {
+		await openAt(page, "chart=four", 375);
+		expect(counts((await inChart(page, linesIn)) as Line[][])).toEqual([[4]]);
+		for (const width of [320, 375, 430]) {
+			await openAt(page, "chart=counted", width);
+			const where = await inChart(page, (root) => {
+				const row = root.querySelector(".bm-grid>.bm-row") as Element;
+				const bars = [...row.querySelectorAll(":scope>.bm-bar")].map((b) =>
+					b.getBoundingClientRect(),
+				);
+				const count = (row.querySelector(".bm-times") as Element).getBoundingClientRect();
+				const last = bars.at(-1) as DOMRect;
+				return {
+					sameLine:
+						Math.abs(count.top + count.height / 2 - (last.top + last.height / 2)) < last.height / 2,
+					after: count.left >= last.right - 0.5,
+					inBox:
+						count.right <=
+						(root.querySelector(".bm-chart") as Element).getBoundingClientRect().right + 0.5,
+				};
+			});
+			expect(where, `${width}px`).toEqual({ sameLine: true, after: true, inBox: true });
+		}
+	});
+
+	test("Greensleeves' last row at 390px: two lines, the fermata after bar 16 on its line", async ({
+		page,
+	}) => {
+		await openAt(page, "chart=greensleeves", 390);
+		const rows = (await inChart(page, linesIn)) as Line[][];
+		const last = rows.at(-1) as Line[];
+		expect(last.length).toBe(2);
+		const fermata = await inChart(page, (root) => {
+			const row = [...root.querySelectorAll(".bm-grid>.bm-row")].at(-1) as Element;
+			const bars = [...row.querySelectorAll(":scope>.bm-bar")];
+			const f = (bars.at(-1) as Element).getBoundingClientRect();
+			const b16 = (bars.at(-2) as Element).getBoundingClientRect();
+			return {
+				isFermata: (bars.at(-1) as Element).classList.contains("bm-fermata"),
+				top: Math.abs(f.top - b16.top),
+				after: f.left >= b16.right - 1,
+			};
+		});
+		expect(fermata).toEqual({ isFermata: true, top: 0, after: true });
+	});
+
+	/** Greensleeves' last row's lines, its cells a line, and whether the fermata is on its last bar's line, after it. */
+	const greensleevesEnd = async (page: Page, width: number, size: string) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto(
+			`/chart?chart=greensleeves&css=${encodeURIComponent(`body{margin:0}barmark-chart{margin:0;--barmark-size:${size}}`)}`,
+		);
+		await page.evaluate(() => document.fonts.ready);
+		const last = ((await inChart(page, linesIn)) as Line[][]).at(-1) as Line[];
+		const fermata = await inChart(page, (root) => {
+			const row = [...root.querySelectorAll(".bm-grid>.bm-row")].at(-1) as Element;
+			const cells = [...row.querySelectorAll(":scope>.bm-bar")];
+			const f = (cells.at(-1) as Element).getBoundingClientRect();
+			const bar = (cells.at(-2) as Element).getBoundingClientRect();
+			return Math.abs(f.top - bar.top) < 1 && f.left >= bar.right - 1;
+		});
+		return { cells: last.map((l) => l.bars), numbers: numbers(last), fermata };
+	};
+
+	test("Greensleeves' last row in a 322px box at 15.5px: bar 16 moves down with its fermata, no line squeezed", async ({
+		page,
+	}) => {
+		// Bars 13 and 14; bar 15; bar 16 and the fermata (two cells).
+		expect(await greensleevesEnd(page, 322, "15.5px")).toEqual({
+			cells: [2, 1, 2],
+			numbers: ["13", "15", "16"],
+			fermata: true,
+		});
+	});
+
+	test("Greensleeves' last row where its last line has room: 2 + 2, the fermata beside bar 16", async ({
+		page,
+	}) => {
+		expect(await greensleevesEnd(page, 360, "1rem")).toEqual({
+			cells: [2, 3],
+			numbers: ["13", "15"],
+			fermata: true,
+		});
+	});
+
+	test("a four-bar row, and the same row with a count, at 320, 375 and 430px", async ({ page }) => {
+		const lines = async (chart: string, width: number) => {
+			await openAt(page, `chart=${chart}`, width);
+			return counts((await inChart(page, linesIn)) as Line[][])[0];
+		};
+		// Unchanged by the trailing cells' rule.
+		expect(await lines("four", 320)).toEqual([2, 2]);
+		expect(await lines("four", 375)).toEqual([4]);
+		expect(await lines("four", 430)).toEqual([4]);
+		// The count (×2, about 1.6em) is kept on every line: at 375px four bars leave 0.3em, so it needs the room.
+		expect(await lines("counted", 320)).toEqual([2, 2]);
+		expect(await lines("counted", 375)).toEqual([2, 2]);
+		expect(await lines("counted", 430)).toEqual([4]);
+	});
+
+	/** Each plain row's cells as drawn: box, kind, bar lines, the number drawn on it and the one its markup names; and its count. */
+	const drawnRows = (root: ShadowRoot) => {
+		const width = (s: CSSStyleDeclaration, side: "Left" | "Right") =>
+			s[`border${side}Style`] === "none" ? 0 : Number.parseFloat(s[`border${side}Width`]);
+		const numberOn = (cell: Element) => {
+			const drawn =
+				cell.querySelector(":scope>.bm-bar-body") ??
+				(cell.querySelector(":scope>[aria-hidden]") as Element);
+			const after = getComputedStyle(drawn, "::after");
+			const hidden = ["none", "normal"].includes(after.content) || Number(after.opacity) === 0;
+			return hidden
+				? { shown: null, font: 0 }
+				: { shown: JSON.parse(after.content) as string, font: Number.parseFloat(after.fontSize) };
+		};
+		const cellOf = (cell: Element) => {
+			const r = cell.getBoundingClientRect();
+			const s = getComputedStyle(cell);
+			return {
+				left: r.left,
+				right: r.right,
+				top: r.top,
+				bottom: r.bottom,
+				bar: !cell.matches(".bm-fermata,.bm-mark,.bm-direction"),
+				repeatStart: cell.hasAttribute("data-repeat-start"),
+				bl: width(s, "Left"),
+				br: width(s, "Right"),
+				named: (cell.getAttribute("style") ?? "").match(/--bm-b:"([^"]*)"/)?.[1] ?? null,
+				...numberOn(cell),
+			};
+		};
+		return [...root.querySelectorAll(".bm-grid>.bm-row")].map((row) => {
+			const times = row.querySelector(".bm-times")?.getBoundingClientRect() ?? null;
+			return {
+				cells: [...row.querySelectorAll(":scope>.bm-bar")].map(cellOf),
+				times: times && { left: times.left, top: times.top, bottom: times.bottom },
+				fs: Number.parseFloat(getComputedStyle(row).fontSize),
+			};
+		});
+	};
+	type DrawnRow = ReturnType<typeof drawnRows>[number];
+	type Cell = DrawnRow["cells"][number];
+
+	/** A row's cells by line, top to bottom. */
+	const byLine = (cells: Cell[]) => {
+		const lines: Cell[][] = [];
+		for (const c of [...cells].sort((a, b) => a.top - b.top || a.left - b.left)) {
+			const line = lines.find((l) => Math.abs((l[0] as Cell).top - c.top) < 2);
+			if (line) line.push(c);
+			else lines.push([c]);
+		}
+		return lines;
+	};
+
+	/** The bar line a cell starting a line draws, as `main` draws a bar line: .075em, snapped to the device pixel. */
+	const barLine = (fs: number) => Math.max(1, Math.floor(fs * 0.075));
+
+	/** Whether two cells' boxes overlap by more than half a pixel. */
+	const overlap = (a: Cell, b: Cell) =>
+		Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+		Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+
+	/** A later line's number: the one its first cell names, in the number's type. */
+	const numberProblems = (first: Cell, k: number, fs: number) => [
+		k > 0 &&
+			first.shown !== first.named &&
+			`shows ${first.shown}, its first cell names ${first.named}`,
+		k > 0 &&
+			first.shown !== null &&
+			Math.abs(first.font - fs * 0.84) > 0.05 &&
+			`has its number at ${first.font}px`,
+	];
+
+	/** A line's problems: its number, its first bar line and its closing one. */
+	const lineProblems = (line: Cell[], k: number, fs: number, label: string) => {
+		const first = line[0] as Cell;
+		const closing = [...line].reverse().find((c) => c.bar);
+		return [
+			...numberProblems(first, k, fs),
+			line.slice(1).some((c) => c.shown !== null) && "has a number inside",
+			!first.repeatStart &&
+				Math.abs(first.bl - barLine(fs)) > 0.01 &&
+				`starts with a ${first.bl}px bar line`,
+			closing !== undefined && closing.br <= 0 && "has no closing bar line",
+		]
+			.filter((p): p is string => typeof p === "string")
+			.map((p) => `${label}: line ${k + 1} ${p}`);
+	};
+
+	/** Whether a row's count is after its last cell, on that cell's line. */
+	const countAfterLast = (row: DrawnRow) => {
+		const last = row.cells.at(-1) as Cell;
+		const t = row.times;
+		return (
+			!t || (t.top >= last.top - 1 && t.bottom <= last.bottom + 1 && t.left >= last.right - 0.5)
+		);
+	};
+
+	/** Every invariant of a wrapped plain row; the problems found, as text. */
+	const problems = (row: DrawnRow, label: string) => {
+		const lines = byLine(row.cells);
+		const found = lines.flatMap((line, k) => lineProblems(line, k, row.fs, label));
+		if (lines.flat().some((c, k) => c !== row.cells[k]))
+			found.push(`${label}: out of reading order`);
+		if (row.cells.some((a, k) => row.cells.slice(k + 1).some((b) => overlap(a, b))))
+			found.push(`${label}: cells overlap`);
+		if (!countAfterLast(row))
+			found.push(`${label}: the count is not after the last cell on its line`);
+		return found;
+	};
+
+	/** Whether the cells after a row's last bar are on its line whenever a line could hold them, and no bar moved otherwise. */
+	const trailingKept = (row: DrawnRow, label: string) => {
+		const lines = byLine(row.cells);
+		const lastBar = row.cells.findLastIndex((c) => c.bar);
+		const e = row.cells.length - 1 - lastBar;
+		if (e === 0 || lines.length < 2) return [];
+		const n = (lines[0] as Cell[]).length;
+		const home = lines.findIndex((l) => l.includes(row.cells[lastBar] as Cell));
+		const together = row.cells.slice(lastBar + 1).every((c) => (lines[home] as Cell[]).includes(c));
+		const found: string[] = [];
+		if (e <= n - 1 && !together)
+			found.push(`${label}: the cells after the last bar are not on its line`);
+		const moved =
+			home > 0 &&
+			(lines[home] as Cell[])[0] === row.cells[lastBar] &&
+			(lines[home - 1] as Cell[]).length < n;
+		if (moved && !together) found.push(`${label}: the last bar moved for nothing`);
+		return found;
+	};
+
+	/** The invariant test's rows: 1 to 13 bars, ending in bars, a fermata, or a fermata and a jump, each with and without a count. */
+	const invariantRows = () => {
+		const pool = ["C", "F", "G", "Am", "Dm"];
+		return [1, 2, 3, 5, 8, 13].flatMap((n) =>
+			[[], ["..."], ["...", "D.C. al Fine"]].flatMap((end) => {
+				const cells = [...Array.from({ length: n }, (_, k) => pool[k % 5] as string), ...end].join(
+					" | ",
+				);
+				return [`| ${cells} |`, `|: ${cells} :| x2`];
+			}),
+		);
+	};
+
+	/** Every chart on the page, what `fn` reads of it. */
+	const everyChart = <T>(page: Page, fn: (root: ShadowRoot) => T) =>
+		page
+			.locator("barmark-chart")
+			.evaluateAll(
+				(els, src) =>
+					els.map((el) =>
+						new Function("root", `return (${src})(root)`)((el as HTMLElement).shadowRoot),
+					),
+				fn.toString(),
+			) as Promise<T[]>;
+
+	/** Each later line's number whose left edge is not the first line's, within half a pixel. */
+	const strayNumbers = (rows: Line[][], label: string) =>
+		rows.flatMap((lines) => {
+			const shown = lines.filter((l) => l.number);
+			const first = shown[0]?.number as Text;
+			return shown
+				.slice(1)
+				.filter((l) => Math.abs((l.number as Text).left - first.left) > 0.5)
+				.map(
+					(l) =>
+						`${label}: number ${l.number?.text} at ${l.number?.left}, the first at ${first.left}`,
+				);
+		});
+
+	test("every wrapped plain row keeps its invariants: 1 to 13 bars, with endings and counts, 240 to 800px", async ({
+		page,
+	}) => {
+		test.setTimeout(90_000);
+		const rows = invariantRows();
+		// One chart a row, since a chart takes one jump; the jump's `Fine` in a row before it.
+		const query = rows
+			.map((row) => {
+				const fine = row.includes("Fine") ? "| G | Fine |\n" : "";
+				return `text=${encodeURIComponent(`# R\n## A\n${fine}${row}\n`)}`;
+			})
+			.join("&");
+		const found: string[] = [];
+		// Default options every 40 px; played numbers and columns by row every 80.
+		const runs = [0, 1, 2].flatMap((v) =>
+			Array.from({ length: v ? 8 : 15 }, (_, k) => ({
+				options: ["", "&numbers=played", "&columns=row"][v] as string,
+				width: 240 + k * (v ? 80 : 40),
+			})),
+		);
+		for (const { options, width } of runs) {
+			await openAt(page, `${query}${options}`, width);
+			const charts = await everyChart(page, drawnRows);
+			expect(charts.length).toBe(rows.length);
+			const at = (k: number) => `${rows[k]}${options} at ${width}px`;
+			found.push(
+				...charts.flatMap((drawn, k) =>
+					drawn.flatMap((row) => [...problems(row, at(k)), ...trailingKept(row, at(k))]),
+				),
+				...(await everyChart(page, linesIn)).flatMap((lines, k) =>
+					strayNumbers(lines as Line[][], at(k)),
+				),
+			);
+			const sideways = await page.evaluate(
+				() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+			);
+			if (sideways > 0) found.push(`the page scrolls ${sideways}px at ${width}px`);
+		}
+		expect(found).toEqual([]);
+	});
+
+	test("an unwrapped chart draws as before the wrap rules: bar lines, rows, grids and counts, shared and by row", async ({
+		page,
+	}) => {
+		const drawn = async () => ({
+			lines: (await inChart(page, drawnRows)).map((r) => r.cells.map((c) => [c.bl, c.br])),
+			boxes: await inChart(page, (root) => {
+				const width = (q: string) =>
+					[...root.querySelectorAll(q)].map(
+						(e) => Math.round(e.getBoundingClientRect().width * 100) / 100,
+					);
+				return {
+					grids: width(".bm-grid"),
+					rows: width(".bm-grid>.bm-row"),
+					counts: [...root.querySelectorAll(".bm-repeat")].map(
+						(e) => getComputedStyle(e).paddingLeft,
+					),
+				};
+			}),
+		});
+		for (const text of [
+			"# A\n| C | F | G | Am |\n| D | E | F | G |\n",
+			"# B\n|: C | F | G | Am :| x2\n",
+		])
+			for (const columns of ["", "&columns=row"])
+				for (const width of [500, 900, 1600]) {
+					const query = `text=${encodeURIComponent(text)}${columns}`;
+					await openAt(page, `${query}&unwrapped`, width);
+					const before = await drawn();
+					await openAt(page, query, width);
+					expect(await drawn(), `${text} ${columns} ${width}px`).toEqual(before);
+				}
+	});
+
+	test("the cells after the last bar flow as cells where they cannot stay beside it", async ({
+		page,
+	}) => {
+		const cellsByLine = async () => {
+			const row = (await inChart(page, drawnRows)).at(-1);
+			return byLine((row as DrawnRow).cells).map((l) => l.length);
+		};
+		// Two a line, a fermata and a jump: no line holds the last bar and both, so nothing moves.
+		await openAt(
+			page,
+			`text=${encodeURIComponent("# T\n## A\n| G | Fine |\n| C | F | ... | D.C. al Fine |\n")}`,
+			300,
+		);
+		expect(await cellsByLine()).toEqual([2, 2]);
+		// Three a line: the last bar starts a line with both.
+		await openAt(
+			page,
+			`text=${encodeURIComponent("# T\n## A\n| G | Fine |\n| C | F | G | Am | Dm | ... | D.C. al Fine |\n")}`,
+			340,
+		);
+		expect(await cellsByLine()).toEqual([3, 1, 3]);
+	});
+
+	test("every later line's number is the same size and at the same left edge, whatever cell starts the line, however the size is given", async ({
+		page,
+	}) => {
+		test.setTimeout(60_000);
+		const text = encodeURIComponent(
+			"# K\n## A\n| C | F | @B | G | Am | ... | Dm | @C | G | C | Segno | E | F | G | ... | Am | D.S. |\n",
+		);
+		const starts = new Set<string>();
+		for (const size of ["20px", "1.25rem", "1.25em", "125%"])
+			for (let width = 260; width <= 460; width += 25) {
+				await page.setViewportSize({ width, height: 900 });
+				await page.goto(
+					`/chart?text=${text}&css=${encodeURIComponent(`body{margin:0}barmark-chart{margin:0;--barmark-size:${size}}`)}`,
+				);
+				await page.evaluate(() => document.fonts.ready);
+				const label = `${size} at ${width}px`;
+				const [lines] = (await inChart(page, linesIn)) as Line[][];
+				const shown = (lines as Line[]).filter((l) => l.number);
+				for (const line of shown.slice(1)) {
+					const first = (shown[0] as Line).number as Text;
+					expect(Math.abs((line.number as Text).left - first.left), label).toBeLessThanOrEqual(0.5);
+				}
+				const sizes = await inChart(page, (root) => {
+					const row = root.querySelector(".bm-grid>.bm-row") as Element;
+					const first = Number.parseFloat(
+						getComputedStyle(row.querySelector(".bm-bar-number") as Element).fontSize,
+					);
+					const later = [...row.querySelectorAll(":scope>.bm-bar")].flatMap((cell) => {
+						const drawn =
+							cell.querySelector(":scope>.bm-bar-body") ??
+							(cell.querySelector(":scope>[aria-hidden]") as Element);
+						const after = getComputedStyle(drawn, "::after");
+						if (Number(after.opacity) === 0 || ["none", "normal"].includes(after.content))
+							return [];
+						const kind = cell.className.match(/bm-(mark|fermata|direction)/)?.[1] ?? "bar";
+						return [{ kind, font: Number.parseFloat(after.fontSize) }];
+					});
+					return { first, later };
+				});
+				for (const { kind, font } of sizes.later) {
+					starts.add(kind);
+					expect(Math.abs(font - sizes.first), `${kind}, ${label}`).toBeLessThanOrEqual(0.05);
+				}
+			}
+		expect([...starts].sort()).toEqual(["bar", "direction", "fermata", "mark"]);
+	});
+
+	test("a count that cannot sit beside one bar takes a line of its own, and the page does not scroll", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 240, height: 900 });
+		await page.goto(
+			`/chart?chart=example&css=${encodeURIComponent("body{margin:0}barmark-chart{margin:0;--barmark-size:32px}")}`,
+		);
+		await page.evaluate(() => document.fonts.ready);
+		const placed = await inChart(page, (root) => {
+			const times = [...root.querySelectorAll(".bm-grid>.bm-row .bm-times")].find((t) =>
+				t.textContent?.includes("as needed"),
+			) as Element;
+			const row = times.closest(".bm-row") as Element;
+			const bars = [...row.querySelectorAll(":scope>.bm-bar")];
+			const last = (bars.at(-1) as Element).getBoundingClientRect();
+			return { below: times.getBoundingClientRect().top >= last.bottom - 0.5 };
+		});
+		expect(placed.below).toBe(true);
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+			),
+		).toBeLessThanOrEqual(4);
+	});
+
+	test("with columns by row at large text, a bar is never narrower than its chords, played numbers too", async ({
+		page,
+	}) => {
+		for (const [css, width, numbers] of [
+			["html{font-size:32px}", 240, ""],
+			["barmark-chart{--barmark-size:32px}", 240, "&numbers=played"],
+			["barmark-chart{--barmark-size:48px}", 300, "&numbers=played"],
+		] as const) {
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto(
+				`/chart?chart=longBar&columns=row${numbers}&css=${encodeURIComponent(`${css}body{margin:0}barmark-chart{margin:0}`)}`,
+			);
+			await page.evaluate(() => document.fonts.ready);
+			// Each chord inside its bar: from the bar line to the next.
+			const outside = await inChart(page, (root) =>
+				[...root.querySelectorAll(".bm-grid>.bm-row>.bm-bar")].flatMap((bar) => {
+					const box = bar.getBoundingClientRect();
+					return [...bar.querySelectorAll(".bm-chord")]
+						.map((c) => c.getBoundingClientRect())
+						.filter((c) => c.left < box.left - 0.5 || c.right > box.right + 0.5)
+						.map((c) => [c.left, c.right, box.left, box.right]);
+				}),
+			);
+			expect(outside, `${css}${numbers} at ${width}px`).toEqual([]);
+		}
+	});
+
+	test("on one line nothing more is shown", async ({ page }) => {
+		for (const chart of ["four", "eight", "wideParts", "jump"]) {
+			await openAt(page, `chart=${chart}`, 1200);
+			const rows = (await inChart(page, linesIn)) as Line[][];
+			for (const lines of rows) {
+				expect(lines, chart).toHaveLength(1);
+				expect(lines[0]?.others, chart).toBe(0);
+			}
+		}
+	});
+
+	test("with bar numbers off the labels repeat and no line shows a number", async ({ page }) => {
+		await openAt(page, "chart=wideParts&numbers=off", 360);
+		const [gtr, pno] = await wideParts(page);
+		for (const part of [gtr, pno] as Line[][]) expect(numbers(part).filter(Boolean)).toEqual([]);
+		await openAt(page, "chart=eight&numbers=off", 360);
+		const [lines] = (await inChart(page, linesIn)) as Line[][];
+		// No gutter, so more bars a line than with numbers (3, 3, 2): still wrapped.
+		expect(counts([lines as Line[]])).toEqual([[4, 4]]);
+		expect(numbers(lines as Line[]).filter(Boolean)).toEqual([]);
+	});
+
+	test("in a wrapped row, chord notes still open on hover and on focus", async ({ page }) => {
+		await openAt(page, "chart=four&notes", 360);
+		const third = page.locator(".bm-grid .bm-bar").nth(2);
+		const label = third.locator(".bm-noted>.bm-cn");
+		await expect(label).toBeHidden();
+		// Bar 3 opens the second line: its own chord, pointed at where the gutter text is beside it.
+		await third.locator(".bm-noted>.bm-chord").hover();
+		await expect(label).toBeVisible();
+		await page.mouse.move(2, 2);
+		await expect(label).toBeHidden();
+		await third.focus();
+		await expect(third.locator(".bm-bar-notes")).toBeVisible();
+		// The second bar's last chord, under where bar 3's generated text would be on line 1.
+		await openAt(page, "chart=eight&notes", 1200);
+		const second = page.locator(".bm-grid .bm-bar").nth(1);
+		await second
+			.locator(".bm-noted>.bm-chord")
+			.last()
+			.hover({ position: { x: 3, y: 5 } });
+		await expect(second.locator(".bm-noted>.bm-cn").last()).toBeVisible();
+	});
+
+	test("a browser without subgrid, mod() and round() wraps a plain row by flex, with no text repeated", async ({
+		page,
+	}) => {
+		await openAt(page, "chart=eight&unwrapped", 360);
+		const drawn = await inChart(page, (root) => {
+			const row = root.querySelector(".bm-grid>.bm-row") as Element;
+			const after = [...row.querySelectorAll(".bm-bar-body")].map(
+				(b) => getComputedStyle(b, "::after").content,
+			);
+			return { display: getComputedStyle(row).display, after };
+		});
+		expect(drawn.display).toBe("flex");
+		for (const content of drawn.after) expect(["none", "normal"]).toContain(content);
+	});
+
+	/** Chromium's own accessibility tree: every node's role and name, in order. */
+	const axTree = async (page: Page) => {
+		const cdp = await page.context().newCDPSession(page);
+		const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as {
+			nodes: { ignored: boolean; role?: { value: string }; name?: { value: string } }[];
+		};
+		await cdp.detach();
+		return nodes
+			.filter((n) => !n.ignored)
+			.map((n) => `${n.role?.value}: ${n.name?.value ?? ""}`)
+			.join("\n");
+	};
+
+	for (const chart of ["eight", "wideParts", "thrice&numbers=played"])
+		test(`what a screen reader is given is the same as before (${chart})`, async ({
+			page,
+			browserName,
+		}) => {
+			await openAt(page, `chart=${chart}&unwrapped`, 360);
+			const aria = await page.locator("barmark-chart").ariaSnapshot();
+			const tree = browserName === "chromium" ? await axTree(page) : "";
+			await openAt(page, `chart=${chart}`, 360);
+			const lines = (await inChart(page, linesIn)) as Line[][];
+			expect(lines[0]?.length ?? 0).toBeGreaterThan(1);
+			expect(await page.locator("barmark-chart").ariaSnapshot()).toBe(aria);
+			if (browserName === "chromium") expect(await axTree(page)).toBe(tree);
+		});
+});
+
 test.describe("show-part", () => {
 	test("changing it redraws the chart as that part, and removing it brings the whole chart back", async ({
 		page,

@@ -4162,3 +4162,80 @@ those never reached, or reached in a repeat with passes enough for their verse (
   turns "one against one" into "each against each", ask how many there
   can be, and bound what is printed as well as what is computed.
 
+
+### A grid had no way to know its own width, until `tan(atan2())`, which we then took out (2026-12-04, render)
+
+- **The symptom.** Plain rows moved from flex wrapping to the systems'
+  arithmetic (bars a line from the room at the section's fit step, less a
+  5em allowance). Measured on the seven `examples/` charts at 320, 360,
+  390 and 430 px, 121 of 248 rows took more lines than flex wrapping gave
+  them, and none fewer: at 430 px a four-bar row that fits on one line
+  went to two.
+- **The cause.** Two estimates stacked. A fit step is 4em wide, so its
+  room (the step less 4) can be nearly 4em short of the box; and the
+  allowance counts the chart's padding, which the container's width
+  already leaves out. A stylesheet cannot divide a length by a length to
+  get the box's width as a number in most browsers yet.
+- **The fix.** `tan(atan2(100cqi - var(--bm-gw) - 1.6em, 1em))` is the
+  box's width less the gutter and the repeat count, as a plain number of
+  em: `atan2` takes two lengths and `tan` gives back their ratio. Plain
+  rows count their bars from it (`packages/render/src/styles.ts`, the
+  `PLAIN` rule); systems still count from the fit step, as before. With it
+  32 of 248 rows take more lines than flex wrapping, all because a row's
+  every bar is counted as wide as its widest.
+- **Then.** The later lines' numbers vanished: the number is drawn in a
+  smaller type (`.84em`), and a custom property's lengths are resolved
+  where it is finally used, so `1em` in the number's own `--bm-n` was the
+  number's em, it counted four bars a line where its row had two, and its
+  opacity put it on no cell. The number now counts in its own em
+  (`--bm-cq: 84cqi` against `1em`), redeclaring the room, `--bm-f` and
+  `--bm-n` on its pseudo-element. A test that measured the drawn number
+  caught it; a test of the markup could not.
+- **Also.** A grid item's `max-width:100%` caps its max-content
+  contribution, so a bar with chord notes wrapped them inside the bar at
+  640 px: plain-row bars set `max-width:none`. And at 400% text a bar
+  beside the gutter is wider than the box, so the gutter takes its own
+  line (`--bm-f` 0) rather than push the page sideways.
+- **Then taken out.** The review found the measured width wrong in three
+  ways. The number's second count, in its own em, could round apart from
+  the row's (Firefox at 696 px: the row 4 + 4, the second line with no
+  number). A rehearsal mark's box (`font:700 .85em`) and a host's
+  `::part(bar)` font size change the em again, so the count on that cell
+  differed and a stray number was drawn inside a bar. And whether Safari
+  takes a number made from a length in `repeat()` and `grid-column` could
+  not be checked here. The room is now a plain number set by container
+  steps an em apart (`@container bm (min-width:Nem){.bm-grid{--bm-pr:N}}`,
+  10em to 60em), the gutter's width a number too (`--bm-gn`), so `--bm-n`
+  holds no length and is the same wherever it is read; the pseudo-element
+  only inherits it.
+- **And the gate.** The wrap rules' `@supports` tested
+  `round(down,3.5,1)`, but the rules wrote `round(down,x)` with no step,
+  which Firefox before 125 and Safari before late 2024 reject: those
+  browsers passed the gate and then dropped the declarations. A unit test
+  now holds every `round()` in the stylesheet to its step.
+- **The rule.** A number that decides layout is computed from numbers,
+  never from a length, when more than one element reads it: a length's
+  units resolve where the custom property is used, in that element's own
+  em, so two readers can disagree. And a gate is only as good as its
+  likeness to the rules behind it: test the exact form the rules use.
+  And Firefox and WebKit cannot be run with the repository's Playwright on
+  the VM (its pinned builds are not installed, and WebKit lacks system
+  libraries): Firefox was checked with playwright-core 1.64.1 against the
+  installed `firefox-1555`, outside the repository.
+- **And a 3px bar line on every chart.** The wrap's bar-line rule,
+  `border-left-width:calc((1 - min(var(--bm-k),1)) * .075em)`, read
+  `--bm-k`, which only the fit step sets (it needs `--bm-n`). Off the fit
+  step, which is every unwrapped row, the `var()` had no value and no
+  fallback, so the declaration was invalid at computed-value time and the
+  width fell back to its initial value, `medium`: 3px. A `grid-column`
+  that fails the same way falls back to `auto` and looks right, which is
+  why the same hole was harmless elsewhere. The whole browser suite passed,
+  because none of its tests compared an unwrapped row's bar lines with the
+  stylesheet before the wrap rules. Now a first cell's bar line comes from
+  `var(--bm-k,var(--bm-k0))` (`--bm-k0` 0 on a row's first cell, 1 on the
+  rest), a test compares every bar line of unwrapped rows, shared and by
+  row, with the stylesheet without the wrap rules, and the invariant test
+  over 36 rows and 15 widths checks each line's first bar line against
+  `main`'s width. The rule: a `var()` read outside the condition that sets
+  it needs a fallback, unless the property's own fallback is what you
+  want; and a layout change needs a test of what it must leave alone.

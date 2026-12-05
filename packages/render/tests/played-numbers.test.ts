@@ -170,7 +170,8 @@ describe("played numbers in the examples", () => {
 	test("written mode never writes the played attribute, its gutter width or a played number", () => {
 		for (const [, text] of examples)
 			for (const barNumbers of [undefined, true, false]) {
-				const html = renderChart(text, barNumbers === undefined ? {} : { barNumbers });
+				// The markup: the stylesheet names the played attribute for the wrapped lines' gutter.
+				const html = renderChartUnwrapped(text, barNumbers === undefined ? {} : { barNumbers });
 				expect(html).not.toContain('="played"');
 				expect(html).not.toContain("--bm-played");
 				const gutters = [

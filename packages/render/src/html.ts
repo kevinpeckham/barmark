@@ -39,7 +39,7 @@ import {
 	UNPLAYABLE,
 	VOICING_REPLACED,
 } from "./speech.js";
-import { FIT_STEPS, MIN_BAR, PLAYED_CSS, playedGutterExtra, stylesheet } from "./styles.js";
+import { FIT_STEPS, MIN_BAR, PLAYED_CSS, playedGutterExtra, SIZES, stylesheet } from "./styles.js";
 import type {
 	BlockItem,
 	CellModel,
@@ -136,6 +136,8 @@ type Settings = {
 	gutter: boolean;
 	numerals: Numerals | null;
 	rows: boolean;
+	/** Whether sections wrap (`wrap`, on unless `false`): a wrapped line's markup is written only then. */
+	wrap: boolean;
 	/** With `chordNotes`: the ids its bars' descriptions take, a prefix from the chart and a count; else null. */
 	notes: NoteIds | null;
 };
@@ -236,7 +238,10 @@ function chartHtml(text: string, options: RenderOptions): string {
 	const model = layoutChart(text, layoutOptionsOf(options));
 	const barNumbers = numbersOf(options) !== false;
 	const { parts, widest } = gutterOf(model, options);
-	const played = options.barNumbers === "played" ? { widest: playedWidest(model) } : null;
+	const played =
+		options.barNumbers === "played"
+			? { widest: playedWidest(model, options.wrap !== false) }
+			: null;
 	const settings: Settings = {
 		barNumbers,
 		played,
@@ -244,6 +249,7 @@ function chartHtml(text: string, options: RenderOptions): string {
 		gutter: barNumbers || parts,
 		numerals: numeralsOf(options),
 		rows: byRow(options),
+		wrap: options.wrap !== false,
 		notes: options.chordNotes ? { prefix: notePrefix(text, options), next: 0 } : null,
 	};
 	const blocks = model.blocks.map((b) => blockHtml(b, settings)).join("");
@@ -266,15 +272,26 @@ function notePrefix(text: string, options: RenderOptions): string {
 	return `bm-n${(h >>> 0).toString(36)}`;
 }
 
-/** The widest played numbers any gutter shows, in em of their text: each row's, a system's first row's. */
-function playedWidest(model: ChartModel): number {
+/**
+ * The widest played numbers any gutter shows, in em of their text: each
+ * row's, a system's first row's; and where rows wrap, each of their bars',
+ * since a wrapped line shows its own first bar's (bar 10's `10 · 22` is
+ * wider than its row's `1 · 13`).
+ */
+function playedWidest(model: ChartModel, wrap: boolean): number {
 	let widest = 0;
 	for (const b of model.blocks)
 		for (const i of b.items) {
 			const row = i.kind === "system" ? i.rows.find((p) => p.row.kind === "row")?.row : i;
-			if (row?.kind === "row") widest = Math.max(widest, gutterWidth(playedText(row)));
+			if (row?.kind === "row") widest = Math.max(widest, playedWidth(row, wrap));
 		}
 	return widest;
+}
+
+/** The em of a row's played numbers, or with `wrap` of the widest of its and its bars'. */
+function playedWidth(row: Row, wrap: boolean): number {
+	const bars = wrap ? row.cells.map((c) => (c.kind === "slots" ? c.playedNumbers : undefined)) : [];
+	return [row.playedNumbers, ...bars].reduce((w, n) => Math.max(w, gutterWidth(playedText(n))), 0);
 }
 
 /** What sizes the gutter: the longest part label (null without labels), and the longest played numbers drawn. */
@@ -287,13 +304,14 @@ function gutterAttributes(labels: number | null, played: Settings["played"]): st
 }
 
 /**
- * A row's played numbers as the gutter shows them: up to three passes,
- * `1 · 5 · 9`; four or more, the first and the last, `9 … 37`; `~` before an
- * approximate one. None for a pickup's first pass, as with written numbers.
+ * A row's or a bar's played numbers as the gutter shows them: up to three
+ * passes, `1 · 5 · 9`; four or more, the first and the last, `9 … 37`; `~`
+ * before an approximate one. None for a pickup's first pass, as with written
+ * numbers.
  */
-function playedText(row: Row): string {
+function playedText(numbers: readonly PlayedNumber[] = []): string {
 	// A pickup's first pass is 0, never shown; a later pass is.
-	const passes = (row.playedNumbers ?? []).filter((p) => p.bar !== 0);
+	const passes = numbers.filter((p) => p.bar !== 0);
 	const shown = passes.length > 3 ? [passes[0], passes.at(-1)] : passes;
 	const text = (p: PlayedNumber | undefined) => (p ? `${p.approximate ? "~" : ""}${p.bar}` : "");
 	return shown.map(text).join(passes.length > 3 ? " … " : " · ");
@@ -600,8 +618,14 @@ function systemHtml(
 
 /** A system row's place among the system's rows, which the stylesheet reads to wrap it (`--bm-p`). */
 const partIndex = (i: number) => ` style="--bm-p:${i}"`;
-/** A row's place, in a system; nothing on a row on its own. */
-const partStyle = (part: PartRow | undefined) => (part ? partIndex(part.index) : "");
+/**
+ * A row's place, in a system, and its label (`--bm-lb`), which a wrapped
+ * line shows again; a row on its own its sizes.
+ */
+const partStyle = (row: Row, settings: Settings, part: PartRow | undefined) =>
+	part
+		? ` style="--bm-p:${part.index}${settings.wrap ? `;--bm-lb:${cssString(part.label)}` : ""}"`
+		: rowWrap(row, settings, part);
 
 /**
  * What the stylesheet needs to wrap a system: its fit step (`data-fit`,
@@ -620,19 +644,68 @@ function systemWrap(
 		1,
 		...item.rows.map((p) => (p.row.kind === "row" ? p.row.cells.length : 0)),
 	);
-	const widest = Math.max(MIN_BAR, ...lines.flat());
-	const em = (n: number) => Number(n.toFixed(2));
 	// Its parts share columns even with `rows`: the sum of each column's widest.
 	const fit = section ?? fitOf(lines, { ...settings, rows: false });
-	return ` data-fit="${fit}" style="--bm-c:${cells};--bm-parts:${item.rows.length};--bm-w:${em(widest)};--bm-g:${em(allowance(settings.extra))}"`;
+	return ` data-fit="${fit}" style="${sizes(cells, lines.flat(), allowance(settings.extra), item.rows.length)}"`;
 }
+
+/** A wrapping line's sizes: its cells, its rows (a system's), the em of its widest cell and what it needs beyond its cells. */
+function sizes(cells: number, widths: number[], beyond: number, parts?: number): string {
+	const widest = widths.reduce((a, b) => Math.max(a, b), MIN_BAR);
+	const rows = parts === undefined ? "" : `;--bm-parts:${parts}`;
+	return `--bm-c:${cells}${rows};--bm-w:${em2(widest)};--bm-g:${em2(beyond)}`;
+}
+
+const em2 = (n: number) => Number(n.toFixed(2));
+
+/**
+ * A plain row's sizes, which the stylesheet reads to wrap it as it wraps a
+ * system; nothing with `wrap: false`, or on a system's row. Its cells up to
+ * its last bar (`--bm-c`) are what it shares among its lines, and its repeat
+ * count (`--bm-g`, only when it has one) is kept room for on every line. The
+ * cells after its last bar (`--bm-e` of them, `--bm-h` em: a fermata or a
+ * jump at the row's end) follow the last bar (`--bm-wl` em) on its line
+ * where that line has room for them, else the last bar starts a line with
+ * them.
+ */
+function rowWrap(row: Row, settings: Settings, part: PartRow | undefined): string {
+	if (!settings.wrap || part) return "";
+	const widths = rowWidths(row);
+	const lastBar = row.cells.findLastIndex((c) => c.kind === "slots");
+	const bars = lastBar < 0 ? row.cells.length : lastBar + 1;
+	const trailing = row.cells.length - bars;
+	const after = trailing
+		? `;--bm-e:${trailing};--bm-h:${em2(widths.slice(bars).reduce((a, b) => a + b, 0))};--bm-wl:${em2(Math.max(MIN_BAR, widths[bars - 1] ?? 0))}`
+		: "";
+	return ` style="${sizes(bars, widths.slice(0, bars), countWidth(row.repeat))}${after}"`;
+}
+
+/** The em a row's repeat count takes after its last bar (`×3`, `× as needed`), with its gap; none without one. */
+function countWidth(repeat: Repeat): number {
+	if (repeat === null) return 0;
+	const text = repeat === "open" ? "× as needed" : `×${repeat}`;
+	return 0.4 + SIZES.repeat * 0.6 * text.length;
+}
+
+/**
+ * Text as a CSS string in a double-quoted attribute: a backslash before `"`
+ * and `\\`, a control character as its hex escape and a space; then
+ * HTML-escaped for the attribute.
+ */
+export const cssString = (text: string) => escapeHtml(`"${[...text].map(cssChar).join("")}"`);
+
+const cssChar = (c: string) => {
+	const code = c.codePointAt(0) ?? 0;
+	if (c === '"' || c === "\\") return `\\${c}`;
+	return code < 0x20 || code === 0x7f ? `\\${code.toString(16)} ` : c;
+};
 
 /** The left column: the bar number, and in a system the part's label. */
 function gutterHtml(row: Row, settings: Settings, part?: PartRow): string {
 	if (!settings.gutter) return "";
 	const lead = settings.barNumbers && (!part || part.first);
 	const page = row.barNumber !== 0 ? (row.barNumber ?? "") : "";
-	const number = lead ? (settings.played ? playedText(row) : page) : "";
+	const number = lead ? (settings.played ? playedText(row.playedNumbers) : page) : "";
 	const label = part
 		? `<span class="bm-part-label" part="part-label">${escapeHtml(part.label)}</span>`
 		: "";
@@ -647,15 +720,75 @@ function gutterHtml(row: Row, settings: Settings, part?: PartRow): string {
 const GLYPH_EM: Record<string, number> = { " ": 0.33, "·": 0.33, "…": 1.02, "~": 0.86 };
 const gutterWidth = (text: string) => [...text].reduce((w, c) => w + (GLYPH_EM[c] ?? 0.66), 0);
 
+/** Each bar's name, as it is spoken: its own number, or with `played` its own played numbers; none for a cell between bars. */
+function barNames(row: Row, played: boolean): (BarName | undefined)[] {
+	let n = row.barNumber;
+	return row.cells.map((cell) => {
+		if (cell.kind !== "slots") return undefined;
+		const name = played ? (cell.playedNumbers ?? []) : n;
+		if (n !== null) n++;
+		return name;
+	});
+}
+
+/**
+ * The number a wrapped line starting at each cell shows: its bar's, as the
+ * bar is spoken and the gutter writes it; a cell between bars shows the bar
+ * after it. Null where no number is shown: numbers off, `wrap: false`, a
+ * system's later rows.
+ */
+function lineNumbers(names: (BarName | undefined)[], settings: Settings, part?: PartRow) {
+	if (!settings.wrap || !settings.barNumbers || !leads(part)) return null;
+	const shown: string[] = [];
+	let next = "";
+	for (let i = names.length - 1; i >= 0; i--) {
+		const name = names[i];
+		if (name !== undefined) next = shownName(name);
+		shown[i] = next;
+	}
+	return shown;
+}
+
+/** A bar's name as the gutter writes it: its played numbers, or its number; nothing for a pickup or a bar no pass plays. */
+const shownName = (name: BarName) =>
+	typeof name === "object" && name !== null ? playedText(name) : name ? String(name) : "";
+
+/** A cell's index, which the stylesheet reads to wrap its row, and the number its line shows. */
+function cellStyle(
+	i: number,
+	number: string | undefined,
+	settings: Settings,
+	part?: PartRow,
+	place = "",
+) {
+	if (!part && !settings.wrap) return "";
+	return ` style="--bm-i:${i}${number ? `;--bm-b:${cssString(number)}` : ""}${place}"`;
+}
+
+/**
+ * On a plain row with cells after its last bar, the last bar and each of
+ * those cells say their place after it (`--bm-r`, 0 for the bar), which the
+ * stylesheet places by; -1 where no cell says one.
+ */
+function tailOf(row: Row, settings: Settings, part?: PartRow): number {
+	if (!settings.wrap || part) return -1;
+	const last = row.cells.findLastIndex((c) => c.kind === "slots");
+	return last >= 0 && last < row.cells.length - 1 ? last : -1;
+}
+
 /** A row's cells; a tacet row says "tacet" in its first bar. Each bar says its own number, or with `played` its own played numbers. */
 function rowCells(row: Row, settings: Settings, ending: string, part?: PartRow): string[] {
-	const played = settings.played !== null;
-	let n = row.barNumber;
+	const names = barNames(row, settings.played !== null);
+	const numbers = lineNumbers(names, settings, part);
+	const tail = tailOf(row, settings, part);
+	const place = (i: number) => (tail >= 0 && i >= tail ? `;--bm-r:${i - tail}` : "");
 	const firstTacet = row.cells.findIndex(isTacetCell);
 	const firstBar = row.cells.findIndex((c) => c.kind === "slots");
 	return row.cells.map((cell, i) => {
 		const marks =
-			repeatMarks(row, i) + (i === 0 ? ending : "") + (part ? ` style="--bm-i:${i}"` : "");
+			repeatMarks(row, i) +
+			(i === 0 ? ending : "") +
+			cellStyle(i, numbers?.[i], settings, part, place(i));
 		const sung: Sung = {
 			pitches: row.sings === true,
 			words: [wordsOn(row.verses, i, "sung"), wordsOn(row.lyrics, i, "words")]
@@ -665,12 +798,10 @@ function rowCells(row: Row, settings: Settings, ending: string, part?: PartRow):
 			first: i === firstBar,
 			beats: beatLinesHtml(row.lyrics, i, i === firstBar),
 		};
-		const name: BarName = played && cell.kind === "slots" ? (cell.playedNumbers ?? []) : n;
-		const html = isTacetCell(cell)
+		const name = names[i] ?? null;
+		return isTacetCell(cell)
 			? tacetHtml(cell, name, marks, i === firstTacet)
 			: cellHtml(cell, name, marks, settings, sung);
-		if (n !== null && cell.kind === "slots") n++;
-		return html;
 	});
 }
 
@@ -713,7 +844,7 @@ function rowHtml(row: Row, columns: number, settings: Settings, part?: PartRow):
 		Math.max(0, columns - row.cells.length),
 	);
 	const said = rowOpening(row, part, label?.spoken ?? goesOn);
-	return `<div class="${rowClasses(row, part)}"${partStyle(part)}>${said}${gutterHtml(row, settings, part)}${cells.join("")}${empty}<span class="bm-repeat">${leads(part) ? rowRepeatHtml(row) : ""}</span></div>`;
+	return `<div class="${rowClasses(row, part)}"${partStyle(row, settings, part)}>${said}${gutterHtml(row, settings, part)}${cells.join("")}${empty}<span class="bm-repeat">${leads(part) ? rowRepeatHtml(row) : ""}</span></div>`;
 }
 
 /** An ending's passes as printed, "1.", "1.–3.", "1., 3.", and spoken, "ending for passes 1 to 3". */

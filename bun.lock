@@ -27,7 +27,7 @@
     },
     "packages/cli": {
       "name": "@barmark/cli",
-      "version": "0.21.0",
+      "version": "0.22.0",
       "bin": {
         "barmark": "./dist/cli.js",
       },
@@ -94,7 +94,7 @@
     },
     "packages/render": {
       "name": "@barmark/render",
-      "version": "0.25.0",
+      "version": "0.26.0",
       "dependencies": {
         "@barmark/fretboard": "workspace:>=0.1.0 <1.0.0",
         "barmark": "workspace:>=0.27.0 <1.0.0",

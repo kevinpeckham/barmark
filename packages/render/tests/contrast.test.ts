@@ -112,6 +112,10 @@ describe("the stylesheet", () => {
 		expect(stylesheet).toContain(".bm-chord{white-space:nowrap}");
 	});
 	test("sizes are relative: no px lengths outside the visually hidden screen-reader text", () => {
-		expect(stylesheet.replace(/\.bm-sr\{[^}]*\}/, "")).not.toMatch(/\d+px/);
+		// A wrapped line's number steps aside by a relative width rounded down to whole pixels,
+		// as the bar line beside it is drawn (`round(down,…,1px)`): a step, not a size.
+		const steps = /round\(down,[\d.]+em,1px\)/g;
+		expect(stylesheet.match(steps)).toHaveLength(1);
+		expect(stylesheet.replace(/\.bm-sr\{[^}]*\}/, "").replace(steps, "")).not.toMatch(/\d+px/);
 	});
 });

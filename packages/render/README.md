@@ -391,40 +391,69 @@ gap before the next line than between parts. On a phone a two-part,
 four-bar system that fits two bars a line reads:
 
 ```
-Gtr | Am7   | D7   |
-Pno | Cmaj9 | Dm11 |
+1 Gtr | Am7   | D7   |
+  Pno | Cmaj9 | Dm11 |
 
-    | Gm7    | C7  |
-    | Ebmaj7 | Db9 |
+3 Gtr | Gm7    | C7  |
+  Pno | Ebmaj7 | Db9 |
 ```
 
-The part labels and the bar number are on the first line only; a later
-line leaves the label column empty, keeping its width, and starts with a
-bar line, as a wrapped plain row's later lines carry no number. Repeat
-signs, endings, words, lyrics and chord notes stay with their bars, and a
-repeat count follows the last bar. A system wraps by the same fit steps and
+Every later line starts as the first does: with the part labels, and with
+the number of its own first bar in the same gutter and type (in the drawing
+above, `Gtr` and `Pno` again, and `3`). The number is the one the bar is
+spoken by, so a line after a jump or a repeat shows that bar's own number,
+and with `barNumbers: "played"` its played numbers (`3 · 7 · 11`). With bar
+numbers off, the labels still repeat and no line has a number. A plain row
+wraps the same way, by the same arithmetic: as few lines as its widest bar
+allows at the box's width (counted in whole em of the box), the bars shared
+evenly among them (four bars on two lines are 2 + 2, eight on three are 3,
+3, 2), each later line starting with its first bar's number. Repeat signs,
+endings, words, lyrics and chord notes stay with their bars; a fermata,
+segno or jump after a row's last bar stays beside it on the last bar's
+line where that line has room; else they flow after it as cells like any
+other, and the last bar moves to a new line only where that puts it and
+them on one line (whenever they are fewer than a line's bars, they share
+the last bar's line). A repeat count follows the last cell on its line, or
+takes a line of its own where even one bar and the count are wider than
+the box. A
+system wraps by the same fit steps and
 width estimates as a section (with shared columns, estimated from its whole
 section, since an unwrapped system shares the section's columns; with
 `columns: "row"`, from its own parts, which still share theirs), then puts
 as many bars on a line as its widest bar leaves room for. While a system
-fits it keeps the section's columns, lined up with the plain rows'.
+fits it keeps the section's columns, lined up with the plain rows'. The
+repeated labels and numbers are drawn, not written: a screen reader hears
+each bar's number once, with the bar, as before.
 
 Known limits of that arithmetic: one busy bar sets the count for the
 whole system, so a twelve-bar system with one four-chord bar draws one bar
 a line on a 320 to 400 px phone where three would fit; the estimate runs a
 little high (a system of two-chord bars can go to one bar a line where two
-would fit); and a plain row breaks where its own bars run out of room, so
-beside a plain row a system can break sooner, at other bars. A bar is never
+would fit); a plain row's count, too, comes from its widest bar, so a row
+with one busy bar can take a line more than its bars need, and a row with
+a repeat count keeps room for it on every line; the bars of a wrapped
+system or row are shared evenly, so two parts of four wide bars that once
+broke 3 + 1 now break 2 + 2; a plain
+row counts from the box's width to the em while a system counts from its
+coarser fit step, so beside a plain row a system can break sooner, at other
+bars. Where one bar beside the gutter is already wider than the box (very
+large text), a plain row's first number takes a line of its own above its
+bars, and its later lines show no number. A bar is never
 drawn narrower than its chords: where the label column and the widest bar
 together are wider than the box (Shenandoah's `Vox.Mel` label on a 320 to
 360 px phone, though its widest bar alone fits), the chart scrolls sideways
-inside its own box; the page itself does not scroll, and no chord runs
-into the next bar. Text, notes, directives and unreadable rows
+inside its own box, and no chord runs into the next bar. Where a single
+chord is wider than the box (very large text on a phone), its bar is too,
+and the page scrolls by the difference, where flexible wrapping let the
+chord run past its bar line. Text, notes, directives and unreadable rows
 beside or inside a system still wrap at the chart's box. A printed chart
 wraps its systems the same way. With `wrap: false` nothing wraps. Wrapping
 needs `subgrid`, `mod()` and `round()` (Chrome 125, Firefox 118, Safari
 16); an older browser keeps the system's columns and scrolls the chart
-sideways instead. Only the layout changes: the markup stays part by part
+sideways instead, and wraps a plain row where its bars run out of room,
+with no number on its later lines. `::part(bar-number)` styles the first
+line's number only: a later line's number is generated text and takes the
+stylesheet's own size and colour. Only the layout changes: the markup stays part by part
 (it gains attributes the stylesheet reads), and what a screen reader hears
 is the same.
 
