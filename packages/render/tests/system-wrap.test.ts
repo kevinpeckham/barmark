@@ -137,6 +137,14 @@ describe("the system wrap's rules", () => {
 		expect(SYSTEM_WRAP_CSS.endsWith("}")).toBe(true);
 	});
 
+	test("a repeat start's double line is said again after the gate's block, for every browser", () => {
+		// The fit step's plain bar line outweighs the sign's own rule; an older browser's flexible wrap needs this too.
+		const rule =
+			'.bm-chart:not([data-wrap="off"]) .bm-row>div.bm-bar[data-repeat-start]{border-left-style:double;border-left-width:.25em}';
+		// After the two braces that close the last container rule and the gate.
+		expect(SYSTEM_WRAP_CSS.endsWith(`}}${rule}`)).toBe(true);
+	});
+
 	test("select only systems, plain rows and what a bar draws, and only where the chart wraps; elsewhere they only set custom properties", () => {
 		const body = SYSTEM_WRAP_CSS.slice(SYSTEM_WRAP_CSS.indexOf("{") + 1, -1);
 		const rules = [

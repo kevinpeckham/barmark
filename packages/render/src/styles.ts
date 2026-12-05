@@ -470,10 +470,11 @@ export const CHORD_NOTES_CSS = minify(chordNotesCss);
  * own (`--bm-f` 0) and its bars go under it. A later line starts with a bar
  * line: a plain row's cell draws one where it starts a line (`--bm-k` 0, or
  * off the fit step its own first-cell rule, `--bm-k0`). That rule leaves out
- * a `|:` cell only so as not to undo an unwrapped row's sign: at the fit
- * step the flexible-wrap rule's plain `.075em` line outweighs the sign, so
- * a wrapped `|:` draws a plain bar line, as it does on main (the `:|` keeps
- * its double line). And a wider gap than between parts comes before a system's; a
+ * a `|:` cell, which keeps its sign: the fit step's flexible-wrap rule sets
+ * a plain `.075em` line on every bar and outweighs the sign's own rule, so
+ * the sign's style and width are said once more by a heavier selector
+ * (`REPEAT_START`, after the gate's block; until 0.26.0 a wrapped `|:` drew a
+ * plain bar line). And a wider gap than between parts comes before a system's; a
  * repeat count follows the last bar, on
  * its row (`--bm-wr` is 1 where the system wraps, 0 where it keeps every
  * cell on one line and the count keeps the last column). A bar's track is
@@ -513,6 +514,14 @@ const BALANCED =
  * more and one row fewer, for twice the rules.
  */
 const ROOM_STEPS = Array.from({ length: 51 }, (_, i) => 10 + i);
+/**
+ * A `|:` keeps its double line at its section's fit step, in every browser:
+ * after the gate's block, not in it, since the flexible wrap an older
+ * browser keeps needs it too. Here and not beside the sign's own rule
+ * because the rules before these stay byte for byte (the shared-columns
+ * snapshots).
+ */
+const REPEAT_START = `${WRAPS} .bm-row>div.bm-bar[data-repeat-start]{border-left-style:double;border-left-width:.25em}`;
 const sysWrapCss = `
 @supports (grid-template-columns:subgrid) and (order:mod(3,2)) and (order:round(down,3.5,1)){
 .bm-chart{--bm-gn:${GUTTER};--bm-gw:calc(var(--bm-gn) * 1em)}
@@ -560,6 +569,7 @@ ${[...FIT_STEPS]
 	.join("\n")}
 ${ROOM_STEPS.map((n) => `@container bm (min-width:${n}em){.bm-grid{--bm-pr:${n}}}`).join("\n")}
 }
+${REPEAT_START}
 `;
 
 /** The system wrap's rules, at the stylesheet's very end. */

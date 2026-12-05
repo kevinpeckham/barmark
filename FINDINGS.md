@@ -9,6 +9,33 @@ not here.
 
 ## Testing
 
+### A wrapped `|:` drew a plain bar line for as long as sections have wrapped, and no test compared a sign wrapped with the same sign unwrapped (2026-12-05, `@barmark/render`)
+
+**Symptom:** `|: C | F | G | Am :| x2` in a box narrow enough to wrap opened
+with an ordinary 1px bar line; wide, with the 4px double line. The `:|` kept
+its double line at both. Nobody had seen it: it showed only as two lines of
+a computed-style diff in a review of something else (the third review of
+the wrapped lines' numbers, #425).
+
+**Cause:** the fit step's rule, `.bm-chart:not([data-wrap="off"])
+.bm-grid[data-fit="N"] .bm-bar{…border-left:.075em solid…}`, is five classes
+heavy; the sign's, `.bm-row>div.bm-bar[data-repeat-start]`, three and an
+element. The later, section-scoped rule won. The right side was spared only
+because the fit step's rule does not set it.
+
+**Fix:** the sign's style and width once more by a heavier selector
+(`styles.ts`, `REPEAT_START`, with the wrap rules appended at the
+stylesheet's end, after their `@supports` block and not in it, since the rules before
+them stay byte for byte for the shared-columns snapshots), and a browser test that draws a row and
+a system wide and at 300px and expects every `|:` and `:|` to compute the
+same (`browser/render.pw.ts`, "a repeat start keeps its double bar line").
+
+**Lesson:** a rule scoped to a state (a fit step, a theme, print) carries
+the scope's specificity with it and beats every base rule it overlaps,
+including ones written for a special cell. When adding one, list what the
+base rules set on the same element for special cases, and test one special
+case in the state.
+
 ### A chart's key read in sixteen-beat windows invented key changes; ten seconds by the tempo did not (2026-11-30, barmark, `keyFromChart`)
 
 **Symptom:** the first `keyFromChart` timed a chart in quarter notes and

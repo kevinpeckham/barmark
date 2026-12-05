@@ -6,6 +6,15 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-05
+
+### Fixed
+
+- **A repeat start (`|:`) keeps its double bar line where its section
+  wraps**, in a row and in a system. At the width where a section stops
+  aligning columns, the wrap's plain bar line outweighed the sign's, so the
+  row opened with an ordinary bar line while its `:|` kept the double one.
+
 ## [0.26.0] - 2026-12-05
 
 ### Changed
@@ -839,7 +848,8 @@ that needs no script or as the `<barmark-chart>` web component. Requires
   zoom without sideways scrolling, the element renders and re-renders, and
   a screen reader hears "bar 9: D". Run them with `bun run test:browser`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.26.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.26.1...HEAD
+[0.26.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.26.0...render-v0.26.1
 [0.26.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.25.0...render-v0.26.0
 [0.25.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.24.0...render-v0.25.0
 [0.24.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.23.2...render-v0.24.0
