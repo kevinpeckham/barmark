@@ -6,6 +6,25 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-05
+
+### Changed
+
+- **`barmark render`: every line of a wrapped row or system starts as the
+  first does.** On a narrow screen a later line shows the number of its own
+  first bar, and where several parts are drawn together every part's label
+  again. A row too wide for the window breaks evenly (four bars on two
+  lines are two and two, where they were three and one), and a fermata or
+  jump at a row's end stays with the last bar. A screen reader hears
+  nothing new.
+- Uses @barmark/render 0.26.0.
+
+### Fixed
+
+- **`barmark render`: several parts drawn together wrap in Firefox before
+  125 and Safari before late 2024 too**, where their bars piled under the
+  labels.
+
 ## [0.21.0] - 2026-12-02
 
 ### Changed
@@ -626,7 +645,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.21.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.0...HEAD
+[0.22.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.21.0...cli-v0.22.0
 [0.21.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.20.0...cli-v0.21.0
 [0.20.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.2...cli-v0.20.0
 [0.19.2]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.1...cli-v0.19.2
