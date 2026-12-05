@@ -6,6 +6,13 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A repeat start (`|:`) keeps its double bar line where its section
+  wraps**, in a row and in a system. At the width where a section stops
+  aligning columns, the wrap's plain bar line outweighed the sign's, so the
+  row opened with an ordinary bar line while its `:|` kept the double one.
+
 ## [0.26.0] - 2026-12-05
 
 ### Changed

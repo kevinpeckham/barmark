@@ -1772,6 +1772,40 @@ test.describe("wrapped lines", () => {
 				}
 	});
 
+	test("a repeat start keeps its double bar line where its section wraps, in a row and in a system", async ({
+		page,
+	}) => {
+		// The fit step's own bar line outweighed the sign's (0.25.0 and before): a wrapped `|:` drew a plain line.
+		const drawn = () =>
+			inChart(page, (root) => ({
+				starts: [...root.querySelectorAll(".bm-bar[data-repeat-start]")].map((bar) => {
+					const s = getComputedStyle(bar);
+					return `${s.borderLeftStyle} ${s.borderLeftWidth}`;
+				}),
+				ends: [...root.querySelectorAll(".bm-bar[data-repeat-end]")].map((bar) => {
+					const s = getComputedStyle(bar);
+					return `${s.borderRightStyle} ${s.borderRightWidth}`;
+				}),
+			}));
+		for (const text of [
+			"# R\n## A\n|: C | F | G | Am :| x2\n",
+			"# S\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr |: G | C | G | D | Em | C | G | D :|\nPno |: G/B | C | Em | D | Em7 | Cmaj7 | G/B | D7 :|\n",
+		])
+			for (const columns of ["", "&columns=row"]) {
+				const query = `text=${encodeURIComponent(text)}${columns}`;
+				await openAt(page, query, 1600);
+				const wide = await drawn();
+				expect(wide.starts.length, text).toBeGreaterThan(0);
+				for (const sign of [...wide.starts, ...wide.ends]) expect(sign, text).toMatch(/^double /);
+				await openAt(page, query, 300);
+				const lines = (await inChart(page, linesIn)).flat() as Line[];
+				expect(lines.length, `${text} wraps at 300px`).toBeGreaterThan(
+					text.includes("part:") ? 2 : 1,
+				);
+				expect(await drawn(), `${text} ${columns} at 300px`).toEqual(wide);
+			}
+	});
+
 	test("the cells after the last bar flow as cells where they cannot stay beside it", async ({
 		page,
 	}) => {
