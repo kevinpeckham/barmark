@@ -6,6 +6,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-05
+
+### Fixed
+
+- **`barmark render`: a repeat start (`|:`) keeps its double bar line on
+  a narrow screen.** Where a section was too wide for the window and
+  wrapped, a row or a system opened with an ordinary bar line while its
+  `:|` kept the double one.
+- Uses @barmark/render 0.26.1.
+
 ## [0.22.0] - 2026-12-05
 
 ### Changed
@@ -645,7 +655,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.1...HEAD
+[0.22.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.0...cli-v0.22.1
 [0.22.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.21.0...cli-v0.22.0
 [0.21.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.20.0...cli-v0.21.0
 [0.20.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.19.2...cli-v0.20.0
