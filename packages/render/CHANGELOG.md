@@ -51,6 +51,10 @@ package uses [semantic versioning](https://semver.org/).
   starts the line, is the size and at the place of every other line's
   (it took the mark's smaller type), whether `--barmark-size` is given in
   px, rem, em or %.
+- With `barNumbers: "played"` the gutter is as wide as the widest number
+  any wrapped line can show: each bar's, not only each row's first (a line
+  starting at bar 10 of a row played twice shows `10 · 22`, a digit wider
+  than the row's `1 · 13`, and ran into its bars).
 - With `columns: "row"` and `barNumbers: "played"`, a wrapped row's
   columns are the wrap's, not the played numbers' (its chords ran out of
   their bars).

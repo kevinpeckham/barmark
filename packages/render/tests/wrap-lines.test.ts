@@ -181,6 +181,21 @@ function argumentsOf(rest: string): string[] {
 }
 
 describe("with wrap off", () => {
+	test("the played gutter is as wide as the widest number any wrapped line can show", () => {
+		// Twelve bars played twice: the row starts at "1 · 13", but a line starting at bar 10 shows
+		// "10 · 22", a digit wider, and must not run into its bars.
+		const text = "## A x2\n| C | F | G | Am | C | F | G | Am | C | F | G | Am |";
+		const width = (options: RenderOptions) =>
+			Number(
+				styleOf(doc(text, options).querySelector(".bm-chart"))?.match(
+					/--bm-played-width:([\d.]+)/,
+				)?.[1],
+			);
+		expect(width({ barNumbers: "played" })).toBe(3.63);
+		// Unwrapped, only a row's first bar is numbered: as before.
+		expect(width({ barNumbers: "played", wrap: false })).toBe(2.97);
+	});
+
 	test("played numbers draw byte for byte as before wrapped lines (main at 92a5da3)", () => {
 		const html = renderChartUnwrapped(
 			"## A x3\n| C | F | G | Am |\n| [1/4] G | C | Segno | D.S. |\n",

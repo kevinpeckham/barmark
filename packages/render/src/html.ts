@@ -238,7 +238,10 @@ function chartHtml(text: string, options: RenderOptions): string {
 	const model = layoutChart(text, layoutOptionsOf(options));
 	const barNumbers = numbersOf(options) !== false;
 	const { parts, widest } = gutterOf(model, options);
-	const played = options.barNumbers === "played" ? { widest: playedWidest(model) } : null;
+	const played =
+		options.barNumbers === "played"
+			? { widest: playedWidest(model, options.wrap !== false) }
+			: null;
 	const settings: Settings = {
 		barNumbers,
 		played,
@@ -269,16 +272,26 @@ function notePrefix(text: string, options: RenderOptions): string {
 	return `bm-n${(h >>> 0).toString(36)}`;
 }
 
-/** The widest played numbers any gutter shows, in em of their text: each row's, a system's first row's. */
-function playedWidest(model: ChartModel): number {
+/**
+ * The widest played numbers any gutter shows, in em of their text: each
+ * row's, a system's first row's; and where rows wrap, each of their bars',
+ * since a wrapped line shows its own first bar's (bar 10's `10 · 22` is
+ * wider than its row's `1 · 13`).
+ */
+function playedWidest(model: ChartModel, wrap: boolean): number {
 	let widest = 0;
 	for (const b of model.blocks)
 		for (const i of b.items) {
 			const row = i.kind === "system" ? i.rows.find((p) => p.row.kind === "row")?.row : i;
-			if (row?.kind === "row")
-				widest = Math.max(widest, gutterWidth(playedText(row.playedNumbers)));
+			if (row?.kind === "row") widest = Math.max(widest, playedWidth(row, wrap));
 		}
 	return widest;
+}
+
+/** The em of a row's played numbers, or with `wrap` of the widest of its and its bars'. */
+function playedWidth(row: Row, wrap: boolean): number {
+	const bars = wrap ? row.cells.map((c) => (c.kind === "slots" ? c.playedNumbers : undefined)) : [];
+	return [row.playedNumbers, ...bars].reduce((w, n) => Math.max(w, gutterWidth(playedText(n))), 0);
 }
 
 /** What sizes the gutter: the longest part label (null without labels), and the longest played numbers drawn. */
