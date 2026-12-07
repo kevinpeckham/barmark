@@ -49,3 +49,19 @@ let {
 		</label>
 	{/each}
 </div>
+
+<style>
+	/* Forced colours drop the accent fill that marks the chosen option: mark it with the system's own. */
+	@media (forced-colors: active) {
+		/* Not forced, or the browser's text backplate (Canvas) hides HighlightText on Highlight. */
+		label:has(:checked) {
+			forced-color-adjust: none;
+			background-color: Highlight;
+			color: HighlightText;
+		}
+		/* Its inset focus ring sits on the Highlight fill; out of forcing it kept the site's navy. */
+		label:has(:checked:focus-visible) {
+			outline-color: HighlightText;
+		}
+	}
+</style>

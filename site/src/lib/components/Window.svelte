@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
+import { scrollRegion } from "#lib/scroll.js";
 
 let {
 	title,
@@ -19,7 +20,7 @@ let {
 		{@render controls?.()}
 	</header>
 	<!-- relative: absolutely placed text inside (the chart's screen-reader labels) scrolls with it rather than widening the page. -->
-	<div class="relative flex-1 min-w-0 overflow-x-auto">
+	<div data-window-scroll class="relative flex-1 min-w-0 overflow-x-auto focus-visible-(outline-2 outline-accent -outline-offset-2)" {@attach scrollRegion(title)}>
 		{@render children()}
 	</div>
 </section>

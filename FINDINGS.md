@@ -1215,6 +1215,39 @@ order, not just the written marks.
 
 ## Design
 
+### In forced colours a Highlight fill hid its own HighlightText, and the mask icons vanished (2026-12-07, site, accessibility audit A1/A4)
+
+**Symptom:** marking the chosen Grid / Names option and the pressed Guitar
+diagrams button with `background-color: Highlight; color: HighlightText`
+painted the Highlight fill, but the label inside it disappeared behind a black
+box. The computed styles were right, so a style assertion alone passed; only
+a screenshot showed it. Separately, every Phosphor icon (UnoCSS mask icons,
+`background-color: currentColor`) was missing, so Previous and Next were
+empty boxes.
+
+**Cause:** under forced colours Chromium paints a Canvas "backplate" behind
+text that is still being forced, whatever colour the author gave it. The
+icons' background was forced to Canvas like any other background. A system
+colour the author writes is never forced. That is why `Highlight` survived
+as a fill and why the icons can be painted in `ButtonText` / `LinkText`.
+
+**Fix:** `forced-color-adjust: none` on the chosen control, which still uses
+system colours only (`Segmented.svelte`, `CategoryChips.svelte`,
+`DiagramSwitch.svelte`). Opting out un-forces every colour on the element,
+the focus ring included. Review found the site's yellow ring on a white
+Canvas, and the navy inset ring on a dark Highlight, both about 1.1:1, in
+light palettes only. So the same blocks set `outline-color` too: CanvasText
+for a ring outside the control, HighlightText for one inset on the fill. The
+tests focus by keyboard under both a light and a dark emulated palette
+(`emulateMedia({ forcedColors: "active", colorScheme })`). The base icon rule
+(`span[…]`) must outweigh the generated `.i-ph-…` rule, which comes later in
+the sheet: an equal-weight attribute selector lost, so an icon outside a link
+or button stayed Canvas. Each icon is painted in its control's system text
+colour by a forced-colours preflight in `uno.config.ts`. The selector string
+there is built in two pieces, because the whole `i-` + `ph-` attribute
+selector was read by UnoCSS's extractor as an icon name ("failed to load icon
+ph-"). `browser/a11y.pw.ts` asserts both the colours and the opt-out.
+
 ### A wrapped section's rules reached into its systems, and a system that fit alone still widened its section (2026-12-02, @barmark/render, system wrap)
 
 **Symptom:** with a system wrapping as a whole, two things went wrong in
