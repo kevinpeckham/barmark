@@ -515,7 +515,9 @@ const GUTTER_TEXT = `${WRAPS} ${DRAWN}::before,${WRAPS} ${DRAWN}::after`;
 const LABELS = `calc(${GUTTER + 0.9} + var(--bm-label-chars) * .62)`;
 /**
  * Bars a line at a fit step: every bar where they fit on one line each at
- * its own width (`--bm-u`, with the cells after the last bar, `--bm-o` 1;
+ * its own width with a tenth to spare (`--bm-u`, with the cells after the
+ * last bar, times 1.1: `--bm-o` 1; a sum of estimates has no slack, and
+ * Firefox draws some bars 12 to 15 percent wider than Chromium;
  * there the tracks take each column's own width), else as many of the
  * widest as the room left (`--bm-free`) holds (`--bm-mo`, then `--bm-m`),
  * then as few lines as that needs, the bars shared evenly among them. Plain numbers only, so every element that reads
@@ -563,7 +565,7 @@ ${LINES}>.bm-repeat{--bm-vi:var(--bm-z);--bm-q:clamp(1 - var(--bm-on,1),round(do
 ${SYS}>.bm-row>.bm-repeat{grid-column:calc(var(--bm-on,0) * var(--bm-col) + (1 - var(--bm-on,0)) * (var(--bm-cols) + 2))}
 ${SYS}>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(min(${LINE},1) * ${em(LINE_GAP)})}
 ${WRAPS} :is(.bm-row,.bm-system,.bm-error)+.bm-system>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(${em(ROW_GAP * 2)} + min(${LINE},1) * ${em(LINE_GAP - ROW_GAP * 2)})}
-${WRAPS} ${OWN}{--bm-room0:calc(max(var(--bm-pr),var(--bm-room)) - var(--bm-gn));--bm-free:calc(var(--bm-room0) - var(--bm-g));--bm-z:calc(var(--bm-c) - 1);--bm-o:clamp(0,round(down,(var(--bm-free) - var(--bm-u) - var(--bm-h,0))/1000 + 1,1),1);--bm-mo:max(round(down,var(--bm-free)/var(--bm-w),1),var(--bm-o) * var(--bm-c))}
+${WRAPS} ${OWN}{--bm-room0:calc(max(var(--bm-pr),var(--bm-room)) - var(--bm-gn));--bm-free:calc(var(--bm-room0) - var(--bm-g));--bm-z:calc(var(--bm-c) - 1);--bm-o:clamp(0,round(down,(var(--bm-free) - (var(--bm-u) + var(--bm-h,0)) * 1.1)/1000 + 1,1),1);--bm-mo:max(round(down,var(--bm-free)/var(--bm-w),1),var(--bm-o) * var(--bm-c))}
 ${PLAIN}{--bm-t:minmax(min-content,max-content);justify-content:start;--bm-f:clamp(0,round(down,var(--bm-room0)/var(--bm-w),1),1)}
 ${PLAIN}>.bm-bar{margin-left:0;max-width:none;--bm-k0:1}
 ${PLAIN}>div.bm-bar:first-of-type{--bm-k0:0}

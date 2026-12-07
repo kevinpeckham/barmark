@@ -1995,6 +1995,57 @@ test.describe("wrapped lines", () => {
 		}
 	});
 
+	/** A plain row's (the section's second) and a system's room, as the stylesheet resolves it (a probe as wide as `--bm-free` em), their sizes, and whether their bars are on one line. */
+	const lineRooms = (root: ShadowRoot) =>
+		[root.querySelectorAll(".bm-grid>.bm-row")[1], root.querySelector(".bm-system")].map((line) => {
+			const el = line as HTMLElement;
+			const probe = document.createElement("i");
+			probe.style.cssText =
+				"position:absolute;display:block;height:0;width:calc(var(--bm-free) * 1em)";
+			el.append(probe);
+			const free =
+				probe.getBoundingClientRect().width / Number.parseFloat(getComputedStyle(probe).fontSize);
+			probe.remove();
+			const prop = (name: string) =>
+				Number(el.getAttribute("style")?.match(new RegExp(`${name}:([\\d.]+)`))?.[1] ?? 0);
+			const holder = el.matches(".bm-system") ? el.querySelector(".bm-row") : el;
+			const tops = new Set(
+				[...(holder?.querySelectorAll(":scope>.bm-bar") ?? [])].map((b) =>
+					Math.round(b.getBoundingClientRect().top),
+				),
+			);
+			return {
+				free,
+				u: prop("--bm-u"),
+				c: prop("--bm-c"),
+				w: prop("--bm-w"),
+				one: tops.size === 1,
+			};
+		});
+
+	test("the one-line shortcut asks for a tenth to spare: a row and a system whose summed widths are within 10 percent of the room share their bars instead", async ({
+		page,
+	}) => {
+		const bars = "| C | F | G | Ebmaj7(#11) Abmaj7 |";
+		const long = "| C | F | G | Am | Dm | G | C | E | F | G | Am | Dm | G | C | E | F |";
+		const text = `# One\npart: Gtr = Guitar\npart: Pno = Piano\n## A\n${long}\n${bars}\nGtr ${bars}\nPno ${bars}\n`;
+		const ratios: number[] = [];
+		const wrong: string[] = [];
+		for (let width = 400; width <= 1000; width += 4) {
+			await openAt(page, `text=${encodeURIComponent(text)}`, width);
+			// Only where the widest bar alone would not give one line: there the shortcut decides.
+			const lines = (await inChart(page, lineRooms)).filter((l) => l.free && l.c * l.w > l.free);
+			for (const l of lines) {
+				ratios.push(l.free / l.u);
+				if (l.one !== l.free / l.u >= 1.1)
+					wrong.push(`${width}px: room ${l.free.toFixed(2)}em, sum ${l.u}em, one line ${l.one}`);
+			}
+		}
+		expect(wrong).toEqual([]);
+		expect(ratios.some((r) => r >= 1 && r < 1.1)).toBe(true);
+		expect(ratios.some((r) => r >= 1.1)).toBe(true);
+	});
+
 	test("an unwrapped chart draws as before the wrap rules: bar lines, rows, grids, counts and systems, shared and by row", async ({
 		page,
 	}) => {

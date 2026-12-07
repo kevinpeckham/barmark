@@ -32,7 +32,8 @@ package uses [semantic versioning](https://semver.org/).
   draws 3, then 1, then 3 where it drew 4 + 3).
 - **A row or a system whose bars fit on one line takes one line**, where
   its bars, each at its own width, and the cells after its last bar fit
-  beside its gutter and count. Before, below its section's fit step, it
+  beside its gutter and count with room to spare (a tenth of their width,
+  since a sum of estimates has no slack and fonts differ by browser). Before, below its section's fit step, it
   shared its bars evenly by its widest bar even where a narrower one left
   room: a row of three narrow bars and a wide one could take two lines
   where one held them. Plain rows take fewer lines than before at some
