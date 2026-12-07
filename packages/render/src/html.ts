@@ -651,8 +651,10 @@ function systemWrap(
 	// Its parts share columns even with `rows`: the sum of each column's widest.
 	const fit = section ?? fitOf(lines, { ...settings, rows: false });
 	// With wrap off, as before 0.27: every cell, the widest, the fit's allowance.
+	// Wrapped, the widest counts the cells after the last bar too: a system's
+	// columns never shrink, and where those cells flow they share them.
 	const style = settings.wrap
-		? `${sizes(bars, widths.slice(0, bars), count, item.rows.length)}${summed(widths.slice(0, bars))}${after(widths, bars, cells)}`
+		? `${sizes(bars, widths, count, item.rows.length)}${summed(widths.slice(0, bars))}${after(widths, bars, cells)}`
 		: sizes(cells, lines.flat(), allowance(settings.extra), item.rows.length);
 	return ` data-fit="${fit}" style="${style}"`;
 }

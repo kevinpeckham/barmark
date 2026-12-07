@@ -491,7 +491,8 @@ export const CHORD_NOTES_CSS = minify(chordNotesCss);
  * plain bar line). And a wider gap than between parts comes before a system's; a
  * repeat count follows the last cell, on its
  * line (`--bm-on` is 1 at the system's own fit step, where it wraps; off it
- * the system keeps every cell on one line and the count the last column). A bar's track is
+ * the system keeps every cell on one line and the count the last column, on
+ * its row even where one bar and the count are wider than the box). A bar's track is
  * never narrower than its content (`minmax(max-content,auto)`): where the
  * label column and the widest bar are wider than the box, the chart scrolls
  * inside its box (the rules above). Gated on `subgrid`, `mod()` and
@@ -548,7 +549,7 @@ const sysWrapCss = `
 ${PLAYED}{--bm-gn:max(${GUTTER},var(--bm-played-width) * ${SIZES.barNumber} + ${0.5 * SIZES.barNumber})}
 ${PLAYED}[data-parts]{--bm-gn:max(${LABELS},(var(--bm-label-chars) * .62 + var(--bm-played-width) + 1.4) * ${SIZES.barNumber})}
 .bm-grid{--bm-pr:0}
-${SYS}{display:grid;grid-column:1/-1;justify-content:start;--bm-f:1;--bm-n:calc(var(--bm-c) + var(--bm-e,0));--bm-on:calc(var(--bm-m) * 0 + 1);--bm-t:minmax(max-content,auto)}
+${SYS}{display:grid;grid-column:1/-1;justify-content:start;--bm-f:1;--bm-n:calc(var(--bm-c) + var(--bm-e,0));--bm-on:min(var(--bm-m,0),1);--bm-t:minmax(max-content,auto)}
 ${WRAPS}:not([data-columns="row"]) .bm-system{grid-template-columns:subgrid}
 ${SYS} .bm-empty{display:none}
 ${SYS} .bm-bar{max-width:none;margin-left:0}
@@ -558,7 +559,7 @@ ${LINES}>.bm-bar{--bm-k:mod(var(--bm-i),var(--bm-n));--bm-ln:round(down,var(--bm
 ${LINES}>.bm-bar:not([data-repeat-start]){border-left:calc((1 - min(var(--bm-k,var(--bm-k0)),1)) * .075em) solid var(--bm-rule)}
 ${SYS}>*>.bm-bar-number{grid-area:calc(var(--bm-p) + 1)/1}
 ${SYS}>.bm-error{grid-row:calc(var(--bm-p) + 1)}
-${LINES}>.bm-repeat{--bm-vi:var(--bm-z);--bm-q:clamp(0,round(down,(var(--bm-room0) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-w) - var(--bm-g))/1000 + 1,1) + 1 - min(var(--bm-g),1),1);--bm-ln:calc(round(down,var(--bm-vi)/var(--bm-n),1) + 1 - var(--bm-q,1));--bm-col:calc(var(--bm-q,1) * (mod(var(--bm-vi),var(--bm-n)) + 1 + var(--bm-xe,0)) + 2);grid-column:var(--bm-col);grid-row:calc(var(--bm-ln) * var(--bm-parts,1) + var(--bm-p,1 - var(--bm-f)) + 1)}
+${LINES}>.bm-repeat{--bm-vi:var(--bm-z);--bm-q:clamp(1 - var(--bm-on,1),round(down,(var(--bm-room0) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-w) - var(--bm-g))/1000 + 1,1) + 1 - min(var(--bm-g),1),1);--bm-ln:calc(round(down,var(--bm-vi)/var(--bm-n),1) + 1 - var(--bm-q,1));--bm-col:calc(var(--bm-q,1) * (mod(var(--bm-vi),var(--bm-n)) + 1 + var(--bm-xe,0)) + 2);grid-column:var(--bm-col);grid-row:calc(var(--bm-ln) * var(--bm-parts,1) + var(--bm-p,1 - var(--bm-f)) + 1)}
 ${SYS}>.bm-row>.bm-repeat{grid-column:calc(var(--bm-on,0) * var(--bm-col) + (1 - var(--bm-on,0)) * (var(--bm-cols) + 2))}
 ${SYS}>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(min(${LINE},1) * ${em(LINE_GAP)})}
 ${WRAPS} :is(.bm-row,.bm-system,.bm-error)+.bm-system>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(${em(ROW_GAP * 2)} + min(${LINE},1) * ${em(LINE_GAP - ROW_GAP * 2)})}

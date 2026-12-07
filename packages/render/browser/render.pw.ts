@@ -1910,6 +1910,16 @@ test.describe("wrapped lines", () => {
 			);
 		});
 
+	/** Systems of narrow bars whose jump after the last bar is wider than any bar: where the cells after it flow, it widens the bar column it lands in. */
+	const wideJumpSystems = () =>
+		[2, 3, 4, 5].flatMap((n) =>
+			["", " x2"].map((count) => {
+				const bars = ["C", "F", "G", "Am", "Dm"].slice(0, n).join(" | ");
+				const line = `| ${bars} | ... | D.C. al Fine |${count}`;
+				return `# J\npart: Gtr = Guitar\npart: Bs = Bass\n## Intro\n| C | Fine |\n## A\nGtr ${line}\nBs ${line}\n`;
+			}),
+		);
+
 	/**
 	 * What the sweep holds and what it leaves out. It measures a line's reach
 	 * against the chart's border box: a line reaching into the right padding
@@ -1925,27 +1935,32 @@ test.describe("wrapped lines", () => {
 		page,
 	}) => {
 		test.setTimeout(120_000);
-		const texts = [...invariantSystems(), ...mixedSystems()];
+		const texts = [...invariantSystems(), ...mixedSystems(), ...wideJumpSystems()];
 		const files = ["morning-song", "shenandoah", "amazing-grace", "piano-lines", "three-parts"];
-		const query = [
-			...texts.map((t) => `text=${encodeURIComponent(t)}`),
-			...files.map((f) => `file=${f}`),
-		].join("&");
-		const names = [...texts.map((t) => t.split("\n").at(-3) ?? ""), ...files];
+		// Two pages, each under the page server's longest address.
+		const pages = [texts.slice(0, 30), texts.slice(30)].map((part, k) => ({
+			query: [
+				...part.map((t) => `text=${encodeURIComponent(t)}`),
+				...(k ? files.map((f) => `file=${f}`) : []),
+			].join("&"),
+			names: [...part.map((t) => t.split("\n").at(-3) ?? ""), ...(k ? files : [])],
+		}));
 		const found: string[] = [];
 		for (const width of [
 			240, 280, 300, 320, 340, 360, 390, 430, 480, 560, 640, 768, 900, 1024, 1280, 1600,
 		]) {
-			await openAt(page, query, width);
-			const charts = await everyChart(page, drawnSystems);
-			expect(charts.length).toBe(names.length);
-			found.push(
-				...charts.flatMap((systems, k) =>
-					systems.flatMap((system, j) =>
-						systemProblems(system, `${names[k]} #${j + 1} at ${width}px`),
+			for (const { query, names } of pages) {
+				await openAt(page, query, width);
+				const charts = await everyChart(page, drawnSystems);
+				expect(charts.length).toBe(names.length);
+				found.push(
+					...charts.flatMap((systems, k) =>
+						systems.flatMap((system, j) =>
+							systemProblems(system, `${names[k]} #${j + 1} at ${width}px`),
+						),
 					),
-				),
-			);
+				);
+			}
 		}
 		expect(found).toEqual([]);
 	});
@@ -2009,9 +2024,15 @@ test.describe("wrapped lines", () => {
 			"# A\n| C | F | G | Am |\n| D | E | F | G |\n",
 			"# B\n|: C | F | G | Am :| x2\n",
 			"# C\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr |: C | F | G | Am :| x2\nPno | D | E | F | G |\n| C | F | G | Am | D | E |\nGtr | C | F | ... | D.C. |\nPno | D | E | ... | D.C. |\n",
+			// Off its fit step a system's count stays on its row, even where one bar and the count are wider than the box.
+			"# D\npart: Glockenspiel = Glockenspiel\npart: Vibraphone = Vibraphone\npart: Sax = Saxophone\n## A\n| E7 | ... | x3\nGlockenspiel | E7 | ... | x3\nVibraphone | C | ... | x3\nSax | Am | ... | x3\n",
 		])
 			for (const columns of ["", "&columns=row"])
-				for (const width of text.includes("part:") ? [900, 1600] : [500, 900, 1600]) {
+				for (const width of text.startsWith("# D")
+					? [300]
+					: text.includes("part:")
+						? [900, 1600]
+						: [500, 900, 1600]) {
 					const query = `text=${encodeURIComponent(text)}${columns}`;
 					await openAt(page, `${query}&unwrapped`, width);
 					const before = await drawn();

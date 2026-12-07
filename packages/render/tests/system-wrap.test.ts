@@ -54,6 +54,22 @@ describe("a system's wrap attributes", () => {
 		expect(system?.querySelectorAll("[style*='--bm-r']")).toHaveLength(0);
 	});
 
+	test("a system's widest is a bar's or a cell's after its last bar, whichever is wider: where those cells flow they share its columns", () => {
+		const line = "| C | F | ... | D.C. al Fine | x2";
+		const system = props(
+			doc(
+				`# T\npart: Gtr = Guitar\npart: Bs = Bass\n## I\n| C | Fine |\n## A\nGtr ${line}\nBs ${line}\n`,
+			).querySelector(".bm-system"),
+		);
+		const row = props(
+			doc(`# T\n## I\n| C | Fine |\n## A\n${line}\n`).querySelectorAll(".bm-grid>.bm-row")[1] ??
+				null,
+		);
+		expect(row["--bm-w"]).toBe(4.68);
+		expect(system["--bm-w"]).toBeGreaterThan(4.68);
+		expect(system["--bm-w"]).toBeLessThan(system["--bm-h"]);
+	});
+
 	test("a row and a system say their bars' summed width up to the last bar (`--bm-u`), the system's by its columns' widest", () => {
 		const text =
 			"part: Gtr = Guitar\npart: Pno = Piano\n| C | F | G | Am | ... |\nGtr | C | Ebmaj7(#11) Abmaj7 | ... |\nPno | Ebmaj7(#11) Abmaj7 | F | ... |\n";
