@@ -108,6 +108,22 @@ async function holdScoreElement(page: Page): Promise<() => void> {
 	return release;
 }
 
+/**
+ * Holds back all of the page's own script, as a slow connection would, until
+ * the returned function releases it: the prerendered page is there to use first.
+ */
+async function holdScript(page: Page): Promise<() => void> {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	await page.route("**/_app/immutable/**/*.js", async (route) => {
+		await held;
+		await route.continue();
+	});
+	return release;
+}
+
 /** Once the held element has arrived and upgraded, gives every waiting callback time to run. */
 const settledElement = async (page: Page) => {
 	await page.waitForFunction(() => customElements.get("barmark-score") !== undefined);
@@ -213,6 +229,37 @@ test.describe("home: the live editor", () => {
 			.fill("# <script>alert(1)</script><img src=x onerror=alert(2)>\n| D |");
 		await expect.poll(() => chartText(page)).toContain("<script>alert(1)</script>");
 		expect(dialog).toBe(false);
+	});
+
+	test("an edit made before the page's script runs is drawn once it does", async ({ page }) => {
+		const errors = watchErrors(page);
+		const release = await holdScript(page);
+		await page.goto("/", { waitUntil: "commit" });
+		const source = page.getByRole("textbox", { name: "Barmark source of the chart" });
+		await source.fill("key: G\n| G | C |");
+		release();
+		await hydrated(page);
+		await expect(source).toHaveValue("key: G\n| G | C |");
+		await expect.poll(() => gridChords(page)).toEqual(["G", "C"]);
+		expect(errors).toEqual([]);
+	});
+
+	test("a selection made before the page's script runs is kept: typing replaces it", async ({
+		page,
+	}) => {
+		const errors = watchErrors(page);
+		const release = await holdScript(page);
+		await page.goto("/", { waitUntil: "commit" });
+		const source = page.getByRole("textbox", { name: "Barmark source of the chart" });
+		await source.selectText();
+		release();
+		await hydrated(page);
+		// Back to the source without a click, which would move the caret: focus keeps the selection.
+		await source.focus();
+		await page.keyboard.insertText("| D |");
+		await expect(source).toHaveValue("| D |");
+		await expect.poll(() => gridChords(page)).toEqual(["D"]);
+		expect(errors).toEqual([]);
 	});
 
 	test("typing stays responsive in a 2,000-line chart", async ({ page }) => {
