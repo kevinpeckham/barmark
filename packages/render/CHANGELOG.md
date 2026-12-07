@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-07
+
 ### Changed
 
 - **A system wraps as a plain row does** (Kevin, 2026-12-07). It counts
@@ -906,7 +908,8 @@ that needs no script or as the `<barmark-chart>` web component. Requires
   zoom without sideways scrolling, the element renders and re-renders, and
   a screen reader hears "bar 9: D". Run them with `bun run test:browser`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.26.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.27.0...HEAD
+[0.27.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.26.1...render-v0.27.0
 [0.26.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.26.0...render-v0.26.1
 [0.26.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.25.0...render-v0.26.0
 [0.25.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.24.0...render-v0.25.0

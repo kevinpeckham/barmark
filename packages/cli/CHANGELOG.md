@@ -6,6 +6,26 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-07
+
+### Changed
+
+- **`barmark render`: a system wraps as a plain row does.** On a narrow
+  screen several parts drawn together count their bars a line as a plain
+  row does, so a system and a row with the same bars break at the same
+  bars, and a fermata, a jump or a repeat count after a system's last bar
+  stays with that bar. A system whose bars differ much in width can take
+  more lines than before.
+- **`barmark render`: a row or a system whose bars fit on one line takes
+  one line**, where it has room to spare, in place of sharing its bars
+  evenly by its widest one.
+
+### Fixed
+
+- **`barmark render`: the fermata shows in a Windows contrast theme**
+  (forced colours).
+- Uses @barmark/render 0.27.0.
+
 ## [0.22.1] - 2026-12-05
 
 ### Fixed
@@ -655,7 +675,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.23.0...HEAD
+[0.23.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.1...cli-v0.23.0
 [0.22.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.0...cli-v0.22.1
 [0.22.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.21.0...cli-v0.22.0
 [0.21.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.20.0...cli-v0.21.0
