@@ -124,9 +124,11 @@ const ROOT = join(import.meta.dir, "../../..");
  * fermata drawn in CanvasText in forced colours (a forced-colours block of
  * its own, so the base stylesheet and the shared-columns snapshots stay as
  * they were), and the shadow root listening for focus moving between bars,
- * so one Escape no longer hides every later bar's chord notes.
+ * so one Escape no longer hides every later bar's chord notes. Then 60,168
+ * (12 more): the root listens from the start as well, for focus already
+ * inside it when the notes are turned on.
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (53,406) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (53,418) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -149,7 +151,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 53_406;
+const BEFORE_DIAGRAMS = 53_418;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -216,7 +218,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 60,156 bytes gzipped (a limit re-anchored at 53,406 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 60,168 bytes gzipped (a limit re-anchored at 53,418 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);

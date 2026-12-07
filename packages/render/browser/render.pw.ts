@@ -3454,6 +3454,32 @@ test.describe("chord notes: Escape dismisses one bar, not the rest", () => {
 		await expect(notesOf(bars, 0)).toBeVisible();
 	});
 
+	test("focus already in a bar when the notes are turned on: Escape still hides one bar only", async ({
+		page,
+	}) => {
+		const source = await threeBars(page);
+		await expect(source).toHaveCount(3);
+		// A chart drawn elsewhere (a shadow root and no text), a bar focused, then `chord-notes` set:
+		// the element starts listening with focus already inside its root.
+		await page.evaluate(() => {
+			const from = document.querySelector("#notes");
+			const el = document.createElement("barmark-chart");
+			el.id = "drawn";
+			el.attachShadow({ mode: "open" }).innerHTML = from?.shadowRoot?.innerHTML ?? "";
+			document.body.append(el);
+			el.shadowRoot?.querySelector<HTMLElement>(".bm-bar[tabindex]")?.focus();
+			el.setAttribute("chord-notes", "");
+		});
+		const bars = page.locator("#drawn .bm-bar[tabindex]");
+		await expect(bars.nth(0)).toBeFocused();
+		await expect(notesOf(bars, 0)).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(notesOf(bars, 0)).toBeHidden();
+		await page.keyboard.press("Tab");
+		await expect(bars.nth(1)).toBeFocused();
+		await expect(notesOf(bars, 1)).toBeVisible();
+	});
+
 	test("by touch: after Escape, a tap on another bar shows its notes", async ({ browser }) => {
 		const context = await browser.newContext({ hasTouch: true });
 		const page = await context.newPage();

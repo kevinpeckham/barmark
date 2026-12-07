@@ -62,7 +62,8 @@ package uses [semantic versioning](https://semver.org/).
   bar after it.** Focus moving from bar to bar stays inside the element's
   shadow root, where the element never heard it, so once Escape had hidden
   the notes they stayed hidden on every later bar until focus left the
-  chart. The shadow root now listens too: Escape still dismisses the bar it
+  chart. The shadow root now listens too, from the start, so focus already
+  in a bar when the notes are turned on is covered: Escape still dismisses the bar it
   was pressed on, and moving to another bar, by keyboard or by tap, shows
   its notes again.
 

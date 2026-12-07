@@ -12,8 +12,8 @@ package uses [semantic versioning](https://semver.org/).
 
 - **`barmark render`: a system wraps as a plain row does.** On a narrow
   screen several parts drawn together count their bars a line as a plain
-  row does, so a system and a row with the same bars break at the same
-  bars, and a fermata, a jump or a repeat count after a system's last bar
+  row does, so a system and a row with the same bars and gutter break at
+  the same bars, and a fermata, a jump or a repeat count after a system's last bar
   stays with that bar. A system whose bars differ much in width can take
   more lines than before.
 - **`barmark render`: a row or a system whose bars fit on one line takes
