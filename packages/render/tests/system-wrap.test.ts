@@ -34,7 +34,7 @@ describe("a system's wrap attributes", () => {
 		const system = doc(WIDE).querySelector(".bm-system");
 		expect(system?.getAttribute("data-fit")).toBe("48");
 		const p = props(system);
-		expect(Object.keys(p)).toEqual(["--bm-c", "--bm-parts", "--bm-w", "--bm-g"]);
+		expect(Object.keys(p)).toEqual(["--bm-c", "--bm-parts", "--bm-w", "--bm-g", "--bm-u"]);
 		expect(p["--bm-c"]).toBe(4);
 		expect(p["--bm-parts"]).toBe(2);
 		expect(p["--bm-w"]).toBeGreaterThan(10);
@@ -54,6 +54,17 @@ describe("a system's wrap attributes", () => {
 		expect(system?.querySelectorAll("[style*='--bm-r']")).toHaveLength(0);
 	});
 
+	test("a row and a system say their bars' summed width up to the last bar (`--bm-u`), the system's by its columns' widest", () => {
+		const text =
+			"part: Gtr = Guitar\npart: Pno = Piano\n| C | F | G | Am | ... |\nGtr | C | Ebmaj7(#11) Abmaj7 | ... |\nPno | Ebmaj7(#11) Abmaj7 | F | ... |\n";
+		const html = doc(text);
+		const row = props(html.querySelector(".bm-grid>.bm-row"));
+		expect(row["--bm-u"]).toBe(18.72);
+		const system = props(html.querySelector(".bm-system"));
+		expect(system["--bm-u"]).toBe(2 * system["--bm-w"]);
+		expect(props(doc(text, { wrap: false }).querySelector(".bm-system"))["--bm-u"]).toBeUndefined();
+	});
+
 	test("cells after the system's last bar: their count and width, the last bar's width, and each cell's place after it", () => {
 		const text =
 			"part: Gtr = Guitar\npart: Pno = Piano\nGtr | C | D | ... | D.C. |\nPno | E | F | ... | D.C. |\n";
@@ -64,6 +75,7 @@ describe("a system's wrap attributes", () => {
 			"--bm-parts",
 			"--bm-w",
 			"--bm-g",
+			"--bm-u",
 			"--bm-e",
 			"--bm-h",
 			"--bm-wl",

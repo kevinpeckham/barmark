@@ -1771,7 +1771,8 @@ test.describe("wrapped lines", () => {
 						label: shownOn(cell, "::before"),
 					};
 				}),
-				times: row.querySelector(".bm-times")?.getBoundingClientRect().toJSON() ?? null,
+				times: (row.querySelector(".bm-times")?.getBoundingClientRect().toJSON() ??
+					null) as DOMRectJSON | null,
 			}));
 			const gutter = Math.max(
 				...[...system.querySelectorAll(".bm-bar-number")].map(
@@ -1792,6 +1793,7 @@ test.describe("wrapped lines", () => {
 			};
 		});
 	};
+	type DOMRectJSON = { top: number; bottom: number; left: number; right: number };
 	type DrawnSystem = ReturnType<typeof drawnSystems>[number];
 	type Part = DrawnSystem["parts"][number];
 
@@ -1850,15 +1852,13 @@ test.describe("wrapped lines", () => {
 		);
 	};
 
-	/** Whether the lead's count is after its last cell, on that cell's line. */
+	/** Whether the lead's count is after its last cell, on that cell's line, or on a line of its own after it (where one bar and the count do not fit). */
 	const countHome = (lead: Part) => {
 		const last = lead.cells.at(-1);
 		const t = lead.times;
-		return (
-			!t ||
-			!last ||
-			(t.top >= last.top - 1 && t.bottom <= last.bottom + 1 && t.left >= last.right - 0.5)
-		);
+		const beside = (l: PartCell, c: DOMRectJSON) =>
+			c.top >= l.top - 1 && c.bottom <= l.bottom + 1 && c.left >= l.right - 0.5;
+		return !t || !last || beside(last, t) || t.top >= last.bottom - 0.5;
 	};
 
 	/** Every invariant of a wrapped system; the problems found, as text. */
@@ -1889,11 +1889,43 @@ test.describe("wrapped lines", () => {
 			return `# S\npart: Gtr = Guitar\npart: Pno = Piano\n## A\n${fine}Gtr ${row}\nPno ${row.replace(/\bC\b/g, "E")}\n`;
 		});
 
+	/**
+	 * Systems of bars of mixed widths, one wide among narrow ones, with cells
+	 * after the last bar: a system's column is as wide as its widest bar on
+	 * any line, so these are where a fermata beside the last bar can run past
+	 * the box.
+	 */
+	const mixedSystems = () =>
+		[2, 3, 4, 5].flatMap((n) => {
+			const gtr = ["C", "Ebmaj7(#11) Abmaj7", "G", "Am", "F"].slice(0, n);
+			const bass = ["{C2}", "{C2}", "{G1}", "{A1}", "{F1}"].slice(0, n);
+			return ["...", "... | D.C."].flatMap((end) =>
+				[false, true].map((counted) => {
+					const line = (cells: string[]) =>
+						counted
+							? `|: ${cells.join(" | ")} | ${end} :| x2`
+							: `| ${cells.join(" | ")} | ${end} |`;
+					return `# M\npart: Gtr = Guitar\npart: Bs = Bass\n## A\nGtr ${line(gtr)}\nBs ${line(bass)}\n`;
+				}),
+			);
+		});
+
+	/**
+	 * What the sweep holds and what it leaves out. It measures a line's reach
+	 * against the chart's border box: a line reaching into the right padding
+	 * is a known limit, not counted. It skips the reach of a system whose label
+	 * column and widest bar are wider than the box (where the chart scrolls).
+	 * And where the cells after the last bar are as many as a line's bars or
+	 * more, they may stand on a line of their own, as the rule says: a
+	 * three-part system of four bars ending `... | D.C. al Fine` with played
+	 * numbers, `columns: "row"`, at 768px and 22px text, draws 2 + 2 bars and
+	 * then the fermata and the jump alone.
+	 */
 	test("every wrapped system keeps its invariants: generated and the examples, 240 to 1600px", async ({
 		page,
 	}) => {
 		test.setTimeout(120_000);
-		const texts = invariantSystems();
+		const texts = [...invariantSystems(), ...mixedSystems()];
 		const files = ["morning-song", "shenandoah", "amazing-grace", "piano-lines", "three-parts"];
 		const query = [
 			...texts.map((t) => `text=${encodeURIComponent(t)}`),
@@ -1901,7 +1933,9 @@ test.describe("wrapped lines", () => {
 		].join("&");
 		const names = [...texts.map((t) => t.split("\n").at(-3) ?? ""), ...files];
 		const found: string[] = [];
-		for (const width of [240, 280, 320, 360, 390, 430, 480, 560, 640, 768, 900, 1024, 1280, 1600]) {
+		for (const width of [
+			240, 280, 300, 320, 340, 360, 390, 430, 480, 560, 640, 768, 900, 1024, 1280, 1600,
+		]) {
 			await openAt(page, query, width);
 			const charts = await everyChart(page, drawnSystems);
 			expect(charts.length).toBe(names.length);
@@ -1930,6 +1964,20 @@ test.describe("wrapped lines", () => {
 				differ.push(`${width}px: row ${row}, system ${gtr} / ${pno}`);
 		}
 		expect(differ).toEqual([]);
+	});
+
+	test("below its section's fit step, a row and a system whose bars fit on one line by their sum take one line", async ({
+		page,
+	}) => {
+		const bars = "| C | F | G | Ebmaj7(#11) Abmaj7 |";
+		// A long row widens the section's fit step past the box.
+		const long = "| C | F | G | Am | Dm | G | C | E | F | G | Am | Dm | G | C | E | F |";
+		const text = `# One\npart: Gtr = Guitar\npart: Pno = Piano\n## A\n${long}\n${bars}\nGtr ${bars}\nPno ${bars}\n`;
+		for (const width of [640, 768]) {
+			await openAt(page, `text=${encodeURIComponent(text)}`, width);
+			const [, row, gtr, pno] = ((await inChart(page, linesIn)) as Line[][]).map(counts1);
+			expect([row, gtr, pno], `${width}px`).toEqual([[4], [4], [4]]);
+		}
 	});
 
 	test("an unwrapped chart draws as before the wrap rules: bar lines, rows, grids, counts and systems, shared and by row", async ({

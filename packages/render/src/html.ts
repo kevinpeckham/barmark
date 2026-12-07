@@ -143,7 +143,6 @@ type Settings = {
 };
 /** Description ids: unique in a chart, and between charts of different text on one page. */
 type NoteIds = { prefix: string; next: number };
-/** A system's row: the part it draws, whether it is the system's first, and its place among the system's rows. */
 /** A system's row: its label and name, whether it leads, its place, and the system's last bar's index when cells follow it (else -1). */
 type PartRow = { label: string; name: string; first: boolean; index: number; tail: number };
 /**
@@ -653,7 +652,7 @@ function systemWrap(
 	const fit = section ?? fitOf(lines, { ...settings, rows: false });
 	// With wrap off, as before 0.27: every cell, the widest, the fit's allowance.
 	const style = settings.wrap
-		? `${sizes(bars, widths.slice(0, bars), count, item.rows.length)}${after(widths, bars, cells)}`
+		? `${sizes(bars, widths.slice(0, bars), count, item.rows.length)}${summed(widths.slice(0, bars))}${after(widths, bars, cells)}`
 		: sizes(cells, lines.flat(), allowance(settings.extra), item.rows.length);
 	return ` data-fit="${fit}" style="${style}"`;
 }
@@ -679,6 +678,10 @@ function sizes(cells: number, widths: number[], beyond: number, parts?: number):
 	return `--bm-c:${cells}${rows};--bm-w:${em2(widest)};--bm-g:${em2(beyond)}`;
 }
 
+/** The em its bars take on one line, each at its own width (`--bm-u`): whether they fit on one. */
+const summed = (widths: number[]) =>
+	`;--bm-u:${em2(widths.reduce((a, b) => a + Math.max(b, MIN_BAR), 0))}`;
+
 const em2 = (n: number) => Number(n.toFixed(2));
 
 /**
@@ -696,7 +699,7 @@ function rowWrap(row: Row, settings: Settings, part: PartRow | undefined): strin
 	const widths = rowWidths(row);
 	const lastBar = row.cells.findLastIndex((c) => c.kind === "slots");
 	const bars = lastBar < 0 ? row.cells.length : lastBar + 1;
-	return ` style="${sizes(bars, widths.slice(0, bars), countWidth(row.repeat))}${after(widths, bars, row.cells.length)}"`;
+	return ` style="${sizes(bars, widths.slice(0, bars), countWidth(row.repeat))}${summed(widths.slice(0, bars))}${after(widths, bars, row.cells.length)}"`;
 }
 
 /** The em a row's repeat count takes after its last bar (`×3`, `× as needed`), with its gap; none without one. */
@@ -785,9 +788,10 @@ function cellStyle(
 }
 
 /**
- * On a plain row with cells after its last bar, the last bar and each of
- * those cells say their place after it (`--bm-r`, 0 for the bar), which the
- * stylesheet places by; -1 where no cell says one.
+ * The index of a line's last bar where cells follow it (a plain row's own,
+ * or a system's for each of its part rows, `PartRow.tail`): that bar and each
+ * of those cells say their place after it (`--bm-r`, 0 for the bar), which
+ * the stylesheet places by; -1 where no cell says one.
  */
 function tailOf(row: Row, settings: Settings, part?: PartRow): number {
 	if (part) return part.tail;

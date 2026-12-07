@@ -26,7 +26,7 @@ describe("a plain row's wrap attributes", () => {
 		const row = doc("| C | F | G | Am7(b5)/G D7(b9)/F# |").querySelector(".bm-grid>.bm-row");
 		const style = styleOf(row) ?? "";
 		// No repeat count, nothing after the last bar: the row needs nothing beyond its bars and gutter.
-		expect(style).toMatch(/^--bm-c:4;--bm-w:[\d.]+;--bm-g:0$/);
+		expect(style).toMatch(/^--bm-c:4;--bm-w:[\d.]+;--bm-g:0;--bm-u:[\d.]+$/);
 		expect(Number(style.match(/--bm-w:([\d.]+)/)?.[1])).toBeGreaterThan(8);
 		expect(cellsOf(row).map(styleOf)).toEqual([
 			'--bm-i:0;--bm-b:"1"',
@@ -137,14 +137,14 @@ describe("a plain row's own needs", () => {
 	test("the cells after the last bar are not counted as bars, and only the last line answers for them", () => {
 		// Greensleeves' last row: a fermata after bar 16; no count, so nothing is kept on every line.
 		expect(rowStyle("| C | G | Am E/G# | Am | ... |")).toMatch(
-			/^--bm-c:4;--bm-w:[\d.]+;--bm-g:0;--bm-e:1;--bm-h:4.68;--bm-wl:4.68$/,
+			/^--bm-c:4;--bm-w:[\d.]+;--bm-g:0;--bm-u:[\d.]+;--bm-e:1;--bm-h:4.68;--bm-wl:4.68$/,
 		);
 		// A cell between bars inside the row still counts.
 		expect(rowStyle("| C | Segno | D | D.S. |")).toMatch(
-			/^--bm-c:3;--bm-w:[\d.]+;--bm-g:0;--bm-e:1;--bm-h:[\d.]+;--bm-wl:[\d.]+$/,
+			/^--bm-c:3;--bm-w:[\d.]+;--bm-g:0;--bm-u:[\d.]+;--bm-e:1;--bm-h:[\d.]+;--bm-wl:[\d.]+$/,
 		);
 		expect(rowStyle("| C | Segno | D |\n| E | D.S. |")).toMatch(
-			/^--bm-c:3;--bm-w:[\d.]+;--bm-g:0$/,
+			/^--bm-c:3;--bm-w:[\d.]+;--bm-g:0;--bm-u:[\d.]+$/,
 		);
 	});
 });

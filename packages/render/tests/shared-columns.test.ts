@@ -195,7 +195,7 @@ const SYSTEM_CHARTS = [
 const unwrapped = (html: string) =>
 	html
 		.replace(
-			/(<div class="bm-system" role="group" aria-label="[^"]*") data-fit="\d+" style="--bm-c:\d+;--bm-parts:\d+;--bm-w:[\d.]+;--bm-g:[\d.]+(?:;--bm-e:\d+;--bm-h:[\d.]+;--bm-wl:[\d.]+)?"/g,
+			/(<div class="bm-system" role="group" aria-label="[^"]*") data-fit="\d+" style="--bm-c:\d+;--bm-parts:\d+;--bm-w:[\d.]+;--bm-g:[\d.]+(?:;--bm-u:[\d.]+)?(?:;--bm-e:\d+;--bm-h:[\d.]+;--bm-wl:[\d.]+)?"/g,
 			"$1",
 		)
 		.replace(/(<div class="bm-row bm-part-row[^"]*"| title="[^"]*") style="--bm-p:\d+"/g, "$1")
@@ -382,7 +382,7 @@ describe('columns: "shared" draws as before', () => {
 
 	test("the wrapped lines' mask takes out a plain row's sizes, its cells' indexes, the numbers and the labels, and nothing else", () => {
 		const row =
-			'<div class="bm-row bm-ending" style="--bm-c:3;--bm-w:4.68;--bm-g:0;--bm-e:1;--bm-h:4.68;--bm-wl:4.68"><span class="bm-bar-number" part="bar-number" aria-hidden="true">1</span>' +
+			'<div class="bm-row bm-ending" style="--bm-c:3;--bm-w:4.68;--bm-g:0;--bm-u:14.04;--bm-e:1;--bm-h:4.68;--bm-wl:4.68"><span class="bm-bar-number" part="bar-number" aria-hidden="true">1</span>' +
 			'<div class="bm-bar" part="bar" data-ending="1." style="--bm-i:0;--bm-b:&quot;1&quot;"><span class="bm-sr">bar 1: C</span></div>' +
 			'<div class="bm-bar bm-direction" part="direction" data-direction="segno" style="--bm-i:1;--bm-b:&quot;2&quot;;--bm-r:1"></div>' +
 			'<div class="bm-bar" part="bar" style="--bm-i:2"></div><span class="bm-repeat"></span></div>';
