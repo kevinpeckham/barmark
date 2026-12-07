@@ -4266,3 +4266,20 @@ those never reached, or reached in a repeat with passes enough for their verse (
   `main`'s width. The rule: a `var()` read outside the condition that sets
   it needs a fallback, unless the property's own fallback is what you
   want; and a layout change needs a test of what it must leave alone.
+- **And systems (2026-12-07).** Writing the plain row's rules once for
+  both a plain row and a system's rows (`:is(.bm-grid>.bm-row,.bm-system>*)`)
+  made a system's own count rule lose: `:is()` takes its most specific
+  argument, so the shared selector weighed five classes and the system's
+  `.bm-system>*>.bm-repeat` four, and an unwrapped system's count left the
+  section's last column. The system's rule now names `.bm-row`. Then above
+  96em (1536 px), where no fit step sets `--bm-room`, a count rule failed
+  although every term that used the missing value was multiplied by zero:
+  a `var()` with no value makes the whole declaration invalid at
+  computed-value time, whatever it is multiplied by, and `grid-column` fell
+  back to `auto`. The terms read off the step now carry fallbacks
+  (`var(--bm-x,1)`, `var(--bm-s,0)`). Both were caught by comparing an
+  unwrapped chart with systems against the stylesheet without the wrap
+  rules, at 900 and 1600 px; the system invariant sweep could not see
+  them, since a count after the last cell passes it in the wrong column. The rule: an `:is()` list is
+  as heavy as its heaviest member, and multiplying by zero does not guard
+  a `var()`.

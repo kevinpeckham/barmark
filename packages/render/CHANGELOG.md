@@ -6,6 +6,27 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **A system wraps as a plain row does** (Kevin, 2026-12-07). It counts
+  its bars a line from the box's width to the em, less its label column
+  and its repeat count, as a plain row does, in place of the coarser fit
+  step it used, so a system and a plain row with the same widest bar,
+  bars and gutter break at the same bars. A fermata, segno or jump after
+  a system's last bar follows the plain row's rule: beside the last bar
+  where its line has room, else the last bar moves to a new line with
+  them when one line holds them all; a repeat count follows the last cell,
+  and only a system with a count keeps room for one on every line. Later
+  lines still show their first bar's number and every part's label. A
+  system now counts its label column at its estimated width, so a system
+  with long part labels can take a line more than before (Amazing Grace's
+  first system at 768 px: two lines before, three now).
+- The markup of a system gains attributes only: its `--bm-c` counts its
+  bars up to the last, `--bm-g` is its repeat count's width (it was the
+  fit's allowance), `--bm-e`, `--bm-h` and `--bm-wl` say what follows its
+  last bar, and those cells carry `--bm-r`, as a plain row's do. `wrap:
+  false` markup is byte for byte as before.
+
 ## [0.26.1] - 2026-12-05
 
 ### Fixed
