@@ -5,6 +5,7 @@ import GuideTable from "#lib/components/GuideTable.svelte";
 import TryReading from "#lib/components/TryReading.svelte";
 import Window from "#lib/components/Window.svelte";
 import { LINKS } from "#lib/site.js";
+import { keepBeforeHydration } from "#lib/textarea.js";
 import { EXAMPLES, guideQuery, hasError, linkQuery, PROBLEMS_ID, read } from "#lib/try/read.js";
 import { SHARED_LINK } from "#lib/try/shared-link.js";
 import { keepQuery } from "#lib/url.js";
@@ -16,6 +17,8 @@ const first = EXAMPLES[0]?.text ?? "";
 let text = $state(first);
 let ready = $state(false);
 let box: HTMLTextAreaElement | undefined = $state();
+/** A caret or selection placed in the box before this script ran stays where the reader left it. */
+keepBeforeHydration("try-input");
 
 /** Past this the reading waits for typing to pause, as ChartRender's preview does. */
 const LONG = 10_000;

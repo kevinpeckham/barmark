@@ -79,22 +79,44 @@ const asScore = untrack(() => score);
 const tag = asScore ? "barmark-score" : "barmark-chart";
 const load = () => (asScore ? import("@barmark/score/element") : import("@barmark/render/element"));
 
+/** FNV-1a, 32 bits: which text a chart was drawn from, cheaply. */
+const fingerprint = (s: string) => {
+	let h = 0x811c9dc5;
+	for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+	return (h >>> 0).toString(36);
+};
+const DRAWN = "drawn ";
+
 // The prerendered chart: computed once, so Svelte never rewrites it. From
 // then on the element draws, from its text property.
 let rendered = untrack(() => text);
 let moved = untrack(() => semitones);
-const initial = (asScore ? scoreHtml : chartHtml)(
-	transposed(rendered, moved),
-	untrack(() => ({
-		barNumbers,
-		preload,
-		chordDiagrams: diagrams,
-		melody,
-		view,
-		theme,
-		ownSwitch,
-	})),
-);
+// Hydration keeps the server's markup, which may be of other text than `text`
+// is by now: an edit made in the source before the script ran reaches `text`
+// while the page hydrates. So the markup says what it was drawn from.
+const start = transposed(rendered, moved);
+const drawnFrom = fingerprint(start);
+// A paste too long to preview, made before the script ran, reaches `text` the
+// same way: it is never drawn, here or on mount. Svelte does not repair an
+// {@html} that differs from the server's, so the server's chart stays, hidden,
+// until the text is short enough for the effect below to draw it.
+const startsTooLong = untrack(() => tooLong);
+const initial = `<!--${DRAWN}${drawnFrom}-->${
+	startsTooLong
+		? ""
+		: (asScore ? scoreHtml : chartHtml)(
+				start,
+				untrack(() => ({
+					barNumbers,
+					preload,
+					chordDiagrams: diagrams,
+					melody,
+					view,
+					theme,
+					ownSwitch,
+				})),
+			)
+}`;
 const look = untrack(() => (theme === "light" ? "barmark-look-light" : "barmark-look"));
 let host: HTMLDivElement;
 
@@ -104,11 +126,21 @@ const draw = () => {
 	chart().text = transposed(rendered, moved);
 };
 
+/** The fingerprint the markup in the page carries: the server's, after hydration. */
+const markedFrom = () => {
+	for (const node of host.childNodes) {
+		if (node instanceof Comment && node.data.startsWith(DRAWN))
+			return node.data.slice(DRAWN.length);
+	}
+	return null;
+};
+
 onMount(() => {
 	void load();
 	// After navigating inside the site, Svelte inserts {@html} without the
 	// parser, so the declarative shadow root never attached: give the element its text.
-	if (!chart().shadowRoot) draw();
+	// After hydration, the server's chart may be of other text: draw this one.
+	if (!startsTooLong && (!chart().shadowRoot || markedFrom() !== drawnFrom)) draw();
 	const changed = (e: Event) => onviewchange?.((e as CustomEvent<{ view: View }>).detail.view);
 	host.addEventListener("viewchange", changed);
 	return () => host.removeEventListener("viewchange", changed);

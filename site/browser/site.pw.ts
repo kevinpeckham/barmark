@@ -108,6 +108,43 @@ async function holdScoreElement(page: Page): Promise<() => void> {
 	return release;
 }
 
+/**
+ * Holds back all of the page's own script, as a slow connection would: the
+ * prerendered page is there to use first. Call before `goto`; `release` first
+ * checks the hold was real (a script request was stopped, and no chart element
+ * is defined yet), so a change in Kit's output paths cannot make a test pass
+ * vacuously, then lets the script through.
+ */
+async function holdScript(page: Page): Promise<{ release: () => Promise<void> }> {
+	let open = () => {};
+	const held = new Promise<void>((resolve) => {
+		open = resolve;
+	});
+	let stopped = 0;
+	await page.route("**/_app/immutable/**/*.js", async (route) => {
+		stopped++;
+		await held;
+		await route.continue();
+	});
+	return {
+		release: async () => {
+			await expect
+				.poll(() => stopped, { message: "no script request was held" })
+				.toBeGreaterThan(0);
+			expect(
+				await page.evaluate(() =>
+					["barmark-chart", "barmark-score"].filter((t) => customElements.get(t) !== undefined),
+				),
+			).toEqual([]);
+			open();
+		},
+	};
+}
+
+/** Waits, without touching the page, until its script has run: the chart's element is defined once the page has mounted. */
+const scriptRan = (page: Page, tag: "barmark-chart" | "barmark-score") =>
+	page.waitForFunction((t) => customElements.get(t) !== undefined, tag, { timeout: 15_000 });
+
 /** Once the held element has arrived and upgraded, gives every waiting callback time to run. */
 const settledElement = async (page: Page) => {
 	await page.waitForFunction(() => customElements.get("barmark-score") !== undefined);
@@ -213,6 +250,98 @@ test.describe("home: the live editor", () => {
 			.fill("# <script>alert(1)</script><img src=x onerror=alert(2)>\n| D |");
 		await expect.poll(() => chartText(page)).toContain("<script>alert(1)</script>");
 		expect(dialog).toBe(false);
+	});
+
+	test("an edit made before the page's script runs is drawn once it does", async ({ page }) => {
+		const errors = watchErrors(page);
+		const { release } = await holdScript(page);
+		await page.goto("/", { waitUntil: "commit" });
+		const source = page.getByRole("textbox", { name: "Barmark source of the chart" });
+		await source.fill("key: G\n| G | C |");
+		await release();
+		await hydrated(page);
+		await expect(source).toHaveValue("key: G\n| G | C |");
+		await expect.poll(() => gridChords(page)).toEqual(["G", "C"]);
+		expect(errors).toEqual([]);
+	});
+
+	test("a selection made before the page's script runs is kept, and the focus stays: typing replaces it", async ({
+		page,
+	}) => {
+		const errors = watchErrors(page);
+		const { release } = await holdScript(page);
+		await page.goto("/", { waitUntil: "commit" });
+		const source = page.getByRole("textbox", { name: "Barmark source of the chart" });
+		await source.selectText();
+		await release();
+		await scriptRan(page, "barmark-score");
+		await expect(source).toBeFocused();
+		await page.keyboard.insertText("| D |");
+		await expect(source).toHaveValue("| D |");
+		await expect.poll(() => gridChords(page)).toEqual(["D"]);
+		expect(errors).toEqual([]);
+	});
+
+	/** Marks the home page's prerendered chart drawing: a redraw replaces the mark. */
+	const markDrawing = (page: Page) =>
+		expect
+			.poll(() =>
+				page.evaluate(() => {
+					const drawing = document
+						.querySelector("main barmark-score")
+						?.shadowRoot?.querySelector(".bm-chart");
+					drawing?.setAttribute("data-probe", "");
+					return drawing !== null && drawing !== undefined;
+				}),
+			)
+			.toBe(true);
+	/** Whether the marked drawing is still the one shown. */
+	const stillMarked = (page: Page) =>
+		page.evaluate(
+			() =>
+				document
+					.querySelector("main barmark-score")
+					?.shadowRoot?.querySelector(".bm-chart[data-probe]") != null,
+		);
+
+	test("an untouched page keeps its prerendered chart, and Reset stays disabled", async ({
+		page,
+	}) => {
+		const errors = watchErrors(page);
+		const { release } = await holdScript(page);
+		await page.goto("/", { waitUntil: "commit" });
+		const source = page.getByRole("textbox", { name: "Barmark source of the chart" });
+		await expect(source).toHaveValue(/^# Greensleeves\n/);
+		await markDrawing(page);
+		await release();
+		await hydrated(page);
+		// The element is defined, so a text given on mount has been drawn by now.
+		await scriptRan(page, "barmark-score");
+		await expect(page.getByRole("button", { name: "Reset" })).toBeDisabled();
+		await expect(source).toHaveValue(/^# Greensleeves\n/);
+		expect(await stillMarked(page)).toBe(true);
+		expect(errors).toEqual([]);
+	});
+
+	test("a paste too long to preview, made before the page's script runs, is not drawn", async ({
+		page,
+	}) => {
+		const errors = watchErrors(page);
+		const { release } = await holdScript(page);
+		await page.goto("/", { waitUntil: "commit" });
+		const source = page.getByRole("textbox", { name: "Barmark source of the chart" });
+		await markDrawing(page);
+		await source.evaluate((el: HTMLTextAreaElement) => {
+			el.value = "| D | G |\n".repeat(6_000);
+		});
+		await release();
+		await expect(page.getByText(/Too long to preview here: 60,000 characters/)).toBeVisible();
+		await scriptRan(page, "barmark-score");
+		expect(await stillMarked(page)).toBe(true);
+		await source.fill("| Em |");
+		await expect(page.getByText(/Too long to preview/)).toBeHidden();
+		await expect.poll(() => gridChords(page)).toEqual(["Em"]);
+		expect(errors).toEqual([]);
 	});
 
 	test("typing stays responsive in a 2,000-line chart", async ({ page }) => {
@@ -934,21 +1063,39 @@ test.describe("try it", () => {
 	});
 
 	test("a shared link never shows the opening example first", async ({ page }) => {
-		// Hold the page's script back, as a slow connection would.
-		let release = () => {};
-		const held = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-		await page.route("**/_app/immutable/**/*.js", async (route) => {
-			await held;
-			await route.continue();
-		});
+		const { release } = await holdScript(page);
 		await page.goto("/try?q=G7", { waitUntil: "commit" });
 		await page.locator("[data-reading]").waitFor({ state: "attached" });
 		await expect(reading(page)).toBeHidden();
-		release();
+		await release();
 		await expect(reading(page)).toContainText("G seven");
 		await expect(reading(page)).toBeVisible();
+	});
+
+	test("a selection made before the page's script runs is kept, and the focus stays: typing replaces it", async ({
+		page,
+	}) => {
+		const { release } = await holdScript(page);
+		await page.goto("/try", { waitUntil: "commit" });
+		await expect(box(page)).toHaveValue("Cø");
+		await box(page).selectText();
+		await release();
+		await scriptRan(page, "barmark-chart");
+		await expect(box(page)).toBeFocused();
+		await page.keyboard.insertText("| D |");
+		await expect(box(page)).toHaveValue("| D |");
+		await expect.poll(() => chartText(page, "[data-reading]")).toMatch(/bar 1: D/);
+	});
+
+	test("an edit made before the page's script runs is read once it does", async ({ page }) => {
+		const { release } = await holdScript(page);
+		await page.goto("/try", { waitUntil: "commit" });
+		await box(page).fill("C7");
+		await release();
+		await scriptRan(page, "barmark-chart");
+		await expect(box(page)).toHaveValue("C7");
+		await expect(reading(page)).toContainText("C seven");
+		await expect.poll(() => chartText(page, "[data-reading]")).toContain("bar 1: C seven");
 	});
 
 	test("typing writes the URL once it pauses, not on every key", async ({ page }) => {
