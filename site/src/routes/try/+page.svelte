@@ -6,7 +6,7 @@ import TryReading from "#lib/components/TryReading.svelte";
 import Window from "#lib/components/Window.svelte";
 import { LINKS } from "#lib/site.js";
 import { keepBeforeHydration } from "#lib/textarea.js";
-import { EXAMPLES, guideQuery, hasError, linkQuery, PROBLEMS_ID, read } from "#lib/try/read.js";
+import { EXAMPLES, guideQuery, linkQuery, PROBLEMS_ID, read } from "#lib/try/read.js";
 import { SHARED_LINK } from "#lib/try/shared-link.js";
 import { keepQuery } from "#lib/url.js";
 
@@ -111,7 +111,6 @@ const chip =
 					bind:value={text}
 					{rows}
 					aria-describedby={problems ? PROBLEMS_ID : undefined}
-					aria-invalid={hasError(reading) ? "true" : undefined}
 					autocomplete="off"
 					spellcheck="false"
 					wrap="off"

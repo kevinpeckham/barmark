@@ -178,15 +178,5 @@ type Diagnostic = Extract<Reading, { kind: "chart" }>["diagnostics"][number];
 export const diagnosticText = (d: Diagnostic): string =>
 	`${d.severity === "error" ? "Error" : "Warning"} on line ${d.line}: ${d.message}`;
 
-/**
- * Whether the text as typed now cannot be read: an error, or a chart with an
- * error. A warning, a chord, plain text (a guide search) or an empty box is not.
- * The box's aria-invalid, so it follows what is typed and never runs ahead of it.
- */
-export function hasError(reading: Reading): boolean {
-	if (reading.kind === "error") return true;
-	return reading.kind === "chart" && reading.diagnostics.some((d) => d.severity === "error");
-}
-
 /** The id of the element that lists the problems with what is typed: the box's description. */
 export const PROBLEMS_ID = "try-problems";

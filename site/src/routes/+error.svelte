@@ -16,7 +16,7 @@ const link = "underline decoration-accent/60 underline-offset-3 hover-text-accen
 		<h1 class="marketing-headline text-ink">{heading}</h1>
 		<p class="max-w-prose opacity-80">
 			{#if page.status === 404}
-				There is no page at <code class="font-mono text-accent">{page.url.pathname}</code>.
+				There is no page at <code class="font-mono text-accent break-all">{page.url.pathname}</code>.
 			{:else}
 				The page could not be shown ({page.status}).
 			{/if}

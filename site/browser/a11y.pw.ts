@@ -15,8 +15,45 @@ const systemColour = (page: Page, colour: string) =>
 		return resolved;
 	}, colour);
 
-const style = (loc: Locator, prop: "backgroundColor" | "color") =>
+const style = (loc: Locator, prop: "backgroundColor" | "color" | "outlineColor") =>
 	loc.evaluate((el, p) => getComputedStyle(el)[p], prop);
+
+/** The WCAG contrast of two CSS colours, resolved by the page (system colours, oklab, rgb). */
+const contrast = (page: Page, a: string, b: string) =>
+	page.evaluate(
+		([x, y]) => {
+			const canvas = document.createElement("canvas");
+			canvas.width = canvas.height = 1;
+			const g = canvas.getContext("2d", { willReadFrequently: true });
+			if (!g) throw new Error("no canvas");
+			const rgb = (c: string) => {
+				g.clearRect(0, 0, 1, 1);
+				g.fillStyle = c;
+				g.fillRect(0, 0, 1, 1);
+				return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+			};
+			const lum = (c: number[]) => {
+				const [r, gr, bl] = c.map((v) => {
+					const s = v / 255;
+					return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+				});
+				return 0.2126 * (r ?? 0) + 0.7152 * (gr ?? 0) + 0.0722 * (bl ?? 0);
+			};
+			const [hi, lo] = [lum(rgb(x)), lum(rgb(y))].sort((m, n) => n - m);
+			return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+		},
+		[a, b],
+	);
+
+/** Tabs (from the top of the page) until `target` has focus, so :focus-visible applies. */
+async function tabTo(page: Page, target: Locator) {
+	await page.locator("body").press("Home");
+	for (let i = 0; i < 80; i++) {
+		await page.keyboard.press("Tab");
+		if (await target.evaluate((el) => el === document.activeElement)) return;
+	}
+	throw new Error("never reached by Tab");
+}
 
 test.describe("A1: icons stay visible in forced colours", () => {
 	test.beforeEach(async ({ page }) => {
@@ -42,6 +79,14 @@ test.describe("A1: icons stay visible in forced colours", () => {
 			});
 			expect(drawn).not.toBe(ground);
 		}
+	});
+
+	test("an icon in neither a link nor a button is drawn in the text colour", async ({ page }) => {
+		await page.goto("/syntax");
+		const glass = page.locator(".i-ph-magnifying-glass");
+		const drawn = await style(glass, "backgroundColor");
+		expect(drawn).toBe(await systemColour(page, "CanvasText"));
+		expect(drawn).not.toBe(await systemColour(page, "Canvas"));
 	});
 
 	test("the key menu's check shows which key is chosen", async ({ page }) => {
@@ -101,6 +146,51 @@ test.describe("A4: a chosen option shows in forced colours", () => {
 	});
 });
 
+test.describe("A4: a chosen control's focus ring shows in forced colours", () => {
+	for (const colorScheme of ["light", "dark"] as const) {
+		test(`${colorScheme} palette: the inset ring on a chosen option, the outside ring on a pressed button`, async ({
+			page,
+		}) => {
+			await page.emulateMedia({ forcedColors: "active", colorScheme });
+			await page.goto("/");
+			const canvas = await systemColour(page, "Canvas");
+			// Grid and Names are chosen: their ring is inset, on the Highlight fill.
+			for (const name of ["Grid", "Names"]) {
+				const radio = page.getByRole("radio", { name });
+				await tabTo(page, radio);
+				const label = page.locator("label", { has: radio });
+				const ring = await style(label, "outlineColor");
+				const fill = await style(label, "backgroundColor");
+				expect({ name, ratio: await contrast(page, ring, fill) }).toEqual({
+					name,
+					ratio: expect.any(Number),
+				});
+				expect(await contrast(page, ring, fill)).toBeGreaterThanOrEqual(3);
+			}
+			// A pressed Guitar diagrams: its ring is outside, on the page.
+			const diagrams = page.getByRole("button", { name: "Guitar diagrams" });
+			await diagrams.click();
+			await expect(diagrams).toHaveAttribute("aria-pressed", "true");
+			await tabTo(page, diagrams);
+			expect(
+				await contrast(page, await style(diagrams, "outlineColor"), canvas),
+			).toBeGreaterThanOrEqual(3);
+		});
+
+		test(`${colorScheme} palette: a pressed category chip's ring`, async ({ page }) => {
+			await page.emulateMedia({ forcedColors: "active", colorScheme });
+			await page.goto("/syntax");
+			const all = page.getByRole("button", { name: "All", exact: true });
+			await expect(all).toHaveAttribute("aria-pressed", "true");
+			await tabTo(page, all);
+			const ring = await style(all, "outlineColor");
+			expect(await contrast(page, ring, await systemColour(page, "Canvas"))).toBeGreaterThanOrEqual(
+				3,
+			);
+		});
+	}
+});
+
 test.describe("A2: the error page", () => {
 	test("a missing page has a title, a main landmark and a way home", async ({ page }) => {
 		const response = await page.goto("/no-such-page");
@@ -112,74 +202,138 @@ test.describe("A2: the error page", () => {
 		await expect(main.getByRole("link", { name: /home/i })).toHaveAttribute("href", "/");
 		await expect(page.getByRole("navigation", { name: "Site" })).toBeVisible();
 	});
+
+	test("a long missing path wraps at 390 px instead of running off the page", async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 900 });
+		await page.goto(`/${"a".repeat(120)}`);
+		const path = page.getByRole("main").locator("code");
+		await expect(path).toContainText("a".repeat(120));
+		const box = await path.boundingBox();
+		expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+			390,
+		);
+	});
 });
 
-/** Every box on the page that scrolls sideways or is marked as a scrolling region. */
-const boxes = (page: Page, selector: string) =>
-	page.evaluate(
-		(sel) =>
-			[...document.querySelectorAll(sel)].map((el) => ({
-				overflows: el.scrollWidth > el.clientWidth + 1,
+/**
+ * The boxes under `selector` whose mark disagrees with their overflow: a box
+ * that scrolls sideways is a named, focusable group; one that fits is none of
+ * those. [] when every box is right. Reads after the page's fonts have loaded,
+ * since a font swap changes what overflows.
+ */
+const wrongMarks = (page: Page, selector: string) =>
+	page.evaluate(async (sel) => {
+		await document.fonts.ready;
+		return [...document.querySelectorAll(sel)].flatMap((el, i) => {
+			const overflows = el.scrollWidth > el.clientWidth + 1;
+			const mark = {
 				tabindex: el.getAttribute("tabindex"),
 				role: el.getAttribute("role"),
-				name: el.getAttribute("aria-label"),
-			})),
+				named: !!el.getAttribute("aria-label"),
+			};
+			const right = overflows
+				? mark.tabindex === "0" && mark.role === "group" && mark.named
+				: mark.tabindex === null && mark.role === null && !mark.named;
+			return right ? [] : [{ i, overflows, ...mark }];
+		});
+	}, selector);
+
+const overflowing = (page: Page, selector: string) =>
+	page.evaluate(
+		(sel) =>
+			[...document.querySelectorAll(sel)].filter((el) => el.scrollWidth > el.clientWidth + 1)
+				.length,
 		selector,
 	);
-
-/** A box that scrolls is a named, focusable region; one that does not is neither. */
-function expectRegions(found: Awaited<ReturnType<typeof boxes>>) {
-	for (const box of found)
-		if (box.overflows) {
-			expect(box).toMatchObject({ tabindex: "0", role: "region" });
-			expect(box.name ?? "").not.toBe("");
-		} else expect(box).toMatchObject({ tabindex: null, role: null, name: null });
-}
 
 test.describe("A3: boxes that scroll sideways can be reached and are named", () => {
 	test("Get Started's code windows at 390 px", async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 900 });
 		await page.goto("/get-started");
 		const scroll = "[data-window-scroll]";
-		await expect(page.locator(`${scroll}[role=region]`).first()).toBeAttached();
-		const found = await boxes(page, scroll);
-		expect(found.filter((b) => b.overflows).length).toBeGreaterThan(5);
-		expectRegions(found);
-		await expect(page.getByRole("region", { name: "Terminal" }).first()).toHaveAttribute(
+		await expect.poll(() => wrongMarks(page, scroll)).toEqual([]);
+		expect(await overflowing(page, scroll)).toBeGreaterThan(5);
+		await expect(page.getByRole("group", { name: "Terminal" }).first()).toHaveAttribute(
 			"tabindex",
 			"0",
 		);
+		// Not landmarks: twenty regions would flood landmark navigation.
+		await expect(page.locator(`${scroll}[role=region]`)).toHaveCount(0);
 	});
 
 	test("at 1280 px a window that fits is not a tab stop or a landmark", async ({ page }) => {
 		await page.goto("/get-started");
-		await expect(page.locator("[data-window-scroll]").first()).toBeAttached();
-		const found = await boxes(page, "[data-window-scroll]");
-		expect(found.some((b) => !b.overflows)).toBe(true);
-		expectRegions(found);
+		const scroll = "[data-window-scroll]";
+		await expect.poll(() => wrongMarks(page, scroll)).toEqual([]);
+		const fits = await page.evaluate(
+			(sel) =>
+				[...document.querySelectorAll(sel)].some((el) => el.scrollWidth <= el.clientWidth + 1),
+			scroll,
+		);
+		expect(fits).toBe(true);
 	});
 
-	test("the guide's examples at 320 px", async ({ page }) => {
+	test("the marks follow the fonts when they arrive late", async ({ page }) => {
+		await page.route(/\.(woff2?|otf)(\?.*)?$/, async (route) => {
+			await new Promise((done) => setTimeout(done, 2500));
+			await route.continue();
+		});
+		await page.setViewportSize({ width: 390, height: 900 });
+		await page.goto("/get-started");
+		await expect
+			.poll(() => wrongMarks(page, "[data-window-scroll]"), { timeout: 10_000 })
+			.toEqual([]);
+	});
+
+	test("the guide's examples at 320 px, named by their row", async ({ page }) => {
 		await page.setViewportSize({ width: 320, height: 900 });
 		await page.goto("/syntax");
-		await expect(page.locator("pre[data-example-source][role=region]").first()).toBeAttached();
-		const found = await boxes(page, "pre[data-example-source], [data-rendered]");
-		expect(found.filter((b) => b.overflows).length).toBeGreaterThan(5);
-		expectRegions(found);
+		const boxes = "pre[data-example-source], [data-rendered]";
+		await expect.poll(() => wrongMarks(page, boxes)).toEqual([]);
+		expect(await overflowing(page, boxes)).toBeGreaterThan(5);
+		const names = await page
+			.locator("pre[data-example-source][role=group]")
+			.evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")));
+		for (const name of names) expect(name).toMatch(/^Example: [a-z][a-z0-9 ]+$/);
 	});
 
-	test("Try It's canonical text turns into a region when a line grows, and back", async ({
+	test("a focused box shows the site's accent ring inside its window", async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 900 });
+		await page.goto("/get-started");
+		const box = page.getByRole("group", { name: "Terminal" }).first();
+		await expect(box).toHaveAttribute("tabindex", "0");
+		await tabTo(page, box);
+		const ring = await box.evaluate((el) => {
+			const cs = getComputedStyle(el);
+			return {
+				style: cs.outlineStyle,
+				width: Number.parseFloat(cs.outlineWidth),
+				offset: Number.parseFloat(cs.outlineOffset),
+				colour: cs.outlineColor,
+			};
+		});
+		const accent = await style(
+			page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "barmark" }),
+			"color",
+		);
+		expect(ring).toMatchObject({ style: "solid", colour: accent });
+		// The window clips what is outside it, so the ring sits inside the box.
+		expect(ring.offset).toBeLessThanOrEqual(-ring.width);
+	});
+
+	test("Try It's canonical text turns into a group when a line grows, and back", async ({
 		page,
 	}) => {
 		await page.goto(`/try?q=${encodeURIComponent("| G | C |")}`);
 		const canonical = page.locator("[data-canonical]");
-		await expect(canonical).not.toHaveAttribute("role", "region");
+		await expect(canonical).not.toHaveAttribute("role", /.*/);
 		await page.getByLabel("Barmark to read").fill(`| ${"Cmaj7 | ".repeat(60)}`);
-		await expect(canonical).toHaveAttribute("role", "region");
+		await expect(canonical).toHaveAttribute("role", "group");
 		await expect(canonical).toHaveAttribute("tabindex", "0");
 		await expect(canonical).toHaveAttribute("aria-label", "Canonical");
 		await page.getByLabel("Barmark to read").fill("| G | C |");
-		await expect(canonical).not.toHaveAttribute("role", "region");
+		await expect(canonical).not.toHaveAttribute("role", /.*/);
 		await expect(canonical).not.toHaveAttribute("tabindex", /.*/);
 	});
 });
@@ -206,11 +360,12 @@ test.describe("A15: Try It's problems are in words and describe the box", () => 
 		const problems = page.locator("#try-problems");
 		await expect(problems).toHaveText('Error on line 1: Cxq: cannot read "xq"');
 		await expect(box(page)).toHaveAttribute("aria-describedby", "try-problems");
-		await expect(box(page)).toHaveAttribute("aria-invalid", "true");
 		await expect(box(page)).toHaveAccessibleDescription(/Error on line 1/);
+		// No aria-invalid: in a live editor it flips on nearly every keystroke.
+		await expect(box(page)).not.toHaveAttribute("aria-invalid", /.*/);
 	});
 
-	test("a warning describes the box but does not make it invalid", async ({ page }) => {
+	test("a warning describes the box", async ({ page }) => {
 		await page.goto(`/try?q=${encodeURIComponent("## Verse 2x\n| G | C |")}`);
 		await expect(page.locator("#try-problems")).toHaveText(
 			"Warning on line 1: a section repeat is written x N",
@@ -222,10 +377,11 @@ test.describe("A15: Try It's problems are in words and describe the box", () => 
 	test("a chord that cannot be read", async ({ page }) => {
 		await page.goto(`/try?q=${encodeURIComponent("Cmaj7(")}`);
 		await expect(page.locator("#try-problems")).toHaveText(/cannot read/);
-		await expect(box(page)).toHaveAttribute("aria-invalid", "true");
+		await expect(box(page)).toHaveAttribute("aria-describedby", "try-problems");
+		await expect(box(page)).not.toHaveAttribute("aria-invalid", /.*/);
 	});
 
-	test("a clean chord has no description and is valid", async ({ page }) => {
+	test("a clean chord has no description", async ({ page }) => {
 		await page.goto(`/try?q=${encodeURIComponent("Cmaj7")}`);
 		await expect(page.locator("#try-problems")).toHaveCount(0);
 		await expect(box(page)).not.toHaveAttribute("aria-describedby", /.*/);

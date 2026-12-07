@@ -37,6 +37,8 @@ const reason = $derived(
 			forced-color-adjust: none;
 			background-color: Highlight;
 			color: HighlightText;
+			/* Its focus ring sits outside, on the page; out of forcing it kept the site's yellow. */
+			outline-color: CanvasText;
 		}
 		/* The icon, the button's only aria-hidden child. */
 		button[aria-pressed="true"] :global([aria-hidden="true"]) {

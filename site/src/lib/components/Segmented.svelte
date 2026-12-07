@@ -59,5 +59,9 @@ let {
 			background-color: Highlight;
 			color: HighlightText;
 		}
+		/* Its inset focus ring sits on the Highlight fill; out of forcing it kept the site's navy. */
+		label:has(:checked:focus-visible) {
+			outline-color: HighlightText;
+		}
 	}
 </style>

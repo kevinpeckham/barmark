@@ -30,6 +30,8 @@ const chip =
 			forced-color-adjust: none;
 			background-color: Highlight;
 			color: HighlightText;
+			/* Its focus ring sits outside, on the page; out of forcing it kept the site's yellow. */
+			outline-color: CanvasText;
 		}
 	}
 </style>

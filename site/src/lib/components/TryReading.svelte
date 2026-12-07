@@ -82,7 +82,7 @@ const code = "font-mono text-accent";
 		{/if}
 		<div class="flex flex-col gap-1.5 min-w-0">
 			<h3 class={term}>Canonical</h3>
-			<pre data-canonical class="font-mono text-sm overflow-x-auto" {@attach scrollRegion("Canonical")}>{reading.canonical}</pre>
+			<pre data-canonical class="font-mono text-sm overflow-x-auto focus-visible-(outline-2 outline-accent -outline-offset-2)" {@attach scrollRegion("Canonical")}>{reading.canonical}</pre>
 		</div>
 	{:else if reading.kind === "error"}
 		<p id={PROBLEMS_ID} class="text-accent">{reading.message}</p>

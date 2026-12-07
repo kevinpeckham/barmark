@@ -11,6 +11,8 @@ let { query }: { query: GuideQuery } = $props();
 const ordered = $derived(sorted(ROWS, query.sort));
 const shown = $derived(ROWS.filter((row) => matches(row, query)).length);
 const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
+/** A row's name for a screen reader, from its id ("bar-line" → "bar line"): its syntax ("/", "...") says little aloud. */
+const spoken = (id: string) => id.replaceAll("-", " ");
 </script>
 
 <p class="text-sm opacity-70" aria-live="polite">
@@ -45,16 +47,16 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 				<td class="{cell}">
 					<pre
 							data-example-source
-							class="font-mono text-xs leading-relaxed whitespace-pre overflow-x-auto max-w-full"
-							{@attach scrollRegion(`Example: ${row.syntax}`)}>{row.example}</pre
+							class="font-mono text-xs leading-relaxed whitespace-pre overflow-x-auto max-w-full focus-visible-(outline-2 outline-accent -outline-offset-2)"
+							{@attach scrollRegion(`Example: ${spoken(row.id)}`)}>{row.example}</pre
 						>
 				</td>
 				<td class="{cell} min-w-0 sm:min-w-[25rem]">
 					<!-- A wide example scrolls here; relative keeps the chart's screen-reader labels inside the scroll box. -->
 					<div
 							data-rendered
-							class="relative overflow-x-auto max-w-[calc(100vw-4rem)]"
-							{@attach scrollRegion(`Rendered: ${row.syntax}`)}
+							class="relative overflow-x-auto max-w-[calc(100vw-4rem)] focus-visible-(outline-2 outline-accent -outline-offset-2)"
+							{@attach scrollRegion(`Rendered: ${spoken(row.id)}`)}
 						>
 						<ChartRender text={row.example} />
 					</div>

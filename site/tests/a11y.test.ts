@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { diagnosticText, hasError, read } from "../src/lib/try/read.ts";
+import { diagnosticText, read } from "../src/lib/try/read.ts";
 import { page } from "./built.ts";
 
 describe("the site navigation marks the page it is on (A14)", () => {
@@ -35,15 +35,5 @@ describe("Try It says a problem's severity in words (A15)", () => {
 		expect(warning.diagnostics.map(diagnosticText)).toEqual([
 			"Warning on line 1: a section repeat is written x N",
 		]);
-	});
-
-	test("only an error makes the text invalid, never a warning or a partial reading", () => {
-		expect(hasError(read("| G | Cxq |"))).toBe(true);
-		expect(hasError(read("Cmaj7("))).toBe(true);
-		expect(hasError(read("## Verse 2x\n| G | C |"))).toBe(false);
-		expect(hasError(read("| G | C |"))).toBe(false);
-		expect(hasError(read("C"))).toBe(false);
-		expect(hasError(read("repeat"))).toBe(false);
-		expect(hasError(read(""))).toBe(false);
 	});
 });

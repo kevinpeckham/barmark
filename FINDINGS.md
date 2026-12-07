@@ -1233,7 +1233,16 @@ as a fill and why the icons can be painted in `ButtonText` / `LinkText`.
 
 **Fix:** `forced-color-adjust: none` on the chosen control, which still uses
 system colours only (`Segmented.svelte`, `CategoryChips.svelte`,
-`DiagramSwitch.svelte`). Each icon is painted in its control's system text
+`DiagramSwitch.svelte`). Opting out un-forces every colour on the element,
+the focus ring included. Review found the site's yellow ring on a white
+Canvas, and the navy inset ring on a dark Highlight, both about 1.1:1, in
+light palettes only. So the same blocks set `outline-color` too: CanvasText
+for a ring outside the control, HighlightText for one inset on the fill. The
+tests focus by keyboard under both a light and a dark emulated palette
+(`emulateMedia({ forcedColors: "active", colorScheme })`). The base icon rule
+(`span[…]`) must outweigh the generated `.i-ph-…` rule, which comes later in
+the sheet: an equal-weight attribute selector lost, so an icon outside a link
+or button stayed Canvas. Each icon is painted in its control's system text
 colour by a forced-colours preflight in `uno.config.ts`. The selector string
 there is built in two pieces, because the whole `i-` + `ph-` attribute
 selector was read by UnoCSS's extractor as an icon name ("failed to load icon
