@@ -4328,7 +4328,22 @@ those never reached, or reached in a repeat with passes enough for their verse (
   fills (`--bm-xb`), and the invariant sweep gained systems of mixed widths
   with cells after the last bar, which fail without it. The rule: an
   estimate of a grid line must price each track as the grid sizes it, not
-  as the cell in it.
+  as the cell in it. A second case, in Firefox only (re-review, same day):
+  where the cells after the last bar flow onto a line of their own they
+  land in the bar columns, and a `D.C. al Fine` wider than every bar
+  widened its column, so the lines above it ran their count 4 to 12 px past
+  the box. A system's widest (`--bm-w`) now counts those cells too.
+  Chromium drew the same chart inside the box, so only a Firefox probe
+  showed it; the sweep now holds narrow bars with a wide jump.
+- **Known limits of the wrap's estimates, queued (2026-12-07).** Where the
+  last bar moves down with the cells after it (`--bm-s`), the bar before
+  it can be left alone on its line: `Gtr | C | D | D | D | G | ... | D.C. |`
+  over a second part, at 430 to 470 px, draws 3 / 1 / 3 where it drew
+  4 + 3. And a bar's width is an estimate: a metered bar (`[2/4] Gmmaj7`)
+  is estimated at 5.8em and drawn at 6.1em, so a row that fits on one line
+  by its summed widths exactly at its threshold is squeezed there. Both
+  are the estimate, not the arithmetic: fixing them means a better
+  per-bar estimate or a measurement, not another rule.
 
 ### Two flaky home-page tests were the page losing what a reader did before its script ran (2026-12-07, site)
 

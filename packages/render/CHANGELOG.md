@@ -18,19 +18,27 @@ package uses [semantic versioning](https://semver.org/).
   them when one line holds them all; a repeat count follows the last cell,
   and only a system with a count keeps room for one on every line. Later
   lines still show their first bar's number and every part's label. A
-  system now counts its label column at its estimated width, so a system
-  with long part labels can take a line more than before (Amazing Grace's
-  first system at 768 px: two lines before, three now). A system's
-  columns are as wide as their widest bar on any line, so the cells after
-  its last bar are budgeted at that width, and a system no longer runs
-  past its box to put a fermata beside its last bar.
+  system now counts its label column at its estimated width, and counts
+  its bars a line by its widest bar, so a system with long part labels, or
+  whose bars differ much in width, can take more lines than before
+  (Amazing Grace's lead sheet at 768 px: its first system took two lines
+  and now takes three, and at 22 px text it draws one bar a line). A
+  system's columns are as wide as their widest bar on any line, and as a
+  fermata or jump after its last bar where that is wider, so those cells
+  are budgeted at that width, and a system no longer runs past its box to
+  put them beside its last bar. Where the last bar moves down with the
+  cells after it, the bar before it can be left alone on its line (`Gtr |
+  C | D | D | D | G | ... | D.C. |` over a second part, at 430 to 470 px,
+  draws 3, then 1, then 3 where it drew 4 + 3).
 - **A row or a system whose bars fit on one line takes one line**, where
   its bars, each at its own width, and the cells after its last bar fit
   beside its gutter and count. Before, below its section's fit step, it
   shared its bars evenly by its widest bar even where a narrower one left
   room: a row of three narrow bars and a wide one could take two lines
-  where one held them. Plain rows of 68 of 216 test charts now take fewer
-  lines at some width, none more.
+  where one held them. Plain rows take fewer lines than before at some
+  widths, never more. Rows and systems that each fit on one line take it
+  at their own widths, so below their section's fit step their bar lines
+  need not align, as was already so for rows of narrow bars.
 - The markup of a system gains attributes only: its `--bm-c` counts its
   bars up to the last, `--bm-u` sums their widths, `--bm-g` is its repeat count's width (it was the
   fit's allowance), `--bm-e`, `--bm-h` and `--bm-wl` say what follows its
