@@ -28,3 +28,19 @@ const reason = $derived(
 		<span class="i-ph-guitar" aria-hidden="true"></span>Guitar diagrams
 	</button>
 </span>
+
+<style>
+	/* Forced colours drop the accent fill that marks a pressed button: mark it with the system's own. */
+	@media (forced-colors: active) {
+		/* Not forced, or the browser's text backplate (Canvas) hides HighlightText on Highlight. */
+		button[aria-pressed="true"] {
+			forced-color-adjust: none;
+			background-color: Highlight;
+			color: HighlightText;
+		}
+		/* The icon, the button's only aria-hidden child. */
+		button[aria-pressed="true"] :global([aria-hidden="true"]) {
+			background-color: HighlightText;
+		}
+	}
+</style>

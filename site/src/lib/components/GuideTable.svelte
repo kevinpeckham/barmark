@@ -2,6 +2,7 @@
 import ChartRender from "#lib/components/ChartRender.svelte";
 import { type GuideQuery, matches, sorted } from "#lib/guide/query.js";
 import { ROWS } from "#lib/guide/rows.js";
+import { scrollRegion } from "#lib/scroll.js";
 
 let { query }: { query: GuideQuery } = $props();
 
@@ -42,11 +43,19 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 				</th>
 				<td class="{cell} max-w-sm">{row.meaning}</td>
 				<td class="{cell}">
-					<pre class="font-mono text-xs leading-relaxed whitespace-pre overflow-x-auto max-w-full">{row.example}</pre>
+					<pre
+							data-example-source
+							class="font-mono text-xs leading-relaxed whitespace-pre overflow-x-auto max-w-full"
+							{@attach scrollRegion(`Example: ${row.syntax}`)}>{row.example}</pre
+						>
 				</td>
 				<td class="{cell} min-w-0 sm:min-w-[25rem]">
 					<!-- A wide example scrolls here; relative keeps the chart's screen-reader labels inside the scroll box. -->
-					<div class="relative overflow-x-auto max-w-[calc(100vw-4rem)]">
+					<div
+							data-rendered
+							class="relative overflow-x-auto max-w-[calc(100vw-4rem)]"
+							{@attach scrollRegion(`Rendered: ${row.syntax}`)}
+						>
 						<ChartRender text={row.example} />
 					</div>
 				</td>

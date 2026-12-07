@@ -1,6 +1,13 @@
 <script lang="ts">
 import ChartRender from "#lib/components/ChartRender.svelte";
-import { type ChordReading, type Reading, summarize } from "#lib/try/read.js";
+import { scrollRegion } from "#lib/scroll.js";
+import {
+	type ChordReading,
+	diagnosticText,
+	PROBLEMS_ID,
+	type Reading,
+	summarize,
+} from "#lib/try/read.js";
 
 let {
 	reading,
@@ -67,18 +74,18 @@ const code = "font-mono text-accent";
 	{:else if reading.kind === "chart"}
 		<ChartRender {text} score preload="idle" {diagrams} {onviewchange} label="The chart, rendered" />
 		{#if reading.diagnostics.length}
-			<ul class="flex flex-col gap-1 text-sm">
+			<ul id={PROBLEMS_ID} class="flex flex-col gap-1 text-sm">
 				{#each reading.diagnostics as d, i (i)}
-					<li class={d.severity === "error" ? "text-accent" : "opacity-80"}>line {d.line}: {d.message}</li>
+					<li class={d.severity === "error" ? "text-accent" : "opacity-80"}>{diagnosticText(d)}</li>
 				{/each}
 			</ul>
 		{/if}
 		<div class="flex flex-col gap-1.5 min-w-0">
 			<h3 class={term}>Canonical</h3>
-			<pre class="font-mono text-sm overflow-x-auto">{reading.canonical}</pre>
+			<pre data-canonical class="font-mono text-sm overflow-x-auto" {@attach scrollRegion("Canonical")}>{reading.canonical}</pre>
 		</div>
 	{:else if reading.kind === "error"}
-		<p class="text-accent">{reading.message}</p>
+		<p id={PROBLEMS_ID} class="text-accent">{reading.message}</p>
 		{#if reading.suggestion}
 			{@const suggestion = reading.suggestion}
 			<div>

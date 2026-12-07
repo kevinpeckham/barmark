@@ -5,7 +5,7 @@ import GuideTable from "#lib/components/GuideTable.svelte";
 import TryReading from "#lib/components/TryReading.svelte";
 import Window from "#lib/components/Window.svelte";
 import { LINKS } from "#lib/site.js";
-import { EXAMPLES, guideQuery, linkQuery, read } from "#lib/try/read.js";
+import { EXAMPLES, guideQuery, hasError, linkQuery, PROBLEMS_ID, read } from "#lib/try/read.js";
 import { SHARED_LINK } from "#lib/try/shared-link.js";
 import { keepQuery } from "#lib/url.js";
 
@@ -39,6 +39,10 @@ const rows = $derived(Math.min(8, text.split("\n").length));
 /** A chart's guitar chord diagrams: a viewing choice, off at first and never kept in the link. */
 let diagrams = $state(false);
 const isChart = $derived(reading.kind === "chart");
+/** The reading lists problems (TryReading's PROBLEMS_ID): an error, or a chart's diagnostics. */
+const problems = $derived(
+	reading.kind === "error" || (reading.kind === "chart" && reading.diagnostics.length > 0),
+);
 /**
  * The chart's Grid / Score view, as its element reports it. Leaving the chart
  * (for a chord, say) removes the element, and the next chart opens on Grid, so
@@ -103,6 +107,8 @@ const chip =
 					bind:this={box}
 					bind:value={text}
 					{rows}
+					aria-describedby={problems ? PROBLEMS_ID : undefined}
+					aria-invalid={hasError(reading) ? "true" : undefined}
 					autocomplete="off"
 					spellcheck="false"
 					wrap="off"
