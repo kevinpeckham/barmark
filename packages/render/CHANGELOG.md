@@ -20,12 +20,23 @@ package uses [semantic versioning](https://semver.org/).
   lines still show their first bar's number and every part's label. A
   system now counts its label column at its estimated width, so a system
   with long part labels can take a line more than before (Amazing Grace's
-  first system at 768 px: two lines before, three now).
+  first system at 768 px: two lines before, three now). A system's
+  columns are as wide as their widest bar on any line, so the cells after
+  its last bar are budgeted at that width, and a system no longer runs
+  past its box to put a fermata beside its last bar.
+- **A row or a system whose bars fit on one line takes one line**, where
+  its bars, each at its own width, and the cells after its last bar fit
+  beside its gutter and count. Before, below its section's fit step, it
+  shared its bars evenly by its widest bar even where a narrower one left
+  room: a row of three narrow bars and a wide one could take two lines
+  where one held them. Plain rows of 68 of 216 test charts now take fewer
+  lines at some width, none more.
 - The markup of a system gains attributes only: its `--bm-c` counts its
-  bars up to the last, `--bm-g` is its repeat count's width (it was the
+  bars up to the last, `--bm-u` sums their widths, `--bm-g` is its repeat count's width (it was the
   fit's allowance), `--bm-e`, `--bm-h` and `--bm-wl` say what follows its
-  last bar, and those cells carry `--bm-r`, as a plain row's do. `wrap:
-  false` markup is byte for byte as before.
+  last bar, and those cells carry `--bm-r`, as a plain row's do. A plain
+  row's style gains `--bm-u` too. `wrap: false` markup is byte for byte as
+  before.
 
 ## [0.26.1] - 2026-12-05
 

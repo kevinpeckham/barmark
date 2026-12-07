@@ -404,7 +404,8 @@ above, `Gtr` and `Pno` again, and `3`). The number is the one the bar is
 spoken by, so a line after a jump or a repeat shows that bar's own number,
 and with `barNumbers: "played"` its played numbers (`3 · 7 · 11`). With bar
 numbers off, the labels still repeat and no line has a number. A plain row
-wraps the same way, by the same arithmetic: as few lines as its widest bar
+wraps the same way, by the same arithmetic: one line where its bars, each
+at its own width, fit there; else as few lines as its widest bar
 allows at the box's width (counted in whole em of the box), the bars shared
 evenly among them (four bars on two lines are 2 + 2, eight on three are 3,
 3, 2), each later line starting with its first bar's number. Repeat signs,
@@ -419,7 +420,10 @@ the box. A
 system wraps by the same arithmetic as a plain row, at the same container
 widths: a system and a plain row whose widest bar, bars and gutter are the
 same break at the same bars, and the cells after a system's last bar and
-its repeat count are placed as a plain row's. While a system
+its repeat count are placed as a plain row's, except that a system's
+columns are as wide as their widest bar on any line, so a fermata goes
+beside a system's last bar only where the line has room at that width.
+While a system
 fits it keeps the section's columns, lined up with the plain rows'. The
 repeated labels and numbers are drawn, not written: a screen reader hears
 each bar's number once, with the bar, as before.

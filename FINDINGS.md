@@ -4283,7 +4283,19 @@ those never reached, or reached in a repeat with passes enough for their verse (
   them, since a count after the last cell passes it in the wrong column. The rule: an `:is()` list is
   as heavy as its heaviest member, and multiplying by zero does not guard
   a `var()`.
-
+- **A system's columns cannot shrink, so its estimate must not assume they
+  do (2026-12-07, #431's review).** The trailing-cell rule budgeted a
+  line's last bar at that bar's own width (`--bm-wl`), as a plain row's.
+  In a system every track is `minmax(max-content,auto)`: a column is as
+  wide as its widest bar on any line, so at one bar a line the last bar's
+  column is the widest bar's, and a fermata put beside a narrow last bar
+  ran up to 58 px past the box (38 of 11,016 layouts in the review's
+  differential; a plain row's `min-content` tracks absorbed the same error).
+  A system's line is now budgeted at the widest bar for every column it
+  fills (`--bm-xb`), and the invariant sweep gained systems of mixed widths
+  with cells after the last bar, which fail without it. The rule: an
+  estimate of a grid line must price each track as the grid sizes it, not
+  as the cell in it.
 
 ### Two flaky home-page tests were the page losing what a reader did before its script ran (2026-12-07, site)
 
