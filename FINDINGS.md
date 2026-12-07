@@ -4335,6 +4335,18 @@ those never reached, or reached in a repeat with passes enough for their verse (
   the box. A system's widest (`--bm-w`) now counts those cells too.
   Chromium drew the same chart inside the box, so only a Firefox probe
   showed it; the sweep now holds narrow bars with a wide jump.
+- **A sum of estimates needs room to spare (2026-12-07, re-review).** The
+  one-line rule took one line where a row's or a system's bars, each at its
+  estimated width, summed to no more than the room. The estimates are
+  calibrated on Chromium; Firefox drew Amazing Grace's bars 12 to 15
+  percent wider (a bar 171 px against 148, a melody slot 51 px against 41),
+  so its systems ran up to 21 px past the box at 800 to 920 px, where main
+  wrapped them. The balanced count never showed this, since a count of the
+  widest bar leaves slack in every narrower one; a sum has none by
+  construction. The shortcut now asks for a tenth to spare (`--bm-o`: the
+  sum and the cells after the last bar, times 1.1), and a browser test pins
+  the factor by measuring the room the stylesheet resolves (a probe as wide
+  as `--bm-free` em). Safari, on a phone above all, is unmeasured.
 - **Known limits of the wrap's estimates, queued (2026-12-07).** Where the
   last bar moves down with the cells after it (`--bm-s`), the bar before
   it can be left alone on its line: `Gtr | C | D | D | D | G | ... | D.C. |`
