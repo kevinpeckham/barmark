@@ -38,6 +38,23 @@ package uses [semantic versioning](https://semver.org/).
   row's style gains `--bm-u` too. `wrap: false` markup is byte for byte as
   before.
 
+### Fixed
+
+- **The fermata shows in forced colours.** An SVG's own colour is not
+  forced, and the fermata sets the chart's ink as its colour, so in a
+  Windows contrast theme it was drawn dark on a dark Canvas (or light on a
+  light one) and could not be seen. It now takes the system text colour, in
+  either chart theme. The segno, the coda and the chord diagrams already
+  did. The rule is a forced-colours block of its own; nothing else in the
+  stylesheet changed.
+- **With chord notes on, Escape hides the notes of one bar, not of every
+  bar after it.** Focus moving from bar to bar stays inside the element's
+  shadow root, where the element never heard it, so once Escape had hidden
+  the notes they stayed hidden on every later bar until focus left the
+  chart. The shadow root now listens too: Escape still dismisses the bar it
+  was pressed on, and moving to another bar, by keyboard or by tap, shows
+  its notes again.
+
 ## [0.26.1] - 2026-12-05
 
 ### Fixed

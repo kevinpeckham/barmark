@@ -3300,3 +3300,99 @@ test.describe("chord notes", () => {
 		});
 	});
 });
+
+test.describe("forced colours: every sign the chart draws", () => {
+	/** A fermata, a segno, a coda, repeat signs and guitar diagrams. */
+	const SIGNS =
+		"# Signs\n|: C | Segno | F :|\n| G | To Coda | Am | ... |\n| Coda | C | D.S. al Coda |";
+
+	/** Each drawn SVG shape's paint, stroke or fill, wherever it is not "none"; and the system text colour. */
+	const paints = (page: Page) =>
+		inChart(page, (root) => {
+			const probe = document.createElement("span");
+			probe.style.color = "CanvasText";
+			document.body.append(probe);
+			const text = getComputedStyle(probe).color;
+			probe.remove();
+			const shapes = [
+				...root.querySelectorAll(
+					".bm-fermata-glyph *, .bm-sign *, .bm-diagram-svg :is(path,circle,line,rect)",
+				),
+			];
+			const found = shapes.flatMap((s) => {
+				const cs = getComputedStyle(s);
+				const owner = (s.closest("svg") as Element).getAttribute("class") ?? "";
+				// An open path with no fill of its own (the segno's slash, the coda's cross)
+				// fills no area: its initial black fill is never seen.
+				const open =
+					s.localName === "path" &&
+					!s.hasAttribute("fill") &&
+					!/z/i.test(s.getAttribute("d") ?? "");
+				return [cs.stroke, open ? "none" : cs.fill]
+					.filter((p) => p !== "none")
+					.map((paint) => ({ owner: owner.split(" ")[0], paint }));
+			});
+			return { text, found };
+		});
+
+	for (const colorScheme of ["light", "dark"] as const)
+		for (const theme of ["light", "dark"] as const)
+			test(`${colorScheme} palette, ${theme} chart: each sign is drawn in the system text colour`, async ({
+				page,
+			}) => {
+				await page.emulateMedia({ forcedColors: "active", colorScheme });
+				await page.goto(`/chart?diagrams=guitar&theme=${theme}&text=${encodeURIComponent(SIGNS)}`);
+				const { text, found } = await paints(page);
+				const owners = new Set(found.map((f) => f.owner));
+				expect([...owners].sort()).toEqual(["bm-diagram-svg", "bm-fermata-glyph", "bm-sign"]);
+				expect(found.filter((f) => f.paint !== text)).toEqual([]);
+			});
+});
+
+test.describe("chord notes: Escape dismisses one bar, not the rest", () => {
+	/** The element page's chord-notes chart, given three bars with chords. */
+	async function threeBars(page: Page) {
+		await page.goto("/element");
+		await page.locator("#notes").evaluate((el) => {
+			(el as HTMLElement & { text: string }).text = "| C | F | G |";
+		});
+		const bars = page.locator("#notes .bm-bar[tabindex]");
+		await expect(bars).toHaveCount(3);
+		return bars;
+	}
+	const notesOf = (bars: ReturnType<Page["locator"]>, i: number) =>
+		bars.nth(i).locator(".bm-bar-notes");
+
+	test("by keyboard: Escape hides this bar's notes, Tab to the next shows its own", async ({
+		page,
+	}) => {
+		const bars = await threeBars(page);
+		await bars.nth(0).focus();
+		await expect(notesOf(bars, 0)).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(notesOf(bars, 0)).toBeHidden();
+		await expect(bars.nth(0)).toBeFocused();
+		await page.keyboard.press("Tab");
+		await expect(bars.nth(1)).toBeFocused();
+		await expect(notesOf(bars, 1)).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(notesOf(bars, 1)).toBeHidden();
+		await page.keyboard.press("Shift+Tab");
+		await expect(bars.nth(0)).toBeFocused();
+		await expect(notesOf(bars, 0)).toBeVisible();
+	});
+
+	test("by touch: after Escape, a tap on another bar shows its notes", async ({ browser }) => {
+		const context = await browser.newContext({ hasTouch: true });
+		const page = await context.newPage();
+		const bars = await threeBars(page);
+		await bars.nth(0).tap();
+		await expect(notesOf(bars, 0)).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(notesOf(bars, 0)).toBeHidden();
+		await bars.nth(2).tap();
+		await expect(bars.nth(2)).toBeFocused();
+		await expect(notesOf(bars, 2)).toBeVisible();
+		await context.close();
+	});
+});

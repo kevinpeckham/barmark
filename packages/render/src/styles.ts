@@ -595,5 +595,25 @@ ${REPEAT_START}
 /** The system wrap's rules, at the stylesheet's very end. */
 export const SYSTEM_WRAP_CSS = minify(sysWrapCss);
 
+/**
+ * In forced colours the fermata, drawn as inline SVG in `currentColor`, takes
+ * the system text colour. An SVG's own colour is not forced
+ * (`forced-color-adjust: preserve-parent-color`), and the fermata sets its
+ * own (`.bm-fermata-glyph{color:var(--bm-ink)}`), so it kept the chart's ink:
+ * dark on a dark Canvas, light on a light one. The segno and coda inherit a
+ * forced colour and need nothing. A system colour the author writes is kept.
+ * Its own block, straight after the base stylesheet, which stays byte for
+ * byte, so the blocks appended after it keep their order and the system
+ * wrap's rules stay last.
+ */
+export const FORCED_SIGNS_CSS =
+	"@media (forced-colors:active){.bm-fermata-glyph{color:CanvasText}}";
+
 export const stylesheet =
-	minify(css) + DIAGRAMS_CSS + ROW_COLUMNS_CSS + SYSTEM_FIT_CSS + CHORD_NOTES_CSS + SYSTEM_WRAP_CSS;
+	minify(css) +
+	FORCED_SIGNS_CSS +
+	DIAGRAMS_CSS +
+	ROW_COLUMNS_CSS +
+	SYSTEM_FIT_CSS +
+	CHORD_NOTES_CSS +
+	SYSTEM_WRAP_CSS;

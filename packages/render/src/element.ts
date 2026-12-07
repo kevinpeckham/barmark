@@ -108,7 +108,18 @@ function listenForNotes(host: HTMLElement): () => void {
 	};
 	host.addEventListener("keydown", onEscape(true), on);
 	host.ownerDocument.addEventListener("keydown", onEscape(false), on);
-	host.addEventListener("focusin", () => quiet(host, false), on);
+	// Focus moving from bar to bar stays inside the shadow root, where the host never
+	// hears it (the retargeted event is not dispatched there), so on the first focus in
+	// (the root exists by then) the root listens too; adding it again is a no-op.
+	const shown = () => quiet(host, false);
+	host.addEventListener(
+		"focusin",
+		() => {
+			shown();
+			host.shadowRoot?.addEventListener("focusin", shown, on);
+		},
+		on,
+	);
 	// The chord last pointed at: moving within it keeps the notes hidden, coming to another (or back) shows them.
 	let last: Element | null = null;
 	host.addEventListener(
