@@ -144,7 +144,8 @@ type Settings = {
 /** Description ids: unique in a chart, and between charts of different text on one page. */
 type NoteIds = { prefix: string; next: number };
 /** A system's row: the part it draws, whether it is the system's first, and its place among the system's rows. */
-type PartRow = { label: string; name: string; first: boolean; index: number };
+/** A system's row: its label and name, whether it leads, its place, and the system's last bar's index when cells follow it (else -1). */
+type PartRow = { label: string; name: string; first: boolean; index: number; tail: number };
 /**
  * How a bar's slots draw: chords as numerals (the style, and the key of its
  * bar); on a singing line, note sets as pitch names over the syllables sung.
@@ -603,6 +604,8 @@ function systemHtml(
 	const names = escapeHtml(item.rows.map((p) => p.name).join(", "));
 	// The first drawn row carries what the system shares: its number, ×N, the ending's number.
 	const lead = item.rows.findIndex((p) => p.row.kind === "row");
+	const { bars, cells } = systemCells(item);
+	const tail = settings.wrap && bars < cells ? bars - 1 : -1;
 	const rows = item.rows.map((p, i) =>
 		p.row.kind === "error"
 			? errorHtml(p.row.source, p.row.messages, partIndex(i))
@@ -611,6 +614,7 @@ function systemHtml(
 					name: p.name,
 					first: i === lead,
 					index: i,
+					tail,
 				}),
 	);
 	return `<div class="bm-system" role="group" aria-label="${names}"${systemWrap(item, settings, section)}>${rows.join("")}</div>`;
@@ -631,8 +635,9 @@ const partStyle = (row: Row, settings: Settings, part: PartRow | undefined) =>
  * What the stylesheet needs to wrap a system: its fit step (`data-fit`,
  * estimated as a section's: its section's, found once, with shared
  * columns; from its own rows, whose parts share columns, with `rows`), and as
- * numbers its cells, its rows, the em of its widest cell and the fit's
- * allowance.
+ * numbers what a plain row's style says: its cells up to its last bar in
+ * any part, its rows, the em of its widest bar and of its repeat count,
+ * and what follows its last bar.
  */
 function systemWrap(
 	item: Extract<BlockItem, { kind: "system" }>,
@@ -640,14 +645,32 @@ function systemWrap(
 	section: number | null,
 ): string {
 	const lines = item.rows.map((p) => rowWidths(p.row));
-	const cells = Math.max(
-		1,
-		...item.rows.map((p) => (p.row.kind === "row" ? p.row.cells.length : 0)),
-	);
+	const { bars, cells } = systemCells(item);
+	const widths = widest(lines);
+	const lead = item.rows.find((p) => p.row.kind === "row")?.row;
+	const count = countWidth(lead?.kind === "row" ? lead.repeat : null);
 	// Its parts share columns even with `rows`: the sum of each column's widest.
 	const fit = section ?? fitOf(lines, { ...settings, rows: false });
-	return ` data-fit="${fit}" style="${sizes(cells, lines.flat(), allowance(settings.extra), item.rows.length)}"`;
+	// With wrap off, as before 0.27: every cell, the widest, the fit's allowance.
+	const style = settings.wrap
+		? `${sizes(bars, widths.slice(0, bars), count, item.rows.length)}${after(widths, bars, cells)}`
+		: sizes(cells, lines.flat(), allowance(settings.extra), item.rows.length);
+	return ` data-fit="${fit}" style="${style}"`;
 }
+
+/** A system's cells up to its last bar in any part (`bars`), and in all. */
+function systemCells(item: Extract<BlockItem, { kind: "system" }>) {
+	const drawn = item.rows.flatMap((p) => (p.row.kind === "row" ? [p.row.cells] : []));
+	const cells = Math.max(1, ...drawn.map((c) => c.length));
+	const last = Math.max(-1, ...drawn.map((c) => c.findLastIndex((cell) => cell.kind === "slots")));
+	return { bars: last < 0 ? cells : last + 1, cells };
+}
+
+/** What follows a line's last bar: those cells' count and em, and the last bar's em; nothing when none do. */
+const after = (widths: number[], bars: number, cells: number) =>
+	cells > bars
+		? `;--bm-e:${cells - bars};--bm-h:${em2(widths.slice(bars).reduce((a, b) => a + b, 0))};--bm-wl:${em2(Math.max(MIN_BAR, widths[bars - 1] ?? 0))}`
+		: "";
 
 /** A wrapping line's sizes: its cells, its rows (a system's), the em of its widest cell and what it needs beyond its cells. */
 function sizes(cells: number, widths: number[], beyond: number, parts?: number): string {
@@ -673,11 +696,7 @@ function rowWrap(row: Row, settings: Settings, part: PartRow | undefined): strin
 	const widths = rowWidths(row);
 	const lastBar = row.cells.findLastIndex((c) => c.kind === "slots");
 	const bars = lastBar < 0 ? row.cells.length : lastBar + 1;
-	const trailing = row.cells.length - bars;
-	const after = trailing
-		? `;--bm-e:${trailing};--bm-h:${em2(widths.slice(bars).reduce((a, b) => a + b, 0))};--bm-wl:${em2(Math.max(MIN_BAR, widths[bars - 1] ?? 0))}`
-		: "";
-	return ` style="${sizes(bars, widths.slice(0, bars), countWidth(row.repeat))}${after}"`;
+	return ` style="${sizes(bars, widths.slice(0, bars), countWidth(row.repeat))}${after(widths, bars, row.cells.length)}"`;
 }
 
 /** The em a row's repeat count takes after its last bar (`×3`, `× as needed`), with its gap; none without one. */
@@ -771,7 +790,8 @@ function cellStyle(
  * stylesheet places by; -1 where no cell says one.
  */
 function tailOf(row: Row, settings: Settings, part?: PartRow): number {
-	if (!settings.wrap || part) return -1;
+	if (part) return part.tail;
+	if (!settings.wrap) return -1;
 	const last = row.cells.findLastIndex((c) => c.kind === "slots");
 	return last >= 0 && last < row.cells.length - 1 ? last : -1;
 }

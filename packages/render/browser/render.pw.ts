@@ -1283,6 +1283,7 @@ test.describe("wrapped lines", () => {
 	};
 
 	const counts = (rows: Line[][]) => rows.map((lines) => lines.map((l) => l.bars));
+	const counts1 = (lines: Line[]) => lines.map((l) => l.bars);
 	const numbers = (lines: Line[]) => lines.map((l) => l.number?.text ?? null);
 	const labels = (lines: Line[]) => lines.map((l) => l.label?.text ?? null);
 
@@ -1739,7 +1740,199 @@ test.describe("wrapped lines", () => {
 		expect(found).toEqual([]);
 	});
 
-	test("an unwrapped chart draws as before the wrap rules: bar lines, rows, grids and counts, shared and by row", async ({
+	/** Each system as drawn: its part rows' cells (box, kind, label and number drawn, number named), its count, and whether one bar beside the label column fits the box. */
+	const drawnSystems = (root: ShadowRoot) => {
+		const shownOn = (cell: Element, which: "::before" | "::after") => {
+			const drawn =
+				cell.querySelector(":scope>.bm-bar-body") ??
+				(cell.querySelector(":scope>[aria-hidden]") as Element);
+			const style = getComputedStyle(drawn, which);
+			const off = ["none", "normal"].includes(style.content) || Number(style.opacity) === 0;
+			return off ? null : (JSON.parse(style.content) as string);
+		};
+		const chart = (root.querySelector(".bm-chart") as Element).getBoundingClientRect();
+		const pad = Number.parseFloat(
+			getComputedStyle(root.querySelector(".bm-chart") as Element).paddingRight,
+		);
+		return [...root.querySelectorAll(".bm-system")].map((system) => {
+			const parts = [...system.querySelectorAll(":scope>.bm-part-row")].map((row) => ({
+				label: row.querySelector(".bm-part-label")?.textContent ?? "",
+				cells: [...row.querySelectorAll(":scope>.bm-bar")].map((cell) => {
+					const r = cell.getBoundingClientRect();
+					return {
+						i: Number((cell.getAttribute("style") ?? "").match(/--bm-i:(\d+)/)?.[1]),
+						top: r.top,
+						left: r.left,
+						right: r.right,
+						bottom: r.bottom,
+						bar: !cell.matches(".bm-fermata,.bm-mark,.bm-direction"),
+						named: (cell.getAttribute("style") ?? "").match(/--bm-b:"([^"]*)"/)?.[1] ?? null,
+						number: shownOn(cell, "::after"),
+						label: shownOn(cell, "::before"),
+					};
+				}),
+				times: row.querySelector(".bm-times")?.getBoundingClientRect().toJSON() ?? null,
+			}));
+			const gutter = Math.max(
+				...[...system.querySelectorAll(".bm-bar-number")].map(
+					(n) => n.getBoundingClientRect().width,
+				),
+			);
+			const widest = Math.max(
+				...[...system.querySelectorAll(".bm-bar")].map((c) => c.getBoundingClientRect().width),
+			);
+			const right = Math.max(
+				...[...system.querySelectorAll("*")].map((e) => e.getBoundingClientRect().right),
+			);
+			return {
+				parts,
+				fits: gutter + widest <= chart.width - 2 * pad,
+				// Into the right padding is a known limit of wrapped lines (as a plain row's); past the chart's own box is overflow.
+				over: right - chart.right,
+			};
+		});
+	};
+	type DrawnSystem = ReturnType<typeof drawnSystems>[number];
+	type Part = DrawnSystem["parts"][number];
+
+	/** A part's cells by line, top to bottom, as their indexes. */
+	const partLines = (part: Part) => {
+		const lines: Part["cells"][] = [];
+		for (const c of [...part.cells].sort((a, b) => a.top - b.top || a.left - b.left)) {
+			const line = lines.find((l) => Math.abs((l[0] as Part["cells"][number]).top - c.top) < 2);
+			if (line) line.push(c);
+			else lines.push([c]);
+		}
+		return lines;
+	};
+
+	type PartCell = Part["cells"][number];
+
+	/** A later line's first cell: its number (the lead part only) and its label; nothing on any other cell. */
+	const startProblems = (first: PartCell, part: Part, lead: boolean) => [
+		first.label !== part.label && `of ${part.label} is labelled ${first.label}`,
+		lead &&
+			first.number !== first.named &&
+			`shows ${first.number}, its first cell names ${first.named}`,
+		!lead && first.number !== null && `has a number on ${part.label}`,
+	];
+
+	const lineStarts = (part: Part, lead: boolean, label: string) =>
+		partLines(part).flatMap((line, k) => {
+			const [first, ...rest] = line as [PartCell, ...PartCell[]];
+			return [
+				...(k > 0 ? startProblems(first, part, lead) : []),
+				rest.some((c) => c.label !== null || c.number !== null) && "has text inside",
+			]
+				.filter((p): p is string => typeof p === "string")
+				.map((p) => `${label}: line ${k + 1} ${p}`);
+		});
+
+	/** Whether a part breaks at the lead's bars, as its indexes by line. */
+	const sameBreaks = (part: Part, lines: number[][]) => {
+		const own = partLines(part).map((l) => l.map((c) => c.i));
+		const expected = lines
+			.map((l) => l.filter((i) => i < part.cells.length))
+			.filter((l) => l.length);
+		return JSON.stringify(own) === JSON.stringify(expected);
+	};
+
+	/** Whether the cells after the lead's last bar are on its line, wherever fewer of them than a line's bars could be. */
+	const trailingHome = (lead: Part, lines: number[][]) => {
+		const lastBar = lead.cells.findLastIndex((c) => c.bar);
+		const e = lead.cells.length - 1 - lastBar;
+		const home = lines.find((l) => l.includes(lastBar)) ?? [];
+		const after = lead.cells.slice(lastBar + 1);
+		return (
+			lines.length < 2 ||
+			e > (lines[0] as number[]).length - 1 ||
+			after.every((c) => home.includes(c.i))
+		);
+	};
+
+	/** Whether the lead's count is after its last cell, on that cell's line. */
+	const countHome = (lead: Part) => {
+		const last = lead.cells.at(-1);
+		const t = lead.times;
+		return (
+			!t ||
+			!last ||
+			(t.top >= last.top - 1 && t.bottom <= last.bottom + 1 && t.left >= last.right - 0.5)
+		);
+	};
+
+	/** Every invariant of a wrapped system; the problems found, as text. */
+	const systemProblems = (system: DrawnSystem, label: string) => {
+		const [lead, ...others] = system.parts as [Part, ...Part[]];
+		const lines = partLines(lead).map((l) => l.map((c) => c.i));
+		const shown = JSON.stringify(lines);
+		return [
+			...system.parts.flatMap((part, k) => lineStarts(part, k === 0, label)),
+			...[
+				lines.flat().some((i, k) => i !== k) && `out of order ${shown}`,
+				...others.map(
+					(part) => !sameBreaks(part, lines) && `${part.label} breaks apart from the lead ${shown}`,
+				),
+				!trailingHome(lead, lines) && `the cells after the last bar are not on its line ${shown}`,
+				!countHome(lead) && "the count is not after the last cell",
+				system.fits && system.over > 0.5 && `reaches ${system.over}px past the box`,
+			]
+				.filter((p): p is string => typeof p === "string")
+				.map((p) => `${label}: ${p}`),
+		];
+	};
+
+	/** The generated systems: two parts of 1 to 13 bars, ending in bars, a fermata, or a fermata and a jump, each with and without a count. */
+	const invariantSystems = () =>
+		invariantRows().map((row) => {
+			const fine = row.includes("Fine") ? "Gtr | G | Fine |\nPno | G | Fine |\n" : "";
+			return `# S\npart: Gtr = Guitar\npart: Pno = Piano\n## A\n${fine}Gtr ${row}\nPno ${row.replace(/\bC\b/g, "E")}\n`;
+		});
+
+	test("every wrapped system keeps its invariants: generated and the examples, 240 to 1600px", async ({
+		page,
+	}) => {
+		test.setTimeout(120_000);
+		const texts = invariantSystems();
+		const files = ["morning-song", "shenandoah", "amazing-grace", "piano-lines", "three-parts"];
+		const query = [
+			...texts.map((t) => `text=${encodeURIComponent(t)}`),
+			...files.map((f) => `file=${f}`),
+		].join("&");
+		const names = [...texts.map((t) => t.split("\n").at(-3) ?? ""), ...files];
+		const found: string[] = [];
+		for (const width of [240, 280, 320, 360, 390, 430, 480, 560, 640, 768, 900, 1024, 1280, 1600]) {
+			await openAt(page, query, width);
+			const charts = await everyChart(page, drawnSystems);
+			expect(charts.length).toBe(names.length);
+			found.push(
+				...charts.flatMap((systems, k) =>
+					systems.flatMap((system, j) =>
+						systemProblems(system, `${names[k]} #${j + 1} at ${width}px`),
+					),
+				),
+			);
+		}
+		expect(found).toEqual([]);
+	});
+
+	test("a row and a system with the same bars break at the same bars", async ({ page }) => {
+		const bars = "| C | F | G | Am | Dm | G | C | E | F | G |";
+		const text = `# Same\npart: Gtr = Guitar\npart: Pno = Piano\n## A\n${bars}\nGtr ${bars}\nPno ${bars}\n`;
+		const differ: string[] = [];
+		for (let width = 240; width <= 1000; width += 20) {
+			await openAt(page, `text=${encodeURIComponent(text)}`, width);
+			const [row, gtr, pno] = ((await inChart(page, linesIn)) as Line[][]).map(counts1);
+			if (
+				JSON.stringify(row) !== JSON.stringify(gtr) ||
+				JSON.stringify(gtr) !== JSON.stringify(pno)
+			)
+				differ.push(`${width}px: row ${row}, system ${gtr} / ${pno}`);
+		}
+		expect(differ).toEqual([]);
+	});
+
+	test("an unwrapped chart draws as before the wrap rules: bar lines, rows, grids, counts and systems, shared and by row", async ({
 		page,
 	}) => {
 		const drawn = async () => ({
@@ -1755,15 +1948,22 @@ test.describe("wrapped lines", () => {
 					counts: [...root.querySelectorAll(".bm-repeat")].map(
 						(e) => getComputedStyle(e).paddingLeft,
 					),
+					// A system's cells and counts: where each is, in the section's columns.
+					cells: [...root.querySelectorAll(".bm-system>*>:is(.bm-bar,.bm-repeat)")].map((e) => {
+						const r = e.getBoundingClientRect();
+						return [r.left, r.top, r.width].map((n) => Math.round(n * 100) / 100);
+					}),
 				};
 			}),
 		});
+		// The parts' chart wraps at 500 px, as on main: only where nothing wraps is the stylesheet without the wrap rules the yardstick.
 		for (const text of [
 			"# A\n| C | F | G | Am |\n| D | E | F | G |\n",
 			"# B\n|: C | F | G | Am :| x2\n",
+			"# C\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr |: C | F | G | Am :| x2\nPno | D | E | F | G |\n| C | F | G | Am | D | E |\nGtr | C | F | ... | D.C. |\nPno | D | E | ... | D.C. |\n",
 		])
 			for (const columns of ["", "&columns=row"])
-				for (const width of [500, 900, 1600]) {
+				for (const width of text.includes("part:") ? [900, 1600] : [500, 900, 1600]) {
 					const query = `text=${encodeURIComponent(text)}${columns}`;
 					await openAt(page, `${query}&unwrapped`, width);
 					const before = await drawn();

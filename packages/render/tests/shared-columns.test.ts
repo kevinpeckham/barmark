@@ -195,7 +195,7 @@ const SYSTEM_CHARTS = [
 const unwrapped = (html: string) =>
 	html
 		.replace(
-			/(<div class="bm-system" role="group" aria-label="[^"]*") data-fit="\d+" style="--bm-c:\d+;--bm-parts:\d+;--bm-w:[\d.]+;--bm-g:[\d.]+"/g,
+			/(<div class="bm-system" role="group" aria-label="[^"]*") data-fit="\d+" style="--bm-c:\d+;--bm-parts:\d+;--bm-w:[\d.]+;--bm-g:[\d.]+(?:;--bm-e:\d+;--bm-h:[\d.]+;--bm-wl:[\d.]+)?"/g,
 			"$1",
 		)
 		.replace(/(<div class="bm-row bm-part-row[^"]*"| title="[^"]*") style="--bm-p:\d+"/g, "$1")
@@ -359,7 +359,7 @@ describe('columns: "shared" draws as before', () => {
 
 	test("the wrap's mask takes out the system's, its rows' and its cells' attributes, and nothing else", () => {
 		const system =
-			'<div class="bm-system" role="group" aria-label="Guitar, Piano" data-fit="48" style="--bm-c:4;--bm-parts:2;--bm-w:12.15;--bm-g:5">' +
+			'<div class="bm-system" role="group" aria-label="Guitar, Piano" data-fit="48" style="--bm-c:4;--bm-parts:2;--bm-w:12.15;--bm-g:0">' +
 			'<div class="bm-row bm-part-row bm-sings" style="--bm-p:0"><span class="bm-sr">Guitar</span>' +
 			'<div class="bm-bar" part="bar" data-repeat-start style="--bm-i:0"><span class="bm-sr">bar 1: C</span></div>' +
 			'<div class="bm-bar bm-direction" part="direction" data-direction="segno" style="--bm-i:1"></div></div>' +
@@ -387,7 +387,7 @@ describe('columns: "shared" draws as before', () => {
 			'<div class="bm-bar bm-direction" part="direction" data-direction="segno" style="--bm-i:1;--bm-b:&quot;2&quot;;--bm-r:1"></div>' +
 			'<div class="bm-bar" part="bar" style="--bm-i:2"></div><span class="bm-repeat"></span></div>';
 		const system =
-			'<div class="bm-system" role="group" aria-label="Guitar, Piano" data-fit="48" style="--bm-c:4;--bm-parts:2;--bm-w:12.15;--bm-g:5">' +
+			'<div class="bm-system" role="group" aria-label="Guitar, Piano" data-fit="48" style="--bm-c:4;--bm-parts:2;--bm-w:12.15;--bm-g:0">' +
 			'<div class="bm-row bm-part-row" style="--bm-p:0;--bm-lb:&quot;G\\&quot;tr&quot;"><div class="bm-bar" part="bar" style="--bm-i:0;--bm-b:&quot;1 · 5&quot;"></div></div>' +
 			'<div class="bm-row bm-part-row" style="--bm-p:1;--bm-lb:&quot;Pno&quot;"><div class="bm-bar" part="bar" style="--bm-i:0"></div></div></div>';
 		expect(withoutLineMarks(row + system)).toBe(
@@ -395,7 +395,7 @@ describe('columns: "shared" draws as before', () => {
 				'<div class="bm-bar" part="bar" data-ending="1."><span class="bm-sr">bar 1: C</span></div>' +
 				'<div class="bm-bar bm-direction" part="direction" data-direction="segno"></div>' +
 				'<div class="bm-bar" part="bar"></div><span class="bm-repeat"></span></div>' +
-				'<div class="bm-system" role="group" aria-label="Guitar, Piano" data-fit="48" style="--bm-c:4;--bm-parts:2;--bm-w:12.15;--bm-g:5">' +
+				'<div class="bm-system" role="group" aria-label="Guitar, Piano" data-fit="48" style="--bm-c:4;--bm-parts:2;--bm-w:12.15;--bm-g:0">' +
 				'<div class="bm-row bm-part-row" style="--bm-p:0"><div class="bm-bar" part="bar" style="--bm-i:0"></div></div>' +
 				'<div class="bm-row bm-part-row" style="--bm-p:1"><div class="bm-bar" part="bar" style="--bm-i:0"></div></div></div>',
 		);
