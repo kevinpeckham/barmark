@@ -94,19 +94,29 @@ let moved = untrack(() => semitones);
 // Hydration keeps the server's markup, which may be of other text than `text`
 // is by now: an edit made in the source before the script ran reaches `text`
 // while the page hydrates. So the markup says what it was drawn from.
-const drawnFrom = fingerprint(transposed(rendered, moved));
-const initial = `<!--${DRAWN}${drawnFrom}-->${(asScore ? scoreHtml : chartHtml)(
-	transposed(rendered, moved),
-	untrack(() => ({
-		barNumbers,
-		preload,
-		chordDiagrams: diagrams,
-		melody,
-		view,
-		theme,
-		ownSwitch,
-	})),
-)}`;
+const start = transposed(rendered, moved);
+const drawnFrom = fingerprint(start);
+// A paste too long to preview, made before the script ran, reaches `text` the
+// same way: it is never drawn, here or on mount. Svelte does not repair an
+// {@html} that differs from the server's, so the server's chart stays, hidden,
+// until the text is short enough for the effect below to draw it.
+const startsTooLong = untrack(() => tooLong);
+const initial = `<!--${DRAWN}${drawnFrom}-->${
+	startsTooLong
+		? ""
+		: (asScore ? scoreHtml : chartHtml)(
+				start,
+				untrack(() => ({
+					barNumbers,
+					preload,
+					chordDiagrams: diagrams,
+					melody,
+					view,
+					theme,
+					ownSwitch,
+				})),
+			)
+}`;
 const look = untrack(() => (theme === "light" ? "barmark-look-light" : "barmark-look"));
 let host: HTMLDivElement;
 
@@ -130,7 +140,7 @@ onMount(() => {
 	// After navigating inside the site, Svelte inserts {@html} without the
 	// parser, so the declarative shadow root never attached: give the element its text.
 	// After hydration, the server's chart may be of other text: draw this one.
-	if (!chart().shadowRoot || markedFrom() !== drawnFrom) draw();
+	if (!startsTooLong && (!chart().shadowRoot || markedFrom() !== drawnFrom)) draw();
 	const changed = (e: Event) => onviewchange?.((e as CustomEvent<{ view: View }>).detail.view);
 	host.addEventListener("viewchange", changed);
 	return () => host.removeEventListener("viewchange", changed);

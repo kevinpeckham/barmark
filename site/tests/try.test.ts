@@ -17,6 +17,15 @@ const as = <K extends Reading["kind"]>(r: Reading, kind: K): Reading & { kind: K
 };
 
 describe("reading what's typed", () => {
+	test("each example is its own textarea value: no carriage return, no leading newline", () => {
+		// The box adopts what the browser holds when the page's script starts, and
+		// a textarea drops a leading newline and turns CR LF into LF.
+		for (const { text } of EXAMPLES) {
+			expect(text.includes("\r")).toBe(false);
+			expect(text.startsWith("\n")).toBe(false);
+		}
+	});
+
 	test("classify", () => {
 		const cases: [string, string][] = [
 			["", "empty"],

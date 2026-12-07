@@ -4289,17 +4289,29 @@ those never reached, or reached in a repeat with passes enough for their verse (
      hydration and `bind:value` writes the value back, which sends the
      caret to the end. Playwright's `fill` selects all, then inserts in a
      second step: when hydration fell between, the new text was appended
-     to Greensleeves, whose key, Am, the Key menu then offered.
+     to Greensleeves, whose key, Am, the Key menu then offered. Try It's
+     box lost a selection the same way (select all, type `| D |`, get
+     `Cø| D |`).
   Both were reproduced deterministically by holding the page's script
   (`holdScript`), as a slow connection would.
 - **The fix.** `ChartRender` writes a fingerprint (FNV-1a) of the text it
   drew into its prerendered markup as a comment, and on mount draws again
   if the markup in the page (the server's, after hydration) is of other
-  text. `SourceEditor` reads the prerendered textarea's selection before
-  hydration, if the reader was in it, and puts it back on mount. Two
-  tests hold the script, edit or select, release it, and check the chart
-  and the typed text. After: 200 runs each of the four tests at 24
-  workers, no failure.
+  text; a text too long to preview at that point is never drawn, as on
+  the normal path. `keepBeforeHydration` (`site/src/lib/textarea.ts`),
+  called from `SourceEditor` and Try It before their markup hydrates,
+  assigns the prerendered textarea's value to itself: that marks it edited
+  without moving the caret, so Svelte adopts its value and never rewrites
+  it. A first version put the selection back with `setSelectionRange` on
+  mount; review replaced it, as that could pull focus back to a box the
+  reader had left in Safari. The adopted value is the browser's, which
+  drops a leading newline and turns CR LF into LF, so unit tests hold
+  every example to neither. Try It's own edit-before-script case was
+  never broken: its reading follows a second state an effect updates
+  after mount. Six tests hold the script (and check it really was held)
+  and cover an edit, a selection with the focus kept, an untouched page
+  (no redraw, Reset disabled) and an over-long paste. After: 200 runs
+  each of those six and the two flaky tests at 24 workers, no failure.
 - **The rule.** A prerendered page is usable before its script runs, and
   a test that acts right after `goto` is a reader on a slow connection.
   When such a test flakes, hold the script and act first: what is lost
