@@ -6,6 +6,67 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-07
+
+### Changed
+
+- **A system wraps as a plain row does** (Kevin, 2026-12-07). It counts
+  its bars a line from the box's width to the em, less its label column
+  and its repeat count, as a plain row does, in place of the coarser fit
+  step it used, so a system and a plain row with the same widest bar,
+  bars and gutter break at the same bars. A fermata, segno or jump after
+  a system's last bar follows the plain row's rule: beside the last bar
+  where its line has room, else the last bar moves to a new line with
+  them when one line holds them all; a repeat count follows the last cell,
+  and only a system with a count keeps room for one on every line. Later
+  lines still show their first bar's number and every part's label. A
+  system now counts its label column at its estimated width, and counts
+  its bars a line by its widest bar, so a system with long part labels, or
+  whose bars differ much in width, can take more lines than before
+  (Amazing Grace's lead sheet at 768 px: its first system took two lines
+  and now takes three, and at 22 px text it draws one bar a line). A
+  system's columns are as wide as their widest bar on any line, and as a
+  fermata or jump after its last bar where that is wider, so those cells
+  are budgeted at that width, and a system no longer runs past its box to
+  put them beside its last bar. Where the last bar moves down with the
+  cells after it, the bar before it can be left alone on its line (`Gtr |
+  C | D | D | D | G | ... | D.C. |` over a second part, at 430 to 470 px,
+  draws 3, then 1, then 3 where it drew 4 + 3).
+- **A row or a system whose bars fit on one line takes one line**, where
+  its bars, each at its own width, and the cells after its last bar fit
+  beside its gutter and count with room to spare (a tenth of their width,
+  since a sum of estimates has no slack and fonts differ by browser). Before, below its section's fit step, it
+  shared its bars evenly by its widest bar even where a narrower one left
+  room: a row of three narrow bars and a wide one could take two lines
+  where one held them. Plain rows take fewer lines than before at some
+  widths, never more. Rows and systems that each fit on one line take it
+  at their own widths, so below their section's fit step their bar lines
+  need not align, as was already so for rows of narrow bars.
+- The markup of a system gains attributes only: its `--bm-c` counts its
+  bars up to the last, `--bm-u` sums their widths, `--bm-g` is its repeat count's width (it was the
+  fit's allowance), `--bm-e`, `--bm-h` and `--bm-wl` say what follows its
+  last bar, and those cells carry `--bm-r`, as a plain row's do. A plain
+  row's style gains `--bm-u` too. `wrap: false` markup is byte for byte as
+  before.
+
+### Fixed
+
+- **The fermata shows in forced colours.** An SVG's own colour is not
+  forced, and the fermata sets the chart's ink as its colour, so in a
+  Windows contrast theme it was drawn dark on a dark Canvas (or light on a
+  light one) and could not be seen. It now takes the system text colour, in
+  either chart theme. The segno, the coda and the chord diagrams already
+  did. The rule is a forced-colours block of its own; nothing else in the
+  stylesheet changed.
+- **With chord notes on, Escape hides the notes of one bar, not of every
+  bar after it.** Focus moving from bar to bar stays inside the element's
+  shadow root, where the element never heard it, so once Escape had hidden
+  the notes they stayed hidden on every later bar until focus left the
+  chart. The shadow root now listens too, from the start, so focus already
+  in a bar when the notes are turned on is covered: Escape still dismisses the bar it
+  was pressed on, and moving to another bar, by keyboard or by tap, shows
+  its notes again.
+
 ## [0.26.1] - 2026-12-05
 
 ### Fixed
@@ -848,7 +909,8 @@ that needs no script or as the `<barmark-chart>` web component. Requires
   zoom without sideways scrolling, the element renders and re-renders, and
   a screen reader hears "bar 9: D". Run them with `bun run test:browser`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.26.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.27.0...HEAD
+[0.27.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.26.1...render-v0.27.0
 [0.26.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.26.0...render-v0.26.1
 [0.26.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.25.0...render-v0.26.0
 [0.25.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.24.0...render-v0.25.0

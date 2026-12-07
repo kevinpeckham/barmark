@@ -1283,6 +1283,7 @@ test.describe("wrapped lines", () => {
 	};
 
 	const counts = (rows: Line[][]) => rows.map((lines) => lines.map((l) => l.bars));
+	const counts1 = (lines: Line[]) => lines.map((l) => l.bars);
 	const numbers = (lines: Line[]) => lines.map((l) => l.number?.text ?? null);
 	const labels = (lines: Line[]) => lines.map((l) => l.label?.text ?? null);
 
@@ -1739,7 +1740,313 @@ test.describe("wrapped lines", () => {
 		expect(found).toEqual([]);
 	});
 
-	test("an unwrapped chart draws as before the wrap rules: bar lines, rows, grids and counts, shared and by row", async ({
+	/** Each system as drawn: its part rows' cells (box, kind, label and number drawn, number named), its count, and whether one bar beside the label column fits the box. */
+	const drawnSystems = (root: ShadowRoot) => {
+		const shownOn = (cell: Element, which: "::before" | "::after") => {
+			const drawn =
+				cell.querySelector(":scope>.bm-bar-body") ??
+				(cell.querySelector(":scope>[aria-hidden]") as Element);
+			const style = getComputedStyle(drawn, which);
+			const off = ["none", "normal"].includes(style.content) || Number(style.opacity) === 0;
+			return off ? null : (JSON.parse(style.content) as string);
+		};
+		const chart = (root.querySelector(".bm-chart") as Element).getBoundingClientRect();
+		const pad = Number.parseFloat(
+			getComputedStyle(root.querySelector(".bm-chart") as Element).paddingRight,
+		);
+		return [...root.querySelectorAll(".bm-system")].map((system) => {
+			const parts = [...system.querySelectorAll(":scope>.bm-part-row")].map((row) => ({
+				label: row.querySelector(".bm-part-label")?.textContent ?? "",
+				cells: [...row.querySelectorAll(":scope>.bm-bar")].map((cell) => {
+					const r = cell.getBoundingClientRect();
+					return {
+						i: Number((cell.getAttribute("style") ?? "").match(/--bm-i:(\d+)/)?.[1]),
+						top: r.top,
+						left: r.left,
+						right: r.right,
+						bottom: r.bottom,
+						bar: !cell.matches(".bm-fermata,.bm-mark,.bm-direction"),
+						named: (cell.getAttribute("style") ?? "").match(/--bm-b:"([^"]*)"/)?.[1] ?? null,
+						number: shownOn(cell, "::after"),
+						label: shownOn(cell, "::before"),
+					};
+				}),
+				times: (row.querySelector(".bm-times")?.getBoundingClientRect().toJSON() ??
+					null) as DOMRectJSON | null,
+			}));
+			const gutter = Math.max(
+				...[...system.querySelectorAll(".bm-bar-number")].map(
+					(n) => n.getBoundingClientRect().width,
+				),
+			);
+			const widest = Math.max(
+				...[...system.querySelectorAll(".bm-bar")].map((c) => c.getBoundingClientRect().width),
+			);
+			const right = Math.max(
+				...[...system.querySelectorAll("*")].map((e) => e.getBoundingClientRect().right),
+			);
+			return {
+				parts,
+				fits: gutter + widest <= chart.width - 2 * pad,
+				// Into the right padding is a known limit of wrapped lines (as a plain row's); past the chart's own box is overflow.
+				over: right - chart.right,
+			};
+		});
+	};
+	type DOMRectJSON = { top: number; bottom: number; left: number; right: number };
+	type DrawnSystem = ReturnType<typeof drawnSystems>[number];
+	type Part = DrawnSystem["parts"][number];
+
+	/** A part's cells by line, top to bottom, as their indexes. */
+	const partLines = (part: Part) => {
+		const lines: Part["cells"][] = [];
+		for (const c of [...part.cells].sort((a, b) => a.top - b.top || a.left - b.left)) {
+			const line = lines.find((l) => Math.abs((l[0] as Part["cells"][number]).top - c.top) < 2);
+			if (line) line.push(c);
+			else lines.push([c]);
+		}
+		return lines;
+	};
+
+	type PartCell = Part["cells"][number];
+
+	/** A later line's first cell: its number (the lead part only) and its label; nothing on any other cell. */
+	const startProblems = (first: PartCell, part: Part, lead: boolean) => [
+		first.label !== part.label && `of ${part.label} is labelled ${first.label}`,
+		lead &&
+			first.number !== first.named &&
+			`shows ${first.number}, its first cell names ${first.named}`,
+		!lead && first.number !== null && `has a number on ${part.label}`,
+	];
+
+	const lineStarts = (part: Part, lead: boolean, label: string) =>
+		partLines(part).flatMap((line, k) => {
+			const [first, ...rest] = line as [PartCell, ...PartCell[]];
+			return [
+				...(k > 0 ? startProblems(first, part, lead) : []),
+				rest.some((c) => c.label !== null || c.number !== null) && "has text inside",
+			]
+				.filter((p): p is string => typeof p === "string")
+				.map((p) => `${label}: line ${k + 1} ${p}`);
+		});
+
+	/** Whether a part breaks at the lead's bars, as its indexes by line. */
+	const sameBreaks = (part: Part, lines: number[][]) => {
+		const own = partLines(part).map((l) => l.map((c) => c.i));
+		const expected = lines
+			.map((l) => l.filter((i) => i < part.cells.length))
+			.filter((l) => l.length);
+		return JSON.stringify(own) === JSON.stringify(expected);
+	};
+
+	/** Whether the cells after the lead's last bar are on its line, wherever fewer of them than a line's bars could be. */
+	const trailingHome = (lead: Part, lines: number[][]) => {
+		const lastBar = lead.cells.findLastIndex((c) => c.bar);
+		const e = lead.cells.length - 1 - lastBar;
+		const home = lines.find((l) => l.includes(lastBar)) ?? [];
+		const after = lead.cells.slice(lastBar + 1);
+		return (
+			lines.length < 2 ||
+			e > (lines[0] as number[]).length - 1 ||
+			after.every((c) => home.includes(c.i))
+		);
+	};
+
+	/** Whether the lead's count is after its last cell, on that cell's line, or on a line of its own after it (where one bar and the count do not fit). */
+	const countHome = (lead: Part) => {
+		const last = lead.cells.at(-1);
+		const t = lead.times;
+		const beside = (l: PartCell, c: DOMRectJSON) =>
+			c.top >= l.top - 1 && c.bottom <= l.bottom + 1 && c.left >= l.right - 0.5;
+		return !t || !last || beside(last, t) || t.top >= last.bottom - 0.5;
+	};
+
+	/** Every invariant of a wrapped system; the problems found, as text. */
+	const systemProblems = (system: DrawnSystem, label: string) => {
+		const [lead, ...others] = system.parts as [Part, ...Part[]];
+		const lines = partLines(lead).map((l) => l.map((c) => c.i));
+		const shown = JSON.stringify(lines);
+		return [
+			...system.parts.flatMap((part, k) => lineStarts(part, k === 0, label)),
+			...[
+				lines.flat().some((i, k) => i !== k) && `out of order ${shown}`,
+				...others.map(
+					(part) => !sameBreaks(part, lines) && `${part.label} breaks apart from the lead ${shown}`,
+				),
+				!trailingHome(lead, lines) && `the cells after the last bar are not on its line ${shown}`,
+				!countHome(lead) && "the count is not after the last cell",
+				system.fits && system.over > 0.5 && `reaches ${system.over}px past the box`,
+			]
+				.filter((p): p is string => typeof p === "string")
+				.map((p) => `${label}: ${p}`),
+		];
+	};
+
+	/** The generated systems: two parts of 1 to 13 bars, ending in bars, a fermata, or a fermata and a jump, each with and without a count. */
+	const invariantSystems = () =>
+		invariantRows().map((row) => {
+			const fine = row.includes("Fine") ? "Gtr | G | Fine |\nPno | G | Fine |\n" : "";
+			return `# S\npart: Gtr = Guitar\npart: Pno = Piano\n## A\n${fine}Gtr ${row}\nPno ${row.replace(/\bC\b/g, "E")}\n`;
+		});
+
+	/**
+	 * Systems of bars of mixed widths, one wide among narrow ones, with cells
+	 * after the last bar: a system's column is as wide as its widest bar on
+	 * any line, so these are where a fermata beside the last bar can run past
+	 * the box.
+	 */
+	const mixedSystems = () =>
+		[2, 3, 4, 5].flatMap((n) => {
+			const gtr = ["C", "Ebmaj7(#11) Abmaj7", "G", "Am", "F"].slice(0, n);
+			const bass = ["{C2}", "{C2}", "{G1}", "{A1}", "{F1}"].slice(0, n);
+			return ["...", "... | D.C."].flatMap((end) =>
+				[false, true].map((counted) => {
+					const line = (cells: string[]) =>
+						counted
+							? `|: ${cells.join(" | ")} | ${end} :| x2`
+							: `| ${cells.join(" | ")} | ${end} |`;
+					return `# M\npart: Gtr = Guitar\npart: Bs = Bass\n## A\nGtr ${line(gtr)}\nBs ${line(bass)}\n`;
+				}),
+			);
+		});
+
+	/** Systems of narrow bars whose jump after the last bar is wider than any bar: where the cells after it flow, it widens the bar column it lands in. */
+	const wideJumpSystems = () =>
+		[2, 3, 4, 5].flatMap((n) =>
+			["", " x2"].map((count) => {
+				const bars = ["C", "F", "G", "Am", "Dm"].slice(0, n).join(" | ");
+				const line = `| ${bars} | ... | D.C. al Fine |${count}`;
+				return `# J\npart: Gtr = Guitar\npart: Bs = Bass\n## Intro\n| C | Fine |\n## A\nGtr ${line}\nBs ${line}\n`;
+			}),
+		);
+
+	/**
+	 * What the sweep holds and what it leaves out. It measures a line's reach
+	 * against the chart's border box: a line reaching into the right padding
+	 * is a known limit, not counted. It skips the reach of a system whose label
+	 * column and widest bar are wider than the box (where the chart scrolls).
+	 * And where the cells after the last bar are as many as a line's bars or
+	 * more, they may stand on a line of their own, as the rule says: a
+	 * three-part system of four bars ending `... | D.C. al Fine` with played
+	 * numbers, `columns: "row"`, at 768px and 22px text, draws 2 + 2 bars and
+	 * then the fermata and the jump alone.
+	 */
+	test("every wrapped system keeps its invariants: generated and the examples, 240 to 1600px", async ({
+		page,
+	}) => {
+		test.setTimeout(120_000);
+		const texts = [...invariantSystems(), ...mixedSystems(), ...wideJumpSystems()];
+		const files = ["morning-song", "shenandoah", "amazing-grace", "piano-lines", "three-parts"];
+		// Two pages, each under the page server's longest address.
+		const pages = [texts.slice(0, 30), texts.slice(30)].map((part, k) => ({
+			query: [
+				...part.map((t) => `text=${encodeURIComponent(t)}`),
+				...(k ? files.map((f) => `file=${f}`) : []),
+			].join("&"),
+			names: [...part.map((t) => t.split("\n").at(-3) ?? ""), ...(k ? files : [])],
+		}));
+		const found: string[] = [];
+		for (const width of [
+			240, 280, 300, 320, 340, 360, 390, 430, 480, 560, 640, 768, 900, 1024, 1280, 1600,
+		]) {
+			for (const { query, names } of pages) {
+				await openAt(page, query, width);
+				const charts = await everyChart(page, drawnSystems);
+				expect(charts.length).toBe(names.length);
+				found.push(
+					...charts.flatMap((systems, k) =>
+						systems.flatMap((system, j) =>
+							systemProblems(system, `${names[k]} #${j + 1} at ${width}px`),
+						),
+					),
+				);
+			}
+		}
+		expect(found).toEqual([]);
+	});
+
+	test("a row and a system with the same bars break at the same bars", async ({ page }) => {
+		const bars = "| C | F | G | Am | Dm | G | C | E | F | G |";
+		const text = `# Same\npart: Gtr = Guitar\npart: Pno = Piano\n## A\n${bars}\nGtr ${bars}\nPno ${bars}\n`;
+		const differ: string[] = [];
+		for (let width = 240; width <= 1000; width += 20) {
+			await openAt(page, `text=${encodeURIComponent(text)}`, width);
+			const [row, gtr, pno] = ((await inChart(page, linesIn)) as Line[][]).map(counts1);
+			if (
+				JSON.stringify(row) !== JSON.stringify(gtr) ||
+				JSON.stringify(gtr) !== JSON.stringify(pno)
+			)
+				differ.push(`${width}px: row ${row}, system ${gtr} / ${pno}`);
+		}
+		expect(differ).toEqual([]);
+	});
+
+	test("below its section's fit step, a row and a system whose bars fit on one line by their sum take one line", async ({
+		page,
+	}) => {
+		const bars = "| C | F | G | Ebmaj7(#11) Abmaj7 |";
+		// A long row widens the section's fit step past the box.
+		const long = "| C | F | G | Am | Dm | G | C | E | F | G | Am | Dm | G | C | E | F |";
+		const text = `# One\npart: Gtr = Guitar\npart: Pno = Piano\n## A\n${long}\n${bars}\nGtr ${bars}\nPno ${bars}\n`;
+		for (const width of [640, 768]) {
+			await openAt(page, `text=${encodeURIComponent(text)}`, width);
+			const [, row, gtr, pno] = ((await inChart(page, linesIn)) as Line[][]).map(counts1);
+			expect([row, gtr, pno], `${width}px`).toEqual([[4], [4], [4]]);
+		}
+	});
+
+	/** A plain row's (the section's second) and a system's room, as the stylesheet resolves it (a probe as wide as `--bm-free` em), their sizes, and whether their bars are on one line. */
+	const lineRooms = (root: ShadowRoot) =>
+		[root.querySelectorAll(".bm-grid>.bm-row")[1], root.querySelector(".bm-system")].map((line) => {
+			const el = line as HTMLElement;
+			const probe = document.createElement("i");
+			probe.style.cssText =
+				"position:absolute;display:block;height:0;width:calc(var(--bm-free) * 1em)";
+			el.append(probe);
+			const free =
+				probe.getBoundingClientRect().width / Number.parseFloat(getComputedStyle(probe).fontSize);
+			probe.remove();
+			const prop = (name: string) =>
+				Number(el.getAttribute("style")?.match(new RegExp(`${name}:([\\d.]+)`))?.[1] ?? 0);
+			const holder = el.matches(".bm-system") ? el.querySelector(".bm-row") : el;
+			const tops = new Set(
+				[...(holder?.querySelectorAll(":scope>.bm-bar") ?? [])].map((b) =>
+					Math.round(b.getBoundingClientRect().top),
+				),
+			);
+			return {
+				free,
+				u: prop("--bm-u"),
+				c: prop("--bm-c"),
+				w: prop("--bm-w"),
+				one: tops.size === 1,
+			};
+		});
+
+	test("the one-line shortcut asks for a tenth to spare: a row and a system whose summed widths are within 10 percent of the room share their bars instead", async ({
+		page,
+	}) => {
+		const bars = "| C | F | G | Ebmaj7(#11) Abmaj7 |";
+		const long = "| C | F | G | Am | Dm | G | C | E | F | G | Am | Dm | G | C | E | F |";
+		const text = `# One\npart: Gtr = Guitar\npart: Pno = Piano\n## A\n${long}\n${bars}\nGtr ${bars}\nPno ${bars}\n`;
+		const ratios: number[] = [];
+		const wrong: string[] = [];
+		for (let width = 400; width <= 1000; width += 4) {
+			await openAt(page, `text=${encodeURIComponent(text)}`, width);
+			// Only where the widest bar alone would not give one line: there the shortcut decides.
+			const lines = (await inChart(page, lineRooms)).filter((l) => l.free && l.c * l.w > l.free);
+			for (const l of lines) {
+				ratios.push(l.free / l.u);
+				if (l.one !== l.free / l.u >= 1.1)
+					wrong.push(`${width}px: room ${l.free.toFixed(2)}em, sum ${l.u}em, one line ${l.one}`);
+			}
+		}
+		expect(wrong).toEqual([]);
+		expect(ratios.some((r) => r >= 1 && r < 1.1)).toBe(true);
+		expect(ratios.some((r) => r >= 1.1)).toBe(true);
+	});
+
+	test("an unwrapped chart draws as before the wrap rules: bar lines, rows, grids, counts and systems, shared and by row", async ({
 		page,
 	}) => {
 		const drawn = async () => ({
@@ -1755,15 +2062,28 @@ test.describe("wrapped lines", () => {
 					counts: [...root.querySelectorAll(".bm-repeat")].map(
 						(e) => getComputedStyle(e).paddingLeft,
 					),
+					// A system's cells and counts: where each is, in the section's columns.
+					cells: [...root.querySelectorAll(".bm-system>*>:is(.bm-bar,.bm-repeat)")].map((e) => {
+						const r = e.getBoundingClientRect();
+						return [r.left, r.top, r.width].map((n) => Math.round(n * 100) / 100);
+					}),
 				};
 			}),
 		});
+		// The parts' chart wraps at 500 px, as on main: only where nothing wraps is the stylesheet without the wrap rules the yardstick.
 		for (const text of [
 			"# A\n| C | F | G | Am |\n| D | E | F | G |\n",
 			"# B\n|: C | F | G | Am :| x2\n",
+			"# C\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr |: C | F | G | Am :| x2\nPno | D | E | F | G |\n| C | F | G | Am | D | E |\nGtr | C | F | ... | D.C. |\nPno | D | E | ... | D.C. |\n",
+			// Off its fit step a system's count stays on its row, even where one bar and the count are wider than the box.
+			"# D\npart: Glockenspiel = Glockenspiel\npart: Vibraphone = Vibraphone\npart: Sax = Saxophone\n## A\n| E7 | ... | x3\nGlockenspiel | E7 | ... | x3\nVibraphone | C | ... | x3\nSax | Am | ... | x3\n",
 		])
 			for (const columns of ["", "&columns=row"])
-				for (const width of [500, 900, 1600]) {
+				for (const width of text.startsWith("# D")
+					? [300]
+					: text.includes("part:")
+						? [900, 1600]
+						: [500, 900, 1600]) {
 					const query = `text=${encodeURIComponent(text)}${columns}`;
 					await openAt(page, `${query}&unwrapped`, width);
 					const before = await drawn();
@@ -3050,5 +3370,127 @@ test.describe("chord notes", () => {
 			await page.touchscreen.tap(180, 720);
 			await expect(box(page, 0)).toBeHidden();
 		});
+	});
+});
+
+test.describe("forced colours: every sign the chart draws", () => {
+	/** A fermata, a segno, a coda, repeat signs and guitar diagrams. */
+	const SIGNS =
+		"# Signs\n|: C | Segno | F :|\n| G | To Coda | Am | ... |\n| Coda | C | D.S. al Coda |";
+
+	/** Each drawn SVG shape's paint, stroke or fill, wherever it is not "none"; and the system text colour. */
+	const paints = (page: Page) =>
+		inChart(page, (root) => {
+			const probe = document.createElement("span");
+			probe.style.color = "CanvasText";
+			document.body.append(probe);
+			const text = getComputedStyle(probe).color;
+			probe.remove();
+			const shapes = [
+				...root.querySelectorAll(
+					".bm-fermata-glyph *, .bm-sign *, .bm-diagram-svg :is(path,circle,line,rect)",
+				),
+			];
+			const found = shapes.flatMap((s) => {
+				const cs = getComputedStyle(s);
+				const owner = (s.closest("svg") as Element).getAttribute("class") ?? "";
+				// An open path with no fill of its own (the segno's slash, the coda's cross)
+				// fills no area: its initial black fill is never seen.
+				const open =
+					s.localName === "path" &&
+					!s.hasAttribute("fill") &&
+					!/z/i.test(s.getAttribute("d") ?? "");
+				return [cs.stroke, open ? "none" : cs.fill]
+					.filter((p) => p !== "none")
+					.map((paint) => ({ owner: owner.split(" ")[0], paint }));
+			});
+			return { text, found };
+		});
+
+	for (const colorScheme of ["light", "dark"] as const)
+		for (const theme of ["light", "dark"] as const)
+			test(`${colorScheme} palette, ${theme} chart: each sign is drawn in the system text colour`, async ({
+				page,
+			}) => {
+				await page.emulateMedia({ forcedColors: "active", colorScheme });
+				await page.goto(`/chart?diagrams=guitar&theme=${theme}&text=${encodeURIComponent(SIGNS)}`);
+				const { text, found } = await paints(page);
+				const owners = new Set(found.map((f) => f.owner));
+				expect([...owners].sort()).toEqual(["bm-diagram-svg", "bm-fermata-glyph", "bm-sign"]);
+				expect(found.filter((f) => f.paint !== text)).toEqual([]);
+			});
+});
+
+test.describe("chord notes: Escape dismisses one bar, not the rest", () => {
+	/** The element page's chord-notes chart, given three bars with chords. */
+	async function threeBars(page: Page) {
+		await page.goto("/element");
+		await page.locator("#notes").evaluate((el) => {
+			(el as HTMLElement & { text: string }).text = "| C | F | G |";
+		});
+		const bars = page.locator("#notes .bm-bar[tabindex]");
+		await expect(bars).toHaveCount(3);
+		return bars;
+	}
+	const notesOf = (bars: ReturnType<Page["locator"]>, i: number) =>
+		bars.nth(i).locator(".bm-bar-notes");
+
+	test("by keyboard: Escape hides this bar's notes, Tab to the next shows its own", async ({
+		page,
+	}) => {
+		const bars = await threeBars(page);
+		await bars.nth(0).focus();
+		await expect(notesOf(bars, 0)).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(notesOf(bars, 0)).toBeHidden();
+		await expect(bars.nth(0)).toBeFocused();
+		await page.keyboard.press("Tab");
+		await expect(bars.nth(1)).toBeFocused();
+		await expect(notesOf(bars, 1)).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(notesOf(bars, 1)).toBeHidden();
+		await page.keyboard.press("Shift+Tab");
+		await expect(bars.nth(0)).toBeFocused();
+		await expect(notesOf(bars, 0)).toBeVisible();
+	});
+
+	test("focus already in a bar when the notes are turned on: Escape still hides one bar only", async ({
+		page,
+	}) => {
+		const source = await threeBars(page);
+		await expect(source).toHaveCount(3);
+		// A chart drawn elsewhere (a shadow root and no text), a bar focused, then `chord-notes` set:
+		// the element starts listening with focus already inside its root.
+		await page.evaluate(() => {
+			const from = document.querySelector("#notes");
+			const el = document.createElement("barmark-chart");
+			el.id = "drawn";
+			el.attachShadow({ mode: "open" }).innerHTML = from?.shadowRoot?.innerHTML ?? "";
+			document.body.append(el);
+			el.shadowRoot?.querySelector<HTMLElement>(".bm-bar[tabindex]")?.focus();
+			el.setAttribute("chord-notes", "");
+		});
+		const bars = page.locator("#drawn .bm-bar[tabindex]");
+		await expect(bars.nth(0)).toBeFocused();
+		await expect(notesOf(bars, 0)).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(notesOf(bars, 0)).toBeHidden();
+		await page.keyboard.press("Tab");
+		await expect(bars.nth(1)).toBeFocused();
+		await expect(notesOf(bars, 1)).toBeVisible();
+	});
+
+	test("by touch: after Escape, a tap on another bar shows its notes", async ({ browser }) => {
+		const context = await browser.newContext({ hasTouch: true });
+		const page = await context.newPage();
+		const bars = await threeBars(page);
+		await bars.nth(0).tap();
+		await expect(notesOf(bars, 0)).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(notesOf(bars, 0)).toBeHidden();
+		await bars.nth(2).tap();
+		await expect(bars.nth(2)).toBeFocused();
+		await expect(notesOf(bars, 2)).toBeVisible();
+		await context.close();
 	});
 });

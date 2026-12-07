@@ -30,15 +30,80 @@ const props = (el: Element | null) =>
 	);
 
 describe("a system's wrap attributes", () => {
-	test("the system carries its fit step, cells, rows, widest cell and allowance", () => {
+	test("the system carries its fit step, bars, rows, widest bar and its count's width, as a plain row does", () => {
 		const system = doc(WIDE).querySelector(".bm-system");
 		expect(system?.getAttribute("data-fit")).toBe("48");
 		const p = props(system);
-		expect(Object.keys(p)).toEqual(["--bm-c", "--bm-parts", "--bm-w", "--bm-g"]);
+		expect(Object.keys(p)).toEqual(["--bm-c", "--bm-parts", "--bm-w", "--bm-g", "--bm-u"]);
 		expect(p["--bm-c"]).toBe(4);
 		expect(p["--bm-parts"]).toBe(2);
 		expect(p["--bm-w"]).toBeGreaterThan(10);
-		expect(p["--bm-g"]).toBe(5);
+		// No repeat count, so no room kept for one.
+		expect(p["--bm-g"]).toBe(0);
+		const counted = doc(
+			"part: Gtr = Guitar\npart: Pno = Piano\nGtr |: C | D :| x2\nPno | E | F |\n",
+		);
+		expect(props(counted.querySelector(".bm-system"))["--bm-g"]).toBe(1.56);
+	});
+
+	test("with wrap off, a system says what it said before: every cell, the widest of them, the fit's allowance", () => {
+		const text =
+			"part: Gtr = Guitar\npart: Pno = Piano\nGtr |: C | D | ... | D.C. :| x2\nPno | E | F | ... | D.C. |\n";
+		const system = doc(text, { wrap: false }).querySelector(".bm-system");
+		expect(system?.getAttribute("style")).toBe("--bm-c:4;--bm-parts:2;--bm-w:4.68;--bm-g:5");
+		expect(system?.querySelectorAll("[style*='--bm-r']")).toHaveLength(0);
+	});
+
+	test("a system's widest is a bar's or a cell's after its last bar, whichever is wider: where those cells flow they share its columns", () => {
+		const line = "| C | F | ... | D.C. al Fine | x2";
+		const system = props(
+			doc(
+				`# T\npart: Gtr = Guitar\npart: Bs = Bass\n## I\n| C | Fine |\n## A\nGtr ${line}\nBs ${line}\n`,
+			).querySelector(".bm-system"),
+		);
+		const row = props(
+			doc(`# T\n## I\n| C | Fine |\n## A\n${line}\n`).querySelectorAll(".bm-grid>.bm-row")[1] ??
+				null,
+		);
+		expect(row["--bm-w"]).toBe(4.68);
+		expect(system["--bm-w"]).toBeGreaterThan(4.68);
+		expect(system["--bm-w"]).toBeLessThan(system["--bm-h"]);
+	});
+
+	test("a row and a system say their bars' summed width up to the last bar (`--bm-u`), the system's by its columns' widest", () => {
+		const text =
+			"part: Gtr = Guitar\npart: Pno = Piano\n| C | F | G | Am | ... |\nGtr | C | Ebmaj7(#11) Abmaj7 | ... |\nPno | Ebmaj7(#11) Abmaj7 | F | ... |\n";
+		const html = doc(text);
+		const row = props(html.querySelector(".bm-grid>.bm-row"));
+		expect(row["--bm-u"]).toBe(18.72);
+		const system = props(html.querySelector(".bm-system"));
+		expect(system["--bm-u"]).toBe(2 * system["--bm-w"]);
+		expect(props(doc(text, { wrap: false }).querySelector(".bm-system"))["--bm-u"]).toBeUndefined();
+	});
+
+	test("cells after the system's last bar: their count and width, the last bar's width, and each cell's place after it", () => {
+		const text =
+			"part: Gtr = Guitar\npart: Pno = Piano\nGtr | C | D | ... | D.C. |\nPno | E | F | ... | D.C. |\n";
+		const system = doc(text).querySelector(".bm-system");
+		const p = props(system);
+		expect(Object.keys(p)).toEqual([
+			"--bm-c",
+			"--bm-parts",
+			"--bm-w",
+			"--bm-g",
+			"--bm-u",
+			"--bm-e",
+			"--bm-h",
+			"--bm-wl",
+		]);
+		expect([p["--bm-c"], p["--bm-e"]]).toEqual([2, 2]);
+		expect(p["--bm-h"]).toBeGreaterThan(2);
+		for (const row of system?.querySelectorAll(":scope>.bm-part-row") ?? [])
+			expect(
+				[...row.querySelectorAll(":scope>.bm-bar")].map(
+					(c) => c.getAttribute("style")?.match(/--bm-r:(\d+)/)?.[1] ?? null,
+				),
+			).toEqual([null, "0", "1", "2"]);
 	});
 
 	test("each part row its place, each cell its index; nothing else in the system has a style", () => {
@@ -73,9 +138,14 @@ describe("a system's wrap attributes", () => {
 		const cells = [
 			...(system?.querySelectorAll(".bm-part-row")[1]?.querySelectorAll(":scope>.bm-bar") ?? []),
 		];
-		expect(cells.map((c) => c.getAttribute("style"))).toEqual(cells.map((_, i) => `--bm-i:${i}`));
-		expect(cells).toHaveLength(4);
-		expect(props(system)["--bm-c"]).toBe(4);
+		expect(cells.map((c) => c.getAttribute("style"))).toEqual([
+			"--bm-i:0",
+			"--bm-i:1",
+			"--bm-i:2;--bm-r:0",
+			"--bm-i:3;--bm-r:1",
+		]);
+		// The segno is shared among the lines as a bar is; the jump after the last bar follows it.
+		expect([props(system)["--bm-c"], props(system)["--bm-e"]]).toEqual([3, 1]);
 	});
 
 	test("with columns: \"row\" a system's parts still share columns: its fit sums each column's widest", () => {

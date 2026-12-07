@@ -4299,6 +4299,63 @@ those never reached, or reached in a repeat with passes enough for their verse (
   `main`'s width. The rule: a `var()` read outside the condition that sets
   it needs a fallback, unless the property's own fallback is what you
   want; and a layout change needs a test of what it must leave alone.
+- **And systems (2026-12-07).** Writing the plain row's rules once for
+  both a plain row and a system's rows (`:is(.bm-grid>.bm-row,.bm-system>*)`)
+  made a system's own count rule lose: `:is()` takes its most specific
+  argument, so the shared selector weighed five classes and the system's
+  `.bm-system>*>.bm-repeat` four, and an unwrapped system's count left the
+  section's last column. The system's rule now names `.bm-row`. Then above
+  96em (1536 px), where no fit step sets `--bm-room`, a count rule failed
+  although every term that used the missing value was multiplied by zero:
+  a `var()` with no value makes the whole declaration invalid at
+  computed-value time, whatever it is multiplied by, and `grid-column` fell
+  back to `auto`. The terms read off the step now carry fallbacks
+  (`var(--bm-x,1)`, `var(--bm-s,0)`). Both were caught by comparing an
+  unwrapped chart with systems against the stylesheet without the wrap
+  rules, at 900 and 1600 px; the system invariant sweep could not see
+  them, since a count after the last cell passes it in the wrong column. The rule: an `:is()` list is
+  as heavy as its heaviest member, and multiplying by zero does not guard
+  a `var()`.
+- **A system's columns cannot shrink, so its estimate must not assume they
+  do (2026-12-07, #431's review).** The trailing-cell rule budgeted a
+  line's last bar at that bar's own width (`--bm-wl`), as a plain row's.
+  In a system every track is `minmax(max-content,auto)`: a column is as
+  wide as its widest bar on any line, so at one bar a line the last bar's
+  column is the widest bar's, and a fermata put beside a narrow last bar
+  ran up to 58 px past the box (38 of 11,016 layouts in the review's
+  differential; a plain row's `min-content` tracks absorbed the same error).
+  A system's line is now budgeted at the widest bar for every column it
+  fills (`--bm-xb`), and the invariant sweep gained systems of mixed widths
+  with cells after the last bar, which fail without it. The rule: an
+  estimate of a grid line must price each track as the grid sizes it, not
+  as the cell in it. A second case, in Firefox only (re-review, same day):
+  where the cells after the last bar flow onto a line of their own they
+  land in the bar columns, and a `D.C. al Fine` wider than every bar
+  widened its column, so the lines above it ran their count 4 to 12 px past
+  the box. A system's widest (`--bm-w`) now counts those cells too.
+  Chromium drew the same chart inside the box, so only a Firefox probe
+  showed it; the sweep now holds narrow bars with a wide jump.
+- **A sum of estimates needs room to spare (2026-12-07, re-review).** The
+  one-line rule took one line where a row's or a system's bars, each at its
+  estimated width, summed to no more than the room. The estimates are
+  calibrated on Chromium; Firefox drew Amazing Grace's bars 12 to 15
+  percent wider (a bar 171 px against 148, a melody slot 51 px against 41),
+  so its systems ran up to 21 px past the box at 800 to 920 px, where main
+  wrapped them. The balanced count never showed this, since a count of the
+  widest bar leaves slack in every narrower one; a sum has none by
+  construction. The shortcut now asks for a tenth to spare (`--bm-o`: the
+  sum and the cells after the last bar, times 1.1), and a browser test pins
+  the factor by measuring the room the stylesheet resolves (a probe as wide
+  as `--bm-free` em). Safari, on a phone above all, is unmeasured.
+- **Known limits of the wrap's estimates, queued (2026-12-07).** Where the
+  last bar moves down with the cells after it (`--bm-s`), the bar before
+  it can be left alone on its line: `Gtr | C | D | D | D | G | ... | D.C. |`
+  over a second part, at 430 to 470 px, draws 3 / 1 / 3 where it drew
+  4 + 3. And a bar's width is an estimate: a metered bar (`[2/4] Gmmaj7`)
+  is estimated at 5.8em and drawn at 6.1em, so a row that fits on one line
+  by its summed widths exactly at its threshold is squeezed there. Both
+  are the estimate, not the arithmetic: fixing them means a better
+  per-bar estimate or a measurement, not another rule.
 
 ### Two flaky home-page tests were the page losing what a reader did before its script ran (2026-12-07, site)
 

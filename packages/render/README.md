@@ -404,7 +404,8 @@ above, `Gtr` and `Pno` again, and `3`). The number is the one the bar is
 spoken by, so a line after a jump or a repeat shows that bar's own number,
 and with `barNumbers: "played"` its played numbers (`3 · 7 · 11`). With bar
 numbers off, the labels still repeat and no line has a number. A plain row
-wraps the same way, by the same arithmetic: as few lines as its widest bar
+wraps the same way, by the same arithmetic: one line where its bars, each
+at its own width, fit there; else as few lines as its widest bar
 allows at the box's width (counted in whole em of the box), the bars shared
 evenly among them (four bars on two lines are 2 + 2, eight on three are 3,
 3, 2), each later line starting with its first bar's number. Repeat signs,
@@ -416,11 +417,13 @@ them on one line (whenever they are fewer than a line's bars, they share
 the last bar's line). A repeat count follows the last cell on its line, or
 takes a line of its own where even one bar and the count are wider than
 the box. A
-system wraps by the same fit steps and
-width estimates as a section (with shared columns, estimated from its whole
-section, since an unwrapped system shares the section's columns; with
-`columns: "row"`, from its own parts, which still share theirs), then puts
-as many bars on a line as its widest bar leaves room for. While a system
+system wraps by the same arithmetic as a plain row, at the same container
+widths: a system and a plain row whose widest bar, bars and gutter are the
+same break at the same bars, and the cells after a system's last bar and
+its repeat count are placed as a plain row's, except that a system's
+columns are as wide as their widest bar on any line, so a fermata goes
+beside a system's last bar only where the line has room at that width.
+While a system
 fits it keeps the section's columns, lined up with the plain rows'. The
 repeated labels and numbers are drawn, not written: a screen reader hears
 each bar's number once, with the bar, as before.
@@ -433,10 +436,9 @@ would fit); a plain row's count, too, comes from its widest bar, so a row
 with one busy bar can take a line more than its bars need, and a row with
 a repeat count keeps room for it on every line; the bars of a wrapped
 system or row are shared evenly, so two parts of four wide bars that once
-broke 3 + 1 now break 2 + 2; a plain
-row counts from the box's width to the em while a system counts from its
-coarser fit step, so beside a plain row a system can break sooner, at other
-bars. Where one bar beside the gutter is already wider than the box (very
+broke 3 + 1 now break 2 + 2; a system's label column is counted at its
+estimated width, so a system with long labels can take a line more than
+before. Where one bar beside the gutter is already wider than the box (very
 large text), a plain row's first number takes a line of its own above its
 bars, and its later lines show no number. A bar is never
 drawn narrower than its chords: where the label column and the widest bar
