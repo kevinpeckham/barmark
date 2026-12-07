@@ -119,9 +119,14 @@ const ROOT = join(import.meta.dir, "../../..");
  * which ended 38 overflows a wrapped system had drawn. Then 60,115 (9
  * more) after its re-review: a system's widest counts the cells after its
  * last bar, and off its fit step a system's count stays on its row. Then
- * 60,119 (4 more) once the one-line rule asks for a tenth to spare.
+ * 60,119 (4 more) once the one-line rule asks for a tenth to spare. Then
+ * 60,156 (37 more) for two repairs from the accessibility audit: the
+ * fermata drawn in CanvasText in forced colours (a forced-colours block of
+ * its own, so the base stylesheet and the shared-columns snapshots stay as
+ * they were), and the shadow root listening for focus moving between bars,
+ * so one Escape no longer hides every later bar's chord notes.
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (53,369) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (53,406) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -144,7 +149,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 53_369;
+const BEFORE_DIAGRAMS = 53_406;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -211,7 +216,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 60,119 bytes gzipped (a limit re-anchored at 53,369 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 60,156 bytes gzipped (a limit re-anchored at 53,406 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);

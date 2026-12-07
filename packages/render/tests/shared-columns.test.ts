@@ -8,6 +8,7 @@ import { type RenderOptions, renderChart, stylesheet } from "../src/index.js";
 import {
 	CHORD_NOTES_CSS,
 	DIAGRAMS_CSS,
+	FORCED_SIGNS_CSS,
 	ROW_COLUMNS_CSS,
 	SYSTEM_FIT_CSS,
 	SYSTEM_WRAP_CSS,
@@ -18,11 +19,11 @@ import { withoutLineMarks } from "./wrap-mask.js";
 // `columns: "shared"`, the default, draws every chart byte for byte as
 // render 0.18.0 did (Kevin, 2026-11-10), and with `chordDiagrams` off a chart
 // draws as it did before diagrams existed. The stylesheet only gains the
-// strip's rules, then the "row" rules, then the rules that keep a system too
+// forced-colours rule that draws the fermata in CanvasText, then the strip's rules, then the "row" rules, then the rules that keep a system too
 // wide for its box from squeezing its chords into each other (it scrolls
 // inside the chart instead), then the chord notes' rules (`chordNotes`, a
 // chord's notes on hover and focus), then the rules that wrap a system as
-// a whole on a narrow screen, at its end, and the comparison takes all five
+// a whole on a narrow screen, at its end, and the comparison takes all six
 // out, so what is hashed is the output as it was. With
 // `chordNotes` off a chart's markup is as it was: only its rules are new. The system rules change no
 // markup: they select a grid that holds a system with `:has()`, so the
@@ -150,8 +151,13 @@ const OPTIONS: Record<string, RenderOptions> = {
 const hash = (html: string) => createHash("sha256").update(html).digest("hex");
 /** The rules appended since 0.18.0, in their order at the stylesheet's end. */
 const APPENDED =
-	DIAGRAMS_CSS + ROW_COLUMNS_CSS + SYSTEM_FIT_CSS + CHORD_NOTES_CSS + SYSTEM_WRAP_CSS;
-/** Today's markup with the strip's, the "row", the system, the chord notes' and the system wrap's rules taken out of its stylesheet: what 0.18.0 drew. */
+	FORCED_SIGNS_CSS +
+	DIAGRAMS_CSS +
+	ROW_COLUMNS_CSS +
+	SYSTEM_FIT_CSS +
+	CHORD_NOTES_CSS +
+	SYSTEM_WRAP_CSS;
+/** Today's markup with the forced signs', the strip's, the "row", the system, the chord notes' and the system wrap's rules taken out of its stylesheet: what 0.18.0 drew. */
 const asBefore = (html: string) => html.replace(stylesheet, () => stylesheet.replace(APPENDED, ""));
 
 /** Whether a pass plays a replay in the chart: its numbers then count the bars on the page. */
