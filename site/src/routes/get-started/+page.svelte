@@ -99,7 +99,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 					>
 						<th scope="row" class="{cell} font-400 whitespace-nowrap">
 							<a href="/packages/{pkg.slug}" class={link}><code class={code}>{pkg.name}</code></a>
-							<a href={pkg.step} class="block text-xs opacity-60 {link}">Step below</a>
+							<a href={pkg.step} class="block py-1 text-xs opacity-60 {link}">Step below</a>
 						</th>
 						<td class="{cell} max-w-sm opacity-80">{pkg.does}</td>
 						<td class="{cell} max-w-xs opacity-80">{pkg.when}</td>

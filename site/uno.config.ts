@@ -13,6 +13,28 @@ export default defineConfig({
 	extractors: [extractorSvelte()],
 	presets: [presetWind4({ preflights: { reset: true } }), presetIcons({ warn: true })],
 	transformers: [transformerDirectives(), transformerVariantGroup()],
+	preflights: [
+		{
+			// The icons are masks painted with background-color: currentColor. Forced colours
+			// repaint every background as Canvas, so they vanished (Previous and Next were empty
+			// boxes). A system colour is never forced, so each icon is painted in the one its
+			// control's text is forced to: a link's, a button's, a disabled button's, or the text's.
+			// `span` makes each rule outweigh the generated `.i-ph-…` rule (0,1,1 over 0,1,0),
+			// which comes later and would otherwise win: every icon is a span.
+			// (The selector is built in two pieces: whole, the extractor reads it as an icon name.)
+			getCSS: () => {
+				const icon = `span[class*="${"i-"}${"ph-"}"]`;
+				return [
+					"@media (forced-colors:active){",
+					`${icon}{background-color:CanvasText}`,
+					`a ${icon}{background-color:LinkText}`,
+					`button ${icon}{background-color:ButtonText}`,
+					`button:disabled ${icon}{background-color:GrayText}`,
+					"}",
+				].join("");
+			},
+		},
+	],
 	theme: {
 		// The stacks presetWebFonts built for these families, now that the files ship with the site.
 		font: {

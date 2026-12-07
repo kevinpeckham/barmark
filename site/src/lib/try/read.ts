@@ -171,3 +171,12 @@ export function summarize(reading: Reading): string {
 			return "";
 	}
 }
+
+type Diagnostic = Extract<Reading, { kind: "chart" }>["diagnostics"][number];
+
+/** A chart problem as the page shows it: its severity in words, not only in colour (WCAG 1.4.1). */
+export const diagnosticText = (d: Diagnostic): string =>
+	`${d.severity === "error" ? "Error" : "Warning"} on line ${d.line}: ${d.message}`;
+
+/** The id of the element that lists the problems with what is typed: the box's description. */
+export const PROBLEMS_ID = "try-problems";
