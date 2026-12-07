@@ -180,6 +180,16 @@ const chordOptions = (p: URLSearchParams): RenderOptions => ({
 	...(p.has("notes") ? { chordNotes: true } : {}),
 });
 
+/** A chart of the repository's own, by its name: `examples/<name>.chart.md`, else MusicXML's fixture. */
+const repoChart = (name: string) => {
+	if (!/^[a-z-]+$/.test(name)) return "";
+	for (const dir of ["../../../examples", "../../musicxml/tests/fixtures"])
+		try {
+			return readFileSync(join(import.meta.dir, dir, `${name}.chart.md`), "utf8");
+		} catch {}
+	return "";
+};
+
 function chartPage(url: URL, hostile: boolean): Response {
 	const p = url.searchParams;
 	const options: RenderOptions = {
@@ -193,7 +203,8 @@ function chartPage(url: URL, hostile: boolean): Response {
 		...chordOptions(p),
 	};
 	// `text`: charts given in the address, each drawn in turn, for the tests that walk many rows.
-	const given = p.getAll("text");
+	// `file`: a chart of the repository's own by name (`examples/` or MusicXML's fixtures), as `text` is.
+	const given = [...p.getAll("text"), ...p.getAll("file").map(repoChart)];
 	const chart = CHARTS[param(p, "chart", "example")] ?? "";
 	const drawn = given.length
 		? given.map((t) => renderChart(t, options)).join("")
