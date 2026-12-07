@@ -38,6 +38,16 @@ describe("the home page's examples", () => {
 		]);
 	});
 
+	test("each one is its own textarea value: no carriage return, no leading newline", () => {
+		// The source box adopts what the browser holds when the page's script
+		// starts (SourceEditor), and a textarea drops a leading newline and turns
+		// CR LF into LF: either would make an untouched example look edited.
+		for (const text of texts) {
+			expect(text.includes("\r")).toBe(false);
+			expect(text.startsWith("\n")).toBe(false);
+		}
+	});
+
 	test("each one's title is its chart's", () => {
 		for (const [i, e] of EXAMPLES.entries()) expect(parseChart(texts[i] ?? "").title).toBe(e.title);
 	});

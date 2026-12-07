@@ -1,10 +1,16 @@
 <script lang="ts">
+import { keepBeforeHydration } from "#lib/textarea.js";
+
 let { value = $bindable(), label }: { value: string; label: string } = $props();
+
+const ID = "barmark-source";
+
+keepBeforeHydration(ID);
 </script>
 
-<label class="sr-only" for="barmark-source">{label}</label>
+<label class="sr-only" for={ID}>{label}</label>
 <textarea
-	id="barmark-source"
+	id={ID}
 	bind:value
 	spellcheck="false"
 	autocapitalize="off"

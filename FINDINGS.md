@@ -4266,3 +4266,53 @@ those never reached, or reached in a repeat with passes enough for their verse (
   `main`'s width. The rule: a `var()` read outside the condition that sets
   it needs a fallback, unless the property's own fallback is what you
   want; and a layout change needs a test of what it must leave alone.
+
+### Two flaky home-page tests were the page losing what a reader did before its script ran (2026-12-07, site)
+
+- **The symptom.** `the key › works from the keyboard` failed once in CI
+  (2026-12-05: after Escape and ArrowDown, no "G (original)" in the Key
+  menu) and `markup in the source is shown as text, never run` once
+  locally (2026-12-04: the chart did not show the new title). Both passed
+  on a re-run. Plain repeats (6 workers, 50 each) never failed; 24
+  workers, 200 each, failed the key test 7 times and the markup test 17.
+- **The cause, two site bugs.** Both tests `fill` the home page's source
+  right after `goto`, and under load that lands before or during
+  hydration. The failure snapshots showed two things a person can do too.
+  1. *An edit made before the script ran was never drawn.* Svelte adopts a
+     pre-hydration edit into `text` while hydrating, before `ChartRender`
+     starts; `ChartRender` took `text` at start as the text it had drawn,
+     but hydration keeps the server's markup, of Greensleeves. Its effect
+     saw nothing new and the chart stayed Greensleeves beside the edited
+     source, until the next key.
+  2. *A caret or selection made before the script ran was lost.*
+     Svelte's `remove_textarea_child` empties an unedited textarea on
+     hydration and `bind:value` writes the value back, which sends the
+     caret to the end. Playwright's `fill` selects all, then inserts in a
+     second step: when hydration fell between, the new text was appended
+     to Greensleeves, whose key, Am, the Key menu then offered. Try It's
+     box lost a selection the same way (select all, type `| D |`, get
+     `Cø| D |`).
+  Both were reproduced deterministically by holding the page's script
+  (`holdScript`), as a slow connection would.
+- **The fix.** `ChartRender` writes a fingerprint (FNV-1a) of the text it
+  drew into its prerendered markup as a comment, and on mount draws again
+  if the markup in the page (the server's, after hydration) is of other
+  text; a text too long to preview at that point is never drawn, as on
+  the normal path. `keepBeforeHydration` (`site/src/lib/textarea.ts`),
+  called from `SourceEditor` and Try It before their markup hydrates,
+  assigns the prerendered textarea's value to itself: that marks it edited
+  without moving the caret, so Svelte adopts its value and never rewrites
+  it. A first version put the selection back with `setSelectionRange` on
+  mount; review replaced it, as that could pull focus back to a box the
+  reader had left in Safari. The adopted value is the browser's, which
+  drops a leading newline and turns CR LF into LF, so unit tests hold
+  every example to neither. Try It's own edit-before-script case was
+  never broken: its reading follows a second state an effect updates
+  after mount. Six tests hold the script (and check it really was held)
+  and cover an edit, a selection with the focus kept, an untouched page
+  (no redraw, Reset disabled) and an over-long paste. After: 200 runs
+  each of those six and the two flaky tests at 24 workers, no failure.
+- **The rule.** A prerendered page is usable before its script runs, and
+  a test that acts right after `goto` is a reader on a slow connection.
+  When such a test flakes, hold the script and act first: what is lost
+  there is a site bug, not a test to make wait.
