@@ -410,7 +410,8 @@ test.describe("A16: typing in Try It is quiet until the reader pauses", () => {
 				subtree: true,
 			});
 		});
-		await box.fill("");
+		// Typed over the whole text, so there is no empty box to pause on before the first key.
+		await box.press("ControlOrMeta+a");
 		await box.pressSequentially("| G | Cxq |", { delay: 40 });
 		// Shown at once: the problem is on the page before any pause.
 		await expect(page.locator("#try-problems")).toHaveText(/Error on line 1/, { timeout: 300 });
