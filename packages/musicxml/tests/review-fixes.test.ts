@@ -56,6 +56,9 @@ describe("a Segno or Coda with no bar between it and a To Coda, Fine or jump", (
 			"a To Coda before the first bar, a D.C. back to it",
 			"| To Coda |\n| C | D.C. al Coda |\n| Coda | F |",
 		],
+		["a D.C. in a repeated section", "## A x2\n| D.C. | C |"],
+		["a D.S. after its Segno in a repeated section", "## A x2\n| C | Segno | D.S. | D |"],
+		["a D.S. at the end of a repeated section", "## A x3\n| C | Segno | D.S. |"],
 		[
 			"a D.S. al Coda straight after its Segno, a To Coda later",
 			"| C | Segno | D.S. al Coda | D | To Coda | E |\n| Coda | F |",

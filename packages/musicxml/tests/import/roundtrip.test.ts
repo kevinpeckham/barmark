@@ -194,6 +194,9 @@ test.each([
 		"after a D.S. al Coda straight after its Segno",
 		"| C | Segno | D.S. al Coda | D | To Coda | E |\n| Coda | F |\n",
 	],
+	["after a D.C. in a repeated section", "## A x2\n| D.C. | C |\n"],
+	["after a D.S. after its Segno in a repeated section", "## A x2\n| C | Segno | D.S. | D |\n"],
+	["after a D.S. at the end of a repeated section", "## A x3\n| C | Segno | D.S. |\n"],
 	// The file's play order runs past `playedOrder`'s cap, so the import can't
 	// tell which bars it reaches: no bar is reported as never played.
 	[

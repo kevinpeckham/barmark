@@ -359,11 +359,18 @@ function swapsWrongly(w: Walk, d: Direction, last: Measure | undefined): boolean
 	return (!last || segno) && armedAfter(w);
 }
 
-/** Whether something after the cell being walked plays differently after the jump: on its own line, or after it. */
+/**
+ * Whether something plays differently after the jump: the repeated section
+ * the jump is in (its `x N` is on the heading above it, and after the jump
+ * it plays once), or something on the jump's line after it, or after that.
+ */
 function armedAfter(w: Walk): boolean {
+	if (w.section !== null && w.section.repeat !== null) return true;
 	const line = w.parse.lines[w.line];
 	const later = w.armed[w.line + 1] ?? { armed: false, bars: false };
 	if (line?.kind !== "bars") return later.armed;
+	// The slice is per jump cell, so quadratic only for a line of thousands of
+	// jumps: a chart with more than one jump is an error, refused before export.
 	return repeatsLine(line) || cellsArm(line.cells.slice(w.cell + 1), later).armed;
 }
 
