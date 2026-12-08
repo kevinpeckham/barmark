@@ -9,6 +9,22 @@ not here.
 
 ## Testing
 
+### A field only a test read looked unread, because `bun test` does not type-check (2026-12-08, `@barmark/musicxml`)
+
+**Symptom:** the round-trip review called `ReadMeasure.written` (the measure's
+`text`) an unread field. Removing it passed `bun test tests/import/read.test.ts`
+and then failed 24 tests in `order.test.ts`, each "as tests/play.ts plays its
+export".
+
+**Cause:** no source file reads it, but `order.test.ts` maps the import's
+play order to the export's page numbers through it. Bun strips types and
+reads `undefined` without complaint, so only `tsc` (`bun run check`) names
+the reader.
+
+**Fix:** kept and renamed `shown`, the export's name for the page number it
+holds (`src/import/read.ts`). Before calling a field unread, run `bun run
+check` with it removed, not only the tests.
+
 ### A wrapped `|:` drew a plain bar line for as long as sections have wrapped, and no test compared a sign wrapped with the same sign unwrapped (2026-12-05, `@barmark/render`)
 
 **Symptom:** `|: C | F | G | Am :| x2` in a box narrow enough to wrap opened
@@ -1214,6 +1230,37 @@ When converting to a format that keeps written order, test the played
 order, not just the written marks.
 
 ## Design
+
+### A text event that starts with `@` turns a MIDI file into a karaoke file (2026-12-08, `@barmark/midi`)
+
+**Symptom:** writing a chart's text lines as text events, a replay's text
+line `@home` made the import write the description and every other text
+line as lyric rows.
+
+**Cause:** the import, as karaoke players do, reads a file with no lyric
+events but a track whose text events include an `@` header (`@T` the title)
+as a `.kar` file, its text events the lyrics (`src/import/lyrics.ts`,
+`lyricSource`).
+
+**Fix:** a text line that starts with `@` is written with a space before it
+(`src/perform/texts.ts`, `textEvent`); `tests/roundtrip.test.ts` holds that
+text lines change nothing the import writes.
+
+### A Segno or Coda waits for the next measure and a To Coda goes on the last, so with no bar between them the file swapped them (2026-12-08, `@barmark/musicxml`)
+
+**Symptom:** `| Segno | To Coda |` on a line of its own (or `| C | Segno |
+To Coda |`) came back from export and import without its jumps, and a bar
+barmark never plays played.
+
+**Cause:** the export hangs Segno and Coda on the start of the next measure
+and To Coda, Fine and the jumps on the end of the last (`measures.ts`,
+`directionCell`), so a sign written before a To Coda with no bar between
+them lands after it in the file, and a To Coda before the first bar had no
+measure at all. The D.S. then jumped forward, and the import, finding a
+structure it could not place, dropped all four with "can't place" warnings.
+
+**Fix:** such a chart is exported in play order, the existing fallback for
+jumps MusicXML can't hold (`tests/review-fixes.test.ts`).
 
 ### In forced colours a Highlight fill hid its own HighlightText, and the mask icons vanished (2026-12-07, site, accessibility audit A1/A4)
 
