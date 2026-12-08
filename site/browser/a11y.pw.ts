@@ -565,7 +565,7 @@ test.describe("A19: a printed page is its content, dark on white", () => {
 	for (const path of ["/", "/syntax", "/get-started", "/try", "/packages/render"])
 		test(`${path}: no navigation, footer or controls; the page on white`, async ({ page }) => {
 			await page.goto(path);
-			expect(await shown(page, 'nav[aria-label="Site"], body footer')).toBe(0);
+			expect(await shown(page, 'nav[aria-label="Site"]')).toBe(0);
 			expect(await shown(page, "main button, main [role=radiogroup], main input")).toBe(0);
 			const body = page.locator("body");
 			expect(await body.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe("none");
@@ -576,6 +576,24 @@ test.describe("A19: a printed page is its content, dark on white", () => {
 			// The content stays.
 			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 		});
+
+	test("the footer's licences and Verovio's credit print, dark and whole", async ({ page }) => {
+		// The home page shows a score, engraved by the modified Verovio the footer credits.
+		await page.goto("/");
+		const footer = page.locator("body footer");
+		await expect(footer).toBeVisible();
+		for (const words of [
+			"MIT",
+			"CC BY 4.0",
+			"scores engraved by a modified build of Verovio © Laurent Pugin and others",
+			"LGPL-3.0",
+		])
+			await expect(footer).toContainText(words);
+		expect(await footer.evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
+		expect(await contrast(page, await style(footer, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+		const link = footer.getByRole("link", { name: "LGPL-3.0" });
+		expect(await contrast(page, await style(link, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+	});
 
 	test("a code window prints dark on white, whole, and not split across pages", async ({
 		page,

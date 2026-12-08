@@ -45,9 +45,12 @@ export default defineConfig({
 				[
 					"@media print{",
 					// The chrome and the controls. Try It's box stays: it holds what the person wrote.
-					'nav[aria-label="Site"],body footer,main button,main [role=radiogroup],main input,main select,',
+					// The footer stays: it is the licences and Verovio's credit, which go with the page.
+					'nav[aria-label="Site"],main button,main [role=radiogroup],main input,main select,',
 					'main :has(>label[for="guide-search"]),main :is(.button-link,.button-accent-solid,.button-outline){display:none!important}',
 					"body{background:#fff!important;color:#000!important}",
+					"body footer{opacity:1!important;color:#000!important;border-color:#999!important}",
+					"body footer a{color:inherit!important}",
 					".text-ink,.marketing-section-heading,main [class*=text-accent],main .text-oxford{color:#000!important}",
 					// Windows: white, a thin rule for their edge, whole on one page where they fit.
 					".device-window{background:#fff!important;border:1px solid #999!important;break-inside:avoid}",
