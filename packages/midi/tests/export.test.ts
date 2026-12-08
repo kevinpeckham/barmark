@@ -146,6 +146,11 @@ describe("exportMidi", () => {
 		]);
 	});
 
+	test("an empty ### note writes no text event, as MusicXML writes nothing for it", () => {
+		const { tracks } = read1("###\n| C |\n####\n| G |\n###   \n");
+		expect((tracks[0] ?? []).filter((e) => e.type === "text")).toEqual([]);
+	});
+
 	test("a text line before a bar no pass plays goes after the played bar written before it", () => {
 		const { tracks } = read1("| C | Fine |\n| G | D.C. al Fine |\nunplayed\n| E |\n");
 		const texts = (tracks[0] ?? []).filter((e) => e.type === "text").map((e) => [e.tick, e.text]);

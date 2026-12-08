@@ -72,6 +72,8 @@ export function textsOf(parse: ChartParse, bars: Performance["bars"]): Performan
 	for (const l of parse.lines) {
 		if (l.kind === "text") {
 			const text = shownText(l);
+			// An empty note (`###`) shows nothing, so it writes nothing, as in MusicXML.
+			if (text.trim() === "") continue;
 			if (w.replay) w.out.push({ at: w.replay, text });
 			else w.pending.push(text);
 		} else if (l.kind === "section") {
