@@ -516,3 +516,24 @@ describe("chord symbols written as text", () => {
 		expect(r.diagnostics).toEqual([]);
 	});
 });
+
+// A vamp played a hundred times runs past the played order's own cap
+// (`max(4 × measures, 64)`), but the self-check still learns which bars the
+// file reaches: only the bar after the D.C. al Fine need not play.
+test("past the played order's cap, only the bar the file never reaches is excused", () => {
+	const bar = note("C", 4, 4);
+	const words = (text: string, sound: string) =>
+		`<direction placement="above"><direction-type><words>${text}</words></direction-type><sound ${sound}/></direction>`;
+	const { bars, writtenOut } = structureOf(
+		xml`${[
+			`${attributes("<divisions>1</divisions>")}<barline location="left"><repeat direction="forward"/></barline>${bar}<barline location="right"><repeat direction="backward" times="100"/></barline>`,
+			`${bar}${words("Fine", 'fine="yes"')}`,
+			`${bar}${words("D.C. al Fine", 'dacapo="yes"')}`,
+			bar,
+		]
+			.map((b, i) => measure(i + 1, b))
+			.join("")}`,
+	);
+	expect(writtenOut).toBe(false);
+	expect(pick(bars, "needNotPlay")).toEqual([undefined, undefined, undefined, true]);
+});
