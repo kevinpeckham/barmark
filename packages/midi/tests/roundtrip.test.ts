@@ -14,6 +14,13 @@ describe("round trip", () => {
 		}
 	});
 
+	test("text lines in the file change nothing the import writes", () => {
+		const bare = "## Verse\n| C | G |\n\n## Chorus\n| D |\n\n## Verse\n";
+		const texts =
+			"A slow one.\n## Verse\nsoftly\n| C | G |\nend\n\n## Chorus\n| D |\n\n## Verse\n@home\n";
+		expect(throughMidi(texts)).toBe(throughMidi(bare));
+	});
+
 	test("every chart sounds the same on every beat", () => {
 		const charts: [string, string][] = [["at a glance", AT_A_GLANCE], ...corpus()];
 		const misses: string[] = [];

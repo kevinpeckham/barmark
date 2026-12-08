@@ -8,7 +8,7 @@ const TIMEOUT = 60_000;
 
 const CHORDS = ["C", "F", "G7", "Am", "Dm7", "Em", "Bb", "E7"];
 
-/** `bars` bars of two parts, four chords a bar each, and a sung melody with a syllable on every beat. */
+/** `bars` bars of two parts, four chords a bar each, a sung melody with a syllable on every beat, and a text line every four bars. */
 function chart(bars: number): string {
 	const out = [
 		"# Scale",
@@ -28,6 +28,7 @@ function chart(bars: number): string {
 			mel.push(" {C4}:la {D4}:la- {E4}:di {F4}:da ");
 		}
 		out.push(
+			`play bar ${b + 1} softly`,
 			`Gtr    |${gtr.join("|")}|`,
 			`Vo     |${vo.join("|")}|`,
 			`Vo.Mel |${mel.join("|")}|`,
@@ -52,22 +53,23 @@ function timed(text: string): { ms: number; bytes: Uint8Array } {
 	return { ms, bytes };
 }
 
-/** Note-ons and lyric events across the file, to show the long export wrote everything. */
-function counts(bytes: Uint8Array): { ons: number; lyrics: number } {
+/** Note-ons, lyric and text events across the file, to show the long export wrote everything. */
+function counts(bytes: Uint8Array): { ons: number; lyrics: number; texts: number } {
 	const events = parseMidi(bytes).tracks.flat();
 	return {
 		ons: events.filter((e) => e.type === "noteOn" && e.velocity > 0).length,
 		lyrics: events.filter((e) => e.type === "lyrics").length,
+		texts: events.filter((e) => e.type === "text").length,
 	};
 }
 
 test(
-	"a 1,000-bar chart of two parts and lyrics exports in linear time",
+	"a 1,000-bar chart of two parts, lyrics and text lines exports in linear time",
 	() => {
 		const small = timed(chart(100));
 		const large = timed(chart(1000));
 		// Each bar the two parts play all eight chords (35 notes: a bass under each chord tone) and the melody 4.
-		expect(counts(large.bytes)).toEqual({ ons: 1000 * 39, lyrics: 1000 * 4 });
+		expect(counts(large.bytes)).toEqual({ ons: 1000 * 39, lyrics: 1000 * 4, texts: 1000 / 4 });
 		// Ten times the bars, at most twenty times as long.
 		expect(large.ms / small.ms).toBeLessThan(20);
 	},

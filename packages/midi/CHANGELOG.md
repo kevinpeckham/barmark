@@ -6,6 +6,17 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Text lines reach the file.** A chart's text lines (the description,
+  `###` notes, prose in a section) were left out of the export, with no
+  loss reported; each is now a text event on the conductor track, once,
+  at its place in play order (README, "Meters, keys, markers, words and
+  lyrics"). `Performance` has them as `texts`. One that starts with `@`
+  is written with a space before it, so no karaoke reader, the import
+  included, takes the file's text events for lyrics. The import still
+  reads none of them, and a chart comes back as it did.
+
 ### Changed
 
 - README: says why a pickup is written as a short bar with its own time
