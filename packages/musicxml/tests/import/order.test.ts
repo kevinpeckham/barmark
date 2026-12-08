@@ -8,12 +8,12 @@ import { corpus } from "../charts.js";
 import { play } from "../play.js";
 import { attributes, measure, measuresOf, note, xml } from "./helpers.js";
 
-/** The written bar numbers a part's measures play, in played order. */
+/** The page numbers (`text`) of the measures a part plays, in played order. */
 function shownInOrder(text: string, part: number): number[] {
 	const root = parseXml(text);
 	const score = root ? readScore(root, new Losses()) : null;
 	const measures = score?.parts[part]?.measures ?? [];
-	return (playedOrder(measures) ?? []).map((i) => Number(measures[i]?.written));
+	return (playedOrder(measures) ?? []).map((i) => Number(measures[i]?.shown));
 }
 
 describe("played order", () => {

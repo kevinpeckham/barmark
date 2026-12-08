@@ -447,7 +447,7 @@ test("barlines: repeats, endings and a fermata", () => {
 	});
 });
 
-test("key, written bar number and marks", () => {
+test("key, the bar's number on the page and marks", () => {
 	const dir = (types: string, extra = "", attrs = ' placement="above"') =>
 		`<direction${attrs}><direction-type>${types}</direction-type>${extra}</direction>`;
 	const [m] = measuresOf(
@@ -471,7 +471,8 @@ test("key, written bar number and marks", () => {
 			' text="5"',
 		)}`,
 	);
-	expect(m?.written).toBe("5");
+	expect(m?.shown).toBe("5");
+	expect(m).not.toHaveProperty("written");
 	expect(m?.key).toEqual({ tonic: "G", mode: "minor" });
 	expect(m?.marks.map((k) => [k.kind, k.placement, k.bold, k.text, k.at])).toEqual([
 		["words", "above", true, "Intro", frac(0)],
