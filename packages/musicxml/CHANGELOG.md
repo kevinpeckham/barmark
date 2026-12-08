@@ -6,6 +6,44 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A short chart can no longer make the export build millions of
+  events.** One dense bar under a large repeat, in a chart MusicXML can't
+  hold as written (a jump, a repeat holding a repeat, a replay), was
+  written out once per play, events and all, before `maxLength` was ever
+  consulted: about 40 KB of chart asked for 100 million events (Vercel's
+  Security Review, PR #435; reachable on 0.11.0 too, through a jump after
+  a repeat, a repeat holding a repeat, or replays). The bars written out
+  again are now counted first, slots, words and syllables, over every part
+  and line, and past 1,000,000 the export refuses with `tooLarge` and a
+  diagnostic saying what to do (README, "Limits"). No chart that exported
+  before within that changes.
+
+- **A `%` no pass plays, written just after a replay heading**, was
+  exported as a copy of the replay's last bar. It now copies the bar
+  written before it on the page, as the parser reads a `%` (grammar 2.3).
+- **The import's self-check no longer reports "never plays" wrongly**
+  (an "importer bug" error) in two cases: a file whose play order runs
+  past the length the import writes out (a repeat played a hundred
+  times), where it now walks the file as far as barmark plays a chart
+  (10,000 bars) to find which bars it reaches, so the check stays exact;
+  and a file from another program whose
+  segno, coda and jumps sit in a part other than the first. The import
+  now reads the play order with the jump marks of every part, as the
+  chart it writes does, so a file written out in played order also
+  follows jumps that only a later part carries.
+- **A Segno or Coda with no bar between it and a To Coda or Fine**
+  (`| Segno | To Coda |` on a line of its own, or at a line's end) was
+  exported with the two in the wrong order, the sign on the next measure
+  and the To Coda on the last; the import then dropped them, and a bar
+  played that barmark never plays. So was a D.S. straight after its
+  Segno with a Fine, To Coda or repeat after it, and a To Coda, Fine or
+  jump before the first bar that play comes back to. Such a chart is now
+  exported in play order, as other jumps MusicXML can't hold are. A jump
+  after a Coda, a D.C. after a Segno, and a D.S. after its Segno that
+  changes nothing keep their signs, as before.
+
 ## [0.11.0] - 2026-12-02
 
 ### Changed

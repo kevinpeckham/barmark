@@ -5,6 +5,7 @@
  * and a To Coda is taken once, forward only. It is the order the
  * written-out fallback writes bars in.
  */
+import { MAX_EXPANDED_BARS } from "barmark";
 import type { Losses } from "./losses.js";
 import type { ReadMeasure } from "./read.js";
 
@@ -198,6 +199,24 @@ const TOO_LONG = (n: number) =>
 /** The indexes of `measures` in the order they play; null, with a loss, when that runs past the cap. */
 export function playedOrder(measures: ReadMeasure[], losses?: Losses): number[] | null {
 	const out: number[] = [];
+	const cap = maxPlayed(measures.length);
+	if (walk(measures, cap, (i) => out.push(i))) return out;
+	losses?.note({ severity: "warning", message: TOO_LONG(cap) });
+	return null;
+}
+
+/**
+ * The measures play reaches, for the self-check: walked as far as barmark
+ * plays a chart (`MAX_EXPANDED_BARS`), past `playedOrder`'s cap, keeping
+ * only which; null past that, when which is unknown.
+ */
+export function reachedBars(measures: ReadMeasure[]): Set<number> | null {
+	const out = new Set<number>();
+	return walk(measures, MAX_EXPANDED_BARS, (i) => out.add(i)) ? out : null;
+}
+
+/** Plays the measures, `visit`ing each in order; false when play runs past `cap` measures. */
+function walk(measures: ReadMeasure[], cap: number, visit: (i: number) => void): boolean {
 	const spans = endingSpans(measures);
 	const w: Walk = {
 		jumped: false,
@@ -208,19 +227,17 @@ export function playedOrder(measures: ReadMeasure[], losses?: Losses): number[] 
 		spans,
 		endings: endingPasses(measures, spans),
 	};
-	const cap = maxPlayed(measures.length);
+	let count = 0;
 	let i: number | null = 0;
 	while (i !== null && i < measures.length) {
-		if (out.length === cap) {
-			losses?.note({ severity: "warning", message: TOO_LONG(cap) });
-			return null;
-		}
+		if (count === cap) return false;
 		i = landing(measures, i, w);
 		const m = measures[i];
 		if (!m) break;
-		out.push(i);
+		visit(i);
+		count++;
 		const to = jump(measures, i, w);
 		i = to === undefined ? repeatFrom(m, i, w) : to;
 	}
-	return out;
+	return true;
 }

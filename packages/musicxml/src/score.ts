@@ -7,7 +7,7 @@ import {
 	extractPart,
 	parseChart,
 } from "barmark";
-import { type Budget, spend, TooLarge } from "./budget.js";
+import { type Budget, MAX_WRITTEN_OUT, spend, TooLarge, TooMuchWork, type Work } from "./budget.js";
 import { clefPlan } from "./clefs.js";
 import {
 	applyHolds,
@@ -124,9 +124,9 @@ function around<T>(list: T[], index: number, fallback: T): { now: T; before: T |
 	};
 }
 
-/** A parse's measures and their events, holds and pushes applied. */
-function streamOf(parse: ChartParse) {
-	const measures = writtenMeasures(parse);
+/** A parse's measures and their events, holds and pushes applied; bars written out again charged to `work` first. */
+function streamOf(parse: ChartParse, work: Work) {
+	const measures = writtenMeasures(parse, work);
 	const held = applyHolds(applyPushes(measures.map(eventsOf)));
 	const rhythmicBars = held.map(rhythmic);
 	return { measures, rhythmicBars, bars: joinHolds(held, rhythmicBars) };
@@ -163,11 +163,11 @@ function bareAlone(
 }
 
 /** A part's streams (its lines, the first leading) and the bars it writes, pedals applied. */
-function partBars(source: PartSource) {
+function partBars(source: PartSource, work: Work) {
 	const [lead, ...others] = source.parses;
-	const first = streamOf(lead);
-	const streams = [first, ...others.map(streamOf)];
-	const bare = source.bare ? streamOf(source.bare) : null;
+	const first = streamOf(lead, work);
+	const streams = [first, ...others.map((p) => streamOf(p, work))];
+	const bare = source.bare ? streamOf(source.bare, work) : null;
 	const pedalled = applyPedals(first.bars, (i) => streams.every((s) => s.bars[i]?.measure.tacet));
 	return { first, streams, bare, ...bareAlone(pedalled, first.rhythmicBars, streams, bare) };
 }
@@ -183,9 +183,10 @@ function partXml(
 	source: PartSource,
 	i: number,
 	carried: boolean,
+	work: Work,
 	budget?: Budget,
 ): { xml: string; slashes: boolean } {
-	const { first, streams, bare, bars, rhythmicBars, beside } = partBars(source);
+	const { first, streams, bare, bars, rhythmicBars, beside } = partBars(source, work);
 	const lined = (source.part?.lines?.length ?? 0) > 0;
 	const { measures } = first;
 	const slashedBars = bars.map(slashed);
@@ -223,11 +224,15 @@ function partXml(
 }
 
 /** Every part's `<part>` in score order, each told whether the part before left slash style on. */
-function partsXml(sources: PartSource[], budget?: Budget): { xml: string[]; slashes: boolean } {
+function partsXml(
+	sources: PartSource[],
+	work: Work,
+	budget?: Budget,
+): { xml: string[]; slashes: boolean } {
 	const out: string[] = [];
 	let slashes = false;
 	sources.forEach((source, i) => {
-		const part = partXml(source, i, slashes, budget);
+		const part = partXml(source, i, slashes, work, budget);
 		out.push(part.xml);
 		slashes = part.slashes;
 	});
@@ -291,18 +296,33 @@ const tooLarge = (limit: number): MusicXmlResult => ({
 	],
 });
 
+/** Bars written out again past `MAX_WRITTEN_OUT`: refused, before their events are built. */
+const tooMuchWork: MusicXmlResult = {
+	ok: false,
+	tooLarge: true,
+	diagnostics: [
+		{
+			line: 0,
+			severity: "error",
+			message: `the chart would write more than ${MAX_WRITTEN_OUT.toLocaleString("en-US")} slots, words and syllables out again in MusicXML (its repeats, replays and jumps written out): play its busiest bars fewer times, or export one part`,
+			token: "",
+		},
+	],
+};
+
 /**
  * A chart as MusicXML 4.0, or its diagnostics when it has an error, or
- * `tooLarge` past `maxLength`. Never throws.
+ * `tooLarge` past `maxLength` or past `MAX_WRITTEN_OUT`. Never throws.
  */
 export function exportMusicXml(chart: string, options: MusicXmlOptions = {}): MusicXmlResult {
 	const limit = options.maxLength;
-	if (limit === undefined) return writeMusicXml(chart, options);
 	try {
+		if (limit === undefined) return writeMusicXml(chart, options);
 		const r = writeMusicXml(chart, options, { left: limit });
 		return r.ok && r.xml.length > limit ? tooLarge(limit) : r;
 	} catch (e) {
-		if (e instanceof TooLarge) return tooLarge(limit);
+		if (e instanceof TooMuchWork) return tooMuchWork;
+		if (limit !== undefined && e instanceof TooLarge) return tooLarge(limit);
 		throw e;
 	}
 }
@@ -337,10 +357,11 @@ function writeMusicXml(chart: string, options: MusicXmlOptions, budget?: Budget)
 		identificationXml(parse.credits),
 		el("part-list", {}, [...sources.map(scorePart), words ? lyricScorePart(wordsId) : ""]),
 	];
-	const written = partsXml(sources, budget);
+	const work: Work = { left: MAX_WRITTEN_OUT };
+	const written = partsXml(sources, work, budget);
 	const parts = [
 		...written.xml,
-		words ? lyricPartXml(words, wordsId, written.slashes, budget) : "",
+		words ? lyricPartXml(words, wordsId, written.slashes, budget, work) : "",
 	];
 	const xml = `<?xml version="1.0" encoding="UTF-8"?>\n${DOCTYPE}\n${el("score-partwise", { version: "4.0" }, [...head, ...parts])}\n`;
 	return { ok: true, xml, diagnostics: parse.diagnostics };

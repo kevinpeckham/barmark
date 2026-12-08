@@ -37,6 +37,71 @@ describe("a repeated section holding repeats", () => {
 	});
 });
 
+// A Segno or Coda waits for the next measure and a To Coda, Fine or jump
+// goes on the last, so with no bar between them their order flipped: the
+// D.S. landed past the To Coda and played a bar barmark never plays.
+describe("a Segno or Coda with no bar between it and a To Coda, Fine or jump", () => {
+	test.each([
+		[
+			"a line of signs alone",
+			"| C |\n| Segno | To Coda |\n## Chorus\n| D.S. al Coda | B |\n| Coda | F#m |",
+		],
+		[
+			"before the chart's first bar",
+			"| Segno | To Coda |\n## Chorus\n| D.S. al Coda | B |\n| Coda | F#m |",
+		],
+		["at a line's end", "| C | Segno | To Coda |\n| D.S. al Coda | B |\n| Coda | F#m |"],
+		["a Fine before the first bar, a D.C. back to it", "| Fine |\n| C | D.C. al Fine |"],
+		[
+			"a To Coda before the first bar, a D.C. back to it",
+			"| To Coda |\n| C | D.C. al Coda |\n| Coda | F |",
+		],
+		["a D.C. in a repeated section", "## A x2\n| D.C. | C |"],
+		["a D.S. after its Segno in a repeated section", "## A x2\n| C | Segno | D.S. | D |"],
+		["a D.S. at the end of a repeated section", "## A x3\n| C | Segno | D.S. |"],
+		[
+			"a D.S. al Coda straight after its Segno, a To Coda later",
+			"| C | Segno | D.S. al Coda | D | To Coda | E |\n| Coda | F |",
+		],
+	])("plays as barmark plays it: %s", (_name, text) => {
+		plays(text);
+	});
+
+	// Written out only where the file's order would be wrong: a jump is taken
+	// on the forward pass, before anything lands on a Coda waiting before it,
+	// and a D.S. that lands on the next bar changes nothing when no Fine, To
+	// Coda or repeat follows. Each of these played and round-tripped with its
+	// signs before the fix above, and keeps them.
+	test.each([
+		[
+			"a D.C. al Coda after a waiting Coda",
+			"| A | To Coda |\n| B | D | Coda | D.C. al Coda |\n| E |\n",
+		],
+		[
+			"a D.S. straight after its Segno, nothing after it",
+			"## A\n| D |\n| Segno |\nsome text\n| D.S. | C G | % |\n",
+		],
+		[
+			"a To Coda before the first bar, never reached",
+			"| To Coda |\n| C |\n| Segno | D.S. al Coda | % | F | Coda | % |\n",
+		],
+		[
+			"a D.S. al Fine after its Segno, the Fine before it",
+			"| Fine | A | C G |\n## A\n| Segno | D.S. al Fine | G | G |\n## B\n| % |\n",
+		],
+		[
+			"a D.S. after its Segno, then a replay of a section with no stop or repeat",
+			"## A\n| [2/4] Dm | C |\n| E |\n## B\n| G | % | Segno | D.S. |\nsome text\n| Am | C |\n## A\n## C2\n| % |\n",
+		],
+		[
+			"a D.S. al Fine after its Segno, the Fine the chart's last cell",
+			"time: 3/4\n## A\n| C | C | E | Segno | D.S. al Fine | A | G | Am | Am |\n## B\n| % | Fine |\n",
+		],
+	])("keeps its signs: %s", (_name, text) => {
+		expect(plays(text)).toMatch(/dacapo=|dalsegno=/);
+	});
+});
+
 describe("pushes the giver can't simply shorten", () => {
 	test("after a group whose last member is just the push's length, the push stays on the beat, marked", () => {
 		// Taking the whole member would drop its written chord.

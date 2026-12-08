@@ -11,6 +11,7 @@ import { keyFifths } from "../perform/keys.js";
 import { perform } from "../perform/perform.js";
 import { add, barQuarters, cmp, toNumber } from "../perform/quarters.js";
 import type { MidiLoss, Performance, PerformedTrack, Quarters } from "../perform/types.js";
+import { notHeader } from "../smf/text.js";
 import type { Smf, SmfEvent } from "../smf/types.js";
 import { keyMeta, metaText, tempoMeta, tempoMicros, timeMeta, writeSmf } from "../smf/write.js";
 import { assignChannels } from "./channels.js";
@@ -67,7 +68,7 @@ type Tick = (at: Quarters) => number;
 /** MIDI clocks a metronome click: 24 a quarter, a click a beat (grammar 2.1), so 6/8 clicks on dotted quarters. */
 const clicksOf = (meter: Meter) => (24 * toNumber(barQuarters(meter))) / beatsOf(meter);
 
-/** Track 1 (spec 3.3): the title, credits, tempo map, time and key signatures, and markers. */
+/** Track 1 (spec 3.3): the title, credits, tempo map, time and key signatures, markers and text lines. */
 function conductor(p: Performance, title: string | null, tick: Tick): SmfEvent[] {
 	const events: SmfEvent[] = title === null ? [] : [metaText(0, TRACK_NAME, title)];
 	for (const line of p.credits.copyright) events.push(metaText(0, COPYRIGHT, line));
@@ -87,6 +88,7 @@ function conductor(p: Performance, title: string | null, tick: Tick): SmfEvent[]
 		events.push(keyMeta(tick(at), foldFifths(fifths), minor));
 	}
 	for (const m of p.markers) events.push(metaText(tick(m.at), MARKER, m.text));
+	for (const t of p.texts) events.push(metaText(tick(t.at), TEXT, notHeader(t.text)));
 	return events;
 }
 

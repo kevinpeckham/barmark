@@ -44,8 +44,13 @@ export type Mark = {
 
 export type ReadMeasure = {
 	number: string;
-	/** The measure's `text` attribute: the export's number of the bar on the page (grammar A.7). */
-	written: string | null;
+	/**
+	 * The measure's `text` attribute, null when it has none: in barmark's own
+	 * export, the bar's number on the page (grammar A.7; the export's
+	 * `Measure.shown`), not its written number. The chart the import writes
+	 * numbers its own bars, so only the tests read it.
+	 */
+	shown: string | null;
 	length: Frac;
 	implicit: boolean;
 	time: Meter | null;
@@ -491,7 +496,7 @@ const cut = (text: string, max: number) =>
 
 const blankMeasure = (node: XNode): RawMeasure => ({
 	number: cut(node.attrs.number ?? "", MEASURE_CHARS),
-	written: node.attrs.text === undefined ? null : cut(node.attrs.text, MEASURE_CHARS),
+	shown: node.attrs.text === undefined ? null : cut(node.attrs.text, MEASURE_CHARS),
 	length: ZERO,
 	implicit: node.attrs.implicit === "yes",
 	time: null,

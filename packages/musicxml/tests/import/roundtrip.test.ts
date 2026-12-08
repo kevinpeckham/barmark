@@ -179,6 +179,30 @@ test.each([
 		"between a To Coda's jump and the Coda",
 		"## Intro\n| C | G |\n\n## Verse\n| Segno | Am | To Coda |\n\n## Chorus\n| F | D.S. al Coda |\n\n## Bridge x2\n| E |\n\n## Coda\n| Coda | G7 |\n",
 	],
+	// A Segno and a To Coda with no bar between them: the export flipped their
+	// order, so the import dropped them and bar B played.
+	[
+		"skipped by a To Coda right after its Segno",
+		"| Segno | To Coda |\n## Chorus\n| D.S. al Coda | B |\n| Coda | F#m |\n",
+	],
+	// A D.C. al Coda straight after a Coda: written with its signs, as before.
+	[
+		"after a jump straight after a Coda",
+		"| A | To Coda |\n## A\n| B | D | Coda | D.C. al Coda |\nsome text\n| % |\n",
+	],
+	[
+		"after a D.S. al Coda straight after its Segno",
+		"| C | Segno | D.S. al Coda | D | To Coda | E |\n| Coda | F |\n",
+	],
+	["after a D.C. in a repeated section", "## A x2\n| D.C. | C |\n"],
+	["after a D.S. after its Segno in a repeated section", "## A x2\n| C | Segno | D.S. | D |\n"],
+	["after a D.S. at the end of a repeated section", "## A x3\n| C | Segno | D.S. |\n"],
+	// The file's play order runs past `playedOrder`'s cap, so the import can't
+	// tell which bars it reaches: no bar is reported as never played.
+	[
+		"in a file whose play order is too long to work out",
+		"| C | x100\n| D | Fine |\n| E | D.C. al Fine |\n\n## Unused\n| F |\n",
+	],
 ])("a bar no pass plays is no importer bug: %s", (_name, text) => {
 	const exported = exportMusicXml(text);
 	if (!exported.ok) throw new Error(exported.diagnostics.map((d) => d.message).join("; "));

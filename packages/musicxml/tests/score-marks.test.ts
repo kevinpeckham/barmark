@@ -123,6 +123,15 @@ describe("a bar no pass plays", () => {
 		expect(ms[4]).toContain("<beats>4</beats>");
 		expect(play(xml)).toEqual(expected(chart));
 	});
+	test("after a replay heading, a % copies the bar written before it on the page, not the replay's last (grammar 2.3)", () => {
+		const chart =
+			"## Verse\n| C | G |\n\n## Chorus\n| Segno | F | To Coda |\n\n## Verse\n\n## Bridge\n| D.S. al Coda | % |\n\n## Coda\n| Coda | Em |\n";
+		const xml = xmlOf(chart);
+		const ms = measures(xml);
+		// C G F, the replay's C G, then the unplayed %: a copy of the Chorus's F.
+		expect(ms[5]).toContain("<root-step>F</root-step>");
+		expect(play(xml)).toEqual(expected(chart));
+	});
 });
 
 describe("the last ending", () => {

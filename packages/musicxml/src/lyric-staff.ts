@@ -13,7 +13,7 @@ import type {
 	SectionOccurrence,
 	SimpleSlot,
 } from "barmark";
-import { type Budget, spend } from "./budget.js";
+import { type Budget, spend, type Work } from "./budget.js";
 import { crosses, lengthsIn, type MeasureEvents, type SoundEvent } from "./events.js";
 import { type Sung, sungAtOf } from "./lyrics.js";
 import { measureXml, placeIn } from "./measure-xml.js";
@@ -216,12 +216,12 @@ function staffBar(m: Measure, cells: Map<number, LyricSlot[]>, carried: boolean)
 }
 
 /** The lyric staff's bars, in written order. */
-function staffBars(parse: ChartParse): MeasureEvents[] {
+function staffBars(parse: ChartParse, work?: Work): MeasureEvents[] {
 	const byIndex = new Map(parse.bars.map((b) => [b.index, b]));
 	const rows = rowsIn(parse);
 	const out: MeasureEvents[] = [];
 	let carried = false;
-	for (const written of writtenMeasures(parse)) {
+	for (const written of writtenMeasures(parse, work)) {
 		const m = bareMeasure(written);
 		const played = m.played === null ? undefined : byIndex.get(m.played);
 		const { bar, held, sounding } = staffBar(
@@ -255,8 +255,9 @@ export function lyricPartXml(
 	id: string,
 	carried = false,
 	budget?: Budget,
+	work?: Work,
 ): string {
-	const bars = staffBars(parse);
+	const bars = staffBars(parse, work);
 	const measures = bars.map((b) => b.measure);
 	const divisions = divisionsFor(lengthsIn(bars));
 	const xml = bars.map((bar, index) =>

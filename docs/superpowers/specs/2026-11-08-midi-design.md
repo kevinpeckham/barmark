@@ -447,6 +447,20 @@ chart's MIDI is for (a guide, not an arrangement).
   heading's marker comes first.
 - **Words on a bar** (`"solo"`): a text event (0x01) on the line's
   track, at the slot they precede.
+- **Text lines** (the description, `###` notes, prose; added 2026-12-08,
+  after a round-trip review found them dropped): a text event (0x01) on
+  the conductor track, each once, at its place in play order: before the
+  first play of the bar after it; after the first play of the bar before
+  it when a heading or the chart's end comes first; at a replay's first
+  bar under a replay heading; after the played bar written before it when
+  no pass plays the bar after it. A `###` note is written without its
+  `###`, as the MusicXML export shows it (in italics there, which a text
+  event can't say): grammar 1 makes it text, the markup only its style.
+  A line a reader would see start with
+  `@` (once 5.1's hidden characters are gone) is written with a space
+  before it: a karaoke reader (and this import, 5.8) takes a
+  text event starting with `@` for a header, and the file's text events
+  for its lyrics. The import reads none of them.
 - **Lyrics:** each played syllable (`PlayedBar.lyrics`) as a lyric event
   (0x05) on the singing part's singing line's track (the chart's first
   line's when no part sings), at its onset. Several verses on one note

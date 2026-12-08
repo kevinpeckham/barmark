@@ -9,6 +9,7 @@ import { pedalEvents } from "./pedal.js";
 import { add, barQuarters, cmp, slotQuarters, sub, toNumber, ZERO } from "./quarters.js";
 import { swingLine, swingMap } from "./swing.js";
 import { type TimedBar, tempoMap } from "./tempo.js";
+import { textsOf } from "./texts.js";
 import { type Stream, streamBar, type TrackPlan, tracksOf } from "./tracks.js";
 import type { MidiLoss, Performance, PerformedTrack, Quarters } from "./types.js";
 
@@ -173,6 +174,7 @@ export function perform(parse: ChartParse, options: { tempo?: number } = {}): Pe
 		tempos: tempo.tempos,
 		keys: keys.keys,
 		markers: markersOf(parse, bars),
+		texts: textsOf(parse, bars),
 		tracks: plans.map((plan) => performTrack(plan, ctx)),
 		end,
 		losses: [

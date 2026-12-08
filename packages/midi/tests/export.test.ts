@@ -130,6 +130,34 @@ describe("exportMidi", () => {
 		]);
 	});
 
+	test("text lines are text events on the conductor track, each once, at its place in play order", () => {
+		// 4/4 at 480 a quarter: C 0, G 1920, D 3840, the replay's C and G 5760 and 7680, E 9600.
+		const { tracks } = read1(
+			"A slow one.\n## Verse\nsoftly\n| C | G |\nend of verse\n\n## Chorus\n| D |\n\n## Verse\nwatch\n\n## Out\n### loud\n| E |\nthe end\n",
+		);
+		const texts = (tracks[0] ?? []).filter((e) => e.type === "text").map((e) => [e.tick, e.text]);
+		expect(texts).toEqual([
+			[0, "A slow one."],
+			[0, "softly"],
+			[3840, "end of verse"],
+			[5760, "watch"],
+			[9600, "loud"],
+			[11520, "the end"],
+		]);
+	});
+
+	test("an empty ### note writes no text event, as MusicXML writes nothing for it", () => {
+		const { tracks } = read1("###\n| C |\n####\n| G |\n###   \n");
+		expect((tracks[0] ?? []).filter((e) => e.type === "text")).toEqual([]);
+	});
+
+	test("a text line before a bar no pass plays goes after the played bar written before it", () => {
+		const { tracks } = read1("| C | Fine |\n| G | D.C. al Fine |\nunplayed\n| E |\n");
+		const texts = (tracks[0] ?? []).filter((e) => e.type === "text").map((e) => [e.tick, e.text]);
+		// G's first play ends at 3840; E never plays.
+		expect(texts).toEqual([[3840, "unplayed"]]);
+	});
+
 	test("a key beyond seven sharps or flats is written as its enharmonic", () => {
 		const key = (text: string) => read1(text).tracks[0]?.find((e) => e.type === "keySignature");
 		expect(key("key: B#\n| C |")).toMatchObject({ key: 0, scale: 0 });

@@ -20,6 +20,7 @@ import type {
 	Slot,
 	Words,
 } from "barmark";
+import { MAX_WRITTEN_OUT, TooMuchWork, type Work } from "./budget.js";
 import { type Sung, withLyrics } from "./lyrics.js";
 
 export type Marks = {
@@ -144,6 +145,8 @@ type Walk = {
 	shift: number;
 	/** The written number of the last bar written: the parser's numbers (`PlayedBar.written`). */
 	written: number;
+	/** The bar written last on the page, played or not: what a `%` no pass plays copies (grammar 2.3), never a replay's bar. */
+	page: Measure | undefined;
 	firstPlay: Map<number, PlayedBar>;
 	fermatas: Set<number>;
 	/** Each played bar's text lines, so a bar written out again keeps them. */
@@ -161,6 +164,13 @@ type Walk = {
 	bracket: Bracket | null;
 	/** Text lines of bars no pass plays, by the played bar written last before them (0 for none): they go after it. */
 	orphans: Map<number, Measure["text"]>;
+	/** The index in `parse.lines` of the line being walked, and of the cell in it. */
+	line: number;
+	cell: number;
+	/** By line index, from that line on: whether something plays differently after the jump, and whether a bar is written (`armedFrom`). */
+	armed: Armed[];
+	/** The chart's jump is a D.C.: it comes back to the start. */
+	fromStart: boolean;
 };
 
 function add(w: Walk, m: Measure): void {
@@ -265,11 +275,13 @@ function runningAfter(m: Measure | undefined): Running {
 
 /**
  * A bar no pass plays, as written, in the meter, key, tempo and feel of the
- * bar before it; a `%` copies that bar, its one-bar meter too (grammar 2.3).
+ * measure before it; a `%` copies the bar written before it on the page, its
+ * one-bar meter too (grammar 2.3), as the parser resolves a `%`: after a
+ * replay heading, that is not the replay's last measure.
  */
 function unplayed(w: Walk, cell: Extract<Cell, { kind: "slots" | "simile" }>): Measure {
-	const before = w.out.at(-1);
-	const running = runningAfter(before);
+	const running = runningAfter(w.out.at(-1));
+	const before = w.page;
 	const meter = cell.kind === "slots" ? cell.meter : before?.time && before.meter;
 	if (meter) {
 		running.time = running.meter;
@@ -296,7 +308,8 @@ function unplayed(w: Walk, cell: Extract<Cell, { kind: "slots" | "simile" }>): M
 function writtenBar(w: Walk, cell: Extract<Cell, { kind: "slots" | "simile" }>): Measure {
 	w.written++;
 	const played = w.firstPlay.get(w.written);
-	return played ? measureOf(played, w.fermatas, w.shift) : unplayed(w, cell);
+	w.page = played ? measureOf(played, w.fermatas, w.shift) : unplayed(w, cell);
+	return w.page;
 }
 
 function cellIn(w: Walk, cell: Cell): void {
@@ -307,13 +320,113 @@ function cellIn(w: Walk, cell: Cell): void {
 	else if (cell.kind === "direction") directionCell(w, cell.direction, last);
 }
 
-/** Segno and Coda wait for the next measure; the others go on the last. */
+/**
+ * Segno and Coda wait for the next measure; the others go on the last, so
+ * one with no bar after a waiting sign comes before it in the file, and one
+ * before the first bar has no measure. A jump then needs the chart in play
+ * order where the swap would play wrongly (`swapsWrongly`).
+ */
 function directionCell(w: Walk, d: Direction, last: Measure | undefined): void {
 	if (d.kind === "segno" || d.kind === "coda") w.pending.start.push(d);
-	else last?.marks.end.push(d);
+	else {
+		last?.marks.end.push(d);
+		if (swapsWrongly(w, d, last)) w.flattened = true;
+	}
 	// A jump on a bar line after a repeat's is taken after its passes, but
 	// MuseScore takes a jump on a repeat's last measure on its first.
 	if (d.kind === "jump" && last && last.marks.repeatEnd !== null) w.flattened = true;
+}
+
+/**
+ * Whether a To Coda, Fine or jump the file can't hold in its place plays
+ * wrongly as written:
+ * - a To Coda or Fine after a waiting Segno or Coda: after the jump, play
+ *   lands on the sign and must stop or leave at once, but the file has it
+ *   on the bar before;
+ * - a To Coda or Fine before the first bar, when a D.C. comes back to the
+ *   start for it;
+ * - a jump before the first bar, or a D.S. straight after its waiting
+ *   Segno, when a Fine, To Coda, repeat or replay follows it (`armedAfter`):
+ *   the jump lands where play would go on anyway, but arms them, and the
+ *   import can't place it, so drops it. A jump after a waiting Coda, or a D.C. after a
+ *   waiting Segno, is taken on the forward pass before anything lands on
+ *   the sign: the file plays it as written.
+ */
+function swapsWrongly(w: Walk, d: Direction, last: Measure | undefined): boolean {
+	if (d.kind === "fine" || d.kind === "to coda")
+		return w.pending.start.length > 0 || (!last && w.fromStart);
+	if (d.kind !== "jump") return false;
+	const segno = d.to === "segno" && w.pending.start.some((s) => s.kind === "segno");
+	return (!last || segno) && armedAfter(w);
+}
+
+/**
+ * Whether something plays differently after the jump: the repeated section
+ * the jump is in (its `x N` is on the heading above it, and after the jump
+ * it plays once), or something on the jump's line after it, or after that.
+ */
+function armedAfter(w: Walk): boolean {
+	if (w.section !== null && w.section.repeat !== null) return true;
+	const line = w.parse.lines[w.line];
+	const later = w.armed[w.line + 1] ?? { armed: false, bars: false };
+	if (line?.kind !== "bars") return later.armed;
+	// The slice is per jump cell, so quadratic only for a line of thousands of
+	// jumps: a chart with more than one jump is an error, refused before export.
+	return repeatsLine(line) || cellsArm(line.cells.slice(w.cell + 1), later).armed;
+}
+
+const stopCell = (c: Cell) =>
+	c.kind === "direction" && (c.direction.kind === "fine" || c.direction.kind === "to coda");
+
+/** From a point on: whether something plays differently after the jump, and whether a bar is written. */
+type Armed = { armed: boolean; bars: boolean };
+
+/** `cells` and what follows them (`after`): a Fine or To Coda arms only with a bar after it to stop or skip. */
+function cellsArm(cells: Cell[], after: Armed): Armed {
+	let { armed, bars } = after;
+	for (let k = cells.length - 1; k >= 0; k--) {
+		const c = cells[k] as Cell;
+		if (c.kind === "slots" || c.kind === "simile") bars = true;
+		else if (stopCell(c) && bars) armed = true;
+	}
+	return { armed, bars };
+}
+
+/** The headings (by line) of the sections written with a Fine, To Coda or repeat in them: what a replay of them plays again. */
+function sectionsArm(lines: Line[]): Set<number> {
+	const out = new Set<number>();
+	let heading: number | null = null;
+	for (const l of lines) {
+		if (l.kind === "section") heading = l.line;
+		const arms =
+			(l.kind === "section" && l.repeat !== null) ||
+			(l.kind === "bars" && (repeatsLine(l) || l.cells.some(stopCell)));
+		if (arms && heading !== null) out.add(heading);
+	}
+	return out;
+}
+
+/**
+ * For each line, from it on: whether something plays differently after the
+ * jump (a Fine or To Coda with a bar after it, a repeat, a repeated section
+ * or a replay of a section holding one of those), and whether a bar is
+ * written.
+ */
+function armedFrom(parse: ChartParse): Armed[] {
+	const own = sectionsArm(parse.lines);
+	const replays = new Set(
+		parse.sections.flatMap((o) => (o.replayOf !== null && own.has(o.replayOf) ? [o.line] : [])),
+	);
+	const out: Armed[] = [];
+	let at: Armed = { armed: false, bars: false };
+	for (let i = parse.lines.length - 1; i >= 0; i--) {
+		const l = parse.lines[i] as Line;
+		if (l.kind === "section" && (l.repeat !== null || replays.has(l.line)))
+			at = { ...at, armed: true };
+		if (l.kind === "bars") at = cellsArm(l.cells, { ...at, armed: at.armed || repeatsLine(l) });
+		out[i] = at;
+	}
+	return out;
 }
 
 /** Lines that may stand between a repeat's endings, and between an ending's lines (barmark's `endingLines.ts`). */
@@ -499,8 +612,40 @@ function textLine(w: Walk, line: string): void {
 /** The written number of a chart's first written bar: 0 for a pickup (grammar 2.4), else 1. */
 export const firstWritten = (parse: Pick<ChartParse, "pickup">): number => (parse.pickup ? 0 : 1);
 
-/** The bars as written, in written order, with the marks that play them in play order. */
-export function writtenMeasures(parse: ChartParse): Measure[] {
+/** What a played bar's syllables cost: each is sung on its measure's note. */
+const syllables = (b: PlayedBar | undefined) =>
+	(b?.lyrics ?? []).reduce((n, l) => n + l.syllables.length, 0);
+
+/** A measure's cost: its slots and group members, its words, and the syllables it sings. */
+function costOf(parse: ChartParse, m: Measure): number {
+	const members = m.slots.reduce((n, s) => n + (s.kind === "group" ? s.members.length : 1), 0);
+	return (
+		members + m.words.length + syllables(m.played === null ? undefined : parse.bars[m.played - 1])
+	);
+}
+
+/**
+ * Charges the measures that write a bar already written to the work budget,
+ * before their lyrics or events are built; past it, throws `TooMuchWork`.
+ */
+function charge(parse: ChartParse, out: Measure[], work: Work): void {
+	const seen = new Set<number>();
+	for (const m of out) {
+		if (seen.has(m.written)) work.left -= costOf(parse, m);
+		seen.add(m.written);
+		if (work.left < 0) throw new TooMuchWork();
+	}
+}
+
+/**
+ * The bars as written, in written order, with the marks that play them in
+ * play order. Bars written out again are charged to `work` first (one budget
+ * for every part and line of an export): past it, throws `TooMuchWork`.
+ */
+export function writtenMeasures(
+	parse: ChartParse,
+	work: Work = { left: MAX_WRITTEN_OUT },
+): Measure[] {
 	const firstPlay = new Map<number, PlayedBar>();
 	for (const b of parse.bars) if (!firstPlay.has(b.written)) firstPlay.set(b.written, b);
 	const w: Walk = {
@@ -508,6 +653,7 @@ export function writtenMeasures(parse: ChartParse): Measure[] {
 		out: [],
 		shift: 0,
 		written: firstWritten(parse) - 1,
+		page: undefined,
 		firstPlay,
 		fermatas: fermataBars(parse.events),
 		texts: new Map(),
@@ -518,28 +664,43 @@ export function writtenMeasures(parse: ChartParse): Measure[] {
 		section: null,
 		bracket: null,
 		orphans: new Map(),
+		line: 0,
+		cell: 0,
+		armed: armedFrom(parse),
+		fromStart: hasJump(parse, "start"),
 	};
 	parse.lines.forEach((line, i) => {
+		w.line = i;
 		if (line.kind === "section") sectionLine(w, line);
 		if (line.kind === "text") textLine(w, line.text);
 		if (line.kind !== "bars") return;
 		w.replay = null;
 		const from = w.out.length;
-		for (const cell of line.cells) cellIn(w, cell);
+		line.cells.forEach((cell, k) => {
+			w.cell = k;
+			cellIn(w, cell);
+		});
 		lineMarks(w, line, from, parse.lines, i + 1);
 		bracketLine(w, line, from, parse.lines, i + 1);
 	});
 	closeText(w);
 	const out = w.flattened && hasJump(parse) ? inPlayOrder(w) : w.out;
+	charge(parse, out, work);
 	withLyrics(parse, out);
 	return out;
 }
 
-const hasJump = (parse: ChartParse) =>
+/** Whether the chart has a jump; to the start or to the segno alone, when `to` says. */
+const hasJump = (parse: ChartParse, to?: "start" | "segno") =>
 	parse.lines.some(
 		(l) =>
 			l.kind === "bars" &&
-			l.cells.some((c) => c.kind === "direction" && c.direction.kind === "jump"),
+			l.cells.some(
+				(c) =>
+					c.kind === "direction" &&
+					c.direction.kind === "jump" &&
+					(to === undefined || c.direction.to === to),
+			),
 	);
 
 /**
