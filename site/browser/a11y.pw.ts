@@ -489,3 +489,105 @@ test.describe("A17: a control set aside says why, in text a keyboard reaches", (
 		await expect(toggle).toHaveAttribute("aria-pressed", "false");
 	});
 });
+
+test.describe("A19: a printed page is its content, dark on white", () => {
+	test.beforeEach(async ({ page }) => {
+		await page.emulateMedia({ media: "print" });
+	});
+
+	/** The visible elements under `selector`, by the browser's own reckoning. */
+	const shown = (page: Page, selector: string) =>
+		page.evaluate(
+			(sel) => [...document.querySelectorAll(sel)].filter((el) => el.checkVisibility()).length,
+			selector,
+		);
+
+	for (const path of ["/", "/syntax", "/get-started", "/try", "/packages/render"])
+		test(`${path}: no navigation, footer or controls; the page on white`, async ({ page }) => {
+			await page.goto(path);
+			expect(await shown(page, 'nav[aria-label="Site"], body footer')).toBe(0);
+			expect(await shown(page, "main button, main [role=radiogroup], main input")).toBe(0);
+			const body = page.locator("body");
+			expect(await body.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe("none");
+			expect(await contrast(page, await style(body, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+			expect(
+				await contrast(page, await style(body, "backgroundColor"), "#fff"),
+			).toBeLessThanOrEqual(1.01);
+			// The content stays.
+			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		});
+
+	test("a code window prints dark on white, whole, and not split across pages", async ({
+		page,
+	}) => {
+		await page.goto("/get-started");
+		const window = page.locator("section.device-window").first();
+		const code = window.locator("pre");
+		expect(
+			await contrast(page, await style(window, "backgroundColor"), "#fff"),
+		).toBeLessThanOrEqual(1.01);
+		expect(await contrast(page, await style(code, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+		const box = page.locator("[data-window-scroll]").first();
+		expect(await box.evaluate((el) => getComputedStyle(el).overflowX)).toBe("visible");
+		expect(await code.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe("pre-wrap");
+		expect(await window.evaluate((el) => getComputedStyle(el).breakInside)).toBe("avoid");
+	});
+
+	test("the guide's accent code prints dark", async ({ page }) => {
+		await page.goto("/syntax");
+		const syntax = page.locator("[data-row] code.text-accent").first();
+		expect(await contrast(page, await style(syntax, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+	});
+
+	test("a package page's README prints dark on white: headings, code and code blocks", async ({
+		page,
+	}) => {
+		await page.goto("/packages/render");
+		const readme = page.locator(".readme");
+		for (const el of [
+			readme.locator("h2").first(),
+			readme.locator("th").first(),
+			readme.locator("p code").first(),
+			readme.locator("pre code").first(),
+		])
+			expect(await contrast(page, await style(el, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+		const block = readme.locator("pre").first();
+		expect(await contrast(page, await style(block, "backgroundColor"), "#fff")).toBeLessThanOrEqual(
+			1.01,
+		);
+		expect(await block.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe("pre-wrap");
+		const table = readme.locator("div.readme-scroll").first();
+		expect(await table.evaluate((el) => getComputedStyle(el).overflowX)).toBe("visible");
+	});
+
+	test("the home page's section heading, accent on screen, prints dark", async ({ page }) => {
+		await page.goto("/");
+		const heading = page.getByRole("heading", { name: "Examples" });
+		expect(await contrast(page, await style(heading, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+	});
+
+	for (const path of ["/syntax", "/"])
+		test(`${path}: a chart prints in the renderer's own print colours, dark on white`, async ({
+			page,
+		}) => {
+			await page.goto(path);
+			const host = page.locator("barmark-chart, barmark-score").first();
+			expect(await host.evaluate((el) => getComputedStyle(el).breakInside)).toBe("avoid");
+			const [ink, paper] = await host.evaluate((el) => {
+				const chart = el.shadowRoot?.querySelector(".bm-chart");
+				if (!chart) throw new Error("no chart");
+				const cs = getComputedStyle(chart);
+				return [cs.color, cs.backgroundColor];
+			});
+			expect(await contrast(page, ink ?? "", "#fff")).toBeGreaterThanOrEqual(7);
+			// Paper: the renderer's own near-white print paper, or none (the page's white shows through).
+			expect(await contrast(page, paper ?? "", "#fff")).toBeLessThanOrEqual(1.05);
+		});
+
+	test("on screen nothing changes", async ({ page }) => {
+		await page.emulateMedia({ media: "screen" });
+		await page.goto("/");
+		await expect(page.getByRole("navigation", { name: "Site" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Next example" })).toBeVisible();
+	});
+});

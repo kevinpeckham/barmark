@@ -35,6 +35,37 @@ export default defineConfig({
 				].join("");
 			},
 		},
+		{
+			// A printed page is its content (A19): no site navigation, footer or controls, and
+			// the dark page, its windows and its accent text dark on white. Each rule is
+			// !important or doubled up, to outweigh the utilities, which come after the preflights.
+			// Charts: the site's own --barmark-* colours are reset, so the renderer's fallbacks
+			// apply, and its shadow root prints its light palette as it does on any page.
+			getCSS: () =>
+				[
+					"@media print{",
+					// The chrome and the controls. Try It's box stays: it holds what the person wrote.
+					'nav[aria-label="Site"],body footer,main button,main [role=radiogroup],main input,main select,',
+					'main :has(>label[for="guide-search"]),main :is(.button-link,.button-accent-solid,.button-outline){display:none!important}',
+					"body{background:#fff!important;color:#000!important}",
+					".text-ink,.marketing-section-heading,main [class*=text-accent],main .text-oxford{color:#000!important}",
+					// Windows: white, a thin rule for their edge, whole on one page where they fit.
+					".device-window{background:#fff!important;border:1px solid #999!important;break-inside:avoid}",
+					".window-bar,.border-line,main [class*=border-white]{border-color:#999!important}",
+					// What scrolls sideways on screen wraps on paper, which cannot scroll.
+					"[data-window-scroll],[data-rendered],main pre{overflow:visible!important}",
+					"main pre{white-space:pre-wrap!important;overflow-wrap:anywhere}",
+					"barmark-chart,barmark-score{break-inside:avoid}",
+					"h1,h2,h3{break-after:avoid}",
+					// An accent underline is faint on white: a link is underlined in its text colour.
+					"main a{text-decoration-color:currentColor!important}",
+					":root :is(.barmark-look,.barmark-look-light){",
+					["paper", "ink", "note", "accent", "muted", "rule", "directive"]
+						.map((k) => `--barmark-${k}:initial;`)
+						.join(""),
+					"}}",
+				].join(""),
+		},
 	],
 	theme: {
 		// The stacks presetWebFonts built for these families, now that the files ship with the site.
