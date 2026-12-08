@@ -388,3 +388,34 @@ test.describe("A15: Try It's problems are in words and describe the box", () => 
 		await expect(box(page)).not.toHaveAttribute("aria-invalid", /.*/);
 	});
 });
+
+test.describe("A16: typing in Try It is quiet until the reader pauses", () => {
+	test("one live region, spoken once after a pause, while the reading shows at once", async ({
+		page,
+	}) => {
+		await page.goto(`/try?q=${encodeURIComponent("| G | C |")}`);
+		const box = page.getByLabel("Barmark to read");
+		// In the page's main: SvelteKit's own route announcer sits outside it.
+		const regions = page.locator("main :is([aria-live], [role=status], [role=alert])");
+		await expect(regions).toHaveCount(1);
+		const live = regions.first();
+		await expect(live).toHaveText("a chart, no problems");
+		// Every text the live region takes, from here on.
+		await live.evaluate((el) => {
+			const seen: string[] = [];
+			(window as unknown as { spoken: string[] }).spoken = seen;
+			new MutationObserver(() => seen.push(el.textContent?.trim() ?? "")).observe(el, {
+				childList: true,
+				characterData: true,
+				subtree: true,
+			});
+		});
+		await box.fill("");
+		await box.pressSequentially("| G | Cxq |", { delay: 40 });
+		// Shown at once: the problem is on the page before any pause.
+		await expect(page.locator("#try-problems")).toHaveText(/Error on line 1/, { timeout: 300 });
+		const spoken = () => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
+		expect(await spoken()).toEqual([]);
+		await expect.poll(spoken).toEqual(["a chart, 1 problem"]);
+	});
+});

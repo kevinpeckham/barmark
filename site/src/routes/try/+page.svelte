@@ -149,7 +149,7 @@ const chip =
 			</p>
 		{/if}
 		<div hidden={query === null} class="flex flex-col gap-4 min-w-0">
-			<GuideTable query={query ?? { q: "", cat: null, sort: "category" }} />
+			<GuideTable query={query ?? { q: "", cat: null, sort: "category" }} live={false} />
 		</div>
 	</div>
 </main>

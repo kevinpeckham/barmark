@@ -4,7 +4,17 @@ import { type GuideQuery, matches, sorted } from "#lib/guide/query.js";
 import { ROWS } from "#lib/guide/rows.js";
 import { scrollRegion } from "#lib/scroll.js";
 
-let { query }: { query: GuideQuery } = $props();
+let {
+	query,
+	live = true,
+}: {
+	query: GuideQuery;
+	/**
+	 * The count is a live region: it answers a search typed into the guide. false when
+	 * the page speaks for itself (Try It's own summary), so typing is not announced twice.
+	 */
+	live?: boolean;
+} = $props();
 
 // Rows are never removed, only hidden and moved, so each rendered
 // example keeps its shadow root (it attaches only when HTML is parsed).
@@ -15,7 +25,7 @@ const cell = "px-3 py-3 align-top lt-sm:(block px-0 py-1)";
 const spoken = (id: string) => id.replaceAll("-", " ");
 </script>
 
-<p class="text-sm opacity-70" aria-live="polite">
+<p class="text-sm opacity-70" aria-live={live ? "polite" : undefined}>
 	{#if shown === 0}
 		Nothing matches “{query.q}”.
 	{:else}

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { untrack } from "svelte";
 import ChartRender from "#lib/components/ChartRender.svelte";
 import { scrollRegion } from "#lib/scroll.js";
 import {
@@ -24,6 +25,21 @@ let {
 	/** The reader switched the chart between Grid and Score. */
 	onviewchange?: (view: "grid" | "score") => void;
 } = $props();
+
+/**
+ * The summary a screen reader hears waits for typing to pause (A16): each keystroke
+ * changes the reading, and announcing each would talk over the typing. Only what is
+ * spoken waits; the reading on the page is shown at once.
+ */
+const ANNOUNCE_MS = 700;
+const summary = $derived(summarize(reading));
+let announced = $state(untrack(() => summary));
+$effect(() => {
+	const next = summary;
+	if (next === untrack(() => announced)) return;
+	const timer = setTimeout(() => (announced = next), ANNOUNCE_MS);
+	return () => clearTimeout(timer);
+});
 
 const term = "text-xs uppercase tracking-wider opacity-60";
 const code = "font-mono text-accent";
@@ -61,7 +77,7 @@ const code = "font-mono text-accent";
 	{/each}
 {/snippet}
 
-<p data-summary aria-live="polite" class="sr-only">{summarize(reading)}</p>
+<p data-summary aria-live="polite" class="sr-only">{announced}</p>
 <div data-reading class="flex flex-col gap-4 p-4 min-w-0">
 	{#if reading.kind === "chord" || reading.kind === "notes"}
 		{@render chord(reading.chord)}
