@@ -1242,9 +1242,14 @@ events but a track whose text events include an `@` header (`@T` the title)
 as a `.kar` file, its text events the lyrics (`src/import/lyrics.ts`,
 `lyricSource`).
 
-**Fix:** a text line that starts with `@` is written with a space before it
-(`src/perform/texts.ts`, `textEvent`); `tests/roundtrip.test.ts` holds that
-text lines change nothing the import writes.
+**Fix:** a text line that a reader would see start with `@` is written with
+a space before it (`src/smf/text.ts`, `notHeader`, used where the event is
+written). "Would see" matters: the import drops hidden characters
+(`HIDDEN`: controls, bidi marks, the zero-width space) before it looks for
+the `@`, so a first guard that tested the raw line was bypassed by a U+200B
+before it (found in review). `tests/roundtrip.test.ts` holds that text
+lines change nothing the import writes, with all three kinds of hidden
+character.
 
 ### A Segno or Coda waits for the next measure and a To Coda goes on the last, so with no bar between them the file swapped them (2026-12-08, `@barmark/musicxml`)
 

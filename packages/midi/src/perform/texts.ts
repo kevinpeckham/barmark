@@ -38,16 +38,8 @@ type Walk = {
 	replay: Quarters | null;
 };
 
-/**
- * A text line as its event says it: a karaoke (.kar) reader takes a text
- * event that starts with `@` for a header (`@T` the title), and a file with
- * one for a karaoke file whose text events are its lyrics, so a leading `@`
- * gets a space before it.
- */
-const textEvent = (text: string) => (text.startsWith("@") ? ` ${text}` : text);
-
 function flush(w: Walk, at: Quarters): void {
-	for (const text of w.pending) w.out.push({ at, text: textEvent(text) });
+	for (const text of w.pending) w.out.push({ at, text });
 	w.pending = [];
 }
 
@@ -72,7 +64,7 @@ export function textsOf(parse: ChartParse, bars: Performance["bars"]): Performan
 	const w: Walk = { out: [], firsts: firstPlays(bars), pending: [], after: ZERO, replay: null };
 	for (const l of parse.lines) {
 		if (l.kind === "text") {
-			if (w.replay) w.out.push({ at: w.replay, text: textEvent(l.text) });
+			if (w.replay) w.out.push({ at: w.replay, text: l.text });
 			else w.pending.push(l.text);
 		} else if (l.kind === "section") {
 			flush(w, w.after);

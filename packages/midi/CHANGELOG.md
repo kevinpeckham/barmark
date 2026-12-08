@@ -12,7 +12,7 @@ package uses [semantic versioning](https://semver.org/).
   `###` notes, prose in a section) were left out of the export, with no
   loss reported; each is now a text event on the conductor track, once,
   at its place in play order (README, "Meters, keys, markers, words and
-  lyrics"). `Performance` has them as `texts`. One that starts with `@`
+  lyrics"). `Performance` has them as `texts`. One a reader would see start with `@`
   is written with a space before it, so no karaoke reader, the import
   included, takes the file's text events for lyrics. The import still
   reads none of them, and a chart comes back as it did.

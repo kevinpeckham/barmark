@@ -11,6 +11,7 @@ import { keyFifths } from "../perform/keys.js";
 import { perform } from "../perform/perform.js";
 import { add, barQuarters, cmp, toNumber } from "../perform/quarters.js";
 import type { MidiLoss, Performance, PerformedTrack, Quarters } from "../perform/types.js";
+import { notHeader } from "../smf/text.js";
 import type { Smf, SmfEvent } from "../smf/types.js";
 import { keyMeta, metaText, tempoMeta, tempoMicros, timeMeta, writeSmf } from "../smf/write.js";
 import { assignChannels } from "./channels.js";
@@ -87,7 +88,7 @@ function conductor(p: Performance, title: string | null, tick: Tick): SmfEvent[]
 		events.push(keyMeta(tick(at), foldFifths(fifths), minor));
 	}
 	for (const m of p.markers) events.push(metaText(tick(m.at), MARKER, m.text));
-	for (const t of p.texts) events.push(metaText(tick(t.at), TEXT, t.text));
+	for (const t of p.texts) events.push(metaText(tick(t.at), TEXT, notHeader(t.text)));
 	return events;
 }
 

@@ -453,8 +453,9 @@ chart's MIDI is for (a guide, not an arrangement).
   first play of the bar after it; after the first play of the bar before
   it when a heading or the chart's end comes first; at a replay's first
   bar under a replay heading; after the played bar written before it when
-  no pass plays the bar after it. A line starting with `@` is written
-  with a space before it: a karaoke reader (and this import, 5.8) takes a
+  no pass plays the bar after it. A line a reader would see start with
+  `@` (once 5.1's hidden characters are gone) is written with a space
+  before it: a karaoke reader (and this import, 5.8) takes a
   text event starting with `@` for a header, and the file's text events
   for its lyrics. The import reads none of them.
 - **Lyrics:** each played syllable (`PlayedBar.lyrics`) as a lyric event

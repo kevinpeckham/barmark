@@ -21,6 +21,16 @@ describe("round trip", () => {
 		expect(throughMidi(texts)).toBe(throughMidi(bare));
 	});
 
+	// The import drops hidden characters before it looks for a karaoke header's `@`,
+	// so a text line whose `@` follows one is a header to it too.
+	test.each([
+		["a zero-width space", "\u200b"],
+		["a bidi embedding", "\u202a"],
+		["a control character", "\u0001"],
+	])("a text line whose @ follows %s is no karaoke header", (_name, hidden) => {
+		expect(throughMidi(`${hidden}@home\n| C | G |\nfoot text\n`)).toBe(throughMidi("| C | G |\n"));
+	});
+
 	test("every chart sounds the same on every beat", () => {
 		const charts: [string, string][] = [["at a glance", AT_A_GLANCE], ...corpus()];
 		const misses: string[] = [];

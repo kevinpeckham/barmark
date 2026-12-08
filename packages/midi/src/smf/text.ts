@@ -43,8 +43,19 @@ function longer(text: string): boolean {
 	return false;
 }
 
+/** Text as a reader shows it: spacing as spaces, hidden characters gone. */
+const shown = (text: string) => text.replace(SPACING, " ").replace(HIDDEN, "");
+
+/**
+ * Text for a text event that no karaoke (.kar) reader takes for a header:
+ * one that a reader would see start with `@` (`@T` the title), hidden
+ * characters before it gone, gets a space first. A file with a header is
+ * read as a karaoke file, its text events the lyrics (spec 5.8).
+ */
+export const notHeader = (text: string) => (shown(text).startsWith("@") ? ` ${text}` : text);
+
 export function decodeText(data: Uint8Array): string {
-	const text = decoded(data).replace(SPACING, " ").replace(HIDDEN, "");
+	const text = shown(decoded(data));
 	// Fewer code units than the cut: fewer code points too.
 	if (text.length <= MAX_CHARACTERS || !longer(text)) return text;
 	// Whole characters up to 199 code points, then "…"; the segmenter is lazy, so this stops there.

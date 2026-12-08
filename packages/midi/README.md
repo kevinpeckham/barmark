@@ -95,8 +95,9 @@ text event on their line's track. Each text line (the description, notes
 and prose) is a text event on the conductor track, once, at its place in
 play order: before the first play of the bar after it, after the bar
 before it at a section's foot or the chart's end, at a replay's start
-under its heading. One that starts with `@` gets a space before it, since
-a karaoke reader takes `@` for a header. The import reads none of them. Each sung syllable is a lyric event on
+under its heading. One a reader would see start with `@` (hidden
+characters before it ignored) gets a space before it, since a karaoke
+reader takes `@` for a header. The import reads none of them. Each sung syllable is a lyric event on
 the singing line's track, as MuseScore writes them: a space ends a word,
 `‿` joins an elision, verses in order at one time.
 
