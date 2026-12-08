@@ -31,6 +31,10 @@ describe("round trip", () => {
 		expect(throughMidi(`${hidden}@home\n| C | G |\nfoot text\n`)).toBe(throughMidi("| C | G |\n"));
 	});
 
+	test("an escaped text line whose @ follows a byte order mark is no karaoke header: a UTF-8 reader drops the mark", () => {
+		expect(throughMidi("\\\ufeff@home\n| C | G |\nfoot text\n")).toBe(throughMidi("| C | G |\n"));
+	});
+
 	test("every chart sounds the same on every beat", () => {
 		const charts: [string, string][] = [["at a glance", AT_A_GLANCE], ...corpus()];
 		const misses: string[] = [];

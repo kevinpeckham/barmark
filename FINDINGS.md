@@ -1249,7 +1249,12 @@ written). "Would see" matters: the import drops hidden characters
 the `@`, so a first guard that tested the raw line was bypassed by a U+200B
 before it (found in review). `tests/roundtrip.test.ts` holds that text
 lines change nothing the import writes, with all three kinds of hidden
-character.
+character. A third way in, found by Vercel's review of the pull request: a
+UTF-8 decoder drops one leading byte order mark, which is not in `HIDDEN`,
+and an escaped text line (`\` then U+FEFF then `@home`) keeps its mark as
+far as the event. The guard drops a leading mark before it looks, as the
+decoder will. A guard that predicts a reader has to copy every step of the
+reader, the decoder's included, not only the one that looks like it.
 
 ### A Segno or Coda waits for the next measure and a To Coda goes on the last, so with no bar between them the file swapped them (2026-12-08, `@barmark/musicxml`)
 
