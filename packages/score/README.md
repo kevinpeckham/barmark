@@ -48,7 +48,7 @@ is engraved at the element's width and again after a resize; the score shown
 stays (with `aria-busy="true"`) until the new one is ready. To assistive
 technology the score is one image named for the chart's title, or "Score".
 
-| Attribute (property) | |
+| Attribute (property) | What it does |
 |---|---|
 | `src`, `theme`, `bar-numbers`, `rehearsal-letters`, `numerals`, `wrap`, `show-part`, `columns`, `melody`, `chord-diagrams`, `diagram-hand`, `chord-notes` | the grid's own, as in [`@barmark/render`](../render/README.md#options-and-attributes). The grid follows `bar-numbers="played"` (numbers in play order); the score view always prints the grid's default numbers, the bars counted down the page. The score view ignores `chord-diagrams`, `diagram-hand` and `chord-notes`: only the grid shows the guitar chord strip and chord notes. It ignores `melody` too: `melody="off"` leaves a singer's melody line out of the grid (its words stay under the chords), and the score still engraves it |
 | `view` (`view`) | `"grid"` (default) or `"score"`; the view being shown. Set before the chart arrives, `"score"` waits for it |

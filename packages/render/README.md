@@ -81,7 +81,7 @@ the element loads, with `<style data-barmark-font>` holding
 
 ## Options and attributes
 
-| `renderChart` option | Element attribute (property) | Default | |
+| `renderChart` option | Element attribute (property) | Default | What it does |
 |---|---|---|---|
 | `theme` | `theme` (`theme`) | `"auto"` | `"auto"` follows the system; `"light"` or `"dark"` force one |
 | `barNumbers` | `bar-numbers="off"` or `"played"` (`barNumbers`) | `true` | bar numbers at the start of each row: `true` the bars counted down the page, a replayed section counted as written again; `false` or `"off"` none; `"played"` numbers in play order (below). Any other attribute value is the default |

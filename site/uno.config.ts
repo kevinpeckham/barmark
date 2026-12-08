@@ -18,7 +18,8 @@ export default defineConfig({
 			// The icons are masks painted with background-color: currentColor. Forced colours
 			// repaint every background as Canvas, so they vanished (Previous and Next were empty
 			// boxes). A system colour is never forced, so each icon is painted in the one its
-			// control's text is forced to: a link's, a button's, a disabled button's, or the text's.
+			// control's text is forced to: a link's, a button's, a disabled button's (or one set aside
+			// with aria-disabled, which DiagramSwitch draws in GrayText), or the text's.
 			// `span` makes each rule outweigh the generated `.i-ph-…` rule (0,1,1 over 0,1,0),
 			// which comes later and would otherwise win: every icon is a span.
 			// (The selector is built in two pieces: whole, the extractor reads it as an icon name.)
@@ -29,10 +30,44 @@ export default defineConfig({
 					`${icon}{background-color:CanvasText}`,
 					`a ${icon}{background-color:LinkText}`,
 					`button ${icon}{background-color:ButtonText}`,
-					`button:disabled ${icon}{background-color:GrayText}`,
+					`:is(button:disabled,button[aria-disabled="true"]) ${icon}{background-color:GrayText}`,
 					"}",
 				].join("");
 			},
+		},
+		{
+			// A printed page is its content (A19): no site navigation, footer or controls, and
+			// the dark page, its windows and its accent text dark on white. Each rule is
+			// !important or doubled up, to outweigh the utilities, which come after the preflights.
+			// Charts: the site's own --barmark-* colours are reset, so the renderer's fallbacks
+			// apply, and its shadow root prints its light palette as it does on any page.
+			getCSS: () =>
+				[
+					"@media print{",
+					// The chrome and the controls. Try It's box stays: it holds what the person wrote.
+					// The footer stays: it is the licences and Verovio's credit, which go with the page.
+					'nav[aria-label="Site"],main button,main [role=radiogroup],main input,main select,',
+					'main :has(>label[for="guide-search"]),main :is(.button-link,.button-accent-solid,.button-outline){display:none!important}',
+					"body{background:#fff!important;color:#000!important}",
+					"body footer{opacity:1!important;color:#000!important;border-color:#999!important}",
+					"body footer a{color:inherit!important}",
+					".text-ink,.marketing-section-heading,main [class*=text-accent],main .text-oxford{color:#000!important}",
+					// Windows: white, a thin rule for their edge, whole on one page where they fit.
+					".device-window{background:#fff!important;border:1px solid #999!important;break-inside:avoid}",
+					".window-bar,.border-line,main [class*=border-white]{border-color:#999!important}",
+					// What scrolls sideways on screen wraps on paper, which cannot scroll.
+					"[data-window-scroll],[data-rendered],main pre{overflow:visible!important}",
+					"main pre{white-space:pre-wrap!important;overflow-wrap:anywhere}",
+					"barmark-chart,barmark-score{break-inside:avoid}",
+					"h1,h2,h3{break-after:avoid}",
+					// An accent underline is faint on white: a link is underlined in its text colour.
+					"main a{text-decoration-color:currentColor!important}",
+					":root :is(.barmark-look,.barmark-look-light){",
+					["paper", "ink", "note", "accent", "muted", "rule", "directive"]
+						.map((k) => `--barmark-${k}:initial;`)
+						.join(""),
+					"}}",
+				].join(""),
 		},
 	],
 	theme: {

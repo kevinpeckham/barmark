@@ -6,6 +6,12 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- README: the Options and attributes table's last column is headed "What it
+  does", where it was empty (barmark.dev's package page drew an empty
+  table header, an accessibility finding, A18).
+
 ### Fixed
 
 - **A chart that scrolls sideways can be reached and scrolled from the

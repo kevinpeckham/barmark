@@ -1,4 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseHTML } from "linkedom";
+import { renderReadme } from "../src/lib/packages/readme.ts";
 import { diagnosticText, read } from "../src/lib/try/read.ts";
 import { page } from "./built.ts";
 
@@ -36,4 +40,20 @@ describe("Try It says a problem's severity in words (A15)", () => {
 			"Warning on line 1: a section repeat is written x N",
 		]);
 	});
+});
+
+describe("the READMEs' tables name every column (A18)", () => {
+	// The repository's READMEs, as the site will render them once each package is released:
+	// the package pages show the README of the version the site installs.
+	for (const dir of ["render", "score"])
+		test(`packages/${dir}/README.md: no empty header cell`, () => {
+			const markdown = readFileSync(
+				join(import.meta.dir, "../../packages", dir, "README.md"),
+				"utf8",
+			);
+			const html = renderReadme(markdown, { name: `@barmark/${dir}`, dir, version: "0.0.0" }).html;
+			const headers = [...parseHTML(`<div>${html}</div>`).document.querySelectorAll("th")];
+			expect(headers.length).toBeGreaterThan(0);
+			expect(headers.filter((th) => !th.textContent?.trim()).map((th) => th.outerHTML)).toEqual([]);
+		});
 });

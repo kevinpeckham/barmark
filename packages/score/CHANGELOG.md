@@ -6,6 +6,12 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- README: the attributes table's last column is headed "What it
+  does", where it was empty (barmark.dev's package page drew an empty
+  table header, an accessibility finding, A18).
+
 ## [0.12.0] - 2026-12-02
 
 ### Added
