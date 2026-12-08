@@ -16,16 +16,26 @@ let {
 	value: T;
 	/** Sets the whole group aside, dimmed. */
 	disabled?: boolean;
-	/** The group's tooltip: why it is set aside. */
+	/**
+	 * Why the group is set aside: its tooltip, and the text that describes each radio
+	 * (A17), so a keyboard and a screen reader reach it too.
+	 */
 	title?: string;
 	/** The reader reached for an option (pointer, focus or touch), before choosing it. */
 	onreach?: (id: T) => void;
 } = $props();
+
+const reasonId = $props.id();
+/** Set aside, a radio stays reachable (aria-disabled) and a click or an arrow key changes nothing. */
+const hold = (e: Event) => {
+	if (disabled) e.preventDefault();
+};
 </script>
 
 <div
 	role="radiogroup"
 	aria-label={label}
+	aria-disabled={disabled ? "true" : undefined}
 	{title}
 	class="inline-flex flex-wrap rounded-md border border-white/45 text-xs overflow-hidden{disabled ? ' opacity-40' : ''}"
 >
@@ -42,12 +52,15 @@ let {
 				{name}
 				value={o.id}
 				bind:group={value}
-				{disabled}
+				aria-disabled={disabled ? "true" : undefined}
+				aria-describedby={disabled && title ? reasonId : undefined}
+				onclick={hold}
 				onfocus={() => onreach?.(o.id)}
-				class="absolute inset-0 m-0 opacity-0 cursor-pointer disabled:cursor-not-allowed"
+				class="absolute inset-0 m-0 opacity-0 cursor-pointer aria-disabled:cursor-not-allowed"
 			/>{o.label}
 		</label>
 	{/each}
+	{#if disabled && title}<span id={reasonId} class="sr-only">{title}</span>{/if}
 </div>
 
 <style>

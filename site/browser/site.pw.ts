@@ -822,10 +822,10 @@ test.describe("home: guitar diagrams", () => {
 		await page.goto("/");
 		await pressScore(page);
 		await expect(toggle(page)).toBeDisabled();
-		// The reason is the button's own, so assistive technology reaches it.
-		await expect(toggle(page)).toHaveAttribute("title", /switch to Grid/);
+		// The reason describes the button, so assistive technology reaches it (A17).
+		await expect(toggle(page)).toHaveAccessibleDescription(/switch to Grid/);
 		await pressGrid(page);
-		await expect(toggle(page)).not.toHaveAttribute("title");
+		await expect(toggle(page)).not.toHaveAttribute("aria-describedby");
 		await expect(toggle(page)).toBeEnabled();
 		await toggle(page).click();
 		await expect.poll(() => diagramLabels(page)).not.toBeNull();

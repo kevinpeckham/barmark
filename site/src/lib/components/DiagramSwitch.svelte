@@ -12,21 +12,29 @@ let {
 const reason = $derived(
 	disabled ? "Guitar diagrams are the grid's: switch to Grid to use them" : undefined,
 );
+const reasonId = $props.id();
 </script>
 
-<!-- The reason is on the button, for assistive technology, and on a wrapper too: a disabled button shows no tooltip in every browser. -->
+<!--
+	Set aside, the button stays a tab stop (aria-disabled, not disabled) and is described by
+	its reason, which is text in the page (A17): a title alone reaches neither the keyboard nor
+	every screen reader. The wrapper's title is the pointer's tooltip.
+-->
 <span class="inline-flex {disabled ? 'opacity-40' : ''}" title={reason}>
 	<!-- The ring sits outside the button: inside, the accent ring would vanish on the accent fill when on. -->
 	<button
 		type="button"
 		aria-pressed={on}
-		{disabled}
-		title={reason}
-		onclick={() => (on = !on)}
-		class="inline-flex items-center gap-1.5 rounded-md border border-white/45 px-2.5 py-1 text-xs opacity-80 hover-opacity-100 aria-[pressed=true]:(bg-accent text-on-accent opacity-100) disabled:cursor-not-allowed focus-visible-(outline-2 outline-accent outline-offset-2)"
+		aria-disabled={disabled ? "true" : undefined}
+		aria-describedby={disabled ? reasonId : undefined}
+		onclick={() => {
+			if (!disabled) on = !on;
+		}}
+		class="inline-flex items-center gap-1.5 rounded-md border border-white/45 px-2.5 py-1 text-xs opacity-80 hover-opacity-100 aria-[pressed=true]:(bg-accent text-on-accent opacity-100) aria-disabled:cursor-not-allowed focus-visible-(outline-2 outline-accent outline-offset-2)"
 	>
 		<span class="i-ph-guitar" aria-hidden="true"></span>Guitar diagrams
 	</button>
+	{#if reason}<span id={reasonId} class="sr-only">{reason}</span>{/if}
 </span>
 
 <style>
@@ -43,6 +51,11 @@ const reason = $derived(
 		/* The icon, the button's only aria-hidden child. */
 		button[aria-pressed="true"] :global([aria-hidden="true"]) {
 			background-color: HighlightText;
+		}
+		/* Set aside, it is drawn as a disabled button is: the opacity is lost in forced colours. */
+		button[aria-disabled="true"] {
+			color: GrayText;
+			border-color: GrayText;
 		}
 	}
 </style>

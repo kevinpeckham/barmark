@@ -419,3 +419,73 @@ test.describe("A16: typing in Try It is quiet until the reader pauses", () => {
 		await expect.poll(spoken).toEqual(["a chart, 1 problem"]);
 	});
 });
+
+test.describe("A17: a control set aside says why, in text a keyboard reaches", () => {
+	/** Presses the page's Score view, repeated until the page's script has run and it is checked. */
+	const pressScore = (page: Page, scope = "main") =>
+		expect(async () => {
+			const radio = page.locator(scope).getByRole("radio", { name: "Score" }).first();
+			await radio.click();
+			await expect(radio).toBeChecked({ timeout: 1_000 });
+		}).toPass({ timeout: 15_000 });
+
+	/** A control set aside: still a tab stop, marked disabled, described by its reason. */
+	async function setAside(page: Page, control: Locator, reason: RegExp) {
+		await expect(control).toHaveAttribute("aria-disabled", "true");
+		await expect(control).not.toHaveAttribute("disabled", /.*/);
+		await expect(control).toHaveAccessibleDescription(reason);
+		const described = (await control.getAttribute("aria-describedby")) ?? "";
+		expect(described).not.toBe("");
+		// The reason is text in the page, not a title.
+		await expect(page.locator(`[id="${described}"]`)).toHaveText(reason);
+		await tabTo(page, control);
+	}
+
+	test("home: Guitar diagrams under Score", async ({ page }) => {
+		await page.goto("/");
+		await pressScore(page);
+		const toggle = page.getByRole("button", { name: "Guitar diagrams" });
+		await setAside(page, toggle, /switch to Grid/);
+		// It does nothing, by click or by key (force: Playwright waits for an enabled control).
+		await toggle.click({ force: true });
+		await toggle.press("Enter");
+		await toggle.press("Space");
+		await expect(toggle).toHaveAttribute("aria-pressed", "false");
+		// Grid brings it back, with no reason left on it.
+		await page.getByRole("radio", { name: "Grid" }).click();
+		await expect(toggle).not.toHaveAttribute("aria-disabled", /.*/);
+		await expect(toggle).not.toHaveAttribute("aria-describedby", /.*/);
+		await toggle.click();
+		await expect(toggle).toHaveAttribute("aria-pressed", "true");
+	});
+
+	test("home: the chord spelling under Score", async ({ page }) => {
+		await page.goto("/");
+		await pressScore(page);
+		const spelling = page.getByRole("radiogroup", { name: "Chord spelling" });
+		const names = spelling.getByRole("radio", { name: "Names" });
+		await setAside(page, names, /switch to Grid/);
+		await expect(spelling.getByRole("radio", { name: "Roman" })).toHaveAccessibleDescription(
+			/switch to Grid/,
+		);
+		// Neither a click nor an arrow key changes it.
+		await spelling.getByRole("radio", { name: "Roman" }).click({ force: true });
+		await expect(names).toBeChecked();
+		await names.focus();
+		await names.press("ArrowRight");
+		await expect(names).toBeChecked();
+		await page.getByRole("radio", { name: "Grid" }).click();
+		await expect(names).not.toHaveAttribute("aria-disabled", /.*/);
+		await spelling.getByRole("radio", { name: "Roman" }).click();
+		await expect(spelling.getByRole("radio", { name: "Roman" })).toBeChecked();
+	});
+
+	test("Try It: Guitar diagrams under Score", async ({ page }) => {
+		await page.goto(`/try?q=${encodeURIComponent("| D | A |")}`);
+		await pressScore(page, "[data-reading]");
+		const toggle = page.getByRole("button", { name: "Guitar diagrams" });
+		await setAside(page, toggle, /switch to Grid/);
+		await toggle.click({ force: true });
+		await expect(toggle).toHaveAttribute("aria-pressed", "false");
+	});
+});
