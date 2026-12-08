@@ -249,6 +249,7 @@ function elementPage(): Response {
 			Gtr | Am7(b5)/G D7(b9)/F# Gm7/F C7(b9)/E | C |
 			Bs | {C2} | {G1} |
 		</script></barmark-chart></div>
+		<div id="roomy" style="width:1600px">${renderChart("# Wide\npart: Gtr = Guitar\npart: Bs = Bass\n## A\nGtr | Am7(b5)/G D7(b9)/F# Gm7/F C7(b9)/E | C |\nBs | {C2} | {G1} |").replace("<barmark-chart", '<barmark-chart id="serverWide"')}</div>
 		${renderChart("## Verse\n| D | A |").replace("<barmark-chart", '<barmark-chart id="server"')}
 		${renderChart("## Verse\n| D | A |", { theme: "dark", rehearsalLetters: true }).replace("<barmark-chart", '<barmark-chart id="styled"')}
 		${renderChart("## A\n| G7 C6/G Bbmaj7/F Fmaj9 | C |\n| C | F |").replace("<barmark-chart", '<barmark-chart id="columns"')}

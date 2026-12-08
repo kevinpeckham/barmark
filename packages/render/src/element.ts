@@ -170,7 +170,10 @@ function watchScroll(root: ShadowRoot): () => void {
 	const title = chart.querySelector(".bm-title")?.textContent?.trim();
 	let scrolls = false;
 	const unname = () => SCROLL_NAMES.map((name) => chart.removeAttribute(name));
-	chart.addEventListener("focusout", (event) => event.target === chart && !scrolls && unname());
+	// Taken off when the watching stops: a chart watched again (put back in a page) would keep this
+	// one, with its `scrolls` as it was, beside the new.
+	const blurred = (event: Event) => event.target === chart && !scrolls && unname();
+	chart.addEventListener("focusout", blurred);
 	const update = () => {
 		scrolls =
 			chart.scrollWidth > chart.clientWidth + 1 &&
@@ -185,7 +188,10 @@ function watchScroll(root: ShadowRoot): () => void {
 	};
 	const resized = new ResizeObserver(update);
 	for (const box of [chart, ...chart.querySelectorAll(".bm-grid")]) resized.observe(box);
-	return () => resized.disconnect();
+	return () => {
+		resized.disconnect();
+		chart.removeEventListener("focusout", blurred);
+	};
 }
 
 function defineElement(): void {

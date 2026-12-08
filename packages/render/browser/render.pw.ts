@@ -245,6 +245,29 @@ test.describe("the element", () => {
 			await expect(page.locator(`${id} .bm-chart`)).not.toHaveAttribute("tabindex", /.*/);
 	});
 
+	test("a chart drawn on the server that fitted, moved to a box it scrolls in, keeps its name when it loses the focus", async ({
+		page,
+	}) => {
+		await page.goto("/element");
+		const chart = page.locator("#serverWide .bm-chart");
+		// With room it fits: neither a tab stop nor named.
+		await expect(chart).not.toHaveAttribute("tabindex", /.*/);
+		// Taken out of the page and put back into a narrow box. It has no text to draw again from,
+		// so it is the same drawing, watched afresh.
+		await page.locator("#serverWide").evaluate((host) => {
+			const box = host.parentElement as HTMLElement;
+			host.remove();
+			box.style.width = "260px";
+			box.append(host);
+		});
+		await expect(chart).toHaveAttribute("tabindex", "0");
+		await chart.focus();
+		await chart.blur();
+		// It still scrolls, so what watched it while it fitted must not unname it now.
+		await expect(chart).toHaveAttribute("tabindex", "0");
+		await expect(chart).toHaveAttribute("aria-label", "Wide, chord chart");
+	});
+
 	test("a focused bar keeps the focus when a new drawing starts or stops the chart scrolling", async ({
 		page,
 	}) => {
