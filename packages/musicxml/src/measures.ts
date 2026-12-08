@@ -144,6 +144,8 @@ type Walk = {
 	shift: number;
 	/** The written number of the last bar written: the parser's numbers (`PlayedBar.written`). */
 	written: number;
+	/** The bar written last on the page, played or not: what a `%` no pass plays copies (grammar 2.3), never a replay's bar. */
+	page: Measure | undefined;
 	firstPlay: Map<number, PlayedBar>;
 	fermatas: Set<number>;
 	/** Each played bar's text lines, so a bar written out again keeps them. */
@@ -265,11 +267,13 @@ function runningAfter(m: Measure | undefined): Running {
 
 /**
  * A bar no pass plays, as written, in the meter, key, tempo and feel of the
- * bar before it; a `%` copies that bar, its one-bar meter too (grammar 2.3).
+ * measure before it; a `%` copies the bar written before it on the page, its
+ * one-bar meter too (grammar 2.3), as the parser resolves a `%`: after a
+ * replay heading, that is not the replay's last measure.
  */
 function unplayed(w: Walk, cell: Extract<Cell, { kind: "slots" | "simile" }>): Measure {
-	const before = w.out.at(-1);
-	const running = runningAfter(before);
+	const running = runningAfter(w.out.at(-1));
+	const before = w.page;
 	const meter = cell.kind === "slots" ? cell.meter : before?.time && before.meter;
 	if (meter) {
 		running.time = running.meter;
@@ -296,7 +300,8 @@ function unplayed(w: Walk, cell: Extract<Cell, { kind: "slots" | "simile" }>): M
 function writtenBar(w: Walk, cell: Extract<Cell, { kind: "slots" | "simile" }>): Measure {
 	w.written++;
 	const played = w.firstPlay.get(w.written);
-	return played ? measureOf(played, w.fermatas, w.shift) : unplayed(w, cell);
+	w.page = played ? measureOf(played, w.fermatas, w.shift) : unplayed(w, cell);
+	return w.page;
 }
 
 function cellIn(w: Walk, cell: Cell): void {
@@ -508,6 +513,7 @@ export function writtenMeasures(parse: ChartParse): Measure[] {
 		out: [],
 		shift: 0,
 		written: firstWritten(parse) - 1,
+		page: undefined,
 		firstPlay,
 		fermatas: fermataBars(parse.events),
 		texts: new Map(),

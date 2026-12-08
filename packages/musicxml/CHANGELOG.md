@@ -6,6 +6,12 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `%` no pass plays, written just after a replay heading**, was
+  exported as a copy of the replay's last bar. It now copies the bar
+  written before it on the page, as the parser reads a `%` (grammar 2.3).
+
 ## [0.11.0] - 2026-12-02
 
 ### Changed
