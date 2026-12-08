@@ -33,8 +33,18 @@ import { writeFresh } from "./out-dir.js";
 import { distinctNames } from "./score-dorico-page.js";
 
 const TRIES = 3;
-/** A job Dorico never opened: something is in front of it on the Mac, and trying again won't help. */
-const BLOCKED = /didn't open the file/;
+/**
+ * Files per mac-bench call: each takes 20 to 40 seconds, and a call that
+ * runs past the CLI's request timeout (about five minutes) is abandoned by
+ * the VM while the helper works on (FINDINGS 2026-12-08).
+ */
+const BATCH = 4;
+/**
+ * A failure trying again won't help: a file Dorico never opened (something
+ * is in front of it on the Mac), or one with no answer at all (the helper
+ * wasn't reached).
+ */
+const BLOCKED = /didn't open the file|: no answer$/;
 
 /** Each chart's `.musicxml` in `dir`, by name; a chart that exports nothing stops the run. */
 function exportAll(dir: string, list: [string, string][]): Map<string, string> {
@@ -51,13 +61,21 @@ function exportAll(dir: string, list: [string, string][]): Map<string, string> {
 
 const doricoFile = (out: string, name: string) => join(out, `${name}.dorico.musicxml`);
 
-/** One mac-bench export job on `names`; the ones it wrote no file for, each with its FAIL line. */
-function exportJob(names: string[], files: Map<string, string>, out: string): Map<string, string> {
+/** One mac-bench export call on `names`; the ones it wrote no file for, each with its FAIL line. */
+function exportCall(names: string[], files: Map<string, string>, out: string): [string, string][] {
 	const paths = names.map((n) => files.get(n) ?? "");
 	const { lines } = runMacBench(["dorico", "--export", "musicxml", ...paths], out);
 	const fail = (n: string) =>
-		lines.find((l) => l.startsWith(`FAIL ${n}.musicxml`)) ?? `${n}: no file`;
-	return new Map(names.filter((n) => !existsSync(doricoFile(out, n))).map((n) => [n, fail(n)]));
+		lines.find((l) => l.startsWith(`FAIL ${n}.musicxml`)) ?? `${n}: no answer`;
+	return names.filter((n) => !existsSync(doricoFile(out, n))).map((n) => [n, fail(n)]);
+}
+
+/** The export job on `names`, BATCH files a call; the ones that failed, each with its FAIL line. */
+function exportJob(names: string[], files: Map<string, string>, out: string): Map<string, string> {
+	const failed: [string, string][] = [];
+	for (let i = 0; i < names.length; i += BATCH)
+		failed.push(...exportCall(names.slice(i, i + BATCH), files, out));
+	return new Map(failed);
 }
 
 /** The export job on every file, again (up to TRIES in all) on the ones the dialog's timing failed; the jobs that failed. */
@@ -65,9 +83,7 @@ function doricoWithRetry(files: Map<string, string>, out: string): Map<string, s
 	let failed = exportJob([...files.keys()], files, out);
 	for (let tryNo = 2; tryNo <= TRIES && failed.size; tryNo++) {
 		if ([...failed.values()].some((l) => BLOCKED.test(l))) {
-			console.error(
-				"\nDorico didn't open a file: something is in front of it on the Mac. Not trying again.",
-			);
+			console.error("\nDorico didn't open a file, or the helper didn't answer: not trying again.");
 			break;
 		}
 		console.log(`\ntry ${tryNo} of ${TRIES}: ${[...failed.keys()].join(", ")}`);

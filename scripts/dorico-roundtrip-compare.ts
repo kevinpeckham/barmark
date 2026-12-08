@@ -28,6 +28,7 @@ export type Category =
 	| "key"
 	| "meter"
 	| "tempo"
+	| "feel"
 	| "structure"
 	| "lyrics"
 	| "text";
@@ -41,6 +42,7 @@ const CATEGORIES: Category[] = [
 	"key",
 	"meter",
 	"tempo",
+	"feel",
 	"structure",
 	"lyrics",
 	"text",
@@ -164,6 +166,7 @@ const ROW = {
 	meter: 0,
 	key: 1,
 	tempo: 2,
+	feel: 3,
 	section: 4,
 	rehearsal: 5,
 	words: 6,
@@ -222,9 +225,10 @@ function partBarItems(c: Chart, labelOf: (j: number) => string): Item[] {
 const declaredItems = (c: Chart): Item[] =>
 	c.parse.parts.map((p, j) => ({ key: `p${j}`, bar: null, text: partName(p) }));
 
+/** Section occurrences, matched by the played bar they start on (so one heading lost is one difference). */
 const sectionItems = (c: Chart): Item[] =>
 	c.parse.sections.map((s, i) => ({
-		key: String(i),
+		key: s.firstBar === null ? `none${i}` : String(s.firstBar),
 		bar: s.firstBar,
 		text: `${s.name.replace(/\s+/g, " ")}${s.replayOf === null ? "" : " (replay)"}`,
 	}));
@@ -457,6 +461,7 @@ export function compareCharts(name: string, original: string, returned: Returned
 		["key", (c) => changeItems(c, keyText)],
 		["meter", (c) => changeItems(c, meterText)],
 		["tempo", (c) => changeItems(c, tempoText)],
+		["feel", (c) => changeItems(c, (row) => at<string>(row, ROW.feel))],
 		["structure", (c) => multiset(structureTokens(c.parse), "")],
 		["lyrics", lyricItems],
 	];

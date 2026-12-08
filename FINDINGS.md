@@ -2041,6 +2041,76 @@ and round-trip it through `format`.
 
 ## Tooling
 
+### What a chart keeps through Dorico and back, first full run (2026-12-08, `scripts/dorico-roundtrip.ts`, musicxml)
+
+- **The run.** Dorico Elements 6.2.31 (`mac-bench dorico --health`)
+  opened 18 charts exported with `exportMusicXml` (the seven examples,
+  Amazing Grace's lead sheet and the ten `rt-` charts in
+  `scripts/dorico-roundtrip-charts.ts`) and exported MusicXML again;
+  `importMusicXml` read each back and `scripts/dorico-roundtrip-compare.ts`
+  compared it with the chart in played order. Nine play the same
+  (Greensleeves, Amazing Grace and its lead sheet, a pickup, first and
+  second endings, a key and meter change, two verses with a melisma, a
+  fermata, a replayed section; Amazing Grace's lyrics differ, below);
+  nine differ.
+- **Kept everywhere:** every bar's chords by meaning wherever a part's
+  chords were its own, keys, meters and changes of either, tempi, a
+  pickup, first and second endings, fermatas, replays, melody lines,
+  two verses of lyrics and their melismas.
+- **Dorico's doing, known:** one part's chord symbols on every part
+  (Morning Song's piano gets the guitar's chords, in its tacet bars too;
+  `rt-two-parts`; Shenandoah's guitar pickup loses its `C` to the voice's
+  none); a chord named from its kind and degrees (`G5(7)` comes back
+  `G7(no3)`, 32 bars of Peaceful Dreams; `G7(#5)` comes back `Gaug7`;
+  same notes, respelled); a repeat's play count (`x3`, `x5` come back as
+  plain repeats, so 4 and 12 played bars are lost; our "×3" words come
+  back as words); jump words written again ("D.S. al Coda" as text).
+- **Dorico's doing, new:**
+  - *Words at one place are merged into one direction.* Blues in F's
+    heading "Head" and its "swing", When the Saints' "Solos" and its
+    "solos", come back as one `<direction>` with two `<words>`; the import
+    then reads neither as a heading (the section is lost, the words stay).
+  - *The swing `<sound>` is dropped*: Blues in F comes back straight, its
+    word "swing" kept as plain text.
+  - *A text line* (our `placement="below"` words) comes back above the
+    staff merged with the bar's other words, so it imports as words on
+    bar 1 (Shenandoah, When the Saints), not a text line.
+  - *Typographic apostrophes*: `'Twas`, `'Tis` come back `‘Twas`, `‘Tis`
+    (as in November).
+  - *An `<extend>` after a hyphenated syllable is dropped*: Amazing
+    Grace's verse 2 `ap-_/` comes back `ap-` (10 extends ours, 9
+    Dorico's); the hyphen still carries the syllable on.
+  - *Part abbreviations are numbered*: Morning Song's `Gtr` comes back
+    `Gtr 1`, so the label is `Gtr1`.
+- **Ours, a defect in the import (recorded, not fixed):** Dorico writes a
+  To Coda and a D.S. al Coda that we put at the end of a bar as a
+  standalone `<sound tocoda>` / `<sound dalsegno>` at the start of the next
+  measure, with a bold "To Coda" or "Coda" beside its own symbol. The
+  import places the jump after that next bar (one bar late) and reads
+  the bold "To Coda" and "Coda" words as section headings, so the played
+  order changes: `rt-ds-al-coda` (8 written bars,
+  `| C | F |` / `| Segno | Am | Dm | To Coda | G7 | C | D.S. al Coda |` /
+  `| Coda | F | C |`) plays 12 bars instead of 10, and When the Saints 74
+  instead of 72 with its Solos chords shifted. The smallest chart that
+  shows it is `rt-ds-al-coda`.
+- **Ours, a limit of the import:** a heading in a file barmark didn't
+  write is recognised only from the list in `marks.ts`, and Dorico writes
+  headings as plain words: Peaceful Dreams' "Verse (Triads)" comes back as
+  words, its section lost (`## Verse (Triads)` over one bar would show
+  it; not run on its own).
+- **Our script:** the first run sent all 18 files in one mac-bench call;
+  the CLI's request gave up after about five minutes ("can't reach the
+  helper … The operation timed out") while the helper worked on, its
+  queue busy for twenty minutes more. The script now sends four files a
+  call (`BATCH`) and does not retry a call that got no answer. Two jobs
+  failed once at the Export dialog and passed on the second try:
+  When the Saints ("the folder picker didn't go to the job's folder") and
+  `rt-two-parts` ("MacBenchAX set: no text field 0").
+- **The comparison, fixed on the way:** sections were matched by their
+  place in the list, so Peaceful Dreams' one lost heading showed as four
+  differences; they are matched by their first played bar now. The feel
+  was not compared and is now (Blues in F's swing).
+
 ### A week of "Dorico didn't open the file" was a system dialog on the Mac; and the Dorico page showed one chart twice (2026-12-08, `scripts/score-dorico.ts`, mac-bench)
 
 - **The symptom.** From 1 December every `mac-bench dorico` job failed

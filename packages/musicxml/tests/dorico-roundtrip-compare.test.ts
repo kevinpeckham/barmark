@@ -117,6 +117,29 @@ describe("compareCharts", () => {
 		expect(of(r.lost, "sections").map((d) => d.was)).toEqual(["Chorus"]);
 	});
 
+	test("sections are matched by their first bar: one lost heading is one difference", () => {
+		const r = compareCharts(
+			"sections",
+			`${HEAD}\n## Intro\n| G |\n\n## Verse (Triads)\n| C |\n\n## Outro\n| D |\n`,
+			back(`${HEAD}\n## Intro\n| G |\n| C |\n\n## Outro\n| D |\n`),
+		);
+		expect(r.kept.sections).toBe(2);
+		expect([...r.changed, ...r.lost, ...r.added].filter((d) => d.category === "sections")).toEqual([
+			{ category: "sections", bar: 2, was: "Verse (Triads)", now: "" },
+		]);
+	});
+
+	test("the feel is compared where it changes", () => {
+		const r = compareCharts(
+			"feel",
+			"# S\nkey: F, time: 4/4, tempo: 120, feel: swing\n| F7 | Bb7 |\n",
+			back("# S\nkey: F, time: 4/4, tempo: 120\n| F7 | Bb7 |\n"),
+		);
+		expect(of(r.changed, "feel")).toEqual([
+			{ category: "feel", bar: 1, was: "swing", now: "straight" },
+		]);
+	});
+
 	test("a replayed section counts as a replay", () => {
 		const text = `${HEAD}\n## Verse\n| G | C |\n\n## Verse\n`;
 		const written = `${HEAD}\n## Verse\n| G | C |\n\n## Verse\n| G | C |\n`;
