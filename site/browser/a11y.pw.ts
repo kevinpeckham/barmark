@@ -510,6 +510,36 @@ test.describe("A17: a control set aside says why, in text a keyboard reaches", (
 		await expect(spelling.getByRole("radio", { name: "Roman" })).toBeChecked();
 	});
 
+	/** The opacity an element is drawn at: its own times every ancestor's. */
+	const drawnAt = (loc: Locator) =>
+		loc.evaluate((el) => {
+			let o = 1;
+			for (let e: Element | null = el; e; e = e.parentElement)
+				o *= Number(getComputedStyle(e).opacity);
+			return o;
+		});
+
+	test("set aside, a control stays dimmed but its focus ring is at full strength", async ({
+		page,
+	}) => {
+		await page.goto("/");
+		await pressScore(page);
+		const toggle = page.getByRole("button", { name: "Guitar diagrams" });
+		await tabTo(page, toggle);
+		expect(await toggle.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+		expect(await drawnAt(toggle)).toBe(1);
+		expect(await drawnAt(toggle.getByText("Guitar diagrams"))).toBeLessThanOrEqual(0.4);
+		// An unchecked radio's ring is its label's, inset.
+		const spelling = page.getByRole("radiogroup", { name: "Chord spelling" });
+		await tabTo(page, spelling.getByRole("radio", { name: "Names" }));
+		const roman = spelling.getByRole("radio", { name: "Roman" });
+		await roman.focus();
+		const label = page.locator("label", { has: page.getByRole("radio", { name: "Roman" }) });
+		expect(await label.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+		expect(await drawnAt(label)).toBe(1);
+		expect(await drawnAt(label.getByText("Roman"))).toBeLessThanOrEqual(0.4);
+	});
+
 	test("Try It: Guitar diagrams under Score", async ({ page }) => {
 		await page.goto(`/try?q=${encodeURIComponent("| D | A |")}`);
 		await pressScore(page, "[data-reading]");

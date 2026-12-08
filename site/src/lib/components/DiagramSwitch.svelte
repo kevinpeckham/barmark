@@ -13,6 +13,21 @@ const reason = $derived(
 	disabled ? "Guitar diagrams are the grid's: switch to Grid to use them" : undefined,
 );
 const reasonId = $props.id();
+
+/**
+ * Set aside, the button is dimmed by its parts, not by its own opacity: the focus ring is drawn
+ * by the button, and opacity would dim it too (A17: 2.45:1, under the 3:1 a ring needs). The
+ * parts look as before, when the wrapper's 40% multiplied the button's 80% (100% pressed): the
+ * border at 32% of its strength (40% pressed), the label at 32%, the pressed fill at 40%. The
+ * pressed label stays dark: the dark ink at 40% over the dark page was dark too, and over a
+ * 40% fill it would fade.
+ */
+const look = $derived(
+	disabled
+		? "border-white/14.4 aria-[pressed=true]:(border-white/18 bg-accent/40 text-on-accent) cursor-not-allowed"
+		: "border-white/45 opacity-80 hover-opacity-100 aria-[pressed=true]:(bg-accent text-on-accent opacity-100)",
+);
+const label = $derived(disabled && !on ? "opacity-32" : "");
 </script>
 
 <!--
@@ -20,7 +35,7 @@ const reasonId = $props.id();
 	its reason, which is text in the page (A17): a title alone reaches neither the keyboard nor
 	every screen reader. The wrapper's title is the pointer's tooltip.
 -->
-<span class="inline-flex {disabled ? 'opacity-40' : ''}" title={reason}>
+<span class="inline-flex" title={reason}>
 	<!-- The ring sits outside the button: inside, the accent ring would vanish on the accent fill when on. -->
 	<button
 		type="button"
@@ -30,9 +45,11 @@ const reasonId = $props.id();
 		onclick={() => {
 			if (!disabled) on = !on;
 		}}
-		class="inline-flex items-center gap-1.5 rounded-md border border-white/45 px-2.5 py-1 text-xs opacity-80 hover-opacity-100 aria-[pressed=true]:(bg-accent text-on-accent opacity-100) aria-disabled:cursor-not-allowed focus-visible-(outline-2 outline-accent outline-offset-2)"
+		class="inline-flex rounded-md border px-2.5 py-1 text-xs {look} focus-visible-(outline-2 outline-accent outline-offset-2)"
 	>
-		<span class="i-ph-guitar" aria-hidden="true"></span>Guitar diagrams
+		<span class="inline-flex items-center gap-1.5 {label}"
+			><span class="i-ph-guitar" aria-hidden="true"></span>Guitar diagrams</span
+		>
 	</button>
 	{#if reason}<span id={reasonId} class="sr-only">{reason}</span>{/if}
 </span>
