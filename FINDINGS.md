@@ -1265,7 +1265,18 @@ measure at all. The D.S. then jumped forward, and the import, finding a
 structure it could not place, dropped all four with "can't place" warnings.
 
 **Fix:** such a chart is exported in play order, the existing fallback for
-jumps MusicXML can't hold (`tests/review-fixes.test.ts`).
+jumps MusicXML can't hold, but only where the swap plays wrongly
+(`measures.ts`, `swapsWrongly`): a To Coda or Fine after a waiting sign; a
+D.S. straight after its waiting Segno when a Fine, To Coda (with a bar after
+it), repeat or replay of such a section follows, since the jump changes
+nothing else and the import drops a D.S. it finds before its Segno. A first
+version flattened every jump after a waiting sign; review's differential
+fuzz against main found 13 charts that had played and round-tripped with
+their signs and lost them, and one (a D.C. al Coda right after a Coda, then
+a heading) that no longer round-tripped. A jump is taken on the forward
+pass, before anything lands on a sign waiting before it, so only a stop
+after the sign, or what the jump arms, can play wrongly
+(`tests/review-fixes.test.ts`, "keeps its signs").
 
 ### In forced colours a Highlight fill hid its own HighlightText, and the mask icons vanished (2026-12-07, site, accessibility audit A1/A4)
 

@@ -163,6 +163,13 @@ type Walk = {
 	bracket: Bracket | null;
 	/** Text lines of bars no pass plays, by the played bar written last before them (0 for none): they go after it. */
 	orphans: Map<number, Measure["text"]>;
+	/** The index in `parse.lines` of the line being walked, and of the cell in it. */
+	line: number;
+	cell: number;
+	/** By line index, from that line on: whether something plays differently after the jump, and whether a bar is written (`armedFrom`). */
+	armed: Armed[];
+	/** The chart's jump is a D.C.: it comes back to the start. */
+	fromStart: boolean;
 };
 
 function add(w: Walk, m: Measure): void {
@@ -313,20 +320,105 @@ function cellIn(w: Walk, cell: Cell): void {
 }
 
 /**
- * Segno and Coda wait for the next measure; the others go on the last. One
- * of the others after a Segno or Coda with no bar between them would come
- * before it in the file, and one before the first bar has no measure: a
- * jump then needs the chart in play order.
+ * Segno and Coda wait for the next measure; the others go on the last, so
+ * one with no bar after a waiting sign comes before it in the file, and one
+ * before the first bar has no measure. A jump then needs the chart in play
+ * order where the swap would play wrongly (`swapsWrongly`).
  */
 function directionCell(w: Walk, d: Direction, last: Measure | undefined): void {
 	if (d.kind === "segno" || d.kind === "coda") w.pending.start.push(d);
 	else {
 		last?.marks.end.push(d);
-		if (!last || w.pending.start.length > 0) w.flattened = true;
+		if (swapsWrongly(w, d, last)) w.flattened = true;
 	}
 	// A jump on a bar line after a repeat's is taken after its passes, but
 	// MuseScore takes a jump on a repeat's last measure on its first.
 	if (d.kind === "jump" && last && last.marks.repeatEnd !== null) w.flattened = true;
+}
+
+/**
+ * Whether a To Coda, Fine or jump the file can't hold in its place plays
+ * wrongly as written:
+ * - a To Coda or Fine after a waiting Segno or Coda: after the jump, play
+ *   lands on the sign and must stop or leave at once, but the file has it
+ *   on the bar before;
+ * - a To Coda or Fine before the first bar, when a D.C. comes back to the
+ *   start for it;
+ * - a jump before the first bar, or a D.S. straight after its waiting
+ *   Segno, when a Fine, To Coda, repeat or replay follows it (`armedAfter`):
+ *   the jump lands where play would go on anyway, but arms them, and the
+ *   import can't place it, so drops it. A jump after a waiting Coda, or a D.C. after a
+ *   waiting Segno, is taken on the forward pass before anything lands on
+ *   the sign: the file plays it as written.
+ */
+function swapsWrongly(w: Walk, d: Direction, last: Measure | undefined): boolean {
+	if (d.kind === "fine" || d.kind === "to coda")
+		return w.pending.start.length > 0 || (!last && w.fromStart);
+	if (d.kind !== "jump") return false;
+	const segno = d.to === "segno" && w.pending.start.some((s) => s.kind === "segno");
+	return (!last || segno) && armedAfter(w);
+}
+
+/** Whether something after the cell being walked plays differently after the jump: on its own line, or after it. */
+function armedAfter(w: Walk): boolean {
+	const line = w.parse.lines[w.line];
+	const later = w.armed[w.line + 1] ?? { armed: false, bars: false };
+	if (line?.kind !== "bars") return later.armed;
+	return repeatsLine(line) || cellsArm(line.cells.slice(w.cell + 1), later).armed;
+}
+
+const stopCell = (c: Cell) =>
+	c.kind === "direction" && (c.direction.kind === "fine" || c.direction.kind === "to coda");
+
+/** From a point on: whether something plays differently after the jump, and whether a bar is written. */
+type Armed = { armed: boolean; bars: boolean };
+
+/** `cells` and what follows them (`after`): a Fine or To Coda arms only with a bar after it to stop or skip. */
+function cellsArm(cells: Cell[], after: Armed): Armed {
+	let { armed, bars } = after;
+	for (let k = cells.length - 1; k >= 0; k--) {
+		const c = cells[k] as Cell;
+		if (c.kind === "slots" || c.kind === "simile") bars = true;
+		else if (stopCell(c) && bars) armed = true;
+	}
+	return { armed, bars };
+}
+
+/** The headings (by line) of the sections written with a Fine, To Coda or repeat in them: what a replay of them plays again. */
+function sectionsArm(lines: Line[]): Set<number> {
+	const out = new Set<number>();
+	let heading: number | null = null;
+	for (const l of lines) {
+		if (l.kind === "section") heading = l.line;
+		const arms =
+			(l.kind === "section" && l.repeat !== null) ||
+			(l.kind === "bars" && (repeatsLine(l) || l.cells.some(stopCell)));
+		if (arms && heading !== null) out.add(heading);
+	}
+	return out;
+}
+
+/**
+ * For each line, from it on: whether something plays differently after the
+ * jump (a Fine or To Coda with a bar after it, a repeat, a repeated section
+ * or a replay of a section holding one of those), and whether a bar is
+ * written.
+ */
+function armedFrom(parse: ChartParse): Armed[] {
+	const own = sectionsArm(parse.lines);
+	const replays = new Set(
+		parse.sections.flatMap((o) => (o.replayOf !== null && own.has(o.replayOf) ? [o.line] : [])),
+	);
+	const out: Armed[] = [];
+	let at: Armed = { armed: false, bars: false };
+	for (let i = parse.lines.length - 1; i >= 0; i--) {
+		const l = parse.lines[i] as Line;
+		if (l.kind === "section" && (l.repeat !== null || replays.has(l.line)))
+			at = { ...at, armed: true };
+		if (l.kind === "bars") at = cellsArm(l.cells, { ...at, armed: at.armed || repeatsLine(l) });
+		out[i] = at;
+	}
+	return out;
 }
 
 /** Lines that may stand between a repeat's endings, and between an ending's lines (barmark's `endingLines.ts`). */
@@ -532,14 +624,22 @@ export function writtenMeasures(parse: ChartParse): Measure[] {
 		section: null,
 		bracket: null,
 		orphans: new Map(),
+		line: 0,
+		cell: 0,
+		armed: armedFrom(parse),
+		fromStart: hasJump(parse, "start"),
 	};
 	parse.lines.forEach((line, i) => {
+		w.line = i;
 		if (line.kind === "section") sectionLine(w, line);
 		if (line.kind === "text") textLine(w, line.text);
 		if (line.kind !== "bars") return;
 		w.replay = null;
 		const from = w.out.length;
-		for (const cell of line.cells) cellIn(w, cell);
+		line.cells.forEach((cell, k) => {
+			w.cell = k;
+			cellIn(w, cell);
+		});
 		lineMarks(w, line, from, parse.lines, i + 1);
 		bracketLine(w, line, from, parse.lines, i + 1);
 	});
@@ -549,11 +649,17 @@ export function writtenMeasures(parse: ChartParse): Measure[] {
 	return out;
 }
 
-const hasJump = (parse: ChartParse) =>
+/** Whether the chart has a jump; to the start or to the segno alone, when `to` says. */
+const hasJump = (parse: ChartParse, to?: "start" | "segno") =>
 	parse.lines.some(
 		(l) =>
 			l.kind === "bars" &&
-			l.cells.some((c) => c.kind === "direction" && c.direction.kind === "jump"),
+			l.cells.some(
+				(c) =>
+					c.kind === "direction" &&
+					c.direction.kind === "jump" &&
+					(to === undefined || c.direction.to === to),
+			),
 	);
 
 /**

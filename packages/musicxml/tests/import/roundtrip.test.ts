@@ -185,6 +185,15 @@ test.each([
 		"skipped by a To Coda right after its Segno",
 		"| Segno | To Coda |\n## Chorus\n| D.S. al Coda | B |\n| Coda | F#m |\n",
 	],
+	// A D.C. al Coda straight after a Coda: written with its signs, as before.
+	[
+		"after a jump straight after a Coda",
+		"| A | To Coda |\n## A\n| B | D | Coda | D.C. al Coda |\nsome text\n| % |\n",
+	],
+	[
+		"after a D.S. al Coda straight after its Segno",
+		"| C | Segno | D.S. al Coda | D | To Coda | E |\n| Coda | F |\n",
+	],
 	// The file's play order runs past `playedOrder`'s cap, so the import can't
 	// tell which bars it reaches: no bar is reported as never played.
 	[
