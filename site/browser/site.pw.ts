@@ -822,10 +822,10 @@ test.describe("home: guitar diagrams", () => {
 		await page.goto("/");
 		await pressScore(page);
 		await expect(toggle(page)).toBeDisabled();
-		// The reason is the button's own, so assistive technology reaches it.
-		await expect(toggle(page)).toHaveAttribute("title", /switch to Grid/);
+		// The reason describes the button, so assistive technology reaches it (A17).
+		await expect(toggle(page)).toHaveAccessibleDescription(/switch to Grid/);
 		await pressGrid(page);
-		await expect(toggle(page)).not.toHaveAttribute("title");
+		await expect(toggle(page)).not.toHaveAttribute("aria-describedby");
 		await expect(toggle(page)).toBeEnabled();
 		await toggle(page).click();
 		await expect.poll(() => diagramLabels(page)).not.toBeNull();
@@ -1272,6 +1272,28 @@ test.describe("navigating inside the site", () => {
 		await expect(page).toHaveURL(/\/syntax$/);
 		await expect.poll(() => page.locator("main barmark-chart").count()).toBeGreaterThan(30);
 		expect(await unrendered(page)).toBe(0);
+	});
+
+	test("a page whose URL already says its query never rewrites it, so a click made at once is not lost", async ({
+		page,
+	}) => {
+		// The page's own history writes, from the start.
+		const writes: string[] = [];
+		await page.exposeFunction("__write", (s: string) => writes.push(s));
+		await page.addInitScript(() => {
+			const replace = history.replaceState.bind(history);
+			history.replaceState = (data, unused, url) => {
+				if (url !== undefined && url !== null)
+					(window as unknown as { __write: (s: string) => void }).__write(String(url));
+				return replace(data, unused, url);
+			};
+		});
+		for (const path of ["/syntax", "/syntax?q=sus", `/try?q=${encodeURIComponent("| D |")}`]) {
+			writes.length = 0;
+			await page.goto(path);
+			await page.waitForTimeout(1000);
+			expect([path, writes]).toEqual([path, []]);
+		}
 	});
 
 	test("coming back home shows the demo rendered", async ({ page }) => {

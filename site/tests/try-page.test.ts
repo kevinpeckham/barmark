@@ -18,10 +18,14 @@ describe("/try, prerendered", () => {
 	test("a screen reader hears a one-line summary, not the whole reading", () => {
 		expect(doc.querySelector("[data-reading]")?.getAttribute("aria-live")).toBeNull();
 		const live = [...doc.querySelectorAll("[aria-live]")];
-		expect(live.map((el) => el.textContent?.trim())).toEqual([
-			"Cm7(b5): C minor seven flat five",
+		// One live region (A16): the guide's count is shown, not spoken, so typing is not announced twice.
+		expect(live.map((el) => el.textContent?.trim())).toEqual(["Cm7(b5): C minor seven flat five"]);
+		expect(doc.querySelector('[role="status"]')).toBeNull();
+	});
+	test("the guide's count is still shown", () => {
+		expect(doc.querySelector("main")?.textContent).toContain(
 			`Showing ${ROWS.filter((r) => r.category === "chords").length} of ${ROWS.length}`,
-		]);
+		);
 	});
 	test("draws the chord as one bar, without a bar number", () => {
 		const chart = doc.querySelector("[data-reading] barmark-chart");

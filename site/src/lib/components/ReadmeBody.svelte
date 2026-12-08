@@ -99,4 +99,24 @@ $effect(() => {
 	.readme :global(img) {
 		--at-apply: "max-w-full h-auto";
 	}
+	/* Printed (A19): dark on white, as the site's print preflight sets the rest of the page. */
+	@media print {
+		/* !important: `pre code` on screen outweighs this list. */
+		.readme :global(:is(h2, h3, h4, h5, h6, th, code)) {
+			color: #000 !important;
+		}
+		.readme :global(pre) {
+			background: #fff;
+			border: 1px solid #999;
+			white-space: pre-wrap;
+			overflow: visible;
+			break-inside: avoid;
+		}
+		.readme :global(div.readme-scroll) {
+			overflow: visible;
+		}
+		.readme :global(:is(th, td, hr, blockquote)) {
+			border-color: #999;
+		}
+	}
 </style>

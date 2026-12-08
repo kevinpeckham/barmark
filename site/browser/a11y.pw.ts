@@ -388,3 +388,285 @@ test.describe("A15: Try It's problems are in words and describe the box", () => 
 		await expect(box(page)).not.toHaveAttribute("aria-invalid", /.*/);
 	});
 });
+
+test.describe("A16: typing in Try It is quiet until the reader pauses", () => {
+	test("one live region, spoken once after a pause, while the reading shows at once", async ({
+		page,
+	}) => {
+		await page.goto(`/try?q=${encodeURIComponent("| G | C |")}`);
+		const box = page.getByLabel("Barmark to read");
+		// In the page's main: SvelteKit's own route announcer sits outside it.
+		const regions = page.locator("main :is([aria-live], [role=status], [role=alert])");
+		await expect(regions).toHaveCount(1);
+		const live = regions.first();
+		await expect(live).toHaveText("a chart, no problems");
+		// Every text the live region takes, from here on.
+		await live.evaluate((el) => {
+			const seen: string[] = [];
+			(window as unknown as { spoken: string[] }).spoken = seen;
+			new MutationObserver(() => seen.push(el.textContent?.trim() ?? "")).observe(el, {
+				childList: true,
+				characterData: true,
+				subtree: true,
+			});
+		});
+		// Typed over the whole text, so there is no empty box to pause on before the first key.
+		await box.press("ControlOrMeta+a");
+		await box.pressSequentially("| G | Cxq |", { delay: 40 });
+		// Shown at once: the problem is on the page before any pause.
+		await expect(page.locator("#try-problems")).toHaveText(/Error on line 1/, { timeout: 300 });
+		const spoken = () => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
+		expect(await spoken()).toEqual([]);
+		await expect.poll(spoken).toEqual(["a chart, 1 problem"]);
+	});
+});
+
+test.describe("A16: the pause is the typing's, not the summary's", () => {
+	test("typing that leaves the summary as it is still waits for the keys to stop", async ({
+		page,
+	}) => {
+		await page.goto(`/try?q=${encodeURIComponent("C")}`);
+		const live = page.locator("main [aria-live]");
+		await expect(live).toHaveText(/^C: /);
+		await live.evaluate((el) => {
+			const seen: string[] = [];
+			(window as unknown as { spoken: string[] }).spoken = seen;
+			new MutationObserver(() => seen.push(el.textContent?.trim() ?? "")).observe(el, {
+				childList: true,
+				characterData: true,
+				subtree: true,
+			});
+		});
+		const box = page.getByLabel("Barmark to read");
+		// The summary changes once, here, then stays "a chart, no problems" while the words go in.
+		await box.fill("| G | C |");
+		await box.press("End");
+		await box.pressSequentially("\nwords to sing along the way", { delay: 60 });
+		const spoken = () => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
+		// About 1.7 s of keys, far past the 700 ms pause: nothing was said while they went on.
+		expect(await spoken()).toEqual([]);
+		await expect.poll(async () => (await spoken()).length).toBe(1);
+		await page.waitForTimeout(1000);
+		expect(await spoken()).toHaveLength(1);
+	});
+});
+
+test.describe("A17: a control set aside says why, in text a keyboard reaches", () => {
+	/** Presses the page's Score view, repeated until the page's script has run and it is checked. */
+	const pressScore = (page: Page, scope = "main") =>
+		expect(async () => {
+			const radio = page.locator(scope).getByRole("radio", { name: "Score" }).first();
+			await radio.click();
+			await expect(radio).toBeChecked({ timeout: 1_000 });
+		}).toPass({ timeout: 15_000 });
+
+	/** A control set aside: still a tab stop, marked disabled, described by its reason. */
+	async function setAside(page: Page, control: Locator, reason: RegExp) {
+		await expect(control).toHaveAttribute("aria-disabled", "true");
+		await expect(control).not.toHaveAttribute("disabled", /.*/);
+		await expect(control).toHaveAccessibleDescription(reason);
+		const described = (await control.getAttribute("aria-describedby")) ?? "";
+		expect(described).not.toBe("");
+		// The reason is text in the page, not a title.
+		await expect(page.locator(`[id="${described}"]`)).toHaveText(reason);
+		await tabTo(page, control);
+	}
+
+	test("home: Guitar diagrams under Score", async ({ page }) => {
+		await page.goto("/");
+		await pressScore(page);
+		const toggle = page.getByRole("button", { name: "Guitar diagrams" });
+		await setAside(page, toggle, /switch to Grid/);
+		// It does nothing, by click or by key (force: Playwright waits for an enabled control).
+		await toggle.click({ force: true });
+		await toggle.press("Enter");
+		await toggle.press("Space");
+		await expect(toggle).toHaveAttribute("aria-pressed", "false");
+		// Grid brings it back, with no reason left on it.
+		await page.getByRole("radio", { name: "Grid" }).click();
+		await expect(toggle).not.toHaveAttribute("aria-disabled", /.*/);
+		await expect(toggle).not.toHaveAttribute("aria-describedby", /.*/);
+		await toggle.click();
+		await expect(toggle).toHaveAttribute("aria-pressed", "true");
+	});
+
+	test("home: the chord spelling under Score", async ({ page }) => {
+		await page.goto("/");
+		await pressScore(page);
+		const spelling = page.getByRole("radiogroup", { name: "Chord spelling" });
+		const names = spelling.getByRole("radio", { name: "Names" });
+		await setAside(page, names, /switch to Grid/);
+		await expect(spelling.getByRole("radio", { name: "Roman" })).toHaveAccessibleDescription(
+			/switch to Grid/,
+		);
+		// Neither a click nor an arrow key changes it.
+		await spelling.getByRole("radio", { name: "Roman" }).click({ force: true });
+		await expect(names).toBeChecked();
+		await names.focus();
+		await names.press("ArrowRight");
+		await expect(names).toBeChecked();
+		await page.getByRole("radio", { name: "Grid" }).click();
+		await expect(names).not.toHaveAttribute("aria-disabled", /.*/);
+		await spelling.getByRole("radio", { name: "Roman" }).click();
+		await expect(spelling.getByRole("radio", { name: "Roman" })).toBeChecked();
+	});
+
+	/** The opacity an element is drawn at: its own times every ancestor's. */
+	const drawnAt = (loc: Locator) =>
+		loc.evaluate((el) => {
+			let o = 1;
+			for (let e: Element | null = el; e; e = e.parentElement)
+				o *= Number(getComputedStyle(e).opacity);
+			return o;
+		});
+
+	test("set aside, a control stays dimmed but its focus ring is at full strength", async ({
+		page,
+	}) => {
+		await page.goto("/");
+		await pressScore(page);
+		const toggle = page.getByRole("button", { name: "Guitar diagrams" });
+		await tabTo(page, toggle);
+		expect(await toggle.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+		expect(await drawnAt(toggle)).toBe(1);
+		expect(await drawnAt(toggle.getByText("Guitar diagrams"))).toBeLessThanOrEqual(0.4);
+		// An unchecked radio's ring is its label's, inset.
+		const spelling = page.getByRole("radiogroup", { name: "Chord spelling" });
+		await tabTo(page, spelling.getByRole("radio", { name: "Names" }));
+		const roman = spelling.getByRole("radio", { name: "Roman" });
+		await roman.focus();
+		const label = page.locator("label", { has: page.getByRole("radio", { name: "Roman" }) });
+		expect(await label.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+		expect(await drawnAt(label)).toBe(1);
+		expect(await drawnAt(label.getByText("Roman"))).toBeLessThanOrEqual(0.4);
+	});
+
+	test("Try It: Guitar diagrams under Score", async ({ page }) => {
+		await page.goto(`/try?q=${encodeURIComponent("| D | A |")}`);
+		await pressScore(page, "[data-reading]");
+		const toggle = page.getByRole("button", { name: "Guitar diagrams" });
+		await setAside(page, toggle, /switch to Grid/);
+		await toggle.click({ force: true });
+		await expect(toggle).toHaveAttribute("aria-pressed", "false");
+	});
+});
+
+test.describe("A19: a printed page is its content, dark on white", () => {
+	test.beforeEach(async ({ page }) => {
+		await page.emulateMedia({ media: "print" });
+	});
+
+	/** The visible elements under `selector`, by the browser's own reckoning. */
+	const shown = (page: Page, selector: string) =>
+		page.evaluate(
+			(sel) => [...document.querySelectorAll(sel)].filter((el) => el.checkVisibility()).length,
+			selector,
+		);
+
+	for (const path of ["/", "/syntax", "/get-started", "/try", "/packages/render"])
+		test(`${path}: no navigation, footer or controls; the page on white`, async ({ page }) => {
+			await page.goto(path);
+			expect(await shown(page, 'nav[aria-label="Site"]')).toBe(0);
+			expect(await shown(page, "main button, main [role=radiogroup], main input")).toBe(0);
+			const body = page.locator("body");
+			expect(await body.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe("none");
+			expect(await contrast(page, await style(body, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+			expect(
+				await contrast(page, await style(body, "backgroundColor"), "#fff"),
+			).toBeLessThanOrEqual(1.01);
+			// The content stays.
+			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		});
+
+	test("the footer's licences and Verovio's credit print, dark and whole", async ({ page }) => {
+		// The home page shows a score, engraved by the modified Verovio the footer credits.
+		await page.goto("/");
+		const footer = page.locator("body footer");
+		await expect(footer).toBeVisible();
+		for (const words of [
+			"MIT",
+			"CC BY 4.0",
+			"scores engraved by a modified build of Verovio © Laurent Pugin and others",
+			"LGPL-3.0",
+		])
+			await expect(footer).toContainText(words);
+		expect(await footer.evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
+		expect(await contrast(page, await style(footer, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+		const link = footer.getByRole("link", { name: "LGPL-3.0" });
+		expect(await contrast(page, await style(link, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+	});
+
+	test("a code window prints dark on white, whole, and not split across pages", async ({
+		page,
+	}) => {
+		await page.goto("/get-started");
+		const window = page.locator("section.device-window").first();
+		const code = window.locator("pre");
+		expect(
+			await contrast(page, await style(window, "backgroundColor"), "#fff"),
+		).toBeLessThanOrEqual(1.01);
+		expect(await contrast(page, await style(code, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+		const box = page.locator("[data-window-scroll]").first();
+		expect(await box.evaluate((el) => getComputedStyle(el).overflowX)).toBe("visible");
+		expect(await code.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe("pre-wrap");
+		expect(await window.evaluate((el) => getComputedStyle(el).breakInside)).toBe("avoid");
+	});
+
+	test("the guide's accent code prints dark", async ({ page }) => {
+		await page.goto("/syntax");
+		const syntax = page.locator("[data-row] code.text-accent").first();
+		expect(await contrast(page, await style(syntax, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+	});
+
+	test("a package page's README prints dark on white: headings, code and code blocks", async ({
+		page,
+	}) => {
+		await page.goto("/packages/render");
+		const readme = page.locator(".readme");
+		for (const el of [
+			readme.locator("h2").first(),
+			readme.locator("th").first(),
+			readme.locator("p code").first(),
+			readme.locator("pre code").first(),
+		])
+			expect(await contrast(page, await style(el, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+		const block = readme.locator("pre").first();
+		expect(await contrast(page, await style(block, "backgroundColor"), "#fff")).toBeLessThanOrEqual(
+			1.01,
+		);
+		expect(await block.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe("pre-wrap");
+		const table = readme.locator("div.readme-scroll").first();
+		expect(await table.evaluate((el) => getComputedStyle(el).overflowX)).toBe("visible");
+	});
+
+	test("the home page's section heading, accent on screen, prints dark", async ({ page }) => {
+		await page.goto("/");
+		const heading = page.getByRole("heading", { name: "Examples" });
+		expect(await contrast(page, await style(heading, "color"), "#fff")).toBeGreaterThanOrEqual(7);
+	});
+
+	for (const path of ["/syntax", "/"])
+		test(`${path}: a chart prints in the renderer's own print colours, dark on white`, async ({
+			page,
+		}) => {
+			await page.goto(path);
+			const host = page.locator("barmark-chart, barmark-score").first();
+			expect(await host.evaluate((el) => getComputedStyle(el).breakInside)).toBe("avoid");
+			const [ink, paper] = await host.evaluate((el) => {
+				const chart = el.shadowRoot?.querySelector(".bm-chart");
+				if (!chart) throw new Error("no chart");
+				const cs = getComputedStyle(chart);
+				return [cs.color, cs.backgroundColor];
+			});
+			expect(await contrast(page, ink ?? "", "#fff")).toBeGreaterThanOrEqual(7);
+			// Paper: the renderer's own near-white print paper, or none (the page's white shows through).
+			expect(await contrast(page, paper ?? "", "#fff")).toBeLessThanOrEqual(1.05);
+		});
+
+	test("on screen nothing changes", async ({ page }) => {
+		await page.emulateMedia({ media: "screen" });
+		await page.goto("/");
+		await expect(page.getByRole("navigation", { name: "Site" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Next example" })).toBeVisible();
+	});
+});
