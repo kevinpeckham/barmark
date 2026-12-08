@@ -213,6 +213,63 @@ test.describe("the element", () => {
 		await expect(page.locator("#server .bm-chart")).toHaveAttribute("data-wrap", "off");
 	});
 
+	test("a chart that scrolls sideways is a named tab stop, only while it scrolls", async ({
+		page,
+	}) => {
+		await page.goto("/element");
+		const chart = page.locator("#scroller .bm-chart");
+		await expect(page.locator("#scroller .bm-title")).toHaveText("Wide");
+		// Wider than its 260px box: a keyboard reaches it and a screen reader hears what it is.
+		await expect(chart).toHaveAttribute("tabindex", "0");
+		await expect(chart).toHaveAttribute("role", "group");
+		// Named as what it is; that it scrolls sideways is its description.
+		await expect(chart).toHaveAttribute("aria-label", "Wide, chord chart");
+		await expect(chart).toHaveAttribute("aria-description", "scrolls sideways");
+		await chart.focus();
+		await page.keyboard.press("ArrowRight");
+		await expect.poll(() => chart.evaluate((c) => c.scrollLeft)).toBeGreaterThan(0);
+		// Given room while it has focus, it keeps the focus (out of the tab order) until it loses it.
+		await page.locator("#narrow").evaluate((n) => (n.style.width = "1600px"));
+		await expect(chart).toHaveAttribute("tabindex", "-1");
+		expect(await chart.evaluate((c) => (c.getRootNode() as ShadowRoot).activeElement === c)).toBe(
+			true,
+		);
+		await chart.blur();
+		// Then it is neither a tab stop nor named.
+		await expect(chart).not.toHaveAttribute("tabindex", /.*/);
+		await expect(chart).not.toHaveAttribute("role", /.*/);
+		await expect(chart).not.toHaveAttribute("aria-label", /.*/);
+		await expect(chart).not.toHaveAttribute("aria-description", /.*/);
+		// A chart that fits never was, nor is the markup rendered on the server.
+		for (const id of ["#inline", "#server"])
+			await expect(page.locator(`${id} .bm-chart`)).not.toHaveAttribute("tabindex", /.*/);
+	});
+
+	test("a focused bar keeps the focus when a new drawing starts or stops the chart scrolling", async ({
+		page,
+	}) => {
+		await page.goto("/element");
+		const host = page.locator("#scroller");
+		const chart = page.locator("#scroller .bm-chart");
+		// Unwrapped, the page scrolls and the chart does not: it is no tab stop.
+		await host.evaluate((h) => {
+			h.setAttribute("wrap", "off");
+			h.setAttribute("chord-notes", "");
+		});
+		await expect(chart).toHaveAttribute("data-wrap", "off");
+		await expect(chart).not.toHaveAttribute("tabindex", /.*/);
+		const bars = page.locator("#scroller .bm-bar[tabindex]");
+		expect(await bars.count()).toBe(2);
+		await bars.nth(1).focus();
+		const focusedText = () =>
+			host.evaluate((h) => (h.shadowRoot?.activeElement as HTMLElement | null)?.textContent);
+		const before = await focusedText();
+		// Wrapped again in its narrow box, the chart scrolls and joins the tab order.
+		await host.evaluate((h) => h.removeAttribute("wrap"));
+		await expect(chart).toHaveAttribute("tabindex", "0");
+		expect(await focusedText()).toBe(before);
+	});
+
 	test("registers the font once however many charts there are", async ({ page }) => {
 		await page.goto("/element");
 		await expect(page.locator("#remote .bm-title")).toHaveText("Example Song");

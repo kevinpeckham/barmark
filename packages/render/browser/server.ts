@@ -241,6 +241,14 @@ function elementPage(): Response {
 		<barmark-chart id="remote" src="/example.chart.md" rehearsal-letters></barmark-chart>
 		<barmark-chart id="missing" src="/nope.chart.md"></barmark-chart>
 		<barmark-chart id="page" src="/eat.chart.md"></barmark-chart>
+		<div id="narrow" style="width:260px"><barmark-chart id="scroller"><script type="text/barmark">
+			# Wide
+			part: Gtr = Guitar
+			part: Bs = Bass
+			## A
+			Gtr | Am7(b5)/G D7(b9)/F# Gm7/F C7(b9)/E | C |
+			Bs | {C2} | {G1} |
+		</script></barmark-chart></div>
 		${renderChart("## Verse\n| D | A |").replace("<barmark-chart", '<barmark-chart id="server"')}
 		${renderChart("## Verse\n| D | A |", { theme: "dark", rehearsalLetters: true }).replace("<barmark-chart", '<barmark-chart id="styled"')}
 		${renderChart("## A\n| G7 C6/G Bbmaj7/F Fmaj9 | C |\n| C | F |").replace("<barmark-chart", '<barmark-chart id="columns"')}

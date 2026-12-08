@@ -6,6 +6,21 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A chart that scrolls sideways can be reached and scrolled from the
+  keyboard** (accessibility audit A3, WCAG 2.1.1). Where `<barmark-chart>`
+  still scrolls inside its box (a system wider than the box, or a browser
+  without the wrap's CSS features), the chart becomes a tab stop named
+  after its title, "Amazing Grace, chord chart" ("Chord chart" without
+  one), described as "scrolls sideways", for as long as it scrolls. A
+  chart that stops scrolling while it has the focus keeps it, out of the
+  tab order, until it loses it. A chart that fits is not a tab stop and is
+  not named, and the markup `renderChart` writes is unchanged. A bar with
+  the focus keeps it through a new drawing whether or not the chart
+  scrolls before or after. `<barmark-score>`'s grid view is its own
+  element and does not do this yet.
+
 ## [0.27.0] - 2026-12-07
 
 ### Changed
