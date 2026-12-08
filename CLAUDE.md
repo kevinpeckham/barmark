@@ -312,9 +312,10 @@ Fallow, CI, Swamp), the grammar, `examples/`, the scripts and FINDINGS.md.
   charts in `scripts/dorico-roundtrip-charts.ts` exported, opened and
   exported again by Dorico (mac-bench `dorico --export musicxml`, the
   dialog's timing failure tried up to three times), imported and compared
-  with the chart in played order, chords by meaning
-  (`scripts/dorico-roundtrip-compare.ts`, tested in
-  `packages/musicxml/tests/dorico-roundtrip-compare.test.ts`), Dorico's
+  with the chart, the played bars aligned first
+  (`scripts/dorico-roundtrip-align.ts`), chords by meaning, marks by the
+  bar they act on (`scripts/dorico-roundtrip-compare.ts` and `-items.ts`,
+  tested in `packages/musicxml/tests/dorico-roundtrip-*.test.ts`), Dorico's
   known behaviours named and our own round trip's losses marked; the
   Dorico scripts share `scripts/dorico-run.ts`; advice for a person, not
   a gate; VM only, never in CI

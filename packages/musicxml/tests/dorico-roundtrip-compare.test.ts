@@ -12,6 +12,7 @@ import {
 	type Difference,
 	formatReport,
 } from "../../../scripts/dorico-roundtrip-compare.js";
+import { exampleCharts } from "../../../scripts/dorico-run.js";
 import { exportMusicXml, importMusicXml } from "../src/index.js";
 import { played } from "./import/played.js";
 
@@ -53,7 +54,15 @@ describe("compareCharts", () => {
 				known: "Dorico names a chord from its kind and degrees",
 			},
 		]);
-		expect(r2.playsTheSame).toBe(false);
+		// Same notes, same bass: it plays the same.
+		expect(r2.playsTheSame).toBe(true);
+	});
+
+	test("our own round trip (no Dorico) names no Dorico behaviour", () => {
+		const r = compareCharts("spell", `${HEAD}| G | Gb |\n`, back(`${HEAD}| G | F# |\n`), {
+			dorico: false,
+		});
+		expect(r.respelled).toEqual([{ category: "chords", bar: 2, was: "Gb", now: "F#" }]);
 	});
 
 	test("a different chord is changed; a slash chord's bass counts", () => {
@@ -64,7 +73,7 @@ describe("compareCharts", () => {
 		]);
 	});
 
-	test("bars lost and their order: a repeat played fewer times", () => {
+	test("bars lost and their order: a pass lost, the bars after it kept", () => {
 		const r = compareCharts(
 			"x3",
 			`${HEAD}|: G | C :| x3\n| D |\n`,
@@ -75,16 +84,70 @@ describe("compareCharts", () => {
 		expect(of(r.lost, "structure")).toEqual([
 			{
 				category: "structure",
-				bar: null,
-				was: "repeat x3",
+				bar: 2,
+				was: "repeat x3 after bar 2",
 				now: "",
 				known: "Dorico neither reads nor writes a repeat's play count",
 			},
 		]);
-		expect(of(r.added, "structure").map((d) => d.now)).toEqual(["repeat x2"]);
-		// Bar 5 played D where G was: the order changed from there.
-		expect(of(r.changed, "chords").map((d) => [d.bar, d.was, d.now])).toEqual([[5, "G", "D"]]);
-		expect(of(r.lost, "bars").map((d) => d.bar)).toEqual([6, 7]);
+		expect(of(r.added, "structure").map((d) => d.now)).toEqual(["repeat x2 after bar 2"]);
+		// The third pass (bars 5 and 6) is lost; the closing D is there.
+		expect(of(r.changed, "chords")).toEqual([]);
+		expect(of(r.lost, "bars").map((d) => [d.bar, d.was])).toEqual([
+			[5, "G"],
+			[6, "C"],
+		]);
+		expect(r.kept.chords).toBe(5);
+	});
+
+	test("bars added where Dorico's jumps send the music, and the jumps moved", () => {
+		const text = ROUNDTRIP_CHARTS.find(([n]) => n === "rt-ds-al-coda")?.[1] ?? "";
+		// The chart that came back from Dorico (2026-12-08): each jump a bar late.
+		const returned =
+			"# Segno And Coda\nkey: C, tempo: 120\n| C | F |\n| Segno | Am | Dm |\n\n## To Coda\n| G7 | To Coda |\n| C |\n\n## Coda\nD.S. al Coda\n| Coda | F | D.S. al Coda |\n| C |\n";
+		const r = compareCharts("rt-ds-al-coda", text, back(returned));
+		expect(r.bars).toEqual({ was: 10, now: 12 });
+		expect(of(r.added, "bars")).toEqual([
+			{ category: "bars", bar: null, back: 7, was: "", now: "F" },
+			{ category: "bars", bar: null, back: 10, was: "", now: "G7" },
+		]);
+		expect(of(r.changed, "chords")).toEqual([]);
+		expect(of(r.changed, "structure").map((d) => [d.was, d.now])).toEqual([
+			["To Coda after bar 4", "To Coda after bar 5"],
+			["D.S. al Coda after bar 6", "D.S. al Coda after back bar 7"],
+		]);
+		expect(formatReport(r)).toContain("    To Coda after bar 4 moved to after bar 5");
+	});
+
+	test("a mark on the last bar is at the end, whichever identical bars were lost", () => {
+		const r = compareCharts(
+			"end",
+			`${HEAD}|: G :| x3\n| G | ... |\n`,
+			back(`${HEAD}|: G :|\n| G | ... |\n`),
+		);
+		expect(of(r.changed, "structure")).toEqual([]);
+		// The fermata is kept; the repeat's count is what changed.
+		expect(r.kept.structure).toBe(1);
+	});
+
+	test("a gradual tempo change is compared", () => {
+		const r = compareCharts(
+			"rit",
+			"# S\nkey: C, time: 4/4, tempo: 120\n| C | F |\ntempo: rit. to 60\n| G | C |\n",
+			back("# S\nkey: C, time: 4/4, tempo: 120\n| C | F | G | C |\n"),
+		);
+		expect(r.playsTheSame).toBe(false);
+		expect(of(r.lost, "tempo").map((d) => [d.bar, d.was])).toEqual([[3, "120 rit. to 60"]]);
+	});
+
+	test("a melody line in a part after the first is compared", () => {
+		const text = (note: string) =>
+			`# P\npart: Gtr = Guitar\npart: Vox = Voice, instrument: voice\nkey: C, time: 4/4\n\nGtr     | C | G |\nVox     | C | G |\nVox.Mel | {C4} | ${note} |\n`;
+		const r = compareCharts("lines", text("{D4}"), back(text("{E4}")));
+		expect(of(r.changed, "lines").map((d) => [d.bar, d.was, d.now])).toEqual([
+			[2, "Vox.Mel: {D4}", "Vox.Mel: {E4}"],
+		]);
+		expect(r.playsTheSame).toBe(false);
 	});
 
 	test("key, meter and tempo are compared where they change", () => {
@@ -160,10 +223,10 @@ describe("compareCharts", () => {
 			back(`${HEAD}|: G |\n|1 C :|\n|2 D |\n| G | C | G |\n`),
 		);
 		expect(of(lost.lost, "structure").map((d) => d.was)).toEqual([
-			"Segno",
-			"To Coda",
-			"D.S. al Coda",
-			"Coda",
+			"Segno before bar 7",
+			"To Coda after bar 5",
+			"D.S. al Coda after bar 6",
+			"Coda before bar 8",
 		]);
 	});
 
@@ -285,6 +348,14 @@ describe("formatReport", () => {
 		expect(out).toContain("    bar 2: Am became Am7 [also without Dorico]");
 	});
 
+	test("an import diagnostic our own round trip also gives is marked as ours", () => {
+		const w = [{ severity: "warning" as const, message: "accents and articulations left out" }];
+		const r = compareCharts("d", `${HEAD}| G |\n`, back(`${HEAD}| G |\n`, w));
+		expect(formatReport(r, r)).toContain(
+			"    warning: accents and articulations left out [also without Dorico]",
+		);
+	});
+
 	test("an error is reported alone", () => {
 		const r = compareCharts(
 			"e",
@@ -293,6 +364,40 @@ describe("formatReport", () => {
 		);
 		expect(formatReport(r)).toBe("e: 1 played bar, 0 back\n  the import wrote no chart: bad");
 	});
+});
+
+/** The headline and the list agree: "plays differently" lists a difference, "plays the same" lists no played one. */
+function expectHonest(r: ReturnType<typeof compareCharts>) {
+	const played = new Set(["bars", "chords", "lines", "key", "meter", "tempo", "feel", "sections"]);
+	const all = [...r.changed, ...r.lost, ...r.added];
+	if (!r.playsTheSame) expect(all.length, `${r.name} plays differently`).toBeGreaterThan(0);
+	else
+		expect(
+			all.filter((d) => played.has(d.category) || (d.category === "parts" && d.bar !== null)),
+			`${r.name} plays the same`,
+		).toEqual([]);
+}
+
+describe("the headline and the list agree", () => {
+	const constructed: [string, string, string][] = [
+		["respelled", `${HEAD}| G | Gb |\n`, `${HEAD}| G | F# |\n`],
+		["changed", `${HEAD}| C/E | Am |\n`, `${HEAD}| C | Am7 |\n`],
+		["x3", `${HEAD}|: G | C :| x3\n| D |\n`, `${HEAD}|: G | C :|\n| D |\n`],
+		["feel", `${HEAD}feel: swing\n| G |\n`, `${HEAD}| G |\n`],
+		["rit", `${HEAD}| G |\ntempo: rit.\n| C |\n`, `${HEAD}| G | C |\n`],
+		["words", `${HEAD}| G | C |\n`, `${HEAD}| G | "x" C |\n`],
+	];
+	test.each(constructed)("%s", (name, was, now) =>
+		expectHonest(compareCharts(name, was, back(now))),
+	);
+	test.each([...exampleCharts(), ...ROUNDTRIP_CHARTS])(
+		"%s against itself and our own round trip",
+		(name, text) => {
+			expectHonest(compareCharts(name, text, back(text)));
+			const e = exportMusicXml(text);
+			if (e.ok) expectHonest(compareCharts(name, text, importMusicXml(e.xml)));
+		},
+	);
 });
 
 describe("the round-trip charts", () => {

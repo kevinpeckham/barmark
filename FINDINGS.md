@@ -2048,11 +2048,12 @@ and round-trip it through `format`.
   Amazing Grace's lead sheet and the ten `rt-` charts in
   `scripts/dorico-roundtrip-charts.ts`) and exported MusicXML again;
   `importMusicXml` read each back and `scripts/dorico-roundtrip-compare.ts`
-  compared it with the chart in played order. Nine play the same
-  (Greensleeves, Amazing Grace and its lead sheet, a pickup, first and
-  second endings, a key and meter change, two verses with a melisma, a
+  compared it with the chart in played order, the two charts' played
+  bars aligned first. Ten play the same, chords by meaning (Greensleeves,
+  Amazing Grace and its lead sheet, a pickup, first and second endings, a
+  key and meter change, two verses with a melisma, altered chords, a
   fermata, a replayed section; Amazing Grace's lyrics differ, below);
-  nine differ.
+  eight differ.
 - **Kept everywhere:** every bar's chords by meaning wherever a part's
   chords were its own, keys, meters and changes of either, tempi, a
   pickup, first and second endings, fermatas, replays, melody lines,
@@ -2063,8 +2064,10 @@ and round-trip it through `format`.
   none); a chord named from its kind and degrees (`G5(7)` comes back
   `G7(no3)`, 32 bars of Peaceful Dreams; `G7(#5)` comes back `Gaug7`;
   same notes, respelled); a repeat's play count (`x3`, `x5` come back as
-  plain repeats, so 4 and 12 played bars are lost; our "×3" words come
-  back as words); jump words written again ("D.S. al Coda" as text).
+  plain repeats: `rt-repeat-x3` loses its third pass, bars 9 to 12, its
+  closing `G | D` kept; Peaceful Dreams' outro loses passes three to five,
+  bars 141 to 152, its last bar kept; our "×3" words come back as words);
+  jump words written again ("D.S. al Coda" as text).
 - **Dorico's doing, new:**
   - *Words at one place are merged into one direction.* Blues in F's
     heading "Head" and its "swing", When the Saints' "Solos" and its
@@ -2085,14 +2088,29 @@ and round-trip it through `format`.
 - **Ours, a defect in the import (recorded, not fixed):** Dorico writes a
   To Coda and a D.S. al Coda that we put at the end of a bar as a
   standalone `<sound tocoda>` / `<sound dalsegno>` at the start of the next
-  measure, with a bold "To Coda" or "Coda" beside its own symbol. The
-  import places the jump after that next bar (one bar late) and reads
-  the bold "To Coda" and "Coda" words as section headings, so the played
-  order changes: `rt-ds-al-coda` (8 written bars,
-  `| C | F |` / `| Segno | Am | Dm | To Coda | G7 | C | D.S. al Coda |` /
-  `| Coda | F | C |`) plays 12 bars instead of 10, and When the Saints 74
-  instead of 72 with its Solos chords shifted. The smallest chart that
-  shows it is `rt-ds-al-coda`.
+  measure (with a bold "To Coda" or "Coda" beside its own symbol). The
+  import makes each jump act one bar late, so the play order changes:
+  - `rt-ds-al-coda` (8 written bars, `| C | F |` /
+    `| Segno | Am | Dm | To Coda | G7 | C | D.S. al Coda |` /
+    `| Coda | F | C |`) plays 12 bars instead of 10: two bars are added,
+    back bar 7 (`F`) and back bar 10 (`G7`); To Coda moved from after bar 4
+    to after bar 5 and D.S. al Coda from after bar 6 to after the added
+    bar 7. The smallest chart that shows it.
+  - When the Saints plays 74 bars instead of 72: an `F` added at back bars
+    53 and 68; To Coda moved from after bar 18 to after bar 19, D.S. al
+    Coda from after bar 52 to after the added bar 53.
+  - *The cause is the place of the `<sound>`, not Dorico's words*
+    (established in review): moving only our own two directions to the
+    start of the next measure reproduces it, and so do bare `<sound>`
+    elements there. `order.ts` (`walk`) and `marks.ts` (`addCell`) make a
+    jump act at the end of the measure that holds it. Dorico's file
+    validates against the XSD and is not ambiguous: offset 0 of the next
+    measure is the barline.
+  - *For whoever fixes it:* keep the fix narrow (a jump or To Coda
+    `<sound>` at offset 0 acts at the end of the previous measure), and run
+    it against the MuseScore fixtures.
+  - The bold "To Coda" and "Coda" also come back as section headings
+    (`## To Coda`, `## Coda` in the returned chart).
 - **Ours, a limit of the import:** a heading in a file barmark didn't
   write is recognised only from the list in `marks.ts`, and Dorico writes
   headings as plain words: Peaceful Dreams' "Verse (Triads)" comes back as
@@ -2106,10 +2124,20 @@ and round-trip it through `format`.
   failed once at the Export dialog and passed on the second try:
   When the Saints ("the folder picker didn't go to the job's folder") and
   `rt-two-parts` ("MacBenchAX set: no text field 0").
-- **The comparison, fixed on the way:** sections were matched by their
-  place in the list, so Peaceful Dreams' one lost heading showed as four
-  differences; they are matched by their first played bar now. The feel
-  was not compared and is now (Blues in F's swing).
+- **The comparison, fixed in review:** the first report matched bars by
+  their played index, so one bar inserted or lost mislabelled every later
+  bar (`rt-repeat-x3` printed "bar 9: D became G" and the closing bars
+  lost; When the Saints, 13 changed chords). The played bars are now
+  aligned first (`scripts/dorico-roundtrip-align.ts`: a weighted longest
+  common subsequence, the written bar number breaking ties among
+  identical bars, paired by index and said so past 2,000 bars a side).
+  Its headline compared chord names and called `rt-altered` (only
+  `G7(#5)` respelled `Gaug7`) different; it compares meaning now. It
+  also missed a later part's melody line, a gradual tempo change and
+  WHERE a jump, ending or fermata sits: structure is now compared by the
+  bar each mark acts on, and a moved mark is reported as moved. Sections
+  are matched by their first bar; the feel is compared (Blues in F comes
+  back straight). A test holds the headline and the list to agree.
 
 ### A week of "Dorico didn't open the file" was a system dialog on the Mac; and the Dorico page showed one chart twice (2026-12-08, `scripts/score-dorico.ts`, mac-bench)
 

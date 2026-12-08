@@ -42,9 +42,9 @@ const BATCH = 4;
 /**
  * A failure trying again won't help: a file Dorico never opened (something
  * is in front of it on the Mac), or one with no answer at all (the helper
- * wasn't reached).
+ * wasn't reached; the batches after it are not sent).
  */
-const BLOCKED = /didn't open the file|: no answer$/;
+const BLOCKED = /didn't open the file|: no answer$|: not run$/;
 
 /** Each chart's `.musicxml` in `dir`, by name; a chart that exports nothing stops the run. */
 function exportAll(dir: string, list: [string, string][]): Map<string, string> {
@@ -61,20 +61,32 @@ function exportAll(dir: string, list: [string, string][]): Map<string, string> {
 
 const doricoFile = (out: string, name: string) => join(out, `${name}.dorico.musicxml`);
 
-/** One mac-bench export call on `names`; the ones it wrote no file for, each with its FAIL line. */
+/**
+ * One mac-bench export call on `names`; the ones that failed, each with
+ * its FAIL line (a FAIL counts even when a file of that name exists), or
+ * "no answer" when the call wrote neither.
+ */
 function exportCall(names: string[], files: Map<string, string>, out: string): [string, string][] {
 	const paths = names.map((n) => files.get(n) ?? "");
 	const { lines } = runMacBench(["dorico", "--export", "musicxml", ...paths], out);
-	const fail = (n: string) =>
-		lines.find((l) => l.startsWith(`FAIL ${n}.musicxml`)) ?? `${n}: no answer`;
-	return names.filter((n) => !existsSync(doricoFile(out, n))).map((n) => [n, fail(n)]);
+	const failLine = (n: string) => lines.find((l) => l.startsWith(`FAIL ${n}.musicxml`));
+	return names.flatMap((n): [string, string][] => {
+		const fail = failLine(n);
+		if (fail) return [[n, fail]];
+		return existsSync(doricoFile(out, n)) ? [] : [[n, `${n}: no answer`]];
+	});
 }
 
-/** The export job on `names`, BATCH files a call; the ones that failed, each with its FAIL line. */
+/** The export job on `names`, BATCH files a call, none sent after a call that got no answer; the ones that failed or were not run. */
 function exportJob(names: string[], files: Map<string, string>, out: string): Map<string, string> {
 	const failed: [string, string][] = [];
-	for (let i = 0; i < names.length; i += BATCH)
+	for (let i = 0; i < names.length; i += BATCH) {
 		failed.push(...exportCall(names.slice(i, i + BATCH), files, out));
+		if (failed.some(([, l]) => l.endsWith(": no answer"))) {
+			failed.push(...names.slice(i + BATCH).map((n): [string, string] => [n, `${n}: not run`]));
+			break;
+		}
+	}
 	return new Map(failed);
 }
 
@@ -97,7 +109,9 @@ function compareOne(name: string, text: string, ours: string, out: string, keep:
 	const returned = importMusicXml(readFileSync(doricoFile(out, name), "utf8"));
 	if (keep) writeFresh(join(out, `${name}.back.chart.md`), returned.text);
 	const report = compareCharts(name, text, returned);
-	const direct = compareCharts(name, text, importMusicXml(readFileSync(ours, "utf8")));
+	const direct = compareCharts(name, text, importMusicXml(readFileSync(ours, "utf8")), {
+		dorico: false,
+	});
 	console.log(`\n${formatReport(report, direct)}`);
 	return report;
 }

@@ -2,22 +2,42 @@
  * What a chart kept on its way through Dorico and back: the comparison
  * behind scripts/dorico-roundtrip.ts. Pure: the chart as written and the
  * import of Dorico's MusicXML in, a report out, by category in a
- * musician's terms. Bars are compared in PLAYED order with the round
- * trip's own yardstick (`played` in packages/musicxml/tests/import/played.ts,
- * built on barmark's `timeline`), so a repeat Dorico writes out or a
- * replay it spells as bars still plays the same. A chord is compared by
- * meaning (its pitch classes and bass): one Dorico spells another way is
- * respelled, not changed.
+ * musician's terms.
+ *
+ * The two charts' played bars (the round trip's yardstick, `played` in
+ * packages/musicxml/tests/import/played.ts) are first aligned
+ * (dorico-roundtrip-align.ts), so a bar inserted or lost is that one bar;
+ * every per-bar category then compares aligned bars. A chord is compared
+ * by meaning (its pitch classes and bass): one spelled another way is
+ * respelled, not changed, and the headline ("plays the same") is
+ * computed on meaning too. A structural mark is compared by the bar it
+ * acts on, so a jump that moved is reported as moved.
  */
+import { alignBars, type Pair } from "./dorico-roundtrip-align.js";
 import {
-	type ChartParse,
-	type Direction,
-	type Line,
-	parseChart,
-	parseChord,
-	parseNoteSet,
-} from "barmark";
-import { played, texts } from "../packages/musicxml/tests/import/played.js";
+	barItems,
+	barKeys,
+	type Chart,
+	changeItems,
+	chordItems,
+	feelText,
+	type Item,
+	keyText,
+	lineItems,
+	lyricItems,
+	meterText,
+	type Place,
+	partItems,
+	partLabel,
+	placeText,
+	readChart,
+	sectionItems,
+	soundingRows,
+	structureItems,
+	tempoText,
+	textItems,
+	writtenKeys,
+} from "./dorico-roundtrip-items.js";
 
 export type Category =
 	| "bars"
@@ -48,10 +68,13 @@ const CATEGORIES: Category[] = [
 	"text",
 ];
 
-/** One thing that differs: `was` empty when Dorico added it, `now` empty when it was lost; `known` names Dorico's own behaviour. */
-export type Difference = {
+/**
+ * One thing that differs: `was` empty when it was added, `now` empty when
+ * it was lost; `bar` in the written chart's numbering, or `back` for a bar
+ * only the returned chart plays; `known` names Dorico's own behaviour.
+ */
+export type Difference = Place & {
 	category: Category;
-	bar: number | null;
 	was: string;
 	now: string;
 	known?: string;
@@ -61,8 +84,10 @@ export type ChartReport = {
 	name: string;
 	/** Played bars, as written and as they came back. */
 	bars: { was: number; now: number };
-	/** The yardstick: every played bar's meter, key, tempo, section, marks and every part's and line's timeline equal. */
+	/** Every played bar sounds the same, chords by meaning: meter, key, tempo and its changes, feel, sections, marks, every part and line. */
 	playsTheSame: boolean;
+	/** True when the charts were too long to align and their bars were paired by index. */
+	pairedByIndex: boolean;
 	kept: Record<Category, number>;
 	changed: Difference[];
 	lost: Difference[];
@@ -77,6 +102,9 @@ export type ChartReport = {
 /** What came back: an `importMusicXml` result. */
 export type Returned = { text: string; diagnostics: { severity: string; message: string }[] };
 
+/** `dorico`: name Dorico's known behaviours (false for our own round trip, the baseline). */
+export type CompareOptions = { dorico?: boolean };
+
 const KNOWN = {
 	kindNames: "Dorico names a chord from its kind and degrees",
 	globalChords: "Dorico puts one part's chord symbols on every part",
@@ -84,287 +112,6 @@ const KNOWN = {
 	jumpWords: "Dorico draws jump marks from <sound> and writes their words again",
 	repeatCount: "Dorico neither reads nor writes a repeat's play count",
 } as const;
-
-/** One comparable thing: matched by `key`, equal by `text`, the same by `meaning`, shown as `show`. */
-type Item = {
-	key: string;
-	bar: number | null;
-	text: string;
-	meaning?: string;
-	show?: string;
-	/** On a returned part's bar: it plays the first part's chords. */
-	echo?: boolean;
-};
-
-type Row = ReturnType<typeof played>[number];
-type Timeline = string[];
-
-// --- chord meaning ---
-
-const STEP: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const ALTER: Record<string, number> = { "#": 1, b: -1, x: 2 };
-
-/** A note name's pitch class: `F#` 6, `Eb` 3. */
-const pitchClass = (name: string): number =>
-	([...name.slice(1)].reduce((pc, c) => pc + (ALTER[c] ?? 0), STEP[name[0] ?? "C"] ?? 0) % 12) + 12;
-
-const pcs = (pitches: string[]) =>
-	[...new Set(pitches.map((p) => pitchClass(p) % 12))].sort((a, b) => a - b).join(",");
-
-/** A note with its octave as a MIDI number: `C4` 60. */
-const midi = (p: string) => {
-	const m = /^(.*?)(-?\d+)$/.exec(p);
-	return m ? (pitchClass(m[1] ?? "C") % 12) + 12 * (Number(m[2]) + 1) : Number.NaN;
-};
-
-const PREFIX = /^(?:(?:eighth|sixteenth|accent|hit) )+/;
-
-const chordPart = (chord: string) => {
-	const c = chord ? parseChord(chord) : null;
-	return c?.ok ? `${pcs(c.value.pitches)}/${pitchClass(c.value.bass) % 12}` : chord;
-};
-
-const notePart = (notes: string) => {
-	const n = notes ? parseNoteSet(notes) : null;
-	if (!n?.ok) return notes;
-	return `{${n.value.pitches
-		.map(midi)
-		.sort((a, b) => a - b)
-		.join(",")}}`;
-};
-
-/** What a timeline name means: a chord's pitch classes over its bass, a note set's pitches, else the name. */
-function chordMeaning(name: string): string {
-	const prefix = PREFIX.exec(name)?.[0] ?? "";
-	const rest = name.slice(prefix.length);
-	const brace = rest.includes("{") ? rest.indexOf("{") : rest.length;
-	return prefix + chordPart(rest.slice(0, brace)) + notePart(rest.slice(brace));
-}
-
-const names = (t: Timeline) => t.map((e) => e.slice(e.indexOf(":") + 1));
-const meaningOf = (t: Timeline) =>
-	t
-		.map((e) => `${e.slice(0, e.indexOf(":"))}:${chordMeaning(e.slice(e.indexOf(":") + 1))}`)
-		.join(" ");
-const showOf = (t: Timeline) => names(t).join(" ");
-
-/** A timeline as an item: compared by its attacks, the same by its chords' meaning. */
-const timelineItem = (key: string, bar: number, t: Timeline, label = ""): Item => ({
-	key,
-	bar,
-	text: t.join(" "),
-	meaning: meaningOf(t),
-	show: label + showOf(t),
-});
-
-// --- what each category holds ---
-
-const parsed = (text: string) => ({ parse: parseChart(text), rows: played(text) });
-type Chart = ReturnType<typeof parsed>;
-
-const ROW = {
-	meter: 0,
-	key: 1,
-	tempo: 2,
-	feel: 3,
-	section: 4,
-	rehearsal: 5,
-	words: 6,
-	slots: 7,
-	lines: 8,
-	parts: 9,
-};
-const at = <T>(row: Row, i: number) => row[i] as T;
-
-const barItems = (c: Chart): Item[] =>
-	c.rows.map((row, i) => ({
-		key: String(i + 1),
-		bar: i + 1,
-		text: "bar",
-		show: showOf(at<Timeline>(row, ROW.slots)),
-	}));
-
-const chordItems = (c: Chart): Item[] =>
-	c.rows.map((row, i) => timelineItem(String(i + 1), i + 1, at<Timeline>(row, ROW.slots)));
-
-function lineItems(c: Chart): Item[] {
-	return c.rows.flatMap((row, i) => {
-		const lines = at<Timeline[] | undefined>(row, ROW.lines) ?? [];
-		const named = c.parse.bars[i]?.lines ?? [];
-		return lines.map((t, j) => {
-			const name = named[j]?.name || `line ${j + 1}`;
-			return timelineItem(`${i + 1}|${name}`, i + 1, t, `${name}: `);
-		});
-	});
-}
-
-const partName = (p: { name: string; label?: string }) =>
-	p.label ? `${p.label} = ${p.name}` : p.name;
-const partLabel = (c: Chart, j: number) => {
-	const p = c.parse.parts[j];
-	return p?.label ?? p?.name ?? `part ${j + 1}`;
-};
-
-type PartRow = [Timeline, unknown] | null;
-
-function partBarItems(c: Chart, labelOf: (j: number) => string): Item[] {
-	return c.rows.flatMap((row, i) => {
-		const parts = at<PartRow[] | undefined>(row, ROW.parts) ?? [];
-		const first = parts[0]?.[0]?.join(" ");
-		return parts.slice(1).map((p, k) => {
-			const label = `${labelOf(k + 1)}: `;
-			if (!p) return { key: `${i + 1}|${k + 1}`, bar: i + 1, text: "tacet", show: `${label}tacet` };
-			return {
-				...timelineItem(`${i + 1}|${k + 1}`, i + 1, p[0], label),
-				echo: p[0].join(" ") === first,
-			};
-		});
-	});
-}
-
-const declaredItems = (c: Chart): Item[] =>
-	c.parse.parts.map((p, j) => ({ key: `p${j}`, bar: null, text: partName(p) }));
-
-/** Section occurrences, matched by the played bar they start on (so one heading lost is one difference). */
-const sectionItems = (c: Chart): Item[] =>
-	c.parse.sections.map((s, i) => ({
-		key: s.firstBar === null ? `none${i}` : String(s.firstBar),
-		bar: s.firstBar,
-		text: `${s.name.replace(/\s+/g, " ")}${s.replayOf === null ? "" : " (replay)"}`,
-	}));
-
-const MODES: Record<string, string> = { major: "", minor: "m" };
-
-/** Where a per-bar value changes, as items keyed by bar. */
-function changeItems(c: Chart, value: (row: Row) => string): Item[] {
-	const out: Item[] = [];
-	c.rows.forEach((row, i) => {
-		const v = value(row);
-		if (i === 0 || v !== value(c.rows[i - 1] as Row))
-			out.push({ key: String(i + 1), bar: i + 1, text: v });
-	});
-	return out;
-}
-
-const keyText = (row: Row) => {
-	const k = at<{ tonic: string; mode: string } | null>(row, ROW.key);
-	return k ? `${k.tonic}${MODES[k.mode] ?? ` ${k.mode}`}` : "none";
-};
-const meterText = (row: Row) => {
-	const m = at<{ n: number; d: number }>(row, ROW.meter);
-	return `${m.n}/${m.d}`;
-};
-const tempoText = (row: Row) => String(at<number | null>(row, ROW.tempo) ?? "none");
-
-const DIRECTION: Record<string, string> = {
-	segno: "Segno",
-	coda: "Coda",
-	"to coda": "To Coda",
-	fine: "Fine",
-};
-
-function directionName(d: Direction): string {
-	if (d.kind !== "jump") return DIRECTION[d.kind] ?? d.kind;
-	const from = d.to === "start" ? "D.C." : "D.S.";
-	return d.al ? `${from} al ${d.al === "fine" ? "Fine" : "Coda"}` : from;
-}
-
-/** A repeat by how many times it plays: `|: … :| x3` and `| … | x3` alike. */
-const repeatText = (r: number | "open" | null) =>
-	`repeat x${r === null ? 2 : r === "open" ? " ..." : r}`;
-
-type BarsLine = Extract<Line, { kind: "bars" }>;
-
-/**
- * The written structure of one bar line, in order: endings, directions,
- * fermatas and repeats (where a repeat starts shows in the played order).
- */
-function lineTokens(l: BarsLine): string[] {
-	const cells = l.cells.flatMap((cell) =>
-		cell.kind === "direction"
-			? [directionName(cell.direction)]
-			: cell.kind === "fermata"
-				? ["fermata"]
-				: [],
-	);
-	return [
-		...(l.ending ? [`|${l.ending.join(",")}`] : []),
-		...cells,
-		...(l.closes || l.repeat !== null ? [repeatText(l.repeat)] : []),
-	];
-}
-
-/** Lines that carry the written structure once: the first part's (or a tutti) bare line. */
-function structureLines(p: ChartParse): BarsLine[] {
-	const first = p.parts[0]?.label ?? p.parts[0]?.name;
-	return p.lines.filter(
-		(l): l is BarsLine =>
-			l.kind === "bars" && l.lineName === undefined && (l.part === undefined || l.part === first),
-	);
-}
-
-function structureTokens(p: ChartParse): string[] {
-	const sections = p.lines.flatMap((l) =>
-		l.kind === "section" && l.repeat !== null
-			? [`## ${l.name} x${l.repeat === "open" ? " ..." : l.repeat}`]
-			: [],
-	);
-	return [...structureLines(p).flatMap(lineTokens), ...sections];
-}
-
-/** A multiset as items: the nth copy of a token is keyed by its count, so only lost and added remain. */
-function multiset(tokens: string[], prefix: string): Item[] {
-	const seen = new Map<string, number>();
-	return tokens.map((t) => {
-		const n = (seen.get(t) ?? 0) + 1;
-		seen.set(t, n);
-		return { key: `${prefix}${t}#${n}`, bar: null, text: t };
-	});
-}
-
-type Lyrics = NonNullable<ChartParse["bars"][number]["lyrics"]>[number];
-const syllables = (l: Lyrics) =>
-	l.syllables
-		.map(({ syllable: s }) =>
-			s.kind === "held" ? "_" : `${s.parts.join("~")}${s.continues ? "-" : ""}`,
-		)
-		.join(" ");
-
-const lyricItems = (c: Chart): Item[] =>
-	c.parse.bars.flatMap((b, i) =>
-		(b.lyrics ?? [])
-			.filter((l) => l.syllables.length > 0)
-			.map((l) => ({
-				key: `${i + 1}|${l.verse}`,
-				bar: i + 1,
-				text: `${l.verse}: ${syllables(l)}`,
-			})),
-	);
-
-function textItems(c: Chart, text: string): Item[] {
-	const credits = Object.entries(c.parse.credits).flatMap(([role, list]) =>
-		list.map((t, i) => ({ key: `${role}${i}`, bar: null, text: `${role}: ${t}` })),
-	);
-	const marks = c.rows.flatMap((row, i): Item[] => {
-		const r = at<string | null>(row, ROW.rehearsal);
-		const w = at<{ text: string }[] | null>(row, ROW.words);
-		return [
-			...(r ? [{ key: `r${i + 1}`, bar: i + 1, text: `@${r}` }] : []),
-			...(w?.length
-				? [{ key: `w${i + 1}`, bar: i + 1, text: w.map((x) => `"${x.text}"`).join(" ") }]
-				: []),
-		];
-	});
-	return [
-		...(c.parse.title === null ? [] : [{ key: "title", bar: null, text: `# ${c.parse.title}` }]),
-		...credits,
-		...marks,
-		...multiset(
-			texts(text).map((t) => t.text),
-			"line|",
-		),
-	];
-}
 
 // --- matching ---
 
@@ -374,7 +121,7 @@ const dropArticle = (s: string) =>
 		.filter((w) => w.toLowerCase() !== "a")
 		.join(" ");
 const JUMPS = /D\.S\.|D\.C\.|To Coda|Segno|Coda|Fine/;
-const REPEAT_COUNT = /^repeat x(?!2$)/;
+const REPEAT_COUNT = /^repeat x(?!2\b)/;
 
 /** Dorico's own behaviours, each with the test that recognises it. */
 const RULES: [string, (d: Difference, now: Item | undefined) => boolean][] = [
@@ -388,35 +135,74 @@ const RULES: [string, (d: Difference, now: Item | undefined) => boolean][] = [
 	[KNOWN.repeatCount, (d) => d.category === "structure" && REPEAT_COUNT.test(d.was)],
 ];
 
-/** Dorico's own behaviour, when a difference is one we know. */
-const knownFor = (d: Difference, now: Item | undefined) =>
-	RULES.find(([, test]) => test(d, now))?.[0];
-
 const shown = (i: Item | undefined) => (i ? (i.show ?? i.text) : "");
 
-function difference(category: Category, was: Item | undefined, now: Item | undefined): Difference {
-	const d: Difference = {
-		category,
-		bar: was?.bar ?? now?.bar ?? null,
-		was: shown(was),
-		now: shown(now),
-	};
-	const known = knownFor(d, now);
-	return known ? { ...d, known } : d;
+/** A difference's place: the written bar's, else the returned bar's. */
+function placeOf(was: Item | undefined, now: Item | undefined): Place {
+	if (was) return { bar: was.bar };
+	if (now?.bar === null && now.back !== undefined) return { bar: null, back: now.back };
+	return { bar: now?.bar ?? null };
 }
 
-function compareItems(r: ChartReport, category: Category, was: Item[], now: Item[]): void {
-	const back = new Map(now.map((i) => [i.key, i]));
-	for (const w of was) {
-		const n = back.get(w.key);
-		back.delete(w.key);
-		if (!n) r.lost.push(difference(category, w, undefined));
-		else if (n.text === w.text) r.kept[category]++;
-		else if (w.meaning !== undefined && n.meaning === w.meaning)
-			r.respelled.push({ ...difference(category, w, n), known: KNOWN.kindNames });
-		else r.changed.push(difference(category, w, n));
+/** Matches one category's items into a report, naming Dorico's behaviours when `dorico`. */
+class Matcher {
+	constructor(
+		readonly r: ChartReport,
+		readonly dorico: boolean,
+	) {}
+
+	private difference(category: Category, was?: Item, now?: Item): Difference {
+		const place = placeOf(was, now);
+		const d: Difference = { category, ...place, was: shown(was), now: shown(now) };
+		const known = this.dorico ? RULES.find(([, test]) => test(d, now))?.[0] : undefined;
+		return known ? { ...d, known } : d;
 	}
-	for (const n of back.values()) r.added.push(difference(category, undefined, n));
+
+	private one(category: Category, w: Item, n: Item | undefined): void {
+		if (!n) this.r.lost.push(this.difference(category, w));
+		else if (n.text === w.text) this.r.kept[category]++;
+		else if (w.meaning !== undefined && n.meaning === w.meaning) {
+			const d = this.difference(category, w, n);
+			this.r.respelled.push(this.dorico ? { ...d, known: KNOWN.kindNames } : d);
+		} else this.r.changed.push(this.difference(category, w, n));
+	}
+
+	match(category: Category, was: Item[], now: Item[]): void {
+		const back = new Map(now.map((i) => [i.key, i]));
+		for (const w of was) {
+			this.one(category, w, back.get(w.key));
+			back.delete(w.key);
+		}
+		for (const n of back.values()) this.r.added.push(this.difference(category, undefined, n));
+	}
+}
+
+// --- the two charts, aligned ---
+
+/** Each side's keys and places from the alignment: a pair shares a key, and the returned bar takes the written bar's number. */
+function sides(pairs: Pair[], n: number, m: number) {
+	const was = { keys: Array<string>(n).fill(""), places: Array<Place>(n).fill({ bar: null }) };
+	const now = { keys: Array<string>(m).fill(""), places: Array<Place>(m).fill({ bar: null }) };
+	pairs.forEach(([i, j], k) => {
+		if (i !== null) {
+			was.keys[i] = j === null ? `w${i}` : `a${k}`;
+			was.places[i] = { bar: i + 1 };
+		}
+		if (j !== null) {
+			now.keys[j] = i === null ? `n${j}` : `a${k}`;
+			now.places[j] = i === null ? { bar: null, back: j + 1 } : { bar: i + 1 };
+		}
+	});
+	return { was, now };
+}
+
+function aligned(original: string, returned: string) {
+	const a = readChart(original);
+	const b = readChart(returned);
+	const { pairs, byIndex } = alignBars(barKeys(a), barKeys(b), writtenKeys(a), writtenKeys(b));
+	const { was, now } = sides(pairs, a.rows.length, b.rows.length);
+	const chart = (c: typeof a, s: typeof was): Chart => ({ ...c, ...s });
+	return { was: chart(a, was), now: chart(b, now), byIndex };
 }
 
 function empty(name: string, was: number, now: number): ChartReport {
@@ -425,6 +211,7 @@ function empty(name: string, was: number, now: number): ChartReport {
 		name,
 		bars: { was, now },
 		playsTheSame: false,
+		pairedByIndex: false,
 		kept,
 		changed: [],
 		lost: [],
@@ -434,58 +221,74 @@ function empty(name: string, was: number, now: number): ChartReport {
 	};
 }
 
-const diagnosticLines = (returned: Returned, p: ChartParse) => [
+const diagnosticLines = (returned: Returned, c: Chart) => [
 	...returned.diagnostics.map((d) => `${d.severity}: ${d.message}`),
-	...p.diagnostics.map((d) => `chart line ${d.line}: ${d.severity}: ${d.message}`),
+	...c.parse.diagnostics.map((d) => `chart line ${d.line}: ${d.severity}: ${d.message}`),
 ];
 
+const sounds = (was: Chart, now: Chart) =>
+	JSON.stringify(soundingRows(was)) === JSON.stringify(soundingRows(now));
+
 /** The chart as written (`original`) against the import of Dorico's file (`returned`). */
-export function compareCharts(name: string, original: string, returned: Returned): ChartReport {
-	const was = parsed(original);
+export function compareCharts(
+	name: string,
+	original: string,
+	returned: Returned,
+	options: CompareOptions = {},
+): ChartReport {
 	if (returned.text === "") {
-		const r = empty(name, was.rows.length, 0);
+		const r = empty(name, readChart(original).rows.length, 0);
 		const why = returned.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
 		return { ...r, error: `the import wrote no chart: ${why.join("; ") || "no reason given"}` };
 	}
-	const now = parsed(returned.text);
+	const { was, now, byIndex } = aligned(original, returned.text);
 	const r = empty(name, was.rows.length, now.rows.length);
-	r.playsTheSame = JSON.stringify(was.rows) === JSON.stringify(now.rows);
-	r.diagnostics = diagnosticLines(returned, now.parse);
+	r.playsTheSame = sounds(was, now);
+	r.pairedByIndex = byIndex;
+	r.diagnostics = diagnosticLines(returned, now);
+	const m = new Matcher(r, options.dorico ?? true);
 	const labels = (j: number) => partLabel(was, j);
 	const each: [Category, (c: Chart) => Item[]][] = [
 		["bars", barItems],
 		["chords", chordItems],
 		["lines", lineItems],
-		["parts", (c) => [...declaredItems(c), ...partBarItems(c, labels)]],
+		["parts", (c) => partItems(c, labels)],
 		["sections", sectionItems],
-		["key", (c) => changeItems(c, keyText)],
-		["meter", (c) => changeItems(c, meterText)],
-		["tempo", (c) => changeItems(c, tempoText)],
-		["feel", (c) => changeItems(c, (row) => at<string>(row, ROW.feel))],
-		["structure", (c) => multiset(structureTokens(c.parse), "")],
+		["key", (c) => changeItems(c, keyText(c))],
+		["meter", (c) => changeItems(c, meterText(c))],
+		["tempo", (c) => changeItems(c, tempoText(c))],
+		["feel", (c) => changeItems(c, feelText(c))],
+		["structure", structureItems],
 		["lyrics", lyricItems],
+		["text", textItems],
 	];
-	for (const [category, items] of each) compareItems(r, category, items(was), items(now));
-	compareItems(r, "text", textItems(was, original), textItems(now, returned.text));
+	for (const [category, items] of each) m.match(category, items(was), items(now));
 	return r;
 }
 
 // --- the report as text ---
 
 const LIST = 12;
+const OURS = " [also without Dorico]";
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-const signature = (d: Difference) => `${d.category}|${d.bar}|${d.was}|${d.now}`;
+const signature = (d: Difference) => `${d.category}|${d.bar}|${d.back}|${d.was}|${d.now}`;
+/** A moved mark's new place: `after bar 5` from `To Coda after bar 5`. */
+const newPlace = (now: string) => /\b(?:after|before) .*$/.exec(now)?.[0] ?? now;
+
+function what(d: Difference, verb: string): string {
+	if (verb === "lost") return `${d.was} lost`;
+	if (verb === "added") return `${d.now} added`;
+	if (d.category === "structure" && verb === "became")
+		return `${d.was} moved to ${newPlace(d.now)}`;
+	return `${d.was} ${verb} ${d.now}`;
+}
 
 function differenceLine(d: Difference, verb: string, ours: Set<string>): string {
-	const where = d.bar === null ? "" : `bar ${d.bar}: `;
-	const what =
-		verb === "lost"
-			? `${d.was} lost`
-			: verb === "added"
-				? `${d.now} added`
-				: `${d.was} ${verb} ${d.now}`;
+	// A structural mark names its own bar.
+	const where =
+		d.category === "structure" || (d.bar === null && !d.back) ? "" : `${placeText(d)}: `;
 	const known = d.known ? ` (${d.known})` : "";
-	return `    ${where}${what}${known}${ours.has(signature(d)) ? " [also without Dorico]" : ""}`;
+	return `    ${where}${what(d, verb)}${known}${ours.has(signature(d)) ? OURS : ""}`;
 }
 
 function categoryLines(r: ChartReport, c: Category, ours: Set<string>): string[] {
@@ -511,22 +314,25 @@ function categoryLines(r: ChartReport, c: Category, ours: Set<string>): string[]
 	];
 }
 
+function diagnosticsLines(r: ChartReport, baseline: ChartReport | undefined): string[] {
+	if (!r.diagnostics.length) return [];
+	const ours = new Set(baseline?.diagnostics ?? []);
+	return [
+		"  import diagnostics:",
+		...r.diagnostics.map((d) => `    ${d}${ours.has(d) ? OURS : ""}`),
+	];
+}
+
 /** The report as text; a difference `baseline` (our own round trip, without Dorico) also shows is marked as ours. */
 export function formatReport(r: ChartReport, baseline?: ChartReport): string {
 	const head = `${r.name}: ${plural(r.bars.was, "played bar")}, ${r.bars.now} back`;
 	if (r.error) return `${head}\n  ${r.error}`;
-	const ours = new Set(
-		baseline
-			? [...baseline.changed, ...baseline.lost, ...baseline.added, ...baseline.respelled].map(
-					signature,
-				)
-			: [],
-	);
+	const all = (b: ChartReport) => [...b.changed, ...b.lost, ...b.added, ...b.respelled];
+	const ours = new Set(baseline ? all(baseline).map(signature) : []);
 	return [
 		`${head}; ${r.playsTheSame ? "plays the same" : "plays differently"}`,
+		...(r.pairedByIndex ? ["  (too long to align: bars paired by index)"] : []),
 		...CATEGORIES.flatMap((c) => categoryLines(r, c, ours)),
-		...(r.diagnostics.length
-			? ["  import diagnostics:", ...r.diagnostics.map((d) => `    ${d}`)]
-			: []),
+		...diagnosticsLines(r, baseline),
 	].join("\n");
 }
