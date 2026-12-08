@@ -36,6 +36,9 @@ const summary = $derived(summarize(reading));
 let announced = $state(untrack(() => summary));
 $effect(() => {
 	const next = summary;
+	// Every keystroke restarts the wait, even one that leaves the summary as it is: the pause is
+	// the typing's, so a reader adding words to a chart hears nothing until they stop.
+	void text;
 	if (next === untrack(() => announced)) return;
 	const timer = setTimeout(() => (announced = next), ANNOUNCE_MS);
 	return () => clearTimeout(timer);

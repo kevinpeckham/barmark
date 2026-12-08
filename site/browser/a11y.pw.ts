@@ -420,6 +420,36 @@ test.describe("A16: typing in Try It is quiet until the reader pauses", () => {
 	});
 });
 
+test.describe("A16: the pause is the typing's, not the summary's", () => {
+	test("typing that leaves the summary as it is still waits for the keys to stop", async ({
+		page,
+	}) => {
+		await page.goto(`/try?q=${encodeURIComponent("C")}`);
+		const live = page.locator("main [aria-live]");
+		await expect(live).toHaveText(/^C: /);
+		await live.evaluate((el) => {
+			const seen: string[] = [];
+			(window as unknown as { spoken: string[] }).spoken = seen;
+			new MutationObserver(() => seen.push(el.textContent?.trim() ?? "")).observe(el, {
+				childList: true,
+				characterData: true,
+				subtree: true,
+			});
+		});
+		const box = page.getByLabel("Barmark to read");
+		// The summary changes once, here, then stays "a chart, no problems" while the words go in.
+		await box.fill("| G | C |");
+		await box.press("End");
+		await box.pressSequentially("\nwords to sing along the way", { delay: 60 });
+		const spoken = () => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
+		// About 1.7 s of keys, far past the 700 ms pause: nothing was said while they went on.
+		expect(await spoken()).toEqual([]);
+		await expect.poll(async () => (await spoken()).length).toBe(1);
+		await page.waitForTimeout(1000);
+		expect(await spoken()).toHaveLength(1);
+	});
+});
+
 test.describe("A17: a control set aside says why, in text a keyboard reaches", () => {
 	/** Presses the page's Score view, repeated until the page's script has run and it is checked. */
 	const pressScore = (page: Page, scope = "main") =>
