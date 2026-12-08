@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { EXAMPLES } from "../src/lib/examples.ts";
 
 /** The text inside the first rendered chart's shadow root on the page. */
@@ -33,13 +33,16 @@ const scoreChords = (page: Page) =>
 		].map((g) => g.textContent?.replace(/\s+/g, "") ?? ""),
 	);
 
-/** The chord names the grid draws, in order: not a melody's pitch names (`.bm-pitch`). */
+/**
+ * The chord names the grid draws, in order: not a melody's pitch names (`.bm-pitch`), nor the
+ * copies in a bar's chord-notes box (`.bm-bar-notes`).
+ */
 const gridChords = (page: Page) =>
 	page.evaluate(() =>
 		[
 			...(document
 				.querySelector("main :is(barmark-chart, barmark-score)")
-				?.shadowRoot?.querySelectorAll(".bm-chord:not(.bm-pitch)") ?? []),
+				?.shadowRoot?.querySelectorAll(".bm-chord:not(.bm-pitch, .bm-bar-notes *)") ?? []),
 		].map((c) => c.textContent ?? ""),
 	);
 
@@ -2153,4 +2156,57 @@ test("the footer's Verovio licence and its GPL are served as text", async ({ pag
 		expect(res.headers()["content-type"]).toContain("text/plain");
 		expect(await res.text()).toContain("GENERAL PUBLIC LICENSE");
 	}
+});
+
+test.describe("chord notes", () => {
+	/** A colour's alpha as the page resolves it: 1 for an opaque ground. */
+	const alpha = (loc: Locator) =>
+		loc.evaluate((el) => {
+			const c = getComputedStyle(el).backgroundColor;
+			const g = document.createElement("canvas").getContext("2d");
+			if (!g) throw new Error("no canvas");
+			g.fillStyle = c;
+			g.fillRect(0, 0, 1, 1);
+			return (g.getImageData(0, 0, 1, 1).data[3] ?? 0) / 255;
+		});
+
+	test("home: pointing at a chord shows its notes on an opaque ground; moving away or Escape hides them", async ({
+		page,
+	}) => {
+		await page.goto("/");
+		const noted = page.locator("main barmark-score .bm-noted").first();
+		const label = noted.locator(".bm-cn");
+		await expect(label).toBeHidden();
+		await noted.hover();
+		await expect(label).toBeVisible();
+		await expect(label).not.toHaveText("");
+		expect(await alpha(label)).toBe(1);
+		await page.getByRole("heading", { level: 1 }).hover();
+		await expect(label).toBeHidden();
+		await expect(async () => {
+			await noted.hover();
+			await expect(label).toBeVisible({ timeout: 500 });
+			// Escape is the element's: its script has to have run.
+			await page.keyboard.press("Escape");
+			await expect(label).toBeHidden({ timeout: 500 });
+		}).toPass({ timeout: 15_000 });
+	});
+
+	test("/syntax: a focused bar shows its chords' box on an opaque ground", async ({ page }) => {
+		await page.goto("/syntax");
+		const bar = page.locator("[data-rendered] barmark-chart .bm-bar[tabindex]").first();
+		await bar.focus();
+		const box = bar.locator(".bm-bar-notes");
+		await expect(box).toBeVisible();
+		expect(await alpha(box)).toBe(1);
+	});
+
+	test("Try It: a chart redrawn after an edit keeps its chord notes", async ({ page }) => {
+		await page.goto(`/try?q=${encodeURIComponent("| D | A |")}`);
+		await page.getByLabel("Barmark to read").fill("| G7 | C |");
+		const noted = page.locator("[data-reading] .bm-noted").first();
+		await expect(noted).toContainText("G");
+		await noted.hover();
+		await expect(noted.locator(".bm-cn")).toBeVisible();
+	});
 });

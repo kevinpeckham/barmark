@@ -36,6 +36,20 @@ export default defineConfig({
 			},
 		},
 		{
+			// A chord's notes, and a focused bar's box of them, are drawn on the chart's paper,
+			// which on this site is see-through (12% over the dark page, none on the home page's
+			// light panel), so the bars under them showed through. Each gets the ground its chart
+			// sits on, made opaque: the paper mixed over the page, or the light panel's own.
+			getCSS: () => {
+				const notes = ":is(barmark-chart,barmark-score)::part(chord-notes)";
+				const dark = "oklch(0.115 0.048 259.91)";
+				return [
+					`.barmark-look ${notes}{background:color-mix(in oklab,oklch(96.89% 0.01 251.56) 12%,${dark})}`,
+					`.barmark-look-light ${notes}{background:color-mix(in oklab,#fff 95%,${dark})}`,
+				].join("");
+			},
+		},
+		{
 			// A printed page is its content (A19): no site navigation, footer or controls, and
 			// the dark page, its windows and its accent text dark on white. Each rule is
 			// !important or doubled up, to outweigh the utilities, which come after the preflights.

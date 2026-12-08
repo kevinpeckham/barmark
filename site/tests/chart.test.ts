@@ -64,7 +64,8 @@ const WORDS = [
 /** The grid's chord names (not a melody's pitch names), and its syllables. */
 const drawn = (html: string) => ({
 	// Chord symbols (a melody note is "bm-chord bm-pitch"), and the grid's text without its tags.
-	chords: html.match(/class="bm-chord"/g)?.length ?? 0,
+	// Not the copies in a bar's chord-notes box, each the first thing in its `bm-bar-note`.
+	chords: html.match(/(?<!<span class="bm-bar-note">)<span class="bm-chord"/g)?.length ?? 0,
 	text: html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, ""),
 	// A melody note's class; the stylesheet names `.bm-pitch` too, which is not a note.
 	pitches: html.match(/class="[^"]*\bbm-pitch\b/g)?.length ?? 0,
@@ -116,6 +117,19 @@ describe("chartHtml", () => {
 		for (const plain of [chartHtml("| C | Am |"), chartHtml("| C |", { chordDiagrams: false })]) {
 			expect(host(plain)).not.toContain("chord-diagrams");
 			expect(plain).not.toContain(`class="bm-diagrams"`);
+		}
+	});
+	test("every chart shows its chords' notes: chartHtml and scoreHtml's grid carry chord-notes", () => {
+		const host = (html: string) => html.slice(0, html.indexOf(">") + 1);
+		for (const html of [
+			chartHtml("| C7 / F/A G |"),
+			chartHtml("| C7 |", { theme: "light", chordDiagrams: true, barNumbers: false }),
+			scoreHtml("| C7 / F/A G |"),
+			scoreHtml("| C7 |", { theme: "light", ownSwitch: false, view: "score" }),
+		]) {
+			expect(host(html)).toMatch(/ chord-notes[ =>]/);
+			// The bar with chords is a tab stop described by their notes.
+			expect(html).toMatch(/tabindex="0" role="group" aria-describedby="/);
 		}
 	});
 	test("a chart can leave a lead sheet's melody out of the grid: chords and words stay", () => {
