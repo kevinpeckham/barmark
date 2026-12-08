@@ -1973,21 +1973,28 @@ and round-trip it through `format`.
 
 ## Tooling
 
-### A week of "Dorico didn't open the file" was the Mac's lock screen; and the Dorico page showed one chart twice (2026-12-08, `scripts/score-dorico.ts`, mac-bench)
+### A week of "Dorico didn't open the file" was a system dialog on the Mac; and the Dorico page showed one chart twice (2026-12-08, `scripts/score-dorico.ts`, mac-bench)
 
 - **The symptom.** From 1 December every `mac-bench dorico` job failed
   with "Dorico didn't open the file within 30000 ms" while `--health`
   said `"dorico": "connected"`. A `--midi` job said "the frontmost app
   isn't one MacBenchAX may type into".
-- **The cause.** The cloud Mac's screen was locked. Dorico keeps running
-  and its remote control stays connected behind the lock screen, but it
-  opens nothing; the helper's health check does not look at the session.
-  The screen-lock setting is off and display sleep is 0, so it was not an
-  idle lock; what locked it is not established.
+- **The cause.** A macOS system dialog was up on the cloud Mac and held
+  everything behind it (Kevin saw it on the screen and closed it; the
+  jobs ran at once). Dorico keeps running and its remote control stays
+  connected behind such a dialog, but it opens nothing; the helper's
+  health check does not look at what is in front.
+- **A wrong diagnosis on the way.** Over SSH, `lsappinfo front` named
+  `loginwindow` and `ioreg` showed `CGSSessionScreenIsLocked` true, and
+  we called it the lock screen. The same `ioreg` output showed
+  `IOConsoleLocked` false, the screen-lock setting off and display sleep
+  0, which did not fit a locked screen; `loginwindow` also owns system
+  dialogs. Those readings say that something other than Dorico is in
+  front, not what it is: only the screen says that.
 - **The check.** Before a Dorico run, read only, over SSH:
-  `ioreg -n Root -d1 -a | grep -A1 CGSSessionScreenIsLocked` (`true` is
-  locked) or `lsappinfo front` (`loginwindow` in front). Unlocking needs
-  the password and is Kevin's.
+  `lsappinfo info -only name "$(lsappinfo front)"`. Anything but Dorico
+  in front means the job will fail: ask Kevin to look at the Mac's
+  screen, and report what the command printed, not a guess at the cause.
 - **A second thing the run found: our script.** `score-dorico.ts` named
   its lead sheet `amazing-grace`, and `examples/amazing-grace.chart.md`
   arrived later with the same name. Each chart writes `name.musicxml`, so
