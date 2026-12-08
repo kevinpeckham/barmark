@@ -101,7 +101,7 @@ function linePlayed(part: PartBar, name: string | null, l: number): Slot[] | nul
  * meant: `written` maps each written bar, in written order, to its bar in
  * `src.bars`; the first is `PlayedBar.written`'s first number (`firstWritten`:
  * 0 for a pickup). A written bar that never plays is a mismatch unless the
- * file never plays it either (`BarInfo.unplayed`).
+ * file never plays it either, or can't tell (`BarInfo.needNotPlay`).
  */
 export function mismatches(parse: ChartParse, src: Source, written: number[]): string[] {
 	const out: string[] = [];
@@ -128,7 +128,7 @@ export function mismatches(parse: ChartParse, src: Source, written: number[]): s
 	}
 	if (parse.bars.length < MAX_EXPANDED_BARS)
 		written.forEach((i, k) => {
-			if (!played.has(i) && !src.bars[i]?.unplayed)
+			if (!played.has(i) && !src.bars[i]?.needNotPlay)
 				out.push(`written bar ${k + first} (measure ${src.bars[i]?.measure}) never plays`);
 		});
 	return out;

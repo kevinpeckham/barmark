@@ -11,6 +11,14 @@ package uses [semantic versioning](https://semver.org/).
 - **A `%` no pass plays, written just after a replay heading**, was
   exported as a copy of the replay's last bar. It now copies the bar
   written before it on the page, as the parser reads a `%` (grammar 2.3).
+- **The import's self-check no longer reports "never plays" wrongly**
+  (an "importer bug" error) in two cases: a file whose play order runs
+  too long to work out (a repeat played a hundred times), where it can't
+  tell which bars the file reaches; and a file from another program whose
+  segno, coda and jumps sit in a part other than the first. The import
+  now reads the play order with the jump marks of every part, as the
+  chart it writes does, so a file written out in played order also
+  follows jumps that only a later part carries.
 
 ## [0.11.0] - 2026-12-02
 

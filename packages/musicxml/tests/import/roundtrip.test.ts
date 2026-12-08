@@ -179,6 +179,12 @@ test.each([
 		"between a To Coda's jump and the Coda",
 		"## Intro\n| C | G |\n\n## Verse\n| Segno | Am | To Coda |\n\n## Chorus\n| F | D.S. al Coda |\n\n## Bridge x2\n| E |\n\n## Coda\n| Coda | G7 |\n",
 	],
+	// The file's play order runs past `playedOrder`'s cap, so the import can't
+	// tell which bars it reaches: no bar is reported as never played.
+	[
+		"in a file whose play order is too long to work out",
+		"| C | x100\n| D | Fine |\n| E | D.C. al Fine |\n\n## Unused\n| F |\n",
+	],
 ])("a bar no pass plays is no importer bug: %s", (_name, text) => {
 	const exported = exportMusicXml(text);
 	if (!exported.ok) throw new Error(exported.diagnostics.map((d) => d.message).join("; "));

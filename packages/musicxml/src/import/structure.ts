@@ -43,8 +43,12 @@ export type BarInfo = {
 	closes: number | "open" | null;
 	/** The ending (5.1) this bar is part of: on every bar from its start to its stop. */
 	ending: number[] | null;
-	/** The file's own play order never reaches it, so the chart needn't play it either (bars in written order only). */
-	unplayed?: true;
+	/**
+	 * The chart needn't play it (bars in written order only): the file's own
+	 * play order never reaches it, or runs too long to work out (`playedOrder`'s
+	 * cap), when the self-check can't tell which bars it reaches.
+	 */
+	needNotPlay?: true;
 };
 
 export type Structure = {
@@ -281,15 +285,15 @@ export function readStructure(score: ReadScore, losses: Losses, words?: Set<Read
 	const chordy = own ? [] : chordWordMeasures(bars);
 	chordWords(chordy, losses);
 	const placed = placeStructure(bars.map((b) => ({ ...b, heading: b.heading !== null })));
-	const longest = parts.reduce((a, p) => (p.length > a.length ? p : a), [] as ReadMeasure[]);
+	const measures = scoreMeasures(parts, count);
 	if (placed.holds)
 		return {
-			bars: markUnplayed(withoutCells(bars, placed.dropped, losses), longest),
+			bars: markUnplayed(withoutCells(bars, placed.dropped, losses), measures),
 			writtenOut: false,
 			chordWords: chordy,
 		};
 	// A play order too long to write out falls back to each bar once, as written.
-	const order = playedOrder(longest, losses) ?? written;
+	const order = playedOrder(measures, losses) ?? written;
 	if (order !== written) losses.note({ severity: "warning", message: WRITTEN_OUT });
 	const played = directiveLines(states, order);
 	const out = order.map((i, k) => flattened(bars[i] as BarInfo, played[k] ?? null));
@@ -298,10 +302,25 @@ export function readStructure(score: ReadScore, losses: Losses, words?: Set<Read
 	return { bars: out, writtenOut: true, chordWords: chordy };
 }
 
-/** The bars the file's own play order never reaches, marked; none when that order runs too long to work out. */
-function markUnplayed(bars: BarInfo[], longest: ReadMeasure[]): BarInfo[] {
-	const reached = new Set(playedOrder(longest) ?? bars.map((b) => b.index));
-	for (const b of bars) if (!reached.has(b.index)) b.unplayed = true;
+/**
+ * The score's measures as play reads them: the first longest part's, each
+ * with the marks of every part's measure there. The chart takes a segno, a
+ * coda or a jump from whichever part carries it, so its play order does too.
+ */
+function scoreMeasures(parts: ReadMeasure[][], count: number): ReadMeasure[] {
+	const longest = parts.find((p) => p.length === count) ?? [];
+	if (parts.length < 2) return longest;
+	return longest.map((m, i) => ({ ...m, marks: parts.flatMap((p) => p[i]?.marks ?? []) }));
+}
+
+/**
+ * The bars the file's own play order never reaches, marked; every bar when
+ * that order runs too long to work out, since which it reaches is unknown.
+ */
+function markUnplayed(bars: BarInfo[], measures: ReadMeasure[]): BarInfo[] {
+	const order = playedOrder(measures);
+	const reached = order === null ? null : new Set(order);
+	for (const b of bars) if (!reached?.has(b.index)) b.needNotPlay = true;
 	return bars;
 }
 
