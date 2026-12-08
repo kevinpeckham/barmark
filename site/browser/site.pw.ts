@@ -2201,6 +2201,87 @@ test.describe("chord notes", () => {
 		expect(await alpha(box)).toBe(1);
 	});
 
+	/**
+	 * For each guide example shown, with its first chord bar focused: where its notes box is
+	 * cut off or covered. The box must lie inside what its scroller shows (a scroller that
+	 * clips, its own rectangle; one that does not, nothing to clip), the scroller must not
+	 * scroll down to it, and each corner of the box must be the box when the page is hit
+	 * there (toBeVisible does not see clipping). [] when every box shows whole.
+	 */
+	const cutBoxes = (page: Page) =>
+		page.evaluate(async () => {
+			await document.fonts.ready;
+			const out: string[] = [];
+			const rows = [...document.querySelectorAll("tr[data-row]")].filter((r) =>
+				r.checkVisibility(),
+			);
+			for (const row of rows) {
+				const scroller = row.querySelector<HTMLElement>("[data-rendered]");
+				const host = scroller?.querySelector("barmark-chart");
+				const bar = host?.shadowRoot?.querySelector<HTMLElement>(".bm-bar[tabindex]");
+				if (!scroller || !host?.shadowRoot || !bar) continue;
+				bar.scrollIntoView({ block: "center" });
+				bar.focus();
+				const box = bar.querySelector(".bm-bar-notes")?.getBoundingClientRect();
+				const id = row.getAttribute("data-row");
+				if (!box || box.height === 0) {
+					out.push(`${id}: no box`);
+					continue;
+				}
+				const cs = getComputedStyle(scroller);
+				if (cs.overflowX !== "visible" || cs.overflowY !== "visible") {
+					const r = scroller.getBoundingClientRect();
+					const inside =
+						box.left >= r.left - 0.5 &&
+						box.right <= r.left + scroller.clientWidth + 0.5 &&
+						box.top >= r.top - 0.5 &&
+						box.bottom <= r.top + scroller.clientHeight + 0.5;
+					if (!inside)
+						out.push(
+							`${id}: outside its scroller by ${(box.bottom - r.top - scroller.clientHeight).toFixed(1)} px`,
+						);
+					if (scroller.scrollHeight > scroller.clientHeight + 1)
+						out.push(`${id}: scroller scrolls down`);
+				}
+				const notes = bar.querySelector(".bm-bar-notes");
+				for (const [x, y] of [
+					[box.left + 2, box.top + 2],
+					[box.right - 2, box.top + 2],
+					[box.left + 2, box.bottom - 2],
+					[box.right - 2, box.bottom - 2],
+				] as const) {
+					// At 1280 px the guide's table is wider than the page (as before chord notes): a
+					// corner past the page's edge is the table's problem, not the box's.
+					if (x > innerWidth || y > innerHeight) continue;
+					const hit = host.shadowRoot.elementFromPoint(x, y);
+					if (!hit || !notes?.contains(hit)) {
+						out.push(`${id}: corner (${x.toFixed(0)}, ${y.toFixed(0)}) is not the box`);
+						break;
+					}
+				}
+			}
+			return { checked: rows.length, out };
+		});
+
+	for (const width of [1280, 390])
+		test(`at ${width} px every guide example's notes box shows whole, on /syntax and on Try It`, async ({
+			page,
+		}) => {
+			test.setTimeout(60_000);
+			await page.setViewportSize({ width, height: 900 });
+			// Try It opens on a chord, with the guide's chord rows under it.
+			for (const path of ["/syntax", "/try"]) {
+				await page.goto(path);
+				// Rechecked until the page's script has marked which scrollers scroll.
+				await expect
+					.poll(async () => {
+						const r = await cutBoxes(page);
+						return r.checked > 5 ? r.out : ["too few rows"];
+					})
+					.toEqual([]);
+			}
+		});
+
 	test("Try It: a chart redrawn after an edit keeps its chord notes", async ({ page }) => {
 		await page.goto(`/try?q=${encodeURIComponent("| D | A |")}`);
 		await page.getByLabel("Barmark to read").fill("| G7 | C |");

@@ -62,10 +62,15 @@ const spoken = (id: string) => id.replaceAll("-", " ");
 						>
 				</td>
 				<td class="{cell} min-w-0 sm:min-w-[25rem]">
-					<!-- A wide example scrolls here; relative keeps the chart's screen-reader labels inside the scroll box. -->
+					<!--
+						A wide example scrolls here; relative keeps the chart's screen-reader labels inside the scroll box.
+						A chord's notes open below its bar, past the chart's foot, and a scroll box would clip them: so a
+						box that fits (data-fits, once scrollRegion has measured it) is no scroll box at all. Every example
+						fits from 320 px up, so none clips; before the script runs, each still scrolls, as before.
+					-->
 					<div
 							data-rendered
-							class="relative overflow-x-auto max-w-[calc(100vw-4rem)] focus-visible-(outline-2 outline-accent -outline-offset-2)"
+							class="relative overflow-x-auto [&[data-fits]]:overflow-visible max-w-[calc(100vw-4rem)] focus-visible-(outline-2 outline-accent -outline-offset-2)"
 							{@attach scrollRegion(`Rendered: ${spoken(row.id)}`)}
 						>
 						<ChartRender text={row.example} />

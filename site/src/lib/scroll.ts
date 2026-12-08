@@ -7,12 +7,16 @@ import type { Attachment } from "svelte/attachments";
  * flood landmark navigation. Rechecked when the box or its content changes
  * size, when its text changes (Try It's canonical text grows as you type),
  * and when a font arrives, since a swap from the fallback changes the width
- * of the text without resizing the box.
+ * of the text without resizing the box. A box that fits is marked `data-fits`
+ * once measured, for a page that would rather not clip it (the guide's
+ * examples, whose chord notes open below the chart).
  */
 export function scrollRegion(label: string): Attachment<HTMLElement> {
 	return (box) => {
 		const update = () => {
-			if (box.scrollWidth > box.clientWidth + 1) {
+			const scrolls = box.scrollWidth > box.clientWidth + 1;
+			box.toggleAttribute("data-fits", !scrolls);
+			if (scrolls) {
 				box.tabIndex = 0;
 				box.setAttribute("role", "group");
 				box.setAttribute("aria-label", label);
