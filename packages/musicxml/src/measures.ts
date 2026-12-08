@@ -312,10 +312,18 @@ function cellIn(w: Walk, cell: Cell): void {
 	else if (cell.kind === "direction") directionCell(w, cell.direction, last);
 }
 
-/** Segno and Coda wait for the next measure; the others go on the last. */
+/**
+ * Segno and Coda wait for the next measure; the others go on the last. One
+ * of the others after a Segno or Coda with no bar between them would come
+ * before it in the file, and one before the first bar has no measure: a
+ * jump then needs the chart in play order.
+ */
 function directionCell(w: Walk, d: Direction, last: Measure | undefined): void {
 	if (d.kind === "segno" || d.kind === "coda") w.pending.start.push(d);
-	else last?.marks.end.push(d);
+	else {
+		last?.marks.end.push(d);
+		if (!last || w.pending.start.length > 0) w.flattened = true;
+	}
 	// A jump on a bar line after a repeat's is taken after its passes, but
 	// MuseScore takes a jump on a repeat's last measure on its first.
 	if (d.kind === "jump" && last && last.marks.repeatEnd !== null) w.flattened = true;

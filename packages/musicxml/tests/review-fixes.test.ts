@@ -37,6 +37,25 @@ describe("a repeated section holding repeats", () => {
 	});
 });
 
+// A Segno or Coda waits for the next measure and a To Coda, Fine or jump
+// goes on the last, so with no bar between them their order flipped: the
+// D.S. landed past the To Coda and played a bar barmark never plays.
+describe("a Segno or Coda with no bar between it and a To Coda, Fine or jump", () => {
+	test.each([
+		[
+			"a line of signs alone",
+			"| C |\n| Segno | To Coda |\n## Chorus\n| D.S. al Coda | B |\n| Coda | F#m |",
+		],
+		[
+			"before the chart's first bar",
+			"| Segno | To Coda |\n## Chorus\n| D.S. al Coda | B |\n| Coda | F#m |",
+		],
+		["at a line's end", "| C | Segno | To Coda |\n| D.S. al Coda | B |\n| Coda | F#m |"],
+	])("plays as barmark plays it: %s", (_name, text) => {
+		plays(text);
+	});
+});
+
 describe("pushes the giver can't simply shorten", () => {
 	test("after a group whose last member is just the push's length, the push stays on the beat, marked", () => {
 		// Taking the whole member would drop its written chord.

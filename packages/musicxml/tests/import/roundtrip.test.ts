@@ -179,6 +179,12 @@ test.each([
 		"between a To Coda's jump and the Coda",
 		"## Intro\n| C | G |\n\n## Verse\n| Segno | Am | To Coda |\n\n## Chorus\n| F | D.S. al Coda |\n\n## Bridge x2\n| E |\n\n## Coda\n| Coda | G7 |\n",
 	],
+	// A Segno and a To Coda with no bar between them: the export flipped their
+	// order, so the import dropped them and bar B played.
+	[
+		"skipped by a To Coda right after its Segno",
+		"| Segno | To Coda |\n## Chorus\n| D.S. al Coda | B |\n| Coda | F#m |\n",
+	],
 	// The file's play order runs past `playedOrder`'s cap, so the import can't
 	// tell which bars it reaches: no bar is reported as never played.
 	[

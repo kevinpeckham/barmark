@@ -19,6 +19,13 @@ package uses [semantic versioning](https://semver.org/).
   now reads the play order with the jump marks of every part, as the
   chart it writes does, so a file written out in played order also
   follows jumps that only a later part carries.
+- **A Segno or Coda with no bar between it and a To Coda, Fine or jump**
+  (`| Segno | To Coda |` on a line of its own, or at a line's end) was
+  exported with the two in the wrong order, the sign on the next measure
+  and the To Coda on the last, or with the To Coda lost before the first
+  bar; the import then dropped them, and a bar played that barmark never
+  plays. Such a chart is now exported in play order, as other jumps
+  MusicXML can't hold are.
 
 ## [0.11.0] - 2026-12-02
 
