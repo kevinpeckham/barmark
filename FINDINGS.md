@@ -1973,6 +1973,66 @@ and round-trip it through `format`.
 
 ## Tooling
 
+### A week of "Dorico didn't open the file" was a system dialog on the Mac; and the Dorico page showed one chart twice (2026-12-08, `scripts/score-dorico.ts`, mac-bench)
+
+- **The symptom.** From 1 December every `mac-bench dorico` job failed
+  with "Dorico didn't open the file within 30000 ms" while `--health`
+  said `"dorico": "connected"`. A `--midi` job said "the frontmost app
+  isn't one MacBenchAX may type into".
+- **The cause.** A macOS system dialog was up on the cloud Mac and held
+  everything behind it (Kevin saw it on the screen and closed it; the
+  jobs ran at once). Dorico keeps running and its remote control stays
+  connected behind such a dialog, but it opens nothing; the helper's
+  health check does not look at what is in front.
+- **A wrong diagnosis on the way.** Over SSH, `lsappinfo front` named
+  `loginwindow` and `ioreg` showed `CGSSessionScreenIsLocked` true, and
+  we called it the lock screen. The same `ioreg` output showed
+  `IOConsoleLocked` false, the screen-lock setting off and display sleep
+  0, which did not fit a locked screen; `loginwindow` also owns system
+  dialogs. Those readings say that something other than Dorico is in
+  front, not what it is: only the screen says that.
+- **The check.** Before a Dorico run, read only, over SSH:
+  `lsappinfo info -only name "$(lsappinfo front)"`. Anything but Dorico
+  in front means the job will fail: ask Kevin to look at the Mac's
+  screen, and report what the command printed, not a guess at the cause.
+- **A second thing the run found: our script.** `score-dorico.ts` named
+  its lead sheet `amazing-grace`, and `examples/amazing-grace.chart.md`
+  arrived later with the same name. Each chart writes `name.musicxml`, so
+  the lead sheet replaced the example: Dorico engraved the lead sheet
+  twice (the helper wrote `amazing-grace-2.pdf`) and the example was never
+  checked, with eight "ok" lines and exit 0. **Fix:** the lead sheet is
+  `amazing-grace-lead-sheet`, and `distinctNames`
+  (`scripts/score-dorico-page.ts`, tested in
+  `packages/score/tests/score-dorico-page.test.ts`) refuses two charts
+  with one name. A list built from a folder plus hand-added rows needs a
+  uniqueness check wherever the name becomes a file name.
+- **What Dorico Elements 6.2.31 did with `@barmark/musicxml` 0.11.0**
+  (the seven examples, the lead sheet and a chart with replayed sections;
+  advice, not a gate):
+  - *Page bar numbers.* Dorico numbers bars by its own count and ignores
+    a measure's `text`, as MuseScore does: a replay written out as
+    measures 17 to 20 with `text` 13 to 16 prints 17.
+  - *Jump marks are drawn twice* (When the Saints). We write
+    `<words>To Coda</words>` with `<sound tocoda>`, and Dorico draws its
+    own bold "To Coda" with the sign from the sound and our words as plain
+    text beside it. The same for "D.S. al Coda", whose plain copy lands
+    over the next bar, at the head of the Coda. Not changed: Verovio and
+    MuseScore draw the words, and dropping them would lose the mark there.
+  - *`D7(b9)` reads "D7(add♭9)"* (Blues in F): Dorico names a chord from
+    its kind and every degree, printed or not, as on 2026-11-09.
+  - *Unchanged from November:* one part's chord symbols on every part
+    (Morning Song's piano shows the guitar's `G C G D`); slash-region
+    counts "(4)", "(8)".
+  - *As intended:* Morning Song's piano on one staff; Shenandoah's
+    "every note a quarter." whole; first and second endings, the 6/8
+    slashes, fermatas and Amazing Grace's two verses of lyrics.
+- **MIDI import** (`scripts/dorico-midi.ts`, 13 files): every played
+  note exact in every part and every lyric kept; time and key signatures
+  kept; section markers dropped and a ritardando's tempo steps dropped
+  (2 of 15 kept), both as before. One file needed three tries at the
+  Export dialog's folder step ("MacBenchAX set: no text field 0"), the
+  known timing failure.
+
 ### The dev site ran packages two weeks old: nothing reinstalls `site/node_modules` in the main checkout (2026-12-04, barmark.dev)
 
 - **The symptom.** Turning wrapping on for the site's charts, the site's
