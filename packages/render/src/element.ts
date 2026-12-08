@@ -151,6 +151,49 @@ export function syncChordNotes(host: HTMLElement, stop: (() => void) | null): ((
 	return wanted ? listenForNotes(host) : null;
 }
 
+const SCROLL_NAMES = ["tabindex", "role", "aria-label", "aria-description"];
+
+/**
+ * A chart that scrolls sideways inside its box (a system wider than the box,
+ * or a browser without the wrap's CSS) becomes a named, focusable group, so
+ * a keyboard can reach and scroll it (WCAG 2.1.1): named for its title and
+ * "chord chart", with "scrolls sideways" as its description
+ * (`aria-description`, which costs no element in the chart). One that fits is neither a tab stop nor named, and
+ * the server's markup never is; one that stops scrolling while it has the
+ * focus keeps it, out of the tab order, until it loses it. Checked when the
+ * observer first reports and whenever the chart or a grid in it changes size
+ * (a font arriving resizes the grids). Returns what stops watching.
+ */
+function watchScroll(root: ShadowRoot): () => void {
+	const chart = root.querySelector<HTMLElement>(".bm-chart");
+	if (!chart || typeof ResizeObserver === "undefined") return () => {};
+	const title = chart.querySelector(".bm-title")?.textContent?.trim();
+	let scrolls = false;
+	const unname = () => SCROLL_NAMES.map((name) => chart.removeAttribute(name));
+	// Taken off when the watching stops: a chart watched again (put back in a page) would keep this
+	// one, with its `scrolls` as it was, beside the new.
+	const blurred = (event: Event) => event.target === chart && !scrolls && unname();
+	chart.addEventListener("focusout", blurred);
+	const update = () => {
+		scrolls =
+			chart.scrollWidth > chart.clientWidth + 1 &&
+			/auto|scroll/.test(getComputedStyle(chart).overflowX);
+		if (scrolls) {
+			chart.tabIndex = 0;
+			chart.setAttribute("role", "group");
+			chart.setAttribute("aria-label", title ? `${title}, chord chart` : "Chord chart");
+			chart.setAttribute("aria-description", "scrolls sideways");
+		} else if (root.activeElement === chart) chart.tabIndex = -1;
+		else unname();
+	};
+	const resized = new ResizeObserver(update);
+	for (const box of [chart, ...chart.querySelectorAll(".bm-grid")]) resized.observe(box);
+	return () => {
+		resized.disconnect();
+		chart.removeEventListener("focusout", blurred);
+	};
+}
+
 function defineElement(): void {
 	class BarmarkChart extends HTMLElement {
 		static observedAttributes = [
@@ -175,6 +218,13 @@ function defineElement(): void {
 		#text: string | null = null;
 
 		#notes: (() => void) | null = null;
+		#scroll: (() => void) | null = null;
+
+		/** Watches the chart drawn now for sideways scrolling (none once disconnected), and stops watching the one before. */
+		#watch() {
+			this.#scroll?.();
+			this.#scroll = this.shadowRoot && this.isConnected ? watchScroll(this.shadowRoot) : null;
+		}
 
 		connectedCallback() {
 			this.#notes = syncChordNotes(this, this.#notes);
@@ -186,10 +236,12 @@ function defineElement(): void {
 			}
 			registerFont(this.ownerDocument);
 			this.#observer.observe(this, { childList: true, subtree: true, characterData: true });
+			this.#watch();
 			this.#schedule();
 		}
 		disconnectedCallback() {
 			this.#observer.disconnect();
+			this.#watch();
 			this.#notes = syncChordNotes(this, this.#notes);
 		}
 		attributeChangedCallback() {
@@ -319,10 +371,12 @@ function defineElement(): void {
 			const content = await this.#content(source, script, options);
 			if (render !== this.#renders) return;
 			const root = this.shadowRoot ?? this.attachShadow({ mode: "open" });
-			// A bar with focus keeps it through the new drawing (a new theme, say): the same stop, by its place.
-			const stops = () => [...root.querySelectorAll<HTMLElement>("[tabindex]")];
+			// A bar with focus keeps it through the new drawing (a new theme, say): the same bar, by its
+			// place among the bars that take the focus (the chart itself is one only while it scrolls).
+			const stops = () => [...root.querySelectorAll<HTMLElement>(".bm-bar[tabindex]")];
 			const focused = stops().indexOf(root.activeElement as HTMLElement);
 			root.innerHTML = content;
+			this.#watch();
 			if (focused >= 0) stops()[focused]?.focus();
 		}
 
