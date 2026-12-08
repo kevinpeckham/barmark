@@ -18,14 +18,14 @@
  *
  *   bun scripts/dorico-midi.ts [--keep] [name…]
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseChart } from "../packages/barmark/src/index.js";
 import { exportMidi } from "../packages/midi/src/index.js";
 import { perform } from "../packages/midi/src/perform/index.js";
 import { compareFile, type FileReport, formatReport } from "./dorico-compare.js";
 import { DORICO_CHARTS } from "./dorico-midi-charts.js";
+import { chosenCharts, inRunDir } from "./dorico-run.js";
 import { runMacBench } from "./mac-bench.js";
 
 const ROOT = new URL("../", import.meta.url);
@@ -85,14 +85,6 @@ function compareAll(list: [string, string][], out: string, lines: string[]) {
 	return { reports, failed };
 }
 
-/** The charts named on the command line, or all. */
-function chosen(): [string, string][] {
-	const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
-	const list = charts().filter(([name]) => only.length === 0 || only.includes(name));
-	if (list.length === 0) throw new Error(`no chart named ${only.join(", ")}`);
-	return list;
-}
-
 /** No job failed; or the ones that did, named. */
 function noneFailed(failed: string[]): boolean {
 	if (failed.length) console.error(`\njobs that failed:\n${failed.join("\n")}`);
@@ -109,16 +101,5 @@ function check(dir: string, list: [string, string][], keep: boolean): number {
 	return noneFailed(failed) && ok ? 0 : 1;
 }
 
-function main(): number {
-	const keep = process.argv.includes("--keep");
-	const list = chosen();
-	const dir = mkdtempSync(join(tmpdir(), "barmark-dorico-midi-"));
-	try {
-		return check(dir, list, keep);
-	} finally {
-		if (keep) console.log(`\nfiles and report.json kept in ${dir}`);
-		else rmSync(dir, { recursive: true, force: true });
-	}
-}
-
-process.exit(main());
+const list = chosenCharts(charts());
+process.exit(inRunDir("barmark-dorico-midi-", (dir, keep) => check(dir, list, keep)));

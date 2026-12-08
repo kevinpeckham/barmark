@@ -307,6 +307,17 @@ Fallow, CI, Swamp), the grammar, `examples/`, the scripts and FINDINGS.md.
   `index.html` (`scripts/score-dorico-page.ts`, tested in
   `packages/score/tests/score-dorico-page.test.ts`); advice for a person,
   not a gate; VM only, never in CI
+- `scripts/dorico-roundtrip.ts [--keep] [name…]`: what survives a chart's
+  round trip through Dorico: the examples, the lead sheet and the small
+  charts in `scripts/dorico-roundtrip-charts.ts` exported, opened and
+  exported again by Dorico (mac-bench `dorico --export musicxml`, the
+  dialog's timing failure tried up to three times), imported and compared
+  with the chart in played order, chords by meaning
+  (`scripts/dorico-roundtrip-compare.ts`, tested in
+  `packages/musicxml/tests/dorico-roundtrip-compare.test.ts`), Dorico's
+  known behaviours named and our own round trip's losses marked; the
+  Dorico scripts share `scripts/dorico-run.ts`; advice for a person, not
+  a gate; VM only, never in CI
 - `examples/`: real charts, each parsing cleanly and printing unchanged
   (Peaceful Dreams; Morning Song, the several-parts example the tests read)
 - `site/`: barmark.dev (SvelteKit, UnoCSS, prerendered). **Not a workspace

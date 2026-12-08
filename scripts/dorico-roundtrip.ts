@@ -1,0 +1,104 @@
+/**
+ * What survives a chart's round trip through Dorico, on the VM only (like
+ * scripts/dorico-midi.ts, never in CI): it needs mac-bench beside this repo
+ * (`~/projects/mac-bench`, or `MAC_BENCH_DIR`) and its `MAC_BENCH_TOKEN`,
+ * which its own `bin/mac-bench` loads through varlock.
+ *
+ * Each chart (the examples, Amazing Grace's lead sheet and the small charts
+ * in dorico-roundtrip-charts.ts) is exported with `exportMusicXml` into a
+ * temporary folder; `mac-bench dorico --export musicxml` has Dorico open
+ * each file and export MusicXML again; `importMusicXml` reads Dorico's file
+ * back into a chart, and the chart is compared with the one written:
+ * played bars, chords by meaning, lines, parts, sections, key, meter,
+ * tempo, repeats and jumps, lyrics and text (dorico-roundtrip-compare.ts).
+ * A difference our own round trip shows without Dorico is marked as ours.
+ * The report is printed; with `--keep` the files (ours, Dorico's and the
+ * charts that came back) are kept and the report written beside them as
+ * `report.json`.
+ *
+ * Differences don't fail it: it is advice for a person. It fails only when
+ * a job does. A job that fails at the Export dialog (its known timing
+ * failure) is tried again, up to three tries; one Dorico didn't open is not.
+ *
+ *   bun scripts/dorico-roundtrip.ts [--keep] [name…]
+ */
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { exportMusicXml, importMusicXml } from "../packages/musicxml/src/index.js";
+import { ROUNDTRIP_CHARTS } from "./dorico-roundtrip-charts.js";
+import { type ChartReport, compareCharts, formatReport } from "./dorico-roundtrip-compare.js";
+import { chosenCharts, exampleCharts, inRunDir } from "./dorico-run.js";
+import { runMacBench } from "./mac-bench.js";
+import { writeFresh } from "./out-dir.js";
+import { distinctNames } from "./score-dorico-page.js";
+
+const TRIES = 3;
+/** A job Dorico never opened: something is in front of it on the Mac, and trying again won't help. */
+const BLOCKED = /didn't open the file/;
+
+/** Each chart's `.musicxml` in `dir`, by name; a chart that exports nothing stops the run. */
+function exportAll(dir: string, list: [string, string][]): Map<string, string> {
+	const files = new Map<string, string>();
+	for (const [name, text] of list) {
+		const r = exportMusicXml(text, { title: name });
+		if (!r.ok) throw new Error(`${name}: ${r.diagnostics.map((d) => d.message).join("; ")}`);
+		const path = join(dir, `${name}.musicxml`);
+		writeFresh(path, r.xml);
+		files.set(name, path);
+	}
+	return files;
+}
+
+const doricoFile = (out: string, name: string) => join(out, `${name}.dorico.musicxml`);
+
+/** One mac-bench export job on `names`; the ones it wrote no file for, each with its FAIL line. */
+function exportJob(names: string[], files: Map<string, string>, out: string): Map<string, string> {
+	const paths = names.map((n) => files.get(n) ?? "");
+	const { lines } = runMacBench(["dorico", "--export", "musicxml", ...paths], out);
+	const fail = (n: string) =>
+		lines.find((l) => l.startsWith(`FAIL ${n}.musicxml`)) ?? `${n}: no file`;
+	return new Map(names.filter((n) => !existsSync(doricoFile(out, n))).map((n) => [n, fail(n)]));
+}
+
+/** The export job on every file, again (up to TRIES in all) on the ones the dialog's timing failed; the jobs that failed. */
+function doricoWithRetry(files: Map<string, string>, out: string): Map<string, string> {
+	let failed = exportJob([...files.keys()], files, out);
+	for (let tryNo = 2; tryNo <= TRIES && failed.size; tryNo++) {
+		if ([...failed.values()].some((l) => BLOCKED.test(l))) {
+			console.error(
+				"\nDorico didn't open a file: something is in front of it on the Mac. Not trying again.",
+			);
+			break;
+		}
+		console.log(`\ntry ${tryNo} of ${TRIES}: ${[...failed.keys()].join(", ")}`);
+		failed = exportJob([...failed.keys()], files, out);
+	}
+	return failed;
+}
+
+/** One chart that came back, compared and printed; the direct round trip (without Dorico) as the baseline. */
+function compareOne(name: string, text: string, ours: string, out: string, keep: boolean) {
+	const returned = importMusicXml(readFileSync(doricoFile(out, name), "utf8"));
+	if (keep) writeFresh(join(out, `${name}.back.chart.md`), returned.text);
+	const report = compareCharts(name, text, returned);
+	const direct = compareCharts(name, text, importMusicXml(readFileSync(ours, "utf8")));
+	console.log(`\n${formatReport(report, direct)}`);
+	return report;
+}
+
+/** The charts through Dorico and the comparison, in `dir`; the exit code. */
+function check(dir: string, list: [string, string][], keep: boolean): number {
+	const out = join(dir, "dorico");
+	mkdirSync(out);
+	const files = exportAll(dir, list);
+	const failed = doricoWithRetry(files, out);
+	const reports: ChartReport[] = list
+		.filter(([name]) => !failed.has(name))
+		.map(([name, text]) => compareOne(name, text, files.get(name) ?? "", out, keep));
+	if (keep) writeFresh(join(dir, "report.json"), `${JSON.stringify(reports, null, 2)}\n`);
+	if (failed.size) console.error(`\njobs that failed:\n${[...failed.values()].join("\n")}`);
+	return failed.size ? 1 : 0;
+}
+
+const list = chosenCharts(distinctNames([...exampleCharts(), ...ROUNDTRIP_CHARTS]));
+process.exit(inRunDir("barmark-dorico-roundtrip-", (dir, keep) => check(dir, list, keep)));

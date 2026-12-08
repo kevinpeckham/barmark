@@ -10,31 +10,18 @@
  *
  *   bun scripts/score-dorico.ts [outdir]     (default: a new private folder under tmpdir)
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
-import { AMAZING_GRACE } from "../packages/render/tests/fixtures.js";
 import { engraveChart } from "../packages/score/src/engrave.js";
 import { loadToolkit } from "../packages/score/tests/helpers/toolkit.js";
+import { exampleCharts } from "./dorico-run.js";
 import { runMacBench } from "./mac-bench.js";
 import { outDir, writeFresh } from "./out-dir.js";
 import { distinctNames, type Entry, sideBySide } from "./score-dorico-page.js";
 
-const ROOT = new URL("../", import.meta.url);
 const WIDTH = 900;
 
 type Toolkit = Awaited<ReturnType<typeof loadToolkit>>;
-
-const charts = (): [string, string][] => [
-	...readdirSync(new URL("examples/", ROOT))
-		.filter((f) => f.endsWith(".chart.md"))
-		.sort()
-		.map((f): [string, string] => [
-			f.replace(".chart.md", ""),
-			readFileSync(new URL(`examples/${f}`, ROOT), "utf8"),
-		]),
-	// Not "amazing-grace": that is an example's name, and its files would be replaced.
-	["amazing-grace-lead-sheet", AMAZING_GRACE],
-];
 
 /** mac-bench's job on `files`; the files it wrote no PDF for. */
 function dorico(files: string[], out: string): string[] {
@@ -46,7 +33,7 @@ function dorico(files: string[], out: string): string[] {
 function prepare(vrv: Toolkit, out: string) {
 	const xmls: string[] = [];
 	const svgs = new Map<string, string>();
-	for (const [name, text] of distinctNames(charts())) {
+	for (const [name, text] of distinctNames(exampleCharts())) {
 		const e = engraveChart(vrv, text, { width: WIDTH });
 		if (!e.ok) throw new Error(`${name}: ${e.reason}`);
 		const path = join(out, `${name}.musicxml`);
