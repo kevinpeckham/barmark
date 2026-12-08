@@ -25,7 +25,18 @@ else console.error(result.diagnostics);
 Options: `part`, the label of one part to export alone, and `title`, a
 title for a chart that has none. `exportMusicXml` never throws. A chart with an error returns
 `{ ok: false, diagnostics }` and no XML; otherwise `{ ok: true, xml,
-diagnostics }`, where the diagnostics are warnings. The
+diagnostics }`, where the diagnostics are warnings.
+
+**Limits.** `maxLength` caps the MusicXML written, in characters (unset,
+none). Whatever it is set to, the export writes out again at most
+1,000,000 slots, words and syllables (`MAX_WRITTEN_OUT` in `budget.ts`):
+the bars it writes a second time or more, where MusicXML can't hold the
+chart's repeats, replays or jumps, over every part and line. A chart that
+needs more is refused with `{ ok: false, tooLarge: true }` and a
+diagnostic saying to play its busiest bars fewer times or export one part,
+before any of that is built. The parser plays at most 10,000 bars, so the
+limit allows a hundred again on each; a chart is never refused for what it
+writes once. The
 [`barmark` command](https://www.npmjs.com/package/@barmark/cli) does the
 same from a terminal: `barmark export --musicxml chart.md --out
 chart.musicxml`.

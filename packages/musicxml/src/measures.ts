@@ -20,6 +20,7 @@ import type {
 	Slot,
 	Words,
 } from "barmark";
+import { MAX_WRITTEN_OUT, TooMuchWork, type Work } from "./budget.js";
 import { type Sung, withLyrics } from "./lyrics.js";
 
 export type Marks = {
@@ -611,8 +612,40 @@ function textLine(w: Walk, line: string): void {
 /** The written number of a chart's first written bar: 0 for a pickup (grammar 2.4), else 1. */
 export const firstWritten = (parse: Pick<ChartParse, "pickup">): number => (parse.pickup ? 0 : 1);
 
-/** The bars as written, in written order, with the marks that play them in play order. */
-export function writtenMeasures(parse: ChartParse): Measure[] {
+/** What a played bar's syllables cost: each is sung on its measure's note. */
+const syllables = (b: PlayedBar | undefined) =>
+	(b?.lyrics ?? []).reduce((n, l) => n + l.syllables.length, 0);
+
+/** A measure's cost: its slots and group members, its words, and the syllables it sings. */
+function costOf(parse: ChartParse, m: Measure): number {
+	const members = m.slots.reduce((n, s) => n + (s.kind === "group" ? s.members.length : 1), 0);
+	return (
+		members + m.words.length + syllables(m.played === null ? undefined : parse.bars[m.played - 1])
+	);
+}
+
+/**
+ * Charges the measures that write a bar already written to the work budget,
+ * before their lyrics or events are built; past it, throws `TooMuchWork`.
+ */
+function charge(parse: ChartParse, out: Measure[], work: Work): void {
+	const seen = new Set<number>();
+	for (const m of out) {
+		if (seen.has(m.written)) work.left -= costOf(parse, m);
+		seen.add(m.written);
+		if (work.left < 0) throw new TooMuchWork();
+	}
+}
+
+/**
+ * The bars as written, in written order, with the marks that play them in
+ * play order. Bars written out again are charged to `work` first (one budget
+ * for every part and line of an export): past it, throws `TooMuchWork`.
+ */
+export function writtenMeasures(
+	parse: ChartParse,
+	work: Work = { left: MAX_WRITTEN_OUT },
+): Measure[] {
 	const firstPlay = new Map<number, PlayedBar>();
 	for (const b of parse.bars) if (!firstPlay.has(b.written)) firstPlay.set(b.written, b);
 	const w: Walk = {
@@ -652,6 +685,7 @@ export function writtenMeasures(parse: ChartParse): Measure[] {
 	});
 	closeText(w);
 	const out = w.flattened && hasJump(parse) ? inPlayOrder(w) : w.out;
+	charge(parse, out, work);
 	withLyrics(parse, out);
 	return out;
 }

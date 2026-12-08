@@ -8,6 +8,18 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Fixed
 
+- **A short chart can no longer make the export build millions of
+  events.** One dense bar under a large repeat, in a chart MusicXML can't
+  hold as written (a jump, a repeat holding a repeat, a replay), was
+  written out once per play, events and all, before `maxLength` was ever
+  consulted: about 40 KB of chart asked for 100 million events (Vercel's
+  Security Review, PR #435; reachable on 0.11.0 too, through a jump after
+  a repeat, a repeat holding a repeat, or replays). The bars written out
+  again are now counted first, slots, words and syllables, over every part
+  and line, and past 1,000,000 the export refuses with `tooLarge` and a
+  diagnostic saying what to do (README, "Limits"). No chart that exported
+  before within that changes.
+
 - **A `%` no pass plays, written just after a replay heading**, was
   exported as a copy of the replay's last bar. It now copies the bar
   written before it on the page, as the parser reads a `%` (grammar 2.3).
