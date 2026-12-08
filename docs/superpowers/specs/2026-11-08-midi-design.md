@@ -453,7 +453,10 @@ chart's MIDI is for (a guide, not an arrangement).
   first play of the bar after it; after the first play of the bar before
   it when a heading or the chart's end comes first; at a replay's first
   bar under a replay heading; after the played bar written before it when
-  no pass plays the bar after it. A line a reader would see start with
+  no pass plays the bar after it. A `###` note is written without its
+  `###`, as the MusicXML export shows it (in italics there, which a text
+  event can't say): grammar 1 makes it text, the markup only its style.
+  A line a reader would see start with
   `@` (once 5.1's hidden characters are gone) is written with a space
   before it: a karaoke reader (and this import, 5.8) takes a
   text event starting with `@` for a header, and the file's text events

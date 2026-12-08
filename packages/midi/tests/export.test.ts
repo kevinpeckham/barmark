@@ -141,7 +141,7 @@ describe("exportMidi", () => {
 			[0, "softly"],
 			[3840, "end of verse"],
 			[5760, "watch"],
-			[9600, "### loud"],
+			[9600, "loud"],
 			[11520, "the end"],
 		]);
 	});

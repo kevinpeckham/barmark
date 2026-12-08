@@ -27,6 +27,13 @@ function replayStarts(parse: ChartParse, bars: Performance["bars"]): Map<number,
 const writesBars = (l: Extract<Line, { kind: "bars" }>) =>
 	l.cells.filter((c) => c.kind === "slots" || c.kind === "simile").length;
 
+/**
+ * A text line's text: a `###` note (grammar 1: deeper headings are text)
+ * without its markup, as the MusicXML export shows it (`measures.ts`,
+ * `textLine`; there in italics, which a MIDI text event has no way to say).
+ */
+const shownText = (l: Extract<Line, { kind: "text" }>) => l.text.replace(/^#{3,}\s*/, "");
+
 type Walk = {
 	out: Performance["texts"];
 	firsts: Map<number, Span>;
@@ -64,8 +71,9 @@ export function textsOf(parse: ChartParse, bars: Performance["bars"]): Performan
 	const w: Walk = { out: [], firsts: firstPlays(bars), pending: [], after: ZERO, replay: null };
 	for (const l of parse.lines) {
 		if (l.kind === "text") {
-			if (w.replay) w.out.push({ at: w.replay, text: l.text });
-			else w.pending.push(l.text);
+			const text = shownText(l);
+			if (w.replay) w.out.push({ at: w.replay, text });
+			else w.pending.push(text);
 		} else if (l.kind === "section") {
 			flush(w, w.after);
 			w.replay = replays.get(l.line) ?? null;
