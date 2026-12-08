@@ -10,7 +10,7 @@ import { beatLength, div, type Frac } from "../rhythm.js";
 import { directiveLines, type Settings, statesOf } from "./directives.js";
 import { type Losses, measuresText } from "./losses.js";
 import { type MeasureMarks, readMarks } from "./marks.js";
-import { playedOrder } from "./order.js";
+import { playedOrder, reachedBars } from "./order.js";
 import type { ReadMeasure, ReadPart, ReadScore } from "./read.js";
 import { type DirectionCell, placeStructure, type Repeats, repeatsOf } from "./repeats.js";
 
@@ -45,8 +45,8 @@ export type BarInfo = {
 	ending: number[] | null;
 	/**
 	 * The chart needn't play it (bars in written order only): the file's own
-	 * play order never reaches it, or runs too long to work out (`playedOrder`'s
-	 * cap), when the self-check can't tell which bars it reaches.
+	 * play order never reaches it, or runs past barmark's own cap
+	 * (`reachedBars`), when the self-check can't tell which bars it reaches.
 	 */
 	needNotPlay?: true;
 };
@@ -315,11 +315,10 @@ function scoreMeasures(parts: ReadMeasure[][], count: number): ReadMeasure[] {
 
 /**
  * The bars the file's own play order never reaches, marked; every bar when
- * that order runs too long to work out, since which it reaches is unknown.
+ * that order runs past barmark's own cap, since which it reaches is unknown.
  */
 function markUnplayed(bars: BarInfo[], measures: ReadMeasure[]): BarInfo[] {
-	const order = playedOrder(measures);
-	const reached = order === null ? null : new Set(order);
+	const reached = reachedBars(measures);
 	for (const b of bars) if (!reached?.has(b.index)) b.needNotPlay = true;
 	return bars;
 }

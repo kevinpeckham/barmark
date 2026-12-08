@@ -13,8 +13,10 @@ package uses [semantic versioning](https://semver.org/).
   written before it on the page, as the parser reads a `%` (grammar 2.3).
 - **The import's self-check no longer reports "never plays" wrongly**
   (an "importer bug" error) in two cases: a file whose play order runs
-  too long to work out (a repeat played a hundred times), where it can't
-  tell which bars the file reaches; and a file from another program whose
+  past the length the import writes out (a repeat played a hundred
+  times), where it now walks the file as far as barmark plays a chart
+  (10,000 bars) to find which bars it reaches, so the check stays exact;
+  and a file from another program whose
   segno, coda and jumps sit in a part other than the first. The import
   now reads the play order with the jump marks of every part, as the
   chart it writes does, so a file written out in played order also
