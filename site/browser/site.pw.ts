@@ -1274,6 +1274,28 @@ test.describe("navigating inside the site", () => {
 		expect(await unrendered(page)).toBe(0);
 	});
 
+	test("a page whose URL already says its query never rewrites it, so a click made at once is not lost", async ({
+		page,
+	}) => {
+		// The page's own history writes, from the start.
+		const writes: string[] = [];
+		await page.exposeFunction("__write", (s: string) => writes.push(s));
+		await page.addInitScript(() => {
+			const replace = history.replaceState.bind(history);
+			history.replaceState = (data, unused, url) => {
+				if (url !== undefined && url !== null)
+					(window as unknown as { __write: (s: string) => void }).__write(String(url));
+				return replace(data, unused, url);
+			};
+		});
+		for (const path of ["/syntax", "/syntax?q=sus", `/try?q=${encodeURIComponent("| D |")}`]) {
+			writes.length = 0;
+			await page.goto(path);
+			await page.waitForTimeout(1000);
+			expect([path, writes]).toEqual([path, []]);
+		}
+	});
+
 	test("coming back home shows the demo rendered", async ({ page }) => {
 		await page.goto("/syntax");
 		await page.getByRole("link", { name: "barmark", exact: true }).click();
