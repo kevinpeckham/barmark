@@ -39,6 +39,7 @@ barmark import song.musicxml --out song.chart.md   # or a compressed song.mxl
 barmark export --midi song.chart.md --out song.mid   # for a DAW or a practice player
 barmark import song.mid --out song.chart.md        # chords named from the notes
 barmark import bass.mid --chords                   # chords from a one-line file, not its notes
+barmark import song.mid --read-key                 # no key signature: read the key from the chords
 barmark export --lyricsheet song.chart.md --out song.cho   # a ChordPro lyric sheet
 barmark check --strict --format github songs   # warnings fail too; PR annotations
 barmark format song.chart.md             # print it in standard form
@@ -115,9 +116,15 @@ letting the import choose. A file that is one line of notes (a bass line,
 a melody) is written as those notes, with their octaves and rhythm,
 whichever tracks they are on; `--tracks` then says which tracks the line
 is read from, and `--chords` reads chords from the file instead, as
-`import` did before. `--chords` with a MusicXML score is a usage error,
-as `--tracks` is. As for MusicXML, it exits 1 when no chart came
-out.
+`import` did before. `--read-key` reads the key from the chords when the
+file keeps no key signature (it has none, or only ones the notes don't
+fit) and writes it as the chart's `key:`, the chords named for it, when
+the read is clear: the key `barmark key` then reads from the chart. When
+it is not clear, nothing is written and a message says so. A kept key
+signature always wins, and a file written as one line of notes reads no
+key. `--chords` and `--read-key` with a MusicXML score are usage errors,
+as `--tracks` is: a score keeps the key it declares. As for MusicXML, it
+exits 1 when no chart came out.
 
 `export --lyricsheet` writes the chart as a ChordPro lyric sheet, text for
 any app that reads ChordPro (the usual extension is `.cho`), to stdout or

@@ -1024,6 +1024,8 @@ which the grammar allows.
 | `meta-invalid` | warning | a tempo, time or key signature barmark can't use |
 | `meter-mid-bar` | warning | a time signature inside a bar |
 | `key-doubtful` | warning | a key signature the notes don't fit |
+| `key-read` | info | `readKey`: the key read from the chords was written (5.4) |
+| `key-unsure` | info | `readKey`: the chords don't settle a key; none written (5.4) |
 | `harmony-from-melody` | warning | only melody streams; used anyway |
 | `track-unknown` | warning | an `options.tracks` entry matching nothing |
 | `chord-unnamed` | warning | `?` written for unnameable notes |
@@ -1067,8 +1069,11 @@ others:
   diagnostics and losses go to standard error; with chart errors nothing
   is written, as `--musicxml` behaves. The flag follows the existing
   `--musicxml` (open question 5).
-- `barmark import song.mid [--out file.chart.md] [--tracks 1,Piano]`,
-  chosen by the extension `.mid` or `.midi`. Diagnostics on standard
+- `barmark import song.mid [--out file.chart.md] [--tracks 1,Piano]
+  [--read-key]`, chosen by the extension `.mid` or `.midi`. `--read-key`
+  is the import's `readKey` (5.4); with a MusicXML score it is a usage
+  error, as `--chords` and `--tracks` are (a score keeps the key it
+  declares). Diagnostics on standard
   error as `file: bar N (track T): severity: message`, control
   characters shown as U+FFFD as `import` already does; exit 1 when the
   import produced nothing.
