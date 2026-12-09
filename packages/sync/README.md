@@ -12,7 +12,7 @@ recording, with a checker for it and the two lookups a player needs.
 npm install @barmark/sync
 ```
 
-It requires `barmark` 0.26.0 or later.
+It requires `barmark` 0.29.0 or later.
 
 ## Use
 
