@@ -6,6 +6,27 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A chart of a few kilobytes can no longer make the export write
+  hundreds of megabytes.** The limit on what the export writes again
+  counted a slot as one whatever it wrote, and never counted a bar copied
+  by `%`: a note set of 1,000 pitches played 500 times in play order
+  wrote 62 MB, the same bar copied by 5,000 `%` 620 MB, and 1,000 `C13`
+  chords played 999 times 478 MB in 55 seconds (Vercel's Security Review).
+  It now counts what is written: every note (each pitch of a note set or
+  voicing, in each value it is written in, and the notes a hold sounds
+  again), every beat, and words, syllables, headings and rehearsal marks
+  by their length, in the bars written again and in every bar
+  a `%` copies. The limit is now 250,000 (README, "Limits"): at it an
+  export takes up to about 3 seconds and 330 MB. A chart past it is
+  refused with `tooLarge` and the diagnostic "the chart would write more
+  than 250,000 notes, words and syllables again in MusicXML (bars its
+  repeats, replays and jumps write out, and bars a % copies): play its
+  busiest bars fewer times, copy fewer dense bars, or export one part".
+  Every chart within the limit exports exactly as before; the examples
+  count at most 912.
+
 ## [0.12.0] - 2026-12-09
 
 ### Fixed

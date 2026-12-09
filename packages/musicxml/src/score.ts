@@ -296,7 +296,7 @@ const tooLarge = (limit: number): MusicXmlResult => ({
 	],
 });
 
-/** Bars written out again past `MAX_WRITTEN_OUT`: refused, before their events are built. */
+/** Bars written out again or copied by `%` past `MAX_WRITTEN_OUT`: refused, before their events are built. */
 const tooMuchWork: MusicXmlResult = {
 	ok: false,
 	tooLarge: true,
@@ -304,7 +304,7 @@ const tooMuchWork: MusicXmlResult = {
 		{
 			line: 0,
 			severity: "error",
-			message: `the chart would write more than ${MAX_WRITTEN_OUT.toLocaleString("en-US")} slots, words and syllables out again in MusicXML (its repeats, replays and jumps written out): play its busiest bars fewer times, or export one part`,
+			message: `the chart would write more than ${MAX_WRITTEN_OUT.toLocaleString("en-US")} notes, words and syllables again in MusicXML (bars its repeats, replays and jumps write out, and bars a % copies): play its busiest bars fewer times, copy fewer dense bars, or export one part`,
 			token: "",
 		},
 	],

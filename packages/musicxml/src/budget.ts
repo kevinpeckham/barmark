@@ -10,17 +10,27 @@ export class TooLarge extends Error {}
 export type Budget = { left: number };
 
 /**
- * The most slots, words and syllables the export writes out again, in
- * measures that write a bar already written (a chart in play order, a
- * repeat holding a repeat, a replay), summed over every part and line. Each
- * becomes an event or more, so they are counted before any event is built.
- * The parser plays at most 10,000 bars (`MAX_EXPANDED_BARS`); a hundred
- * slots, words and syllables a bar again on each is beyond any real chart,
- * and a chart that writes itself once is never refused.
+ * The most the export writes again, over every part and line: in measures
+ * that write a bar already written (a chart in play order, a repeat holding
+ * a repeat, a replay) or a bar a `%` copies. Each such measure counts one,
+ * one for each beat, and for each slot or group member one, its chord
+ * symbol's notes, and a note for each of its notes (a note set's, a
+ * voicing's, what a hold sounds again; one for a slash or rest) in each
+ * value it is written in; each word, heading, rehearsal mark and syllable
+ * sung on a note one and its length; a lyric staff every syllable so, and
+ * one more for each onset its rows give the bar. Text lines are written
+ * once. A hold pays for the notes it sounds again even where
+ * its bar is written once. Counted in `charge.ts`, before any event is
+ * built. The first writing of a bar's own slots is free, so a chart that
+ * writes itself once, holding no large note set over, is never refused.
+ * The examples charge at most 912, the longest fixture 168, and a
+ * 1,000-bar chart of two parts with `%` in half its bars 15,250; at the
+ * limit, what this counts takes up to about 3 s and 330 MB to export
+ * (MusicXML of 15 to 66 MB).
  */
-export const MAX_WRITTEN_OUT = 1_000_000;
+export const MAX_WRITTEN_OUT = 250_000;
 
-/** Bars written out again past the work budget (`MAX_WRITTEN_OUT`): caught by the export, which refuses. */
+/** Bars written again or copied past the work budget (`MAX_WRITTEN_OUT`): caught by the export, which refuses. */
 export class TooMuchWork extends Error {}
 
 /** What is left of the work budget; one is shared by every part and line of an export. */

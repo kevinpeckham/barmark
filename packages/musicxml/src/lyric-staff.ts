@@ -215,13 +215,27 @@ function staffBar(m: Measure, cells: Map<number, LyricSlot[]>, carried: boolean)
 	return { bar, held: segments[0]?.kind === "held", sounding: segments.at(-1)?.kind !== "rest" };
 }
 
+/** A row cell's slots, a group's members each: an onset each, at most. */
+const onsets = (cell: LyricSlot[]) =>
+	cell.reduce((n, s) => n + (s.kind === "group" ? s.members.length : 1), 0);
+
+/** What a measure of the staff writes beyond the score's: every verse's onsets in its bar, charged to the work budget. */
+function rowsCost(rows: Rows, bar: PlayedBar | undefined): number {
+	if (!bar) return 0;
+	let n = 0;
+	for (const cell of rowCells(rows, bar).values()) n += onsets(cell);
+	return n;
+}
+
 /** The lyric staff's bars, in written order. */
 function staffBars(parse: ChartParse, work?: Work): MeasureEvents[] {
 	const byIndex = new Map(parse.bars.map((b) => [b.index, b]));
 	const rows = rowsIn(parse);
 	const out: MeasureEvents[] = [];
 	let carried = false;
-	for (const written of writtenMeasures(parse, work)) {
+	const extra = (m: Measure) =>
+		rowsCost(rows, m.played === null ? undefined : byIndex.get(m.played));
+	for (const written of writtenMeasures(parse, work, extra)) {
 		const m = bareMeasure(written);
 		const played = m.played === null ? undefined : byIndex.get(m.played);
 		const { bar, held, sounding } = staffBar(

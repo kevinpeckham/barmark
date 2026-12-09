@@ -20,7 +20,8 @@ import type {
 	Slot,
 	Words,
 } from "barmark";
-import { MAX_WRITTEN_OUT, TooMuchWork, type Work } from "./budget.js";
+import { MAX_WRITTEN_OUT, type Work } from "./budget.js";
+import { chargeMeasures, type Extra } from "./charge.js";
 import { type Sung, withLyrics } from "./lyrics.js";
 
 export type Marks = {
@@ -148,6 +149,8 @@ type Walk = {
 	/** The bar written last on the page, played or not: what a `%` no pass plays copies (grammar 2.3), never a replay's bar. */
 	page: Measure | undefined;
 	firstPlay: Map<number, PlayedBar>;
+	/** The written numbers of the bars a `%` writes: copies of another bar, never their own slots. */
+	copies: Set<number>;
 	fermatas: Set<number>;
 	/** Each played bar's text lines, so a bar written out again keeps them. */
 	texts: Map<number, Measure["text"]>;
@@ -307,6 +310,7 @@ function unplayed(w: Walk, cell: Extract<Cell, { kind: "slots" | "simile" }>): M
 /** A written bar, with `%` resolved as the parser first played it. */
 function writtenBar(w: Walk, cell: Extract<Cell, { kind: "slots" | "simile" }>): Measure {
 	w.written++;
+	if (cell.kind === "simile") w.copies.add(w.written);
 	const played = w.firstPlay.get(w.written);
 	w.page = played ? measureOf(played, w.fermatas, w.shift) : unplayed(w, cell);
 	return w.page;
@@ -612,39 +616,16 @@ function textLine(w: Walk, line: string): void {
 /** The written number of a chart's first written bar: 0 for a pickup (grammar 2.4), else 1. */
 export const firstWritten = (parse: Pick<ChartParse, "pickup">): number => (parse.pickup ? 0 : 1);
 
-/** What a played bar's syllables cost: each is sung on its measure's note. */
-const syllables = (b: PlayedBar | undefined) =>
-	(b?.lyrics ?? []).reduce((n, l) => n + l.syllables.length, 0);
-
-/** A measure's cost: its slots and group members, its words, and the syllables it sings. */
-function costOf(parse: ChartParse, m: Measure): number {
-	const members = m.slots.reduce((n, s) => n + (s.kind === "group" ? s.members.length : 1), 0);
-	return (
-		members + m.words.length + syllables(m.played === null ? undefined : parse.bars[m.played - 1])
-	);
-}
-
-/**
- * Charges the measures that write a bar already written to the work budget,
- * before their lyrics or events are built; past it, throws `TooMuchWork`.
- */
-function charge(parse: ChartParse, out: Measure[], work: Work): void {
-	const seen = new Set<number>();
-	for (const m of out) {
-		if (seen.has(m.written)) work.left -= costOf(parse, m);
-		seen.add(m.written);
-		if (work.left < 0) throw new TooMuchWork();
-	}
-}
-
 /**
  * The bars as written, in written order, with the marks that play them in
- * play order. Bars written out again are charged to `work` first (one budget
- * for every part and line of an export): past it, throws `TooMuchWork`.
+ * play order. Bars written out again and bars a `%` copies are charged to
+ * `work` first, with `extra` for what a caller writes beyond them (one
+ * budget for every part and line of an export): past it, throws `TooMuchWork`.
  */
 export function writtenMeasures(
 	parse: ChartParse,
 	work: Work = { left: MAX_WRITTEN_OUT },
+	extra?: Extra,
 ): Measure[] {
 	const firstPlay = new Map<number, PlayedBar>();
 	for (const b of parse.bars) if (!firstPlay.has(b.written)) firstPlay.set(b.written, b);
@@ -655,6 +636,7 @@ export function writtenMeasures(
 		written: firstWritten(parse) - 1,
 		page: undefined,
 		firstPlay,
+		copies: new Set(),
 		fermatas: fermataBars(parse.events),
 		texts: new Map(),
 		feet: new Map(),
@@ -685,7 +667,7 @@ export function writtenMeasures(
 	});
 	closeText(w);
 	const out = w.flattened && hasJump(parse) ? inPlayOrder(w) : w.out;
-	charge(parse, out, work);
+	chargeMeasures(parse, out, w.copies, work, extra);
 	withLyrics(parse, out);
 	return out;
 }

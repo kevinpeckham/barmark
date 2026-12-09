@@ -183,11 +183,12 @@ describe("engraveChart", () => {
 	test(
 		"the export stops at the length limit: a score past it is never written whole",
 		() => {
-			const text = `## A x500\n|: "${"&".repeat(1800)}" C :| x2\n`;
+			// Within the export's own work budget, which refuses it larger before writing it.
+			const text = `## A x69\n|: "${"&".repeat(1800)}" C :| x2\n`;
 			const early = () =>
 				engraveChart(vrv, text, { width: 800, maxCost: Infinity, maxXmlLength: 100_000 });
 			expect(early()).toMatchObject({ ok: false, reason: "The score is too large to draw" });
-			// The whole export writes 9 MB; the cut one stops after 100 KB, in under half the time.
+			// The whole export writes 1.4 MB; the cut one stops after 100 KB, in under half the time.
 			expect(growth(early, () => exportMusicXml(text))).toBeGreaterThan(2);
 		},
 		TIMING_TIMEOUT,
@@ -291,12 +292,13 @@ describe("scoreCost", () => {
 	);
 
 	test(
-		"a link of few notes and long escaped words is refused before its export",
+		"a link of few notes and many unknown chords is refused before its export",
 		() => {
-			// About 9,000 bytes of words a bar, written out 10,000 times: some 90 MB, in 3.5 to 4.5 s, while
-			// the refusal takes about 0.8 s. A refusal that came after the export would take longer than the
+			// Thirty-eight slots a bar, nineteen of them `?` (a slash and its words each), played 1,812 times
+			// in play order: within the export's work budget, which takes about 2 s to write its 30 MB, while
+			// the refusal takes a moment. A refusal that came after the export would take longer than the
 			// export, so it is timed against it: four refusals a run against one export, alternated.
-			const text = `## A x5000\n|: "${"&".repeat(1800)}" C :| x2\n`;
+			const text = `| Fine |\n| ${many(19, "? C")} | x1812\n| D | D.C. al Fine |\n`;
 			refused(text);
 			expect(
 				growth(
