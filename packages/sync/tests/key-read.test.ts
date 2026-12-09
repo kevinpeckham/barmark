@@ -44,8 +44,9 @@ describe("readKey", () => {
 		expect(r.chart.startsWith("time:")).toBe(true);
 		const info = r.diagnostics.find((d) => d.code === "key-unsure");
 		expect(info?.severity).toBe("info");
-		expect(info?.message).toContain("C");
-		expect(info?.message).toContain("Am");
+		expect(info?.message).toBe(
+			"The chords may be in C, but Am fits nearly as well (margin 0.00); no key written",
+		);
 		expect(codes(r)).not.toContain("key-read");
 	});
 
@@ -89,19 +90,116 @@ describe("readKey", () => {
 	});
 
 	test("labels in frames are read in seconds, to the recording's end", () => {
-		const d = song(FLAT, { recording: { duration: 40 } });
-		const frames = {
-			frameSec: 0.5,
-			runs: d.chords.runs.map((r) => ({ ...r, start: r.start * 2, end: r.end * 2 })),
+		// 10 s of C, 20 s of D♭, then 70 s of E past the recording's end (30 s).
+		const cycle = (labels: string[], from: number, to: number) =>
+			Array.from({ length: (to - from) / 2 }, (_, i) => ({
+				start: (from + i * 2) * 2,
+				end: (from + i * 2 + 2) * 2,
+				label: labels[i % labels.length] as string,
+			}));
+		const runs = [
+			...cycle(["C:maj", "F:maj", "G:maj", "C:maj", "C:maj"], 0, 10),
+			...cycle(["C#:maj", "F#:maj", "G#:maj", "C#:maj", "A#:min"], 10, 30),
+			...cycle(["E:maj", "A:maj", "B:maj", "E:maj", "C#:min"], 30, 100),
+		];
+		const d: Detections = {
+			grid: { bars: Array.from({ length: 16 }, (_, i) => i * 2) },
+			meter: "4/4",
+			chords: { frameSec: 0.5, runs },
+			recording: { duration: 30 },
 		};
-		const r = chartFromDetections({ ...d, chords: frames }, { readKey: true });
-		const expected = keyFromLabels(frames.runs as { label: string; start: number; end: number }[], {
-			step: 0.5,
-			duration: 40,
-		});
-		const info = r.diagnostics.find((x) => x.code === "key-read");
-		expect(info?.message).toContain(`margin ${expected.homeMargin.toFixed(2)}`);
-		expect(r.chart).toBe(chartFromDetections(d, { readKey: true }).chart);
+		const first = (r: ReturnType<typeof chartFromDetections>) => r.chart.split("\n")[0];
+		// Read in seconds and to 30 s: C and D♭, D♭ held longer.
+		expect(first(chartFromDetections(d, { readKey: true }))).toBe("key: Db, time: 4/4, tempo: 120");
+		const expected = keyFromLabels(runs, { step: 0.5, duration: 30 });
+		const info = chartFromDetections(d, { readKey: true }).diagnostics.find(
+			(x) => x.code === "key-read",
+		);
+		expect(info?.message).toBe(
+			`The key Db was read from the chords (margin ${expected.homeMargin.toFixed(2)})`,
+		);
+		// With no end, E (70 s) is home; read as seconds, the first 30 frames are 15 s of C and D♭: C.
+		const unbounded = { ...d, recording: {} };
+		expect(first(chartFromDetections(unbounded, { readKey: true }))).toBe(
+			"key: E, time: 4/4, tempo: 120",
+		);
+	});
+
+	test("the CLI's threshold chart (margin 0.1 by arithmetic) is sure at any tempo", () => {
+		const chords = [
+			"C:maj",
+			"C:maj",
+			"C:maj",
+			"A:min",
+			"F:maj",
+			"F:maj",
+			"F:maj",
+			"G:maj",
+			"G:maj",
+			"G:maj",
+		];
+		for (const tempo of [40, 52, 97]) {
+			const bar = 240 / tempo;
+			const bars = Array.from({ length: 11 }, (_, i) => i * bar);
+			const runs = chords.map((label, i) => ({
+				start: bars[i] as number,
+				end: bars[i + 1] as number,
+				label,
+			}));
+			const r = chartFromDetections(
+				{ grid: { bars }, meter: "4/4", chords: { runs } },
+				{ readKey: true },
+			);
+			expect(r.chart.split("\n")[0]).toBe(`key: C, time: 4/4, tempo: ${tempo}`);
+			expect(r.diagnostics.find((d) => d.code === "key-read")?.message).toBe(
+				"The key C was read from the chords (margin 0.10)",
+			);
+		}
+	});
+
+	test("just under the threshold (margin 0.07) is unsure", () => {
+		const r = chartFromDetections(
+			song([
+				"C:maj",
+				"F:maj",
+				"G:maj",
+				"C:maj",
+				"F:maj",
+				"G:maj",
+				"A:min",
+				"F:maj",
+				"G:maj",
+				"C:maj",
+				"F:maj",
+				"G:maj",
+			]),
+			{ readKey: true },
+		);
+		expect(r.chart.startsWith("time:")).toBe(true);
+		expect(r.diagnostics.find((d) => d.code === "key-unsure")?.message).toBe(
+			"The chords may be in C, but Am fits nearly as well (margin 0.07); no key written",
+		);
+	});
+
+	test("a label over 64 characters, which the builder writes ?, is not read", () => {
+		const long = `E:(${Array.from({ length: 30 }, () => "3,5").join(",")})`;
+		expect(long).toHaveLength(123);
+		const runs = [
+			{ start: 0, end: 24, label: long },
+			...["C:maj", "F:maj", "G:maj", "C:maj"].map((label, i) => ({
+				start: 24 + i * 2,
+				end: 26 + i * 2,
+				label,
+			})),
+		];
+		const bars = Array.from({ length: 17 }, (_, i) => i * 2);
+		const r = chartFromDetections(
+			{ grid: { bars }, meter: "4/4", chords: { runs } },
+			{ readKey: true },
+		);
+		expect(codes(r)).toContain("label-unknown");
+		expect(r.chart.split("\n")[0]).toBe("key: C, time: 4/4, tempo: 120");
+		expect(keyFromLabels(runs).home).toMatchObject({ tonic: "C", mode: "major" });
 	});
 
 	test("off by default: the fixtures build byte for byte as before", () => {

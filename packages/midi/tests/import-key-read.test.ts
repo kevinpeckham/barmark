@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { keyFromChart, parseChart, printKey } from "barmark";
-import { importMidi, type MidiImportResult } from "../src/index.js";
+import { exportMidi, importMidi, type MidiImportResult } from "../src/index.js";
 import { type Event, smf } from "./helpers/smf.js";
 
 const PPQ = 480;
@@ -111,5 +111,42 @@ describe("readKey", () => {
 		expect(codes(r)).not.toContain("key-read");
 		expect(codes(r)).not.toContain("key-unsure");
 		expect(r).toEqual(importMidi(file([], line)));
+	});
+
+	test("the CLI's threshold chart (margin 0.1 by arithmetic) is sure at any tempo", () => {
+		for (const tempo of [40, 52, 97]) {
+			const out = exportMidi(
+				`tempo: ${tempo}\n\n| C | C | C | Am |\n| F | F | F | G |\n| G | G |\n`,
+			);
+			if (!out.ok) throw new Error("the chart did not export");
+			const r = read(out.bytes);
+			expect(r.text.split("\n")[0]).toBe(`key: C, time: 4/4, tempo: ${tempo}`);
+			expect(codes(r)).toContain("key-read");
+		}
+	});
+
+	test("just under the threshold (margin about 0.08) writes nothing", () => {
+		const out = exportMidi(
+			"tempo: 120\n\n| C | F | G | C |\n| F | G | Am | F |\n| G | C | F | G |\n",
+		);
+		if (!out.ok) throw new Error("the chart did not export");
+		const margin = keyFromChart(parseChart(importMidi(out.bytes).text)).homeMargin;
+		expect(margin).toBeGreaterThan(0.08);
+		expect(margin).toBeLessThan(0.09);
+		const r = read(out.bytes);
+		expect(r.text.startsWith("key:")).toBe(false);
+		expect(codes(r)).toContain("key-unsure");
+	});
+
+	test("nothing is said twice: an unnamed chord is reported once, as without the read", () => {
+		const cluster = chord([60, 61, 62, 63, 64], 16 * BAR, BAR);
+		const bytes = file([], [...FLAT, ...cluster]);
+		const off = importMidi(bytes);
+		expect(off.diagnostics.map((d) => d.code)).toContain("chord-unnamed");
+		const r = read(bytes);
+		expect(r.diagnostics).toEqual([
+			...off.diagnostics,
+			{ severity: "info", code: "key-read", message: "the key was read from the chords" },
+		]);
 	});
 });

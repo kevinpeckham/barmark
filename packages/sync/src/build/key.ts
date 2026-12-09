@@ -17,6 +17,7 @@ import {
 import type { BarChange } from "./input.js";
 import type { Report } from "./report.js";
 import { givenRuns } from "./runs.js";
+import { MAX_SYMBOL_LENGTH } from "./spell.js";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
@@ -42,11 +43,20 @@ function durationOf(recording: unknown): number | undefined {
 
 const margin = (m: number) => m.toFixed(2);
 
+/**
+ * Sure at `KEY_SURE`, a rounding short of it included (0.09999999999999998
+ * is 0.1), as the CLI's `barmark key` judges it (`sure` in
+ * packages/cli/src/key.ts), so the same music is sure at any tempo.
+ */
+const sure = (m: number) => m >= KEY_SURE - 1e-9;
+
 /** The home key read from the runs when it is sure (`key-read`); otherwise null (`key-unsure`). */
 function readHome(chords: unknown, recording: unknown, report: Report): Key | null {
 	const cache = new Map<string, KeyChord | null>();
 	const spans: ChordSpan[] = [];
 	for (const run of givenRuns(chords)) {
+		// The builder writes such a run `?` and `keyFromLabels` skips it: so does the read, before any work.
+		if (run.text.length > MAX_SYMBOL_LENGTH) continue;
 		const id = `${run.kind}\u0000${run.text}`;
 		if (!cache.has(id)) cache.set(id, chordOf(run.text, run.kind));
 		const chord = cache.get(id);
@@ -60,7 +70,7 @@ function readHome(chords: unknown, recording: unknown, report: Report): Key | nu
 		return null;
 	}
 	const home = conventionalKey(read.home);
-	if (read.homeMargin < KEY_SURE) {
+	if (!sure(read.homeMargin)) {
 		const runnerUp = read.homeRunnerUp ? conventionalKey(read.homeRunnerUp) : null;
 		const rival = runnerUp ? `, but ${printKey(runnerUp)} fits nearly as well` : "";
 		report.info(

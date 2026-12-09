@@ -81,7 +81,10 @@ spelled for it exactly as for a key you pass, and `key-read` names the
 key and its margin. Under `KEY_SURE` nothing is written and `key-unsure`
 names the likeliest key and its runner-up. The read writes only the
 starting key, never a key change, and a key or key change you give
-always wins: the read does not run. It is off by default.
+always wins: the read does not run. Only a key change the builder
+writes counts: one it cannot read (`change-unreadable`) or one at or
+after the grid's end (`after-last-bar`) is dropped, and the read runs as
+if it were not there. It is off by default.
 
 A few things the builder settles for you:
 

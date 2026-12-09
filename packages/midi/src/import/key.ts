@@ -36,7 +36,8 @@ function build(s: ChordSource, directives: Directives, report: Report): string {
 /** The home key read from a chart, as `key:` writes it, when it is sure; null otherwise. */
 function sureKey(chart: string): string | null {
 	const read = keyFromChart(parseChart(chart));
-	return read.home !== null && read.homeMargin >= KEY_SURE
+	// Sure at KEY_SURE, a rounding short included (0.09999999999999998 is 0.1), as the CLI's `barmark key` judges it (`sure` in packages/cli/src/key.ts).
+	return read.home !== null && read.homeMargin >= KEY_SURE - 1e-9
 		? printKey(conventionalKey(read.home))
 		: null;
 }
@@ -46,7 +47,6 @@ export function chordsBuilt(s: ChordSource, directives: Directives, report: Repo
 	const given = directives.key !== null || directives.changes.some((c) => c.kind === "key");
 	if (s.options.readKey !== true || given) return build(s, directives, report);
 	const scratch = createReport();
-	if (s.grid.pickup) scratch.writtenBars();
 	const first = build(s, directives, scratch);
 	const key = failed(scratch) ? null : sureKey(first);
 	// The read stands for the scale: a key read is not weighed against the notes as a signature is.
