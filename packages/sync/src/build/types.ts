@@ -49,6 +49,14 @@ export type BuildOptions = {
 	simile?: boolean;
 	/** Bars per line (default 4). */
 	barsPerLine?: number;
+	/**
+	 * Read the key from the chords when none is given (default false): when
+	 * the input has no usable starting key and no key change, the home key
+	 * `keyFromChords` reads from the runs is written as `key:`, and the
+	 * chords spelled for it, if its margin is at least barmark's `KEY_SURE`
+	 * (`key-read`); otherwise nothing is written (`key-unsure`).
+	 */
+	readKey?: boolean;
 };
 
 export type BuildCode =
@@ -58,6 +66,8 @@ export type BuildCode =
 	| "meter-assumed"
 	| "key-unreadable"
 	| "key-respelled"
+	| "key-read"
+	| "key-unsure"
 	| "tempo-unreadable"
 	| "tempo-grid-disagree"
 	| "run-invalid"
