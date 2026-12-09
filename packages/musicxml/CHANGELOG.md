@@ -6,7 +6,22 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-09
+
 ### Fixed
+
+- **In a file Dorico wrote, a To Coda or D.S. no longer plays one bar
+  late.** Dorico writes these at the start of the measure after the jump,
+  before any note, meaning "jump before this measure plays"; the import
+  made them act at the end of that measure, so the chart played it once
+  more (When the Saints, exported from Dorico, played 74 bars instead of
+  72). A jump Dorico writes at a measure's start (a D.S., D.C., To Coda
+  or Fine `<sound>`, with the words beside it that spell it) now acts at
+  the end of the measure before, and Dorico's bold "To Coda" is no longer
+  read as a section heading. This applies to Dorico's files only: every
+  other program's file is read as before. A chord symbol before the mark
+  exempts it, as do a mark in the first measure and one after a measure
+  that closes a repeat.
 
 - **A short chart can no longer make the export build millions of
   events.** One dense bar under a large repeat, in a chart MusicXML can't
@@ -846,7 +861,8 @@ and each grammar example's sounding notes and chord symbols.
 - **Errors:** a chart with errors, or with no bars, returns its
   diagnostics and no XML; characters XML can't hold are left out.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.11.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.12.0...HEAD
+[0.12.0]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.11.0...musicxml-v0.12.0
 [0.11.0]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.10.2...musicxml-v0.11.0
 [0.10.2]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.10.1...musicxml-v0.10.2
 [0.10.1]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.10.0...musicxml-v0.10.1

@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
 ### Added
 
 - **`readKey`: the key read from the chords.** A new build option, off by
@@ -150,7 +152,8 @@ exports: `keyFromText`, `conventionalKey`, `printKey`, `spellPitch`).
   times the runs' own confidence; `?` is 0), and the confidences the input
   gave for `key`, `meter`, `tempo` and `sections`. The shape may change.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.6...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/sync-v0.5.0...HEAD
+[0.5.0]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.6...sync-v0.5.0
 [0.4.6]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.5...sync-v0.4.6
 [0.4.5]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.4...sync-v0.4.5
 [0.4.4]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.3...sync-v0.4.4

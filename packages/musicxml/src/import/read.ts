@@ -3,6 +3,7 @@ import { type Credits, type Key, type Meter, parseMeter } from "barmark";
 import { MODE_FIFTHS } from "../measure-xml.js";
 import { cmp, type Frac, frac, minus, pickupMeter, plus, ZERO } from "../rhythm.js";
 import { writtenPitch } from "../written.js";
+import { moveLeadJumps } from "./lead.js";
 import type { Losses } from "./losses.js";
 import { child, children, textOf, type XNode } from "./tree.js";
 
@@ -40,6 +41,8 @@ export type Mark = {
 	system: boolean;
 	text: string;
 	node: XNode;
+	/** Written at offset 0 before any note, rest, harmony or forward of its measure, as Dorico writes a jump (`lead.ts`). */
+	lead?: boolean;
 };
 
 export type ReadMeasure = {
@@ -185,7 +188,11 @@ const lose = (p: PartState, kind: LeftOut, measure: string) => p.unread[kind].ad
 /** A measure as read, before its voices become lines. */
 type RawMeasure = Omit<ReadMeasure, "lines"> & { voices: Map<string, Attack[]> };
 
-type Cursor = { at: Frac; end: Frac; last: Attack | null };
+/** `begun`: a note, rest, harmony or forward has been read; a mark at offset 0 before it is the measure's `lead`. */
+type Cursor = { at: Frac; end: Frac; last: Attack | null; begun: boolean };
+
+/** Whether a mark at `at` comes before anything the measure plays. */
+const leads = (cur: Cursor, at: Frac) => !cur.begun && cmp(at, ZERO) === 0;
 
 /** The spelled name of a pitch at its sounding place, through the part's transposition. */
 function soundingPitch(note: XNode, p: PartState): { name: string; octave: number } {
@@ -400,8 +407,17 @@ function readAttributes(a: XNode, p: PartState, raw: RawMeasure): void {
 const placementOf = (d: XNode): Mark["placement"] =>
 	d.attrs.placement === "above" || d.attrs.placement === "below" ? d.attrs.placement : null;
 
+/**
+ * Where a `<sound>` acts, to tell whether it leads its measure: its own
+ * `<offset>`, when it has one, replaces its direction's (`where`), as
+ * MusicXML 4.0's `<sound>` says. Only the lead test reads it: a mark's
+ * `at` stays as before, so other programs' files read as they did.
+ */
+const soundAt = (s: XNode, p: PartState, at: Frac, where: Frac) =>
+	child(s, "offset") ? plus(at, offsetOf(s, p)) : where;
+
 /** The marks a `<sound>` carries: itself when it has attributes, and its `<swing>`. */
-function soundMarks(s: XNode, at: Frac, placement: Mark["placement"]): Mark[] {
+function soundMarks(s: XNode, at: Frac, placement: Mark["placement"], lead: boolean): Mark[] {
 	const mark = (kind: Mark["kind"], node: XNode): Mark => ({
 		at,
 		kind,
@@ -410,6 +426,7 @@ function soundMarks(s: XNode, at: Frac, placement: Mark["placement"]): Mark[] {
 		system: false,
 		text: "",
 		node,
+		...(lead ? { lead } : {}),
 	});
 	const swing = child(s, "swing");
 	return [
@@ -431,10 +448,11 @@ function directionLosses(d: XNode, p: PartState, measure: string): void {
 const directionKind = (name: string): Mark["kind"] | undefined =>
 	name === "other-direction" ? "words" : DIRECTION_KINDS.find((k) => k === name);
 
-function readDirection(d: XNode, p: PartState, at: Frac, measure: string): Mark[] {
+function readDirection(d: XNode, p: PartState, cur: Cursor, measure: string): Mark[] {
 	directionLosses(d, p, measure);
 	const placement = placementOf(d);
-	const where = plus(at, offsetOf(d, p));
+	const where = plus(cur.at, offsetOf(d, p));
+	const lead = leads(cur, where);
 	const marks: Mark[] = [];
 	for (const type of children(d, "direction-type"))
 		for (const c of type.children) {
@@ -449,9 +467,11 @@ function readDirection(d: XNode, p: PartState, at: Frac, measure: string): Mark[
 				system: d.attrs.system !== undefined,
 				text,
 				node: c,
+				...(lead ? { lead } : {}),
 			});
 		}
-	for (const s of children(d, "sound")) marks.push(...soundMarks(s, where, placement));
+	for (const s of children(d, "sound"))
+		marks.push(...soundMarks(s, where, placement, leads(cur, soundAt(s, p, cur.at, where))));
 	return marks;
 }
 
@@ -524,8 +544,9 @@ const READERS: Record<string, Reader> = {
 		cur.at = minus(cur.at, divisionsOf(c, p));
 	},
 	forward: (c, p, _raw, cur) => advance(cur, divisionsOf(c, p)),
-	direction: (c, p, raw, cur) => raw.marks.push(...readDirection(c, p, cur.at, raw.number)),
-	sound: (c, _p, raw, cur) => raw.marks.push(...soundMarks(c, cur.at, null)),
+	direction: (c, p, raw, cur) => raw.marks.push(...readDirection(c, p, cur, raw.number)),
+	sound: (c, p, raw, cur) =>
+		raw.marks.push(...soundMarks(c, cur.at, null, leads(cur, soundAt(c, p, cur.at, cur.at)))),
 	harmony: (c, p, raw, cur) => {
 		if (child(c, "frame")) lose(p, "frames", raw.number);
 		raw.harmonies.push({ at: plus(cur.at, offsetOf(c, p)), node: c });
@@ -533,10 +554,16 @@ const READERS: Record<string, Reader> = {
 	barline: (c, _p, raw) => readBarline(c, raw),
 };
 
+/** What a measure plays: once one is read, a mark is no longer its `lead`. */
+const BEGINS = new Set(["note", "forward", "harmony"]);
+
 function readMeasure(node: XNode, p: PartState): RawMeasure {
 	const raw = blankMeasure(node);
-	const cur: Cursor = { at: ZERO, end: ZERO, last: null };
-	for (const c of node.children) READERS[c.name]?.(c, p, raw, cur);
+	const cur: Cursor = { at: ZERO, end: ZERO, last: null, begun: false };
+	for (const c of node.children) {
+		READERS[c.name]?.(c, p, raw, cur);
+		if (BEGINS.has(c.name)) cur.begun = true;
+	}
 	if ([...raw.voices.values()].some((v) => v.slice(0, -1).some((a) => a.fermata)))
 		lose(p, "fermatas", raw.number);
 	raw.length = raw.implicit && cmp(cur.end, ZERO) > 0 ? cur.end : barOf(p.meter);
@@ -806,12 +833,15 @@ export function readScore(root: XNode, losses: Losses): ReadScore | null {
 	const software = textOf(child(identification ?? root, "encoding"), "software") || null;
 	const dorico = software?.startsWith("Dorico") ?? false;
 	const title = textOf(child(root, "work"), "work-title") || textOf(root, "movement-title") || null;
+	const parts = children(root, "part").map((part) =>
+		readPart(part, meta.get(part.attrs.id ?? "") ?? noMeta(part.attrs.id ?? "")),
+	);
+	// Only Dorico's files: other writers put a jump at a measure's start meaning that measure's end.
+	if (dorico) moveLeadJumps(parts.map((part) => part.measures));
 	return {
 		title: dorico && title !== null && DORICO_PLACEHOLDERS.has(title) ? null : title,
 		credits: withoutPlaceholders(creditsOf(root), dorico),
 		software,
-		parts: children(root, "part").map((part) =>
-			readPart(part, meta.get(part.attrs.id ?? "") ?? noMeta(part.attrs.id ?? "")),
-		),
+		parts,
 	};
 }
