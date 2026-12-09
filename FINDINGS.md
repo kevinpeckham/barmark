@@ -2139,28 +2139,39 @@ and round-trip it through `format`.
   are matched by their first bar; the feel is compared (Blues in F comes
   back straight). A test holds the headline and the list to agree.
 
-### A week of "Dorico didn't open the file" was a system dialog on the Mac; and the Dorico page showed one chart twice (2026-12-08, `scripts/score-dorico.ts`, mac-bench)
+### A week of "Dorico didn't open the file" was the Mac's screen saver, twice misnamed; and the Dorico page showed one chart twice (2026-12-08, corrected 2026-12-09, `scripts/score-dorico.ts`, mac-bench)
 
 - **The symptom.** From 1 December every `mac-bench dorico` job failed
   with "Dorico didn't open the file within 30000 ms" while `--health`
   said `"dorico": "connected"`. A `--midi` job said "the frontmost app
   isn't one MacBenchAX may type into".
-- **The cause.** A macOS system dialog was up on the cloud Mac and held
-  everything behind it (Kevin saw it on the screen and closed it; the
-  jobs ran at once). Dorico keeps running and its remote control stays
-  connected behind such a dialog, but it opens nothing; the helper's
-  health check does not look at what is in front.
-- **A wrong diagnosis on the way.** Over SSH, `lsappinfo front` named
-  `loginwindow` and `ioreg` showed `CGSSessionScreenIsLocked` true, and
-  we called it the lock screen. The same `ioreg` output showed
-  `IOConsoleLocked` false, the screen-lock setting off and display sleep
-  0, which did not fit a locked screen; `loginwindow` also owns system
-  dialogs. Those readings say that something other than Dorico is in
-  front, not what it is: only the screen says that.
-- **The check.** Before a Dorico run, read only, over SSH:
-  `lsappinfo info -only name "$(lsappinfo front)"`. Anything but Dorico
-  in front means the job will fail: ask Kevin to look at the Mac's
-  screen, and report what the command printed, not a guess at the cause.
+- **The cause (corrected 2026-12-09).** The Mac's screen saver. It starts
+  after 20 minutes without input; `loginwindow`, which owns it, is then
+  the app in front, and Dorico, still running and still connected, opens
+  nothing behind it. It stops the moment anyone connects to the Mac's
+  screen, so nobody ever saw it. The Mac's own log has every start
+  ("starting screen saver due to user idle", at 1,200 s) and every stop,
+  each stop at a moment someone connected; it ran unbroken from
+  5 December 03:07 to 8 December 16:41 UTC. mac-bench's FINDINGS
+  (2026-12-09) has the commands.
+- **Two wrong diagnoses on the way.** First the lock screen: over SSH,
+  `lsappinfo front` named `loginwindow` and `ioreg` showed
+  `CGSSessionScreenIsLocked` true. The same output showed
+  `IOConsoleLocked` false and the screen-lock setting off, which did not
+  fit. Then a system dialog: Kevin connected, saw a permission dialog,
+  closed it, and the jobs ran at once. But connecting had already stopped
+  the screen saver, and the dialog was one window left open since the day
+  the permission was granted. Both times the thing in view took the
+  blame. What stops when you look cannot be found by looking: read the
+  machine's log for the moment it started.
+- **The check.** Before a Dorico run: `bin/mac-bench dorico --health`,
+  which names the app in front and exits 1 when it is a system window
+  (or, read only, over SSH:
+  `lsappinfo info -only name "$(lsappinfo front)"`). `loginwindow` in
+  front with nobody connected is the screen saver, and connecting to the
+  Mac's screen stops it. mac-bench's helper holds the display awake to
+  keep it from starting; its FINDINGS says what of that is confirmed.
+  Report what the command printed, not a guess at the cause.
 - **A second thing the run found: our script.** `score-dorico.ts` named
   its lead sheet `amazing-grace`, and `examples/amazing-grace.chart.md`
   arrived later with the same name. Each chart writes `name.musicxml`, so
