@@ -8,17 +8,18 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Fixed
 
-- **A D.S., D.C., To Coda or Fine written at the very start of a measure
-  no longer plays one bar late.** Dorico writes these at the start of the
-  measure that follows the jump, before any note, meaning "jump before
-  this measure plays"; the import made them act at the end of that
-  measure, so the chart played it once more (When the Saints, exported
-  from Dorico, played 74 bars instead of 72). Such a mark, and words
-  spelling it, now act at the end of the measure before, where MuseScore
-  writes them, and Dorico's bold "To Coda" is no longer read as a
-  section heading. A mark after the notes, or in the middle of a bar, acts
-  where it did; so does one at the start of the first measure, or after a
-  measure that closes a repeat.
+- **In a file Dorico wrote, a To Coda or D.S. no longer plays one bar
+  late.** Dorico writes these at the start of the measure after the jump,
+  before any note, meaning "jump before this measure plays"; the import
+  made them act at the end of that measure, so the chart played it once
+  more (When the Saints, exported from Dorico, played 74 bars instead of
+  72). A jump Dorico writes at a measure's start (a D.S., D.C., To Coda
+  or Fine `<sound>`, with the words beside it that spell it) now acts at
+  the end of the measure before, and Dorico's bold "To Coda" is no longer
+  read as a section heading. This applies to Dorico's files only: every
+  other program's file is read as before. A chord symbol before the mark
+  exempts it, as do a mark in the first measure and one after a measure
+  that closes a repeat.
 
 - **A short chart can no longer make the export build millions of
   events.** One dense bar under a large repeat, in a chart MusicXML can't

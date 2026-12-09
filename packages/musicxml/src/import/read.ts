@@ -825,9 +825,8 @@ export function readScore(root: XNode, losses: Losses): ReadScore | null {
 	const parts = children(root, "part").map((part) =>
 		readPart(part, meta.get(part.attrs.id ?? "") ?? noMeta(part.attrs.id ?? "")),
 	);
-	// barmark's own export writes every jump after the notes, and a bar's own words where they stand.
-	if (!software?.startsWith("@barmark/musicxml"))
-		for (const part of parts) moveLeadJumps(part.measures);
+	// Only Dorico's files: other writers put a jump at a measure's start meaning that measure's end.
+	if (dorico) for (const part of parts) moveLeadJumps(part.measures);
 	return {
 		title: dorico && title !== null && DORICO_PLACEHOLDERS.has(title) ? null : title,
 		credits: withoutPlaceholders(creditsOf(root), dorico),

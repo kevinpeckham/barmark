@@ -2111,11 +2111,14 @@ and round-trip it through `format`.
     it against the MuseScore fixtures.
   - The bold "To Coda" and "Coda" also come back as section headings
     (`## To Coda`, `## Coda` in the returned chart).
-  - *Fixed:* a jump, To Coda or Fine (its `<sound>`, or words spelling
-    it) written at offset 0 of a measure, before any note, rest, harmony
-    or forward, now acts at the end of the measure before, unless that is
-    the first measure or ends in a backward repeat, and never in
-    barmark's own files (`packages/musicxml/src/import/lead.ts`). Read
+  - *Fixed:* in a file Dorico wrote, a jump, To Coda or Fine `<sound>`
+    written at offset 0 of a measure, before any note, rest, harmony or
+    forward, now acts at the end of the measure before, with the words
+    there that spell it, unless the mark is in the first measure or the
+    measure before ends in a backward repeat
+    (`packages/musicxml/src/import/lead.ts`). Other writers are read as
+    before: ireal-musicxml writes a jump at the start of the measure it
+    ends. Read
     from the saved files, `rt-ds-al-coda` plays 10 bars and When the
     Saints 72, as written; no other chart changed. The bold "To Coda"
     is no longer a heading and "D.S. al Coda" no longer comes back as

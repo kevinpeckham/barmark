@@ -408,16 +408,10 @@ describe("fix round 1", () => {
 		expect(messages(r.diagnostics)).toEqual(["a Coda barmark can't place left out in measure 4"]);
 	});
 
-	test("a jump after a bar's notes goes after the bar, where it is taken", () => {
-		const r = bars(segno + whole, whole + jump("D.S.", 'dalsegno="s1"'));
+	test("a jump at a bar's start goes after the bar, where it is taken", () => {
+		const r = bars(segno + whole, jump("D.S.", 'dalsegno="s1"') + whole);
 		expect(pick(r.bars, "before")).toEqual([["Segno"], []]);
 		expect(pick(r.bars, "after")).toEqual([[], ["D.S."]]);
-	});
-
-	test("a jump before a bar's notes (Dorico's place) goes after the bar before, where it is taken", () => {
-		const r = bars(segno + whole, whole, jump("D.S.", 'dalsegno="s1"') + whole);
-		expect(pick(r.bars, "before")).toEqual([["Segno"], [], []]);
-		expect(pick(r.bars, "after")).toEqual([[], ["D.S."], []]);
 	});
 
 	test("an ending for passes 1 and 2 closes with a plain :|", () => {
