@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-09
+
 ### Added
 
 - **`barmark import song.mid --read-key`.** A MIDI file with no key
@@ -23,6 +25,10 @@ package uses [semantic versioning](https://semver.org/).
   whose repeats would play more than 250,000 notes and events prints
   the reason and what to do (play the busiest bars fewer times, or export
   one part), writes no file, and exits 1, as for a chart with errors.
+- **In a MusicXML file Dorico wrote, a To Coda or D.S. no longer plays
+  one bar late** on `barmark import` (@barmark/musicxml 0.12.0).
+- Uses @barmark/midi 0.5.0, @barmark/sync 0.5.0, @barmark/musicxml
+  0.12.0, @barmark/render 0.27.1 and @barmark/score 0.12.1.
 
 ## [0.23.0] - 2026-12-07
 
@@ -693,7 +699,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.23.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.0...HEAD
+[0.24.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.23.0...cli-v0.24.0
 [0.23.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.1...cli-v0.23.0
 [0.22.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.0...cli-v0.22.1
 [0.22.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.21.0...cli-v0.22.0
