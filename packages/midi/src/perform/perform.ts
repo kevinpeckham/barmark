@@ -1,5 +1,6 @@
 /** A chart's play order as timed notes, in exact quarters (spec 4). */
-import type { ChartEvent, ChartParse, PlayedBar, SimpleSlot } from "barmark";
+import type { ChartEvent, ChartParse, PlayedBar, PlayedLyrics, SimpleSlot } from "barmark";
+import { chargePerformance, type Work } from "./budget.js";
 import { applyPushes } from "./figures.js";
 import { keysOf } from "./keys.js";
 import { lineNotes, type TimedSlot } from "./line.js";
@@ -14,7 +15,7 @@ import { type Stream, streamBar, type TrackPlan, tracksOf } from "./tracks.js";
 import type { MidiLoss, Performance, PerformedTrack, Quarters } from "./types.js";
 
 /** The play order from the events: bars at their onsets, each marked when a fermata follows it, an open repeat's events once. */
-function timeline(events: ChartEvent[]): { bars: TimedBar[]; open: PlayedBar | null } {
+export function timeline(events: ChartEvent[]): { bars: TimedBar[]; open: PlayedBar | null } {
 	const bars: TimedBar[] = [];
 	let at = ZERO;
 	let open: PlayedBar | null = null;
@@ -79,14 +80,60 @@ function singerOf(
 	parse: ChartParse,
 	plans: TrackPlan[],
 ): (label?: string) => TrackPlan | undefined {
-	return (label) => {
+	// Built once: each label's part (the first, as `findIndex` finds it) and each part's tracks.
+	const partOf = new Map<string, number>();
+	parse.parts.forEach((p, i) => {
+		const key = p.label?.toLowerCase();
+		if (key !== undefined && !partOf.has(key)) partOf.set(key, i);
+	});
+	const tracksOfPart = new Map<number, TrackPlan[]>();
+	for (const t of plans) {
+		if (t.partIndex === null) continue;
+		const own = tracksOfPart.get(t.partIndex);
+		if (own) own.push(t);
+		else tracksOfPart.set(t.partIndex, [t]);
+	}
+	const find = (label?: string) => {
 		if (label === undefined) return plans[0];
-		const i = parse.parts.findIndex((p) => p.label?.toLowerCase() === label.toLowerCase());
+		const i = partOf.get(label.toLowerCase()) ?? -1;
 		const sings = parse.parts[i]?.sings;
-		const own = plans.filter((t) => i >= 0 && t.partIndex === i);
+		const own = tracksOfPart.get(i) ?? [];
 		const line = own.find((t) => t.role === "line" && (t.streams[0]?.line ?? "") === sings);
 		return line ?? own[0] ?? plans[0];
 	};
+	// Each label resolved once: a chart of many singing parts asks for every row of every bar.
+	const known = new Map<string | undefined, TrackPlan | undefined>();
+	return (label) => {
+		if (!known.has(label)) known.set(label, find(label));
+		return known.get(label);
+	};
+}
+
+/**
+ * Each track's lyrics (3.8), unswung: every played bar's rows go to the
+ * track that sings them, read once for all tracks, a bar's rows in their
+ * order.
+ */
+function lyricsByTrack(
+	timed: TimedBar[],
+	singer: (label?: string) => TrackPlan | undefined,
+): Map<TrackPlan | undefined, PerformedTrack["lyrics"]> {
+	const out = new Map<TrackPlan | undefined, PerformedTrack["lyrics"]>();
+	for (const { bar, at } of timed) {
+		const rows = new Map<TrackPlan | undefined, PlayedLyrics[]>();
+		for (const row of bar.lyrics ?? []) {
+			const plan = singer(row.part);
+			const own = rows.get(plan);
+			if (own) own.push(row);
+			else rows.set(plan, [row]);
+		}
+		for (const [plan, own] of rows) {
+			const list = out.get(plan) ?? [];
+			for (const syllable of lyricsOf(own, at)) list.push(syllable);
+			out.set(plan, list);
+		}
+	}
+	return out;
 }
 
 /** Everything a track reads: the played bars, each line played, the swing, and who sings. */
@@ -94,7 +141,7 @@ type Context = {
 	timed: TimedBar[];
 	lines: Map<Stream, Played>;
 	swing: (at: Quarters) => Quarters;
-	singer: (label?: string) => TrackPlan | undefined;
+	lyrics: Map<TrackPlan | undefined, PerformedTrack["lyrics"]>;
 	parse: ChartParse;
 };
 
@@ -120,12 +167,7 @@ function performTrack(plan: TrackPlan, ctx: Context): PerformedTrack {
 	);
 	// Lyrics move with the singing line's pushed notes.
 	const singing = plan.role === "line" ? plan.streams[0] : undefined;
-	const lyrics = timed.flatMap(({ bar, at }) =>
-		lyricsOf(
-			(bar.lyrics ?? []).filter((l) => ctx.singer(l.part) === plan),
-			at,
-		),
-	);
+	const lyrics = ctx.lyrics.get(plan) ?? [];
 	return {
 		name: plan.name,
 		part: plan.part,
@@ -144,9 +186,23 @@ function performTrack(plan: TrackPlan, ctx: Context): PerformedTrack {
 
 /**
  * The chart's play order performed (spec 3.3, 4): a track per part line in
- * score order, a melodic part's harmony track, the tempo map, keys and markers.
+ * score order, a melodic part's harmony track, the tempo map, keys and
+ * markers. Unbounded: a chart from someone else should go through
+ * `exportMidi`, which refuses one past its limit (spec 3.10).
  */
 export function perform(parse: ChartParse, options: { tempo?: number } = {}): Performance {
+	return performWithin(parse, options);
+}
+
+/**
+ * `perform`, its work charged to `work` when there is one, before any
+ * note is built: past it, throws `TooMuchWork` (caught by the export).
+ */
+export function performWithin(
+	parse: ChartParse,
+	options: { tempo?: number },
+	work?: Work,
+): Performance {
 	const { bars: timed, open } = timeline(parse.events);
 	const bars: Performance["bars"] = timed.map(({ bar, at }) => ({
 		index: bar.index,
@@ -156,9 +212,11 @@ export function perform(parse: ChartParse, options: { tempo?: number } = {}): Pe
 	}));
 	const last = timed.at(-1);
 	const end = last ? add(last.at, barQuarters(last.bar.meter)) : ZERO;
+	const plans = tracksOf(parse);
+	// Charged before the tempo map, the first thing that grows with what is played.
+	if (work) chargePerformance(parse, timed, plans, work);
 	const tempo = tempoMap(timed, options);
 	const keys = keysOf(timed);
-	const plans = tracksOf(parse);
 	// Pushes land first, then swing moves every point once (3.6), one map for every line.
 	const lines = new Map<Stream, Played>();
 	for (const s of plans.flatMap((t) => t.streams)) lines.set(s, played(streamSlots(timed, s)));
@@ -166,7 +224,8 @@ export function perform(parse: ChartParse, options: { tempo?: number } = {}): Pe
 		timed,
 		[...lines.values()].flatMap((l) => l.pushed),
 	);
-	const ctx: Context = { timed, lines, swing, singer: singerOf(parse, plans), parse };
+	const lyrics = lyricsByTrack(timed, singerOf(parse, plans));
+	const ctx: Context = { timed, lines, swing, lyrics, parse };
 	return {
 		title: parse.title,
 		credits: parse.credits,

@@ -16,6 +16,14 @@ package uses [semantic versioning](https://semver.org/).
   it is not clear, nothing is written and stderr says so. `--read-key`
   with a MusicXML score is a usage error, as `--chords` is.
 
+### Fixed
+
+- **`barmark export --midi` refuses a chart too large to play** in place
+  of writing an enormous file or running out of memory: a short chart
+  whose repeats would play more than 250,000 notes and events prints
+  the reason and what to do (play the busiest bars fewer times, or export
+  one part), writes no file, and exits 1, as for a chart with errors.
+
 ## [0.23.0] - 2026-12-07
 
 ### Changed

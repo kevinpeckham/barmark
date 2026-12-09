@@ -121,6 +121,16 @@ describe("barmark export --midi", () => {
 		expect(io.err()).toContain("p.mid not written: the chart has errors");
 		expect(existsSync(join(io.dir, "p.mid"))).toBe(false);
 	});
+	test("a chart too large to perform is refused, and nothing is written", async () => {
+		const chart = `| ${Array.from({ length: 1000 }, () => "C").join(" ")} | x51\n`; // charge 255,000: just past the limit
+		const io = folder({ "big.chart.md": chart });
+		expect(await exportCommand(["--midi", "big.chart.md", "--out", "big.mid"], io)).toBe(1);
+		expect(io.err()).toBe(
+			"big.chart.md: the chart would play more than 250,000 notes and events in MIDI (its repeats, replays and jumps played out, on every track): play its busiest bars fewer times, or export one part\n" +
+				"big.mid not written: the chart has errors\n",
+		);
+		expect(existsSync(join(io.dir, "big.mid"))).toBe(false);
+	});
 	test("losses go to stderr", async () => {
 		const chart = "tempo: 100\n| C |\n| G | x ...\n";
 		const io = folder({ "o.chart.md": chart });

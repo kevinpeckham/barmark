@@ -34,6 +34,29 @@ returns `{ ok: false, diagnostics }` and no bytes; otherwise `{ ok: true,
 bytes, diagnostics, losses }`, where the diagnostics are the chart's
 warnings and `losses` says what MIDI couldn't hold (below).
 
+### Limits
+
+A short chart can ask for an enormous file: one bar of a thousand chords
+repeated four hundred times is 2 KB of chart and two million notes and
+events. So the export counts what it would play before building any of
+it, the tempo map included, and refuses a chart past 250,000 notes and
+events with `{ ok: false, diagnostics, tooLarge: true }` and one error
+saying what to do: play the busiest bars fewer times, or export one part.
+What counts, over every track and every bar in play order (repeats,
+replays and jumps played out): each slot a track plays, one, and one more
+for each note it can sound; each slot the pedal reads, one; each word,
+syllable, rehearsal mark and section heading, one and its length as the
+file writes it; each beat of a bar under a rit. or accel., and each
+fermata, one. The examples count under 1,000, the longest test chart
+about 10,000 and a 1,000-bar chart of two parts with a sung melody
+78,000. What the limit counts, at the limit, exports in 0.3 to 0.9 s
+(measured on a loaded machine, under Node and Bun) at most about 270 MB,
+and writes at most about 2 MB: dense bars, 100 parts, pedalled and swung
+chords, many singing parts, and long or non-ASCII lyrics and words. Text
+a chart holds once (a part's name, the title, credits, text lines) is
+not counted, and is written as it is, once per track that carries it. A
+chart that exported before within the limit exports the same bytes.
+
 ### What sounds
 
 The file plays the chart's **play order**: repeats, endings, `x N`,
@@ -422,6 +445,11 @@ subpath imports none of the MIDI file code. The main entry exports the
 same types. Pitches are as written: a long note set without octaves can
 climb past MIDI's 127, which `exportMidi` folds back by octaves and a
 player should too.
+
+`perform` has no limit: it builds whatever the chart plays, so a short
+chart with a large repeat can take seconds and gigabytes. For a chart
+from someone else, call `exportMidi` (which refuses one past its limit,
+above) or bound the chart first.
 
 ## License
 

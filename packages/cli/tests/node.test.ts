@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { cpSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { exportMidi } from "@barmark/midi";
@@ -55,6 +55,16 @@ describe("the built bin under Node", () => {
 		const read = barmark("import", "lead-sheet.mid");
 		expect(read.code).toBe(0);
 		expect(read.out).toBe(readFileSync(join(MIDI, "lead-sheet.chart.md"), "utf8"));
+	});
+	test("export --midi refuses a chart too large to perform, without throwing", () => {
+		const chart = `| ${Array.from({ length: 1000 }, () => "C").join(" ")} | x51\n`; // charge 255,000: just past the limit
+		writeFileSync(join(dir, "big.chart.md"), chart);
+		const run = barmark("export", "--midi", "big.chart.md", "--out", "big.mid");
+		expect(run.code).toBe(1);
+		expect(run.err).toContain(
+			"big.chart.md: the chart would play more than 250,000 notes and events",
+		);
+		expect(existsSync(join(dir, "big.mid"))).toBe(false);
 	});
 	test("render embeds Edwin", () => {
 		const { code, out } = barmark("render", "peaceful-dreams.chart.md");

@@ -7,8 +7,9 @@ import {
 	type Meter,
 	parseChart,
 } from "barmark";
+import { MAX_PLAYED_EVENTS, TooMuchWork, type Work } from "../perform/budget.js";
 import { keyFifths } from "../perform/keys.js";
-import { perform } from "../perform/perform.js";
+import { performWithin } from "../perform/perform.js";
 import { add, barQuarters, cmp, toNumber } from "../perform/quarters.js";
 import type { MidiLoss, Performance, PerformedTrack, Quarters } from "../perform/types.js";
 import { notHeader } from "../smf/text.js";
@@ -27,7 +28,7 @@ export type MidiExportOptions = {
 };
 export type MidiExportResult =
 	| { ok: true; bytes: Uint8Array; diagnostics: ChartDiagnostic[]; losses: MidiLoss[] } // warnings only
-	| { ok: false; diagnostics: ChartDiagnostic[] }; // at least one error
+	| { ok: false; diagnostics: ChartDiagnostic[]; tooLarge?: true }; // at least one error; tooLarge past the limit (spec 3.10)
 
 const TEXT = 0x01;
 const COPYRIGHT = 0x02;
@@ -45,6 +46,17 @@ const error = (message: string, token = ""): ChartDiagnostic => ({
 });
 const NO_BARS = error("the chart has no bars to export");
 const TOO_LONG = error("the chart is too long for a MIDI file to hold");
+
+/** A performance past the export's limit (spec 3.10): refused before it is built. */
+const tooMuchWork = (limit: number): MidiExportResult => ({
+	ok: false,
+	tooLarge: true,
+	diagnostics: [
+		error(
+			`the chart would play more than ${limit.toLocaleString("en-US")} notes and events in MIDI (its repeats, replays and jumps played out, on every track): play its busiest bars fewer times, or export one part`,
+		),
+	],
+});
 
 /** A pitch moved by octaves into MIDI's 0–127 (only a long note set with no octaves leaves it). */
 function fold(pitch: number): number {
@@ -190,13 +202,14 @@ function parsed(
 export function midiOf(
 	text: string,
 	options: MidiExportOptions = {},
+	work: Work = { left: MAX_PLAYED_EVENTS },
 ):
 	| { ok: true; smf: Smf; diagnostics: ChartDiagnostic[]; losses: MidiLoss[] }
 	| { ok: false; diagnostics: ChartDiagnostic[] } {
 	const read = parsed(text, options);
 	if (!read.ok) return read;
 	const { parse } = read;
-	const p = perform(parse, options.tempo === undefined ? {} : { tempo: options.tempo });
+	const p = performWithin(parse, options.tempo === undefined ? {} : { tempo: options.tempo }, work);
 	if (toNumber(p.end) * 480 >= MAX_TICK)
 		return { ok: false, diagnostics: [TOO_LONG, ...parse.diagnostics] };
 	const { ppq } = divisionFor(p);
@@ -219,10 +232,28 @@ export function midiOf(
 	};
 }
 
-/** A chart's play order as a format 1 Standard MIDI File, or its diagnostics when it has an error. Never throws. */
+/**
+ * A chart's play order as a format 1 Standard MIDI File, or its
+ * diagnostics when it has an error, or `tooLarge` when its performance
+ * would pass `MAX_PLAYED_EVENTS` (spec 3.10). Never throws.
+ */
 export function exportMidi(text: string, options: MidiExportOptions = {}): MidiExportResult {
-	const midi = midiOf(text, options);
-	if (!midi.ok) return midi;
-	const { smf, diagnostics, losses } = midi;
-	return { ok: true, bytes: writeSmf(smf), diagnostics, losses };
+	return exportWithin(text, options, MAX_PLAYED_EVENTS);
+}
+
+/** `exportMidi` with its limit given: the tests' way to reach it with a small chart. */
+export function exportWithin(
+	text: string,
+	options: MidiExportOptions,
+	limit: number,
+): MidiExportResult {
+	try {
+		const midi = midiOf(text, options, { left: limit });
+		if (!midi.ok) return midi;
+		const { smf, diagnostics, losses } = midi;
+		return { ok: true, bytes: writeSmf(smf), diagnostics, losses };
+	} catch (e) {
+		if (e instanceof TooMuchWork) return tooMuchWork(limit);
+		throw e;
+	}
 }

@@ -186,7 +186,7 @@ type MidiLossCode =
 type MidiLoss = { code: MidiLossCode; message: string; bar?: number };
 type MidiExportResult =
   | { ok: true; bytes: Uint8Array; diagnostics: ChartDiagnostic[]; losses: MidiLoss[] } // warnings only
-  | { ok: false; diagnostics: ChartDiagnostic[] };                                     // at least one error
+  | { ok: false; diagnostics: ChartDiagnostic[]; tooLarge?: true };                    // at least one error; tooLarge: past the limit (3.10)
 function exportMidi(text: string, options?: MidiExportOptions): MidiExportResult;
 
 type MidiImportOptions = {
@@ -482,6 +482,45 @@ with no bars is `{ ok: false }` with the error "the chart has no bars to
 export", and `part` naming no declared label (matched in any case) is
 `{ ok: false }` with "no part labelled X" before the chart's own
 diagnostics, both at line 0.
+
+### 3.10 The export's limit
+
+Added 2026-12-09, after a 2 KB chart (one 1,000-slot bar `x400`) wrote
+12.8 MB with a 1.22 GB peak; revised the same day after a review found
+small charts under the first limit that still cost gigabytes or minutes.
+As `exportMusicXml` bounds the bars it writes out again
+(`MAX_WRITTEN_OUT`), `exportMidi` charges a work budget,
+`MAX_PLAYED_EVENTS` (250,000, internal, not exported, as MusicXML's is
+not), before the performance builds anything that grows with what is
+played: in `perform`'s internal `performWithin`, once the played bars and
+the track plans are known and before the tempo map, a bar at a time over
+every track. A slot a track plays costs one and one more for each pitch
+its chord or note set names; a slot the pedal's walk reads (per track)
+one; a word, syllable, rehearsal mark or section heading one and its
+length in UTF-16 units as the file writes it (a syllable's elided parts
+joined by `‿`, with its space); a bar under a rit. or accel. one for each
+beat `tempo:` counts in it (a tempo point each); a fermata one. Past the
+budget an internal `TooMuchWork` is thrown and caught at the export's
+edge, which returns `{ ok: false, tooLarge: true, diagnostics: [one error
+at line 0] }`: "the chart would play more than 250,000 notes and events
+in MIDI (its repeats, replays and jumps played out, on every track): play
+its busiest bars fewer times, or export one part".
+
+The examples cost under 1,000, the longest fixture 9,600 and the 1,000-bar
+scale chart 78,000. At the limit, measured under Node and Bun on a loaded
+machine, what the limit counts exports in 0.3 to 0.9 s: dense bars, 100
+piano parts, pedalled and swung chords at 180 to 270 MB, writing 1.6 to
+2 MB; lyrics and words of plain or non-ASCII text at 100 to 150 MB,
+writing 0.5 to 0.8 MB. Text a chart holds once (a part's name, the title,
+credits, text lines) is not counted: it is written as it is, once per
+track that carries it. Five loops were made linear so that time follows
+the charge: the fermatas merged into the tempo map in one pass, each
+lyric row's singer resolved once from labels and tracks indexed once,
+a hold's length added once to the notes it holds, and a melodic line's
+note-set scan reading each written bar's slots once (the parse shares
+them between plays). The public `perform` is unchanged and unbounded;
+its README says to use `exportMidi`, or bound the chart, for charts from
+someone else.
 
 ## 4. The performance
 
