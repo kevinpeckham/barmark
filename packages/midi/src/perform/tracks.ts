@@ -61,15 +61,24 @@ export function streamBar(
 	return own.lines?.find((l) => l.name === line) ?? null;
 }
 
-/** Whether a stream writes a note set anywhere in play order. */
+/**
+ * Whether a stream writes a note set anywhere in play order. The parse
+ * shares one slots array among a written bar's plays (repeats, replays,
+ * parts and lines), so each array is read once: the scan is over the
+ * written bars, however often they play.
+ */
 function writesNotes(parse: ChartParse, stream: Stream): boolean {
-	return parse.bars.some((bar) =>
-		(streamBar(bar, stream)?.slots ?? []).some((slot) =>
+	const read = new Set<Slot[]>();
+	return parse.bars.some((bar) => {
+		const slots = streamBar(bar, stream)?.slots;
+		if (!slots || read.has(slots)) return false;
+		read.add(slots);
+		return slots.some((slot) =>
 			(slot.kind === "group" ? slot.members : [slot]).some(
 				(s) => s.kind === "chord" && s.chord.kind === "notes",
 			),
-		),
-	);
+		);
+	});
 }
 
 /** A part's line tracks, and its harmony track when its instrument is melodic. */

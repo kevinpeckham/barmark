@@ -62,7 +62,7 @@ describe("the built bin under Node", () => {
 		const run = barmark("export", "--midi", "big.chart.md", "--out", "big.mid");
 		expect(run.code).toBe(1);
 		expect(run.err).toContain(
-			"big.chart.md: the chart would play more than 1,500,000 notes and events",
+			"big.chart.md: the chart would play more than 250,000 notes and events",
 		);
 		expect(existsSync(join(dir, "big.mid"))).toBe(false);
 	});

@@ -37,18 +37,23 @@ warnings and `losses` says what MIDI couldn't hold (below).
 ### Limits
 
 A short chart can ask for an enormous file: one bar of a thousand chords
-repeated four hundred times is 2 KB of chart and millions of notes. So
-the export counts what it would play before building any of it, and
-refuses a chart past 1,500,000 notes and events with `{ ok: false,
-diagnostics, tooLarge: true }` and one error saying what to do: play the
-busiest bars fewer times, or export one part. What counts, over every
-track and every bar in play order (repeats, replays and jumps played
-out): each slot a track plays, one, and one more for each note it can
-sound; each slot the pedal reads, one; and each word, syllable, rehearsal
-mark and section heading, one, and one more for every 64 characters. The
-examples count under 1,000, and a 1,000-bar chart of two parts with a
-sung melody 67,000; a chart at the limit writes about 10 MB. A chart that
-exported before within the limit exports the same bytes.
+repeated four hundred times is 2 KB of chart and two million notes and
+events. So the export counts what it would play before building any of
+it, the tempo map included, and refuses a chart past 250,000 notes and
+events with `{ ok: false, diagnostics, tooLarge: true }` and one error
+saying what to do: play the busiest bars fewer times, or export one part.
+What counts, over every track and every bar in play order (repeats,
+replays and jumps played out): each slot a track plays, one, and one more
+for each note it can sound; each slot the pedal reads, one; each word,
+syllable, rehearsal mark and section heading, one and its length as the
+file writes it; each beat of a bar under a rit. or accel., and each
+fermata, one. The examples count under 1,000, the longest test chart
+about 10,000 and a 1,000-bar chart of two parts with a sung melody
+78,000. A chart at the limit exports in about half a second and at most
+about 270 MB, and writes at most about 2 MB (measured on dense bars,
+100 parts, pedalled and swung chords, and long or non-ASCII lyrics and
+words, under Node and Bun). A chart that exported before within the
+limit exports the same bytes.
 
 ### What sounds
 

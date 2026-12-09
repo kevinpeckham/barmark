@@ -126,7 +126,7 @@ describe("barmark export --midi", () => {
 		const io = folder({ "big.chart.md": chart });
 		expect(await exportCommand(["--midi", "big.chart.md", "--out", "big.mid"], io)).toBe(1);
 		expect(io.err()).toBe(
-			"big.chart.md: the chart would play more than 1,500,000 notes and events in MIDI (its repeats, replays and jumps played out, on every track): play its busiest bars fewer times, or export one part\n" +
+			"big.chart.md: the chart would play more than 250,000 notes and events in MIDI (its repeats, replays and jumps played out, on every track): play its busiest bars fewer times, or export one part\n" +
 				"big.mid not written: the chart has errors\n",
 		);
 		expect(existsSync(join(io.dir, "big.mid"))).toBe(false);
