@@ -86,7 +86,7 @@
     },
     "packages/musicxml": {
       "name": "@barmark/musicxml",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "dependencies": {
         "barmark": "workspace:>=0.27.0 <1.0.0",
         "fast-xml-parser": "5.12.1",
@@ -94,7 +94,7 @@
     },
     "packages/render": {
       "name": "@barmark/render",
-      "version": "0.27.0",
+      "version": "0.27.1",
       "dependencies": {
         "@barmark/fretboard": "workspace:>=0.1.0 <1.0.0",
         "barmark": "workspace:>=0.27.0 <1.0.0",
@@ -102,7 +102,7 @@
     },
     "packages/score": {
       "name": "@barmark/score",
-      "version": "0.12.0",
+      "version": "0.12.1",
       "dependencies": {
         "@barmark/engraver": "workspace:*",
         "@barmark/musicxml": "workspace:>=0.10.0 <1.0.0",
@@ -113,7 +113,7 @@
     },
     "packages/sync": {
       "name": "@barmark/sync",
-      "version": "0.4.6",
+      "version": "0.5.0",
       "dependencies": {
         "barmark": "workspace:>=0.29.0 <1.0.0",
       },

@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-09
+
 ### Changed
 
 - README: the attributes table's last column is headed "What it
@@ -477,7 +479,8 @@ First release.
   needs no config; Vite 7 needs `optimizeDeps.exclude` and
   `worker.format: "es"`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.1...HEAD
+[0.12.1]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.0...score-v0.12.1
 [0.12.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.11.1...score-v0.12.0
 [0.11.1]: https://github.com/kevinpeckham/barmark/compare/score-v0.11.0...score-v0.11.1
 [0.11.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.3...score-v0.11.0
