@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
 ### Fixed
 
 - **A short chart can no longer make `exportMidi` build an enormous
@@ -317,7 +319,8 @@ package uses [semantic versioning](https://semver.org/).
   bar, shorter than one, from its downbeat). Needs barmark 0.21.0
   (`PlayedBar.time`).
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.4...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/midi-v0.5.0...HEAD
+[0.5.0]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.4...midi-v0.5.0
 [0.4.4]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.3...midi-v0.4.4
 [0.4.3]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.2...midi-v0.4.3
 [0.4.2]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.1...midi-v0.4.2
