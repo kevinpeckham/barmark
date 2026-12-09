@@ -6,12 +6,15 @@
  * Dorico's files are read this way (`readScore`): ireal-musicxml writes a
  * jump at the start of the measure it ends. Each such `<sound>` moves
  * there, with the words at the measure's start that spell a jump (only
- * when a `<sound>` moves: words alone stay where they are), and play
+ * when a jump `<sound>` at that start moves, in any part: words alone
+ * stay where they are), and play
  * (`order.ts`) and the chart's cells (`marks.ts`) read them as written at
  * that measure's end. A `<sound>` that also says something else (a tempo,
  * a sign) is split: its jump moves, the rest stays. A mark in the first
  * measure stays, having no measure before; so does one after a measure
- * ending in a backward repeat, which is passed through more than once.
+ * ending in a backward repeat in any part, which is passed through more
+ * than once. A `<sound>` or direction whose `<offset>` is not 0 is not at
+ * the start.
  */
 import { directionOf, tidy } from "./marks.js";
 import type { Mark, ReadMeasure } from "./read.js";
@@ -39,7 +42,7 @@ function splitSound(mark: Mark): Split {
 	return { moves, stays: keeps ? { ...mark, node: { ...mark.node, attrs: rest } } : null };
 }
 
-/** A lead mark's jump, to move, and what stays, once a `<sound>` at the measure's start moves. */
+/** A lead mark's jump, to move, and what stays, once a `<sound>` at the measure's start moves (in any part). */
 function split(mark: Mark): Split {
 	if (mark.kind !== "words") return splitSound(mark);
 	const d = mark.placement === "below" ? null : directionOf(tidy(mark.text));
@@ -50,18 +53,37 @@ function split(mark: Mark): Split {
 const movesSound = (m: ReadMeasure) =>
 	m.marks.some((k) => k.lead && k.kind === "sound" && splitSound(k).moves !== null);
 
-/** Moves each measure's lead jumps to the end of the measure before, in place. */
-export function moveLeadJumps(measures: ReadMeasure[]): void {
-	for (let i = 1; i < measures.length; i++) {
-		const m = measures[i] as ReadMeasure;
-		const before = measures[i - 1] as ReadMeasure;
-		if (before.repeatEnd || !movesSound(m)) continue;
-		const stays: Mark[] = [];
-		for (const mark of m.marks) {
-			const parts = mark.lead ? split(mark) : STAYS(mark);
-			if (parts.moves) before.marks.push({ ...parts.moves, at: before.length, lead: false });
-			if (parts.stays) stays.push(parts.stays);
-		}
-		m.marks = stays;
+/**
+ * Moves each measure's lead jumps to the end of the measure before, in
+ * place, in every part. Whether a measure's jump moves is decided across
+ * the parts, as play reads them (`structure.ts`, `scoreMeasures`): a jump
+ * `<sound>` at its start in any part moves the jump words at that start in
+ * every part, and a backward repeat closing the measure before in any part
+ * keeps them all where they are.
+ */
+export function moveLeadJumps(parts: ReadMeasure[][]): void {
+	const count = Math.max(0, ...parts.map((p) => p.length));
+	const closes = new Set<number>();
+	const moves = new Set<number>();
+	for (const part of parts)
+		part.forEach((m, i) => {
+			if (m.repeatEnd) closes.add(i);
+			if (movesSound(m)) moves.add(i);
+		});
+	for (let i = 1; i < count; i++)
+		if (moves.has(i) && !closes.has(i - 1)) for (const part of parts) moveInto(part, i);
+}
+
+/** Moves measure `i`'s lead jumps, and the jump words at its start, to the end of measure `i - 1`. */
+function moveInto(part: ReadMeasure[], i: number): void {
+	const m = part[i];
+	const before = part[i - 1];
+	if (!m || !before) return;
+	const stays: Mark[] = [];
+	for (const mark of m.marks) {
+		const pieces = mark.lead ? split(mark) : STAYS(mark);
+		if (pieces.moves) before.marks.push({ ...pieces.moves, at: before.length, lead: false });
+		if (pieces.stays) stays.push(pieces.stays);
 	}
+	m.marks = stays;
 }

@@ -461,7 +461,8 @@ function readDirection(d: XNode, p: PartState, cur: Cursor, measure: string): Ma
 				...(lead ? { lead } : {}),
 			});
 		}
-	for (const s of children(d, "sound")) marks.push(...soundMarks(s, where, placement, lead));
+	for (const s of children(d, "sound"))
+		marks.push(...soundMarks(s, where, placement, leads(cur, plus(where, offsetOf(s, p)))));
 	return marks;
 }
 
@@ -535,7 +536,8 @@ const READERS: Record<string, Reader> = {
 	},
 	forward: (c, p, _raw, cur) => advance(cur, divisionsOf(c, p)),
 	direction: (c, p, raw, cur) => raw.marks.push(...readDirection(c, p, cur, raw.number)),
-	sound: (c, _p, raw, cur) => raw.marks.push(...soundMarks(c, cur.at, null, leads(cur, cur.at))),
+	sound: (c, p, raw, cur) =>
+		raw.marks.push(...soundMarks(c, cur.at, null, leads(cur, plus(cur.at, offsetOf(c, p))))),
 	harmony: (c, p, raw, cur) => {
 		if (child(c, "frame")) lose(p, "frames", raw.number);
 		raw.harmonies.push({ at: plus(cur.at, offsetOf(c, p)), node: c });
@@ -826,7 +828,7 @@ export function readScore(root: XNode, losses: Losses): ReadScore | null {
 		readPart(part, meta.get(part.attrs.id ?? "") ?? noMeta(part.attrs.id ?? "")),
 	);
 	// Only Dorico's files: other writers put a jump at a measure's start meaning that measure's end.
-	if (dorico) for (const part of parts) moveLeadJumps(part.measures);
+	if (dorico) moveLeadJumps(parts.map((part) => part.measures));
 	return {
 		title: dorico && title !== null && DORICO_PLACEHOLDERS.has(title) ? null : title,
 		credits: withoutPlaceholders(creditsOf(root), dorico),

@@ -320,3 +320,52 @@ describe("files the rule leaves alone, and several parts", () => {
 		expect(playedChords(r.text)).toEqual(["C", "D", "E", "F", "C", "D"]);
 	});
 });
+
+describe("an offset inside the <sound>, and marks across parts", () => {
+	const bar = note("C", 4, 4);
+	const segno = `${signs("segno")}<sound segno="s1"/>`;
+	const forward = '<barline location="left"><repeat direction="forward"/></barline>';
+	const backward = '<barline location="right"><repeat direction="backward"/></barline>';
+	const firstOf = (bodies: string[]) =>
+		bodies
+			.map((b, i) => measure(i + 1, (i === 0 ? attributes("<divisions>1</divisions>") : "") + b))
+			.join("");
+	/** Two parts in a file Dorico wrote; part 1's bars carry chords C D E F. */
+	const doricoParts = (top: string[], bottom: string[]) =>
+		`<?xml version="1.0" encoding="UTF-8"?>${SCORE_OPEN}${DORICO}<part-list><score-part id="P1"><part-name>A</part-name></score-part><score-part id="P2"><part-name>B</part-name></score-part></part-list><part id="P1">${firstOf(
+			top.map((b, i) => b.replace("@", harmony("CDEF"[i] as string) + bar)),
+		)}</part><part id="P2">${firstOf(bottom)}</part></score-partwise>`;
+	const firstChords = (text: string) => playedChords(text).map((b) => b.split(" ")[0]);
+	const cantPlace = (r: { diagnostics: { message: string }[] }) =>
+		r.diagnostics.filter((d) => d.message.includes("can't place"));
+
+	test("a <sound> whose own <offset> puts it after the start acts at its bar's end", () => {
+		const late = '<sound dalsegno="s1"><offset>2</offset></sound>';
+		const ms = measuresOf(byDorico(xml`${firstOf([segno + bar, late + bar, bar])}`));
+		expect(playedOrder(ms)).toEqual([0, 1, 0, 1, 2]);
+		const inDirection = `<direction><direction-type><words>D.S.</words></direction-type>${late}</direction>`;
+		const ms2 = measuresOf(byDorico(xml`${firstOf([segno + bar, inDirection + bar, bar])}`));
+		expect(playedOrder(ms2)).toEqual([0, 1, 0, 1, 2]);
+	});
+
+	test("a repeat closed in one part keeps a jump in another part where it is", () => {
+		const r = importMusicXml(
+			doricoParts(
+				[`${segno}@`, `${forward}@${backward}`, "@", "@"],
+				[bar, bar, `<sound dalsegno="s1"/>${bar}`, bar],
+			),
+		);
+		expect(firstChords(r.text)).toEqual(["C", "D", "D", "E", "C", "D", "E", "F"]);
+	});
+
+	test("words in one part go with the jump <sound> another part moves, with no warning", () => {
+		const r = importMusicXml(
+			doricoParts(
+				[`${segno}@`, "@", `<sound dalsegno="s1"/>@`, "@"],
+				[bar, bar, words("D.S.") + bar, bar],
+			),
+		);
+		expect(firstChords(r.text)).toEqual(["C", "D", "C", "D", "E", "F"]);
+		expect(cantPlace(r)).toEqual([]);
+	});
+});
