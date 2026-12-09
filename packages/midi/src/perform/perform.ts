@@ -1,5 +1,6 @@
 /** A chart's play order as timed notes, in exact quarters (spec 4). */
 import type { ChartEvent, ChartParse, PlayedBar, SimpleSlot } from "barmark";
+import { chargePerformance, type Work } from "./budget.js";
 import { applyPushes } from "./figures.js";
 import { keysOf } from "./keys.js";
 import { lineNotes, type TimedSlot } from "./line.js";
@@ -144,9 +145,23 @@ function performTrack(plan: TrackPlan, ctx: Context): PerformedTrack {
 
 /**
  * The chart's play order performed (spec 3.3, 4): a track per part line in
- * score order, a melodic part's harmony track, the tempo map, keys and markers.
+ * score order, a melodic part's harmony track, the tempo map, keys and
+ * markers. Unbounded: a chart from someone else should go through
+ * `exportMidi`, which refuses one past its limit (spec 3.10).
  */
 export function perform(parse: ChartParse, options: { tempo?: number } = {}): Performance {
+	return performWithin(parse, options);
+}
+
+/**
+ * `perform`, its work charged to `work` when there is one, before any
+ * note is built: past it, throws `TooMuchWork` (caught by the export).
+ */
+export function performWithin(
+	parse: ChartParse,
+	options: { tempo?: number },
+	work?: Work,
+): Performance {
 	const { bars: timed, open } = timeline(parse.events);
 	const bars: Performance["bars"] = timed.map(({ bar, at }) => ({
 		index: bar.index,
@@ -159,6 +174,13 @@ export function perform(parse: ChartParse, options: { tempo?: number } = {}): Pe
 	const tempo = tempoMap(timed, options);
 	const keys = keysOf(timed);
 	const plans = tracksOf(parse);
+	if (work)
+		chargePerformance(
+			parse,
+			timed.map((t) => t.bar),
+			plans,
+			work,
+		);
 	// Pushes land first, then swing moves every point once (3.6), one map for every line.
 	const lines = new Map<Stream, Played>();
 	for (const s of plans.flatMap((t) => t.streams)) lines.set(s, played(streamSlots(timed, s)));

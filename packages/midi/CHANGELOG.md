@@ -6,6 +6,21 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A short chart can no longer make `exportMidi` build an enormous
+  file.** One 1,000-chord bar repeated `x400`, 2 KB of chart, wrote a
+  12.8 MB file, and the same bar `x10000` ran out of memory after asking
+  for about 3 GB (on 0.4.4 too). The export now counts what it would play
+  first, notes, pedal, words, syllables and markers over every track and
+  every played bar, and past 1,500,000 refuses at once, before building
+  any of it: `{ ok: false, tooLarge: true }` (a new optional field) with
+  one error saying what to do, play the busiest bars fewer times or
+  export one part (README, "Limits"). Every chart that exported before
+  within the limit writes the same bytes. `perform` is unchanged and has
+  no limit: for a chart from someone else, use `exportMidi` or bound the
+  chart first.
+
 ### Added
 
 - **Text lines reach the file.** A chart's text lines (the description,

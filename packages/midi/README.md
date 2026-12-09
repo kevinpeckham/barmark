@@ -34,6 +34,22 @@ returns `{ ok: false, diagnostics }` and no bytes; otherwise `{ ok: true,
 bytes, diagnostics, losses }`, where the diagnostics are the chart's
 warnings and `losses` says what MIDI couldn't hold (below).
 
+### Limits
+
+A short chart can ask for an enormous file: one bar of a thousand chords
+repeated four hundred times is 2 KB of chart and millions of notes. So
+the export counts what it would play before building any of it, and
+refuses a chart past 1,500,000 notes and events with `{ ok: false,
+diagnostics, tooLarge: true }` and one error saying what to do: play the
+busiest bars fewer times, or export one part. What counts, over every
+track and every bar in play order (repeats, replays and jumps played
+out): each slot a track plays, one, and one more for each note it can
+sound; each slot the pedal reads, one; and each word, syllable, rehearsal
+mark and section heading, one, and one more for every 64 characters. The
+examples count under 1,000, and a 1,000-bar chart of two parts with a
+sung melody 67,000; a chart at the limit writes about 10 MB. A chart that
+exported before within the limit exports the same bytes.
+
 ### What sounds
 
 The file plays the chart's **play order**: repeats, endings, `x N`,
@@ -410,6 +426,11 @@ subpath imports none of the MIDI file code. The main entry exports the
 same types. Pitches are as written: a long note set without octaves can
 climb past MIDI's 127, which `exportMidi` folds back by octaves and a
 player should too.
+
+`perform` has no limit: it builds whatever the chart plays, so a short
+chart with a large repeat can take seconds and gigabytes. For a chart
+from someone else, call `exportMidi` (which refuses one past its limit,
+above) or bound the chart first.
 
 ## License
 

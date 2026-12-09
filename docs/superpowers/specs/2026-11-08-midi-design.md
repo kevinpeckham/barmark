@@ -186,7 +186,7 @@ type MidiLossCode =
 type MidiLoss = { code: MidiLossCode; message: string; bar?: number };
 type MidiExportResult =
   | { ok: true; bytes: Uint8Array; diagnostics: ChartDiagnostic[]; losses: MidiLoss[] } // warnings only
-  | { ok: false; diagnostics: ChartDiagnostic[] };                                     // at least one error
+  | { ok: false; diagnostics: ChartDiagnostic[]; tooLarge?: true };                    // at least one error; tooLarge: past the limit (3.10)
 function exportMidi(text: string, options?: MidiExportOptions): MidiExportResult;
 
 type MidiImportOptions = {
@@ -480,6 +480,28 @@ with no bars is `{ ok: false }` with the error "the chart has no bars to
 export", and `part` naming no declared label (matched in any case) is
 `{ ok: false }` with "no part labelled X" before the chart's own
 diagnostics, both at line 0.
+
+### 3.10 The export's limit
+
+Added 2026-12-09, after a 2 KB chart (one 1,000-slot bar `x400`) wrote
+12.8 MB and `x10000` asked for about 3 GB. As `exportMusicXml` bounds
+the bars it writes out again (`MAX_WRITTEN_OUT`), `exportMidi` charges a
+work budget, `MAX_PLAYED_EVENTS` (1,500,000, internal, not exported, as
+MusicXML's is not), before the performance builds a note: in `perform`'s
+internal `performWithin`, once the played bars and the tracks are known,
+a bar at a time over every track. A slot a track plays costs one and one
+more for each pitch its chord or note set names; a slot the pedal's walk
+reads (per track) one; a word, syllable, rehearsal mark or section
+heading one, and one more for every 64 characters. Past the budget an
+internal `TooMuchWork` is thrown and caught at the export's edge, which
+returns `{ ok: false, tooLarge: true, diagnostics: [one error at line 0] }`:
+"the chart would play more than 1,500,000 notes and events in MIDI (its
+repeats, replays and jumps played out, on every track): play its busiest
+bars fewer times, or export one part". The examples cost under 1,000 and
+the 1,000-bar scale chart 67,000 (22 times under); a chart at the limit
+writes about 10 MB. The public `perform` is unchanged and unbounded; its
+README says to use `exportMidi`, or bound the chart, for charts from
+someone else.
 
 ## 4. The performance
 
