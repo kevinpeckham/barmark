@@ -43,7 +43,7 @@
 		"url": "https://github.com/kevinpeckham/barmark/issues"
 	},
 	"dependencies": {
-		"barmark": "workspace:>=0.26.0 <1.0.0"
+		"barmark": "workspace:>=0.29.0 <1.0.0"
 	},
 	"scripts": {
 		"build": "rm -rf dist && tsc -p tsconfig.build.json",
