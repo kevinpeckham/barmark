@@ -1,0 +1,386 @@
+/**
+ * A jump or To Coda written at the very start of a measure, before any note,
+ * rest, harmony or forward, as Dorico writes one: in a file Dorico wrote it
+ * acts before that measure plays, so at the end of the measure before.
+ * Every other file is read as written: MuseScore, and barmark's own export,
+ * write a jump after the notes of the measure it ends, and
+ * ireal-musicxml writes one at the start of the measure it ends.
+ */
+import { describe, expect, test } from "bun:test";
+import { parseChart } from "barmark";
+import { timeline } from "../../../barmark/tests/chart/fixtures.js";
+import { playedOrder } from "../../src/import/order.js";
+import { importMusicXml } from "../../src/index.js";
+import { attributes, measure, measuresOf, note, xml } from "./helpers.js";
+
+const harmony = (step: string, kind = "major") =>
+	`<harmony><root><root-step>${step}</root-step></root><kind>${kind}</kind></harmony>`;
+/** A bar of one chord, as Dorico writes a slash bar: the harmony, then a forward. */
+const chord = (step: string, kind = "major") =>
+	`${harmony(step, kind)}<forward><duration>4</duration></forward>`;
+const words = (text: string, bold = false) =>
+	`<direction><direction-type><words${bold ? ' font-weight="bold"' : ""}>${text}</words></direction-type></direction>`;
+const signs = (sign: "segno" | "coda") =>
+	`<direction><direction-type><${sign}/></direction-type></direction>`;
+
+/** The `<identification>` Dorico Elements 6.2 writes, its `<supports>` left out. */
+const DORICO =
+	"<identification><encoding><software>Dorico 6.2.31.6349</software><encoding-date>2026-12-08</encoding-date></encoding></identification>";
+const SCORE_OPEN = '<score-partwise version="4.0">';
+/** A file the template helper `xml` wrote, as Dorico would have written it. */
+const byDorico = (text: string) => text.replace(SCORE_OPEN, SCORE_OPEN + DORICO);
+
+/**
+ * Dorico's shape (Dorico Elements 6.2's export of a D.S. al Coda): the
+ * `<sound>` a direct child of the measure, ahead of the direction that
+ * draws the mark, both before the bar's harmony; the D.S. at the start of
+ * the coda's own first bar, beside the coda sign.
+ */
+const DORICO_SHAPED = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+${DORICO}
+<part-list><score-part id="P1"><part-name>Chart</part-name></score-part></part-list>
+<part id="P1">
+${measure(1, attributes("<divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>") + chord("C"))}
+${measure(2, `<sound segno="1"/>${signs("segno")}${chord("A", "minor")}`)}
+${measure(3, `<sound tocoda="1"/>${words("To Coda", true)}${words("To Coda")}${chord("G", "dominant")}`)}
+${measure(4, chord("F"))}
+${measure(5, `<sound coda="1"/><sound dalsegno="1"/>${signs("coda")}${words("Coda", true)}${words("D.S. al Coda", true)}${words("D.S. al Coda")}${chord("D", "minor")}`)}
+</part>
+</score-partwise>`;
+
+/** Each played bar's chords, as the round trip's yardstick times them. */
+const playedChords = (text: string) =>
+	parseChart(text).bars.map((b) => timeline(b.slots).join(" ").replace("0/1:", ""));
+
+describe("a jump written at a measure's start acts before that measure", () => {
+	test("Dorico's shape: the D.S. and the To Coda each act at the end of the bar before", () => {
+		const r = importMusicXml(DORICO_SHAPED);
+		expect(r.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+		// C, Am (segno), G7, F, D.S. back to Am, To Coda before G7, the coda's Dm.
+		expect(playedChords(r.text)).toEqual(["C", "Am", "G7", "F", "Am", "Dm"]);
+		expect(parseChart(r.text).diagnostics).toEqual([]);
+		// Each mark's cell, and its words, after the bar before; no "To Coda" heading.
+		expect(r.text).toContain("| Segno | Am | To Coda |");
+		expect(r.text).toContain("| G7 | F | D.S. al Coda |");
+		expect(r.text).not.toContain("## To Coda");
+	});
+});
+
+describe("where a jump at a measure's start acts, in play order", () => {
+	const bar = note("C", 4, 4);
+	const first = (inner: string) => attributes("<divisions>1</divisions>") + inner;
+	const orderOf = (...bodies: string[]) =>
+		playedOrder(
+			measuresOf(
+				byDorico(
+					xml`${bodies.map((b, i) => measure(i + 1, (i === 0 ? first("") : "") + b)).join("")}`,
+				),
+			),
+		);
+	const segno = `${signs("segno")}<sound segno="s1"/>`;
+	const forward = '<barline location="left"><repeat direction="forward"/></barline>';
+	const backward = '<barline location="right"><repeat direction="backward"/></barline>';
+	const ending = (n: number, type: string, side = "left") =>
+		`<barline location="${side}"><ending number="${n}" type="${type}"/></barline>`;
+
+	test("after the notes, or in the middle of the bar, it acts at that bar's end, as before", () => {
+		expect(orderOf(segno + bar, `${bar}<sound dalsegno="s1"/>`, bar)).toEqual([0, 1, 0, 1, 2]);
+		const half = note("C", 4, 2);
+		expect(orderOf(segno + bar, `${half}<sound dalsegno="s1"/>${half}`, bar)).toEqual([
+			0, 1, 0, 1, 2,
+		]);
+	});
+
+	test("at offset 0 but after a note (a <backup> back to the start), it acts at that bar's end", () => {
+		const back = "<backup><duration>4</duration></backup>";
+		expect(orderOf(segno + bar, `${bar}${back}<sound dalsegno="s1"/>`, bar)).toEqual([
+			0, 1, 0, 1, 2,
+		]);
+	});
+
+	test("a direction whose <offset> puts it after the start acts at its bar's end", () => {
+		const late =
+			'<direction><direction-type><words>D.S.</words></direction-type><offset>2</offset><sound dalsegno="s1"/></direction>';
+		expect(orderOf(segno + bar, late + bar, bar)).toEqual([0, 1, 0, 1, 2]);
+	});
+
+	test("before the notes, it acts at the end of the bar before", () => {
+		expect(orderOf(segno + bar, `<sound dalsegno="s1"/>${bar}`, bar)).toEqual([0, 0, 1, 2]);
+		expect(orderOf(bar, bar, `<sound dacapo="yes"/>${bar}`)).toEqual([0, 1, 0, 1, 2]);
+		expect(orderOf(bar, `<sound fine="yes"/>${bar}`, `${bar}<sound dacapo="yes"/>`)).toEqual([
+			0, 1, 2, 0,
+		]);
+	});
+
+	test("after a chord symbol, even at offset 0, it acts at that bar's end", () => {
+		expect(orderOf(segno + bar, `${harmony("D")}<sound dalsegno="s1"/>${bar}`, bar)).toEqual([
+			0, 1, 0, 1, 2,
+		]);
+	});
+
+	test("in the first measure there is no bar before: it stays, acting at that bar's end", () => {
+		expect(orderOf(`<sound dacapo="yes"/>${bar}`, bar)).toEqual([0, 0, 1]);
+	});
+
+	test("beside a sign at the start of the same bar: the sign stays, the jump moves", () => {
+		const tail = (sound: string) => [
+			segno + bar,
+			`<sound tocoda="c1"/>${bar}`,
+			bar,
+			`${signs("coda")}${sound}${bar}`,
+		];
+		// One <sound> each, as Dorico writes them, and one <sound> saying both.
+		const expected = [0, 1, 2, 0, 3];
+		expect(orderOf(...tail('<sound coda="c1"/><sound dalsegno="s1"/>'))).toEqual(expected);
+		expect(orderOf(...tail('<sound coda="c1" dalsegno="s1"/>'))).toEqual(expected);
+	});
+
+	test("at the start of a bar that opens a repeat, it acts before the repeat", () => {
+		expect(
+			orderOf(segno + bar, bar, `${forward}<sound dalsegno="s1"/>${bar}${backward}`, bar),
+		).toEqual([0, 1, 0, 1, 2, 3]);
+	});
+
+	test("after a bar that closes a repeat, it stays: that bar is played more than once", () => {
+		expect(
+			orderOf(segno + bar, forward + bar + backward, `<sound dalsegno="s1"/>${bar}`, bar),
+		).toEqual([0, 1, 1, 2, 0, 1, 2, 3]);
+		// The second ending's first bar, after the first ending's :|.
+		expect(
+			orderOf(
+				segno + forward + bar,
+				ending(1, "start") + bar + ending(1, "stop", "right") + backward,
+				`${ending(2, "start")}<sound dalsegno="s1"/>${bar}${ending(2, "discontinue", "right")}`,
+				bar,
+			),
+		).toEqual([0, 1, 0, 2, 0, 2, 3]);
+	});
+
+	test("after the last ending, with no :|, it acts at that ending's end", () => {
+		expect(
+			orderOf(
+				segno + bar,
+				forward + bar,
+				ending(1, "start") + bar + ending(1, "stop", "right") + backward,
+				ending(2, "start") + bar + ending(2, "discontinue", "right"),
+				`<sound dalsegno="s1"/>${bar}`,
+				bar,
+			),
+		).toEqual([0, 1, 2, 1, 3, 0, 1, 3, 4, 5]);
+	});
+
+	test("a tempo in the same <sound> as the jump stays on its bar", () => {
+		const ms = measuresOf(
+			byDorico(
+				xml`${measure(1, first(segno + bar))}${measure(2, `<sound tempo="90" dalsegno="s1"/>${bar}`)}`,
+			),
+		);
+		expect(playedOrder(ms)).toEqual([0, 0, 1]);
+		expect(ms[1]?.marks.map((k) => k.node.attrs)).toEqual([{ tempo: "90" }]);
+	});
+
+	test("words spelling the jump move with it; other words at the start stay", () => {
+		const ms = measuresOf(
+			byDorico(
+				xml`${measure(1, first(segno + bar))}${measure(2, `${words("D.S. al Fine")}${words("Verse")}<sound dalsegno="s1"/>${bar}`)}`,
+			),
+		);
+		expect(ms[0]?.marks.filter((k) => k.kind === "words").map((k) => k.text)).toEqual([
+			"D.S. al Fine",
+		]);
+		expect(ms[1]?.marks.map((k) => k.text)).toEqual(["Verse"]);
+	});
+});
+
+describe("words move only with their <sound>", () => {
+	const segno = `${signs("segno")}<sound segno="s1"/>`;
+	/** One part, bars C D E F, in a file Dorico wrote; each body's `@` is where its chord goes. */
+	const doricoBars = (bodies: string[]) =>
+		byDorico(
+			xml`${bodies
+				.map((b, i) =>
+					measure(
+						i + 1,
+						(i === 0 ? attributes("<divisions>1</divisions>") : "") +
+							b.replace("@", chord("CDEF"[i] as string)),
+					),
+				)
+				.join("")}`,
+		);
+	const cantPlace = (r: { diagnostics: { message: string }[] }) =>
+		r.diagnostics.filter((d) => d.message.includes("can't place"));
+
+	test("D.S. words before the notes, its <sound> after them: read as written", () => {
+		const r = importMusicXml(
+			doricoBars([`${segno}@`, "@", `${words("D.S.")}@<sound dalsegno="s1"/>`, "@"]),
+		);
+		expect(r.text).toContain("| Segno | C | D | E | D.S. |");
+		expect(playedChords(r.text)).toEqual(["C", "D", "E", "C", "D", "E", "F"]);
+		expect(cantPlace(r)).toEqual([]);
+	});
+
+	test("Fine words before the notes, its <sound> after them: read as written", () => {
+		const r = importMusicXml(
+			doricoBars(["@", `${words("Fine")}@<sound fine="yes"/>`, "@", '@<sound dacapo="yes"/>']),
+		);
+		expect(playedChords(r.text)).toEqual(["C", "D", "E", "F", "C", "D"]);
+		expect(cantPlace(r)).toEqual([]);
+	});
+
+	test("To Coda words before the notes, its <sound> after them: read as written", () => {
+		const r = importMusicXml(
+			doricoBars([
+				`${segno}@`,
+				`${words("To Coda")}@<sound tocoda="c1"/>`,
+				'@<sound dalsegno="s1"/>',
+				`${signs("coda")}<sound coda="c1"/>@`,
+			]),
+		);
+		expect(playedChords(r.text)).toEqual(["C", "D", "E", "C", "D", "F"]);
+		expect(cantPlace(r)).toEqual([]);
+	});
+
+	test("D.S. words in one part, its <sound> after the notes in another: read as written", () => {
+		const bar = note("C", 4, 4);
+		const part = (id: string, bodies: string[]) =>
+			`<part id="${id}">${bodies.map((b, i) => measure(i + 1, (i === 0 ? attributes("<divisions>1</divisions>") : "") + b)).join("")}</part>`;
+		const r = importMusicXml(
+			`<?xml version="1.0" encoding="UTF-8"?>${SCORE_OPEN}${DORICO}<part-list><score-part id="P1"><part-name>A</part-name></score-part><score-part id="P2"><part-name>B</part-name></score-part></part-list>${part(
+				"P1",
+				[chord("C"), chord("D"), words("D.S.") + chord("E"), chord("F")],
+			)}${part("P2", [segno + bar, bar, `${bar}<sound dalsegno="s1"/>`, bar])}</score-partwise>`,
+		);
+		expect(playedChords(r.text).map((b) => b.split(" ")[0])).toEqual([
+			"C",
+			"D",
+			"E",
+			"C",
+			"D",
+			"E",
+			"F",
+		]);
+		expect(cantPlace(r)).toEqual([]);
+	});
+});
+
+describe("files the rule leaves alone, and several parts", () => {
+	const bar = note("C", 4, 4);
+	const twoParts = (top: string[], bottom: string[], software = "") => {
+		const encoding = software
+			? `<identification><encoding><software>${software}</software></encoding></identification>`
+			: "";
+		const part = (id: string, bodies: string[]) =>
+			`<part id="${id}">${bodies.map((b, i) => measure(i + 1, (i === 0 ? attributes("<divisions>1</divisions>") : "") + b)).join("")}</part>`;
+		return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0">${encoding}<part-list><score-part id="P1"><part-name>A</part-name></score-part><score-part id="P2"><part-name>B</part-name></score-part></part-list>${part("P1", top)}${part("P2", bottom)}</score-partwise>`;
+	};
+
+	test("a jump at the start of a measure in the second part acts at the end of the bar before", () => {
+		const r = importMusicXml(
+			twoParts(
+				[harmony("C") + bar, harmony("F") + bar, harmony("G") + bar],
+				[`${signs("segno")}<sound segno="s1"/>${bar}`, bar, `<sound dalsegno="s1"/>${bar}`],
+				"Dorico 6.2.31.6349",
+			),
+		);
+		expect(r.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+		expect(playedChords(r.text).map((b) => b.split(" ")[0])).toEqual(["C", "F", "C", "F", "G"]);
+	});
+
+	test("only Dorico's files: any other writer, or none named, is read as written", () => {
+		const order = (software: string) =>
+			playedOrder(
+				measuresOf(
+					twoParts(
+						[`${signs("segno")}<sound segno="s1"/>${bar}`, bar, `<sound dalsegno="s1"/>${bar}`],
+						[bar, bar, bar],
+						software,
+					),
+				),
+			);
+		expect(order("Dorico 6.2.31.6349")).toEqual([0, 1, 0, 1, 2]);
+		for (const software of ["@barmark/musicxml 0.11.0", "MuseScore 4.6.0", ""])
+			expect(order(software)).toEqual([0, 1, 2, 0, 1, 2]);
+	});
+
+	test("ireal-musicxml's shape, a jump at the start of the bar it ends, plays as written", () => {
+		const below = (text: string, sound: string) =>
+			`<direction placement="below"><direction-type><words>${text}</words></direction-type><sound ${sound}/></direction>`;
+		const bodies = [
+			chord("C"),
+			below("Fine", 'fine="yes"') + chord("D"),
+			chord("E"),
+			below("D.C. al Fine", 'dacapo="yes"') + chord("F"),
+		];
+		const r = importMusicXml(
+			`<?xml version="1.0" encoding="UTF-8"?>${SCORE_OPEN}<identification><encoding><software>@infojunkie/ireal-musicxml 2.1.1</software></encoding></identification><part-list><score-part id="P1"><part-name>Lead</part-name></score-part></part-list><part id="P1">${bodies
+				.map((b, i) => measure(i + 1, (i === 0 ? attributes("<divisions>1</divisions>") : "") + b))
+				.join("")}</part></score-partwise>`,
+		);
+		expect(playedChords(r.text)).toEqual(["C", "D", "E", "F", "C", "D"]);
+	});
+});
+
+describe("an offset inside the <sound>, and marks across parts", () => {
+	const bar = note("C", 4, 4);
+	const segno = `${signs("segno")}<sound segno="s1"/>`;
+	const forward = '<barline location="left"><repeat direction="forward"/></barline>';
+	const backward = '<barline location="right"><repeat direction="backward"/></barline>';
+	const firstOf = (bodies: string[]) =>
+		bodies
+			.map((b, i) => measure(i + 1, (i === 0 ? attributes("<divisions>1</divisions>") : "") + b))
+			.join("");
+	/** Two parts in a file Dorico wrote; part 1's bars carry chords C D E F. */
+	const doricoParts = (top: string[], bottom: string[]) =>
+		`<?xml version="1.0" encoding="UTF-8"?>${SCORE_OPEN}${DORICO}<part-list><score-part id="P1"><part-name>A</part-name></score-part><score-part id="P2"><part-name>B</part-name></score-part></part-list><part id="P1">${firstOf(
+			top.map((b, i) => b.replace("@", harmony("CDEF"[i] as string) + bar)),
+		)}</part><part id="P2">${firstOf(bottom)}</part></score-partwise>`;
+	const firstChords = (text: string) => playedChords(text).map((b) => b.split(" ")[0]);
+	const cantPlace = (r: { diagnostics: { message: string }[] }) =>
+		r.diagnostics.filter((d) => d.message.includes("can't place"));
+
+	test("a <sound> whose own <offset> puts it after the start acts at its bar's end", () => {
+		const late = '<sound dalsegno="s1"><offset>2</offset></sound>';
+		const ms = measuresOf(byDorico(xml`${firstOf([segno + bar, late + bar, bar])}`));
+		expect(playedOrder(ms)).toEqual([0, 1, 0, 1, 2]);
+		const inDirection = `<direction><direction-type><words>D.S.</words></direction-type>${late}</direction>`;
+		const ms2 = measuresOf(byDorico(xml`${firstOf([segno + bar, inDirection + bar, bar])}`));
+		expect(playedOrder(ms2)).toEqual([0, 1, 0, 1, 2]);
+	});
+
+	test("a <sound>'s own <offset> replaces its direction's (MusicXML 4.0's <sound>)", () => {
+		const order = (direction: number, sound: number | null) => {
+			const own = sound === null ? "" : `<offset>${sound}</offset>`;
+			const d = `<direction><direction-type><words>D.S.</words></direction-type><offset>${direction}</offset><sound dalsegno="s1">${own}</sound></direction>`;
+			return playedOrder(measuresOf(byDorico(xml`${firstOf([segno + bar, d + bar, bar])}`)));
+		};
+		// Direction 2, sound -2: the sound sits at -2, not at the start.
+		expect(order(2, -2)).toEqual([0, 1, 0, 1, 2]);
+		// Direction 2, sound 0: the sound sits at the start, so the jump moves to bar 1's end.
+		expect(order(2, 0)).toEqual([0, 0, 1, 2]);
+		// Direction 0, sound 2; direction 2, no offset of its own: neither at the start.
+		expect(order(0, 2)).toEqual([0, 1, 0, 1, 2]);
+		expect(order(2, null)).toEqual([0, 1, 0, 1, 2]);
+	});
+
+	test("a repeat closed in one part keeps a jump in another part where it is", () => {
+		const r = importMusicXml(
+			doricoParts(
+				[`${segno}@`, `${forward}@${backward}`, "@", "@"],
+				[bar, bar, `<sound dalsegno="s1"/>${bar}`, bar],
+			),
+		);
+		expect(firstChords(r.text)).toEqual(["C", "D", "D", "E", "C", "D", "E", "F"]);
+	});
+
+	test("words in one part go with the jump <sound> another part moves, with no warning", () => {
+		const r = importMusicXml(
+			doricoParts(
+				[`${segno}@`, "@", `<sound dalsegno="s1"/>@`, "@"],
+				[bar, bar, words("D.S.") + bar, bar],
+			),
+		);
+		expect(firstChords(r.text)).toEqual(["C", "D", "C", "D", "E", "F"]);
+		expect(cantPlace(r)).toEqual([]);
+	});
+});

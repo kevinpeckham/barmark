@@ -42,7 +42,7 @@ export type MeasureMarks = {
 };
 
 /** Text as barmark writes it: no-break spaces (the export's after a leading "A") plain, whitespace collapsed. */
-const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
+export const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** The measure, its part's name, whether the file is the export's own, the marks written ahead of its heading, and whether it has a `<swing>`. */
 type Context = {
@@ -109,7 +109,7 @@ const blank = (): MeasureMarks => ({
 });
 
 /** Words that spell a direction (grammar 5.2's table), as the direction. */
-function directionOf(text: string): Direction | null {
+export function directionOf(text: string): Direction | null {
 	if (text.includes("|")) return null;
 	const cell = parseBarLine(`| ${text} |`, 0).bars?.cells;
 	const [only] = cell ?? [];
