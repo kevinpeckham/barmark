@@ -57,7 +57,7 @@ describe("the built bin under Node", () => {
 		expect(read.out).toBe(readFileSync(join(MIDI, "lead-sheet.chart.md"), "utf8"));
 	});
 	test("export --midi refuses a chart too large to perform, without throwing", () => {
-		const chart = `| ${Array.from({ length: 1000 }, () => "C").join(" ")} | x400\n`;
+		const chart = `| ${Array.from({ length: 1000 }, () => "C").join(" ")} | x51\n`; // charge 255,000: just past the limit
 		writeFileSync(join(dir, "big.chart.md"), chart);
 		const run = barmark("export", "--midi", "big.chart.md", "--out", "big.mid");
 		expect(run.code).toBe(1);

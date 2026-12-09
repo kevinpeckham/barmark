@@ -122,7 +122,7 @@ describe("barmark export --midi", () => {
 		expect(existsSync(join(io.dir, "p.mid"))).toBe(false);
 	});
 	test("a chart too large to perform is refused, and nothing is written", async () => {
-		const chart = `| ${Array.from({ length: 1000 }, () => "C").join(" ")} | x400\n`;
+		const chart = `| ${Array.from({ length: 1000 }, () => "C").join(" ")} | x51\n`; // charge 255,000: just past the limit
 		const io = folder({ "big.chart.md": chart });
 		expect(await exportCommand(["--midi", "big.chart.md", "--out", "big.mid"], io)).toBe(1);
 		expect(io.err()).toBe(

@@ -54,6 +54,27 @@ describe("the performance's loops are linear", () => {
 	);
 
 	test(
+		"singing parts of one bar each: four times the parts, about four times the time",
+		() => {
+			const choir = (parts: number) => {
+				let text = "";
+				for (let i = 0; i < parts; i++) text += `part: P${i} = Voice ${i}, instrument: voice\n`;
+				for (let i = 0; i < parts; i++) text += `P${i} | {G4}:la |\n`;
+				return parseChart(text);
+			};
+			const [small, large] = [choir(600), choir(2400)];
+			const ratio = growth(
+				() => perform(small),
+				() => perform(large),
+				{ balance: 4, under: 8 },
+			);
+			// Each label resolved over every part and track would be about 16.
+			expect(ratio).toBeLessThan(8);
+		},
+		TIMING_TIMEOUT,
+	);
+
+	test(
 		"holds times notes: eight times the notes under the same holds, far less than eight times the time",
 		() => {
 			const held = (notes: number) => parseChart(`| {${rep("C", notes)}} ${rep("/", 4000)} |\n`);

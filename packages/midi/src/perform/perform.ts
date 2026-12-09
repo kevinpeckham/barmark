@@ -80,11 +80,24 @@ function singerOf(
 	parse: ChartParse,
 	plans: TrackPlan[],
 ): (label?: string) => TrackPlan | undefined {
+	// Built once: each label's part (the first, as `findIndex` finds it) and each part's tracks.
+	const partOf = new Map<string, number>();
+	parse.parts.forEach((p, i) => {
+		const key = p.label?.toLowerCase();
+		if (key !== undefined && !partOf.has(key)) partOf.set(key, i);
+	});
+	const tracksOfPart = new Map<number, TrackPlan[]>();
+	for (const t of plans) {
+		if (t.partIndex === null) continue;
+		const own = tracksOfPart.get(t.partIndex);
+		if (own) own.push(t);
+		else tracksOfPart.set(t.partIndex, [t]);
+	}
 	const find = (label?: string) => {
 		if (label === undefined) return plans[0];
-		const i = parse.parts.findIndex((p) => p.label?.toLowerCase() === label.toLowerCase());
+		const i = partOf.get(label.toLowerCase()) ?? -1;
 		const sings = parse.parts[i]?.sings;
-		const own = plans.filter((t) => i >= 0 && t.partIndex === i);
+		const own = tracksOfPart.get(i) ?? [];
 		const line = own.find((t) => t.role === "line" && (t.streams[0]?.line ?? "") === sings);
 		return line ?? own[0] ?? plans[0];
 	};

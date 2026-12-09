@@ -9,12 +9,13 @@
  * cost megabytes, not gigabytes: the test fails, it does not exhaust the
  * machine. The full-size charts the review measured are only charged.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { parseChart } from "barmark";
 import { exportWithin } from "../src/export/index.js";
 import { exportMidi } from "../src/index.js";
 import { chargePerformance, MAX_PLAYED_EVENTS } from "../src/perform/budget.js";
 import { timeline } from "../src/perform/perform.js";
+import * as tempo from "../src/perform/tempo.js";
 import { tracksOf } from "../src/perform/tracks.js";
 
 const rep = (s: string, n: number, sep = " ") => Array.from({ length: n }, () => s).join(sep);
@@ -91,6 +92,21 @@ describe("the export's limit", () => {
 		const r = exportMidi(`| ${slots(100)} | x501\n`);
 		expect(r).toEqual({ ok: false, tooLarge: true, diagnostics: [expect.anything()] });
 		if (!r.ok) expect(r.diagnostics[0]?.message).toBe(message(250_000));
+	});
+
+	test("the charge refuses before the tempo map is built", () => {
+		// The review's 66-byte ramp: 8,700 plays of 256 tempo points each, had the map come first.
+		const spy = spyOn(tempo, "tempoMap");
+		try {
+			const r = exportWithin(`${RAMP}| [32/2] C | x8700\n`, {}, SMALL);
+			expect(r.ok).toBe(false);
+			expect(spy).not.toHaveBeenCalled();
+			// The spy does see the map when a chart is accepted.
+			expect(exportWithin(`${RAMP}| [32/2] C |\n`, {}, SMALL).ok).toBe(true);
+			expect(spy).toHaveBeenCalledTimes(1);
+		} finally {
+			spy.mockRestore();
+		}
 	});
 
 	test("a chart with errors is not tooLarge", () => {

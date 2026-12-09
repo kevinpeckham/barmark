@@ -17,8 +17,9 @@ import { streamBar, type TrackPlan } from "./tracks.js";
  * tempo point of a rit. or accel., and each fermata, one. The parser plays
  * at most 10,000 bars (`MAX_EXPANDED_BARS`). The examples charge under
  * 1,000, the longest fixture 9,600 and a 1,000-bar chart of two parts
- * with a sung melody 78,000; a chart at the limit takes about half a
- * second and at most about 270 MB to export (spec 3.10).
+ * with a sung melody 78,000; at the limit, what this counts takes 0.3 to
+ * 0.9 s and at most about 270 MB to export. Text a chart holds once (a
+ * part's name, the title, text lines) is not counted (spec 3.10).
  */
 export const MAX_PLAYED_EVENTS = 250_000;
 

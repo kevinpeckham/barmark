@@ -17,15 +17,17 @@ package uses [semantic versioning](https://semver.org/).
   over every track and every played bar. Past 250,000 it refuses at once:
   `{ ok: false, tooLarge: true }` (a new optional field) with one error
   saying what to do, play the busiest bars fewer times or export one part
-  (README, "Limits"). A chart at the limit exports in about half a second
-  and at most about 270 MB. Every chart that exported before within the
+  (README, "Limits"). What the limit counts, at the limit, exports in 0.3
+  to 0.9 s and at most about 270 MB; text a chart holds once (a part's
+  name, the title, text lines) is not counted. Every chart that exported before within the
   limit writes the same bytes. `perform` is unchanged and has no limit:
   for a chart from someone else, use `exportMidi` or bound the chart
   first.
 - **The performance no longer slows down as a product of two sizes**
   (`perform` and `exportMidi`, same output): fermatas under a long rit.
   (a chart of 72 bytes took 101 s), many singing parts (1,000 voice parts
-  took 179 s, now a third of a second), a long hold after a large note
+  took 179 s, now a third of a second; 20,000 parts of one bar each
+  took about 10 s, now about 2 s with its parse), a long hold after a large note
   set, and a melodic part's note-set scan, which read every play of a
   repeated bar and now reads each written bar once.
 

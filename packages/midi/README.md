@@ -49,11 +49,13 @@ syllable, rehearsal mark and section heading, one and its length as the
 file writes it; each beat of a bar under a rit. or accel., and each
 fermata, one. The examples count under 1,000, the longest test chart
 about 10,000 and a 1,000-bar chart of two parts with a sung melody
-78,000. A chart at the limit exports in about half a second and at most
-about 270 MB, and writes at most about 2 MB (measured on dense bars,
-100 parts, pedalled and swung chords, and long or non-ASCII lyrics and
-words, under Node and Bun). A chart that exported before within the
-limit exports the same bytes.
+78,000. What the limit counts, at the limit, exports in 0.3 to 0.9 s
+(measured on a loaded machine, under Node and Bun) at most about 270 MB,
+and writes at most about 2 MB: dense bars, 100 parts, pedalled and swung
+chords, many singing parts, and long or non-ASCII lyrics and words. Text
+a chart holds once (a part's name, the title, credits, text lines) is
+not counted, and is written as it is, once per track that carries it. A
+chart that exported before within the limit exports the same bytes.
 
 ### What sounds
 

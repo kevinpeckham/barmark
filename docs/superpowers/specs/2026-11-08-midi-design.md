@@ -507,12 +507,15 @@ in MIDI (its repeats, replays and jumps played out, on every track): play
 its busiest bars fewer times, or export one part".
 
 The examples cost under 1,000, the longest fixture 9,600 and the 1,000-bar
-scale chart 78,000. At the limit, measured under Node and Bun: dense bars,
-100 piano parts, pedalled and swung chords export in about half a second
-at 180 to 270 MB and write 1.6 to 2 MB; lyrics and words of plain or
-non-ASCII text in 0.1 to 0.3 s at 100 to 150 MB, 0.5 to 0.8 MB. Four loops
-were made linear so that time follows the charge: the fermatas merged
-into the tempo map in one pass, each lyric row's singer resolved once,
+scale chart 78,000. At the limit, measured under Node and Bun on a loaded
+machine, what the limit counts exports in 0.3 to 0.9 s: dense bars, 100
+piano parts, pedalled and swung chords at 180 to 270 MB, writing 1.6 to
+2 MB; lyrics and words of plain or non-ASCII text at 100 to 150 MB,
+writing 0.5 to 0.8 MB. Text a chart holds once (a part's name, the title,
+credits, text lines) is not counted: it is written as it is, once per
+track that carries it. Five loops were made linear so that time follows
+the charge: the fermatas merged into the tempo map in one pass, each
+lyric row's singer resolved once from labels and tracks indexed once,
 a hold's length added once to the notes it holds, and a melodic line's
 note-set scan reading each written bar's slots once (the parse shares
 them between plays). The public `perform` is unchanged and unbounded;
