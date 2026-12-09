@@ -2085,7 +2085,7 @@ and round-trip it through `format`.
     Dorico's); the hyphen still carries the syllable on.
   - *Part abbreviations are numbered*: Morning Song's `Gtr` comes back
     `Gtr 1`, so the label is `Gtr1`.
-- **Ours, a defect in the import (recorded, not fixed):** Dorico writes a
+- **Ours, a defect in the import (fixed since, `lead.ts`):** Dorico writes a
   To Coda and a D.S. al Coda that we put at the end of a bar as a
   standalone `<sound tocoda>` / `<sound dalsegno>` at the start of the next
   measure (with a bold "To Coda" or "Coda" beside its own symbol). The
@@ -2111,6 +2111,15 @@ and round-trip it through `format`.
     it against the MuseScore fixtures.
   - The bold "To Coda" and "Coda" also come back as section headings
     (`## To Coda`, `## Coda` in the returned chart).
+  - *Fixed:* a jump, To Coda or Fine (its `<sound>`, or words spelling
+    it) written at offset 0 of a measure, before any note, rest, harmony
+    or forward, now acts at the end of the measure before, unless that is
+    the first measure or ends in a backward repeat, and never in
+    barmark's own files (`packages/musicxml/src/import/lead.ts`). Read
+    from the saved files, `rt-ds-al-coda` plays 10 bars and When the
+    Saints 72, as written; no other chart changed. The bold "To Coda"
+    is no longer a heading and "D.S. al Coda" no longer comes back as
+    text; the bold "Coda" still comes back as `## Coda`.
 - **Ours, a limit of the import:** a heading in a file barmark didn't
   write is recognised only from the list in `marks.ts`, and Dorico writes
   headings as plain words: Peaceful Dreams' "Verse (Triads)" comes back as
