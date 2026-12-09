@@ -348,6 +348,21 @@ describe("an offset inside the <sound>, and marks across parts", () => {
 		expect(playedOrder(ms2)).toEqual([0, 1, 0, 1, 2]);
 	});
 
+	test("a <sound>'s own <offset> replaces its direction's (MusicXML 4.0's <sound>)", () => {
+		const order = (direction: number, sound: number | null) => {
+			const own = sound === null ? "" : `<offset>${sound}</offset>`;
+			const d = `<direction><direction-type><words>D.S.</words></direction-type><offset>${direction}</offset><sound dalsegno="s1">${own}</sound></direction>`;
+			return playedOrder(measuresOf(byDorico(xml`${firstOf([segno + bar, d + bar, bar])}`)));
+		};
+		// Direction 2, sound -2: the sound sits at -2, not at the start.
+		expect(order(2, -2)).toEqual([0, 1, 0, 1, 2]);
+		// Direction 2, sound 0: the sound sits at the start, so the jump moves to bar 1's end.
+		expect(order(2, 0)).toEqual([0, 0, 1, 2]);
+		// Direction 0, sound 2; direction 2, no offset of its own: neither at the start.
+		expect(order(0, 2)).toEqual([0, 1, 0, 1, 2]);
+		expect(order(2, null)).toEqual([0, 1, 0, 1, 2]);
+	});
+
 	test("a repeat closed in one part keeps a jump in another part where it is", () => {
 		const r = importMusicXml(
 			doricoParts(

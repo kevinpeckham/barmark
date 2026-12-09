@@ -62,7 +62,6 @@ const movesSound = (m: ReadMeasure) =>
  * keeps them all where they are.
  */
 export function moveLeadJumps(parts: ReadMeasure[][]): void {
-	const count = Math.max(0, ...parts.map((p) => p.length));
 	const closes = new Set<number>();
 	const moves = new Set<number>();
 	for (const part of parts)
@@ -70,8 +69,9 @@ export function moveLeadJumps(parts: ReadMeasure[][]): void {
 			if (m.repeatEnd) closes.add(i);
 			if (movesSound(m)) moves.add(i);
 		});
-	for (let i = 1; i < count; i++)
-		if (moves.has(i) && !closes.has(i - 1)) for (const part of parts) moveInto(part, i);
+	// Each part's own measures, so the work is the file's measures, never measures times parts.
+	for (const part of parts)
+		for (let i = 1; i < part.length; i++) if (moves.has(i) && !closes.has(i - 1)) moveInto(part, i);
 }
 
 /** Moves measure `i`'s lead jumps, and the jump words at its start, to the end of measure `i - 1`. */

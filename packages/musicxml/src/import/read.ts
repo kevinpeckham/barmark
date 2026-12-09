@@ -407,6 +407,15 @@ function readAttributes(a: XNode, p: PartState, raw: RawMeasure): void {
 const placementOf = (d: XNode): Mark["placement"] =>
 	d.attrs.placement === "above" || d.attrs.placement === "below" ? d.attrs.placement : null;
 
+/**
+ * Where a `<sound>` acts, to tell whether it leads its measure: its own
+ * `<offset>`, when it has one, replaces its direction's (`where`), as
+ * MusicXML 4.0's `<sound>` says. Only the lead test reads it: a mark's
+ * `at` stays as before, so other programs' files read as they did.
+ */
+const soundAt = (s: XNode, p: PartState, at: Frac, where: Frac) =>
+	child(s, "offset") ? plus(at, offsetOf(s, p)) : where;
+
 /** The marks a `<sound>` carries: itself when it has attributes, and its `<swing>`. */
 function soundMarks(s: XNode, at: Frac, placement: Mark["placement"], lead: boolean): Mark[] {
 	const mark = (kind: Mark["kind"], node: XNode): Mark => ({
@@ -462,7 +471,7 @@ function readDirection(d: XNode, p: PartState, cur: Cursor, measure: string): Ma
 			});
 		}
 	for (const s of children(d, "sound"))
-		marks.push(...soundMarks(s, where, placement, leads(cur, plus(where, offsetOf(s, p)))));
+		marks.push(...soundMarks(s, where, placement, leads(cur, soundAt(s, p, cur.at, where))));
 	return marks;
 }
 
@@ -537,7 +546,7 @@ const READERS: Record<string, Reader> = {
 	forward: (c, p, _raw, cur) => advance(cur, divisionsOf(c, p)),
 	direction: (c, p, raw, cur) => raw.marks.push(...readDirection(c, p, cur, raw.number)),
 	sound: (c, p, raw, cur) =>
-		raw.marks.push(...soundMarks(c, cur.at, null, leads(cur, plus(cur.at, offsetOf(c, p))))),
+		raw.marks.push(...soundMarks(c, cur.at, null, leads(cur, soundAt(c, p, cur.at, cur.at)))),
 	harmony: (c, p, raw, cur) => {
 		if (child(c, "frame")) lose(p, "frames", raw.number);
 		raw.harmonies.push({ at: plus(cur.at, offsetOf(c, p)), node: c });
