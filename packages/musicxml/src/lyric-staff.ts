@@ -26,6 +26,7 @@ import {
 	type Frac,
 	frac,
 	memberLength,
+	meterValues,
 	minus,
 	plus,
 	times,
@@ -215,15 +216,18 @@ function staffBar(m: Measure, cells: Map<number, LyricSlot[]>, carried: boolean)
 	return { bar, held: segments[0]?.kind === "held", sounding: segments.at(-1)?.kind !== "rest" };
 }
 
-/** A row cell's slots, a group's members each: an onset each, at most. */
-const onsets = (cell: LyricSlot[]) =>
-	cell.reduce((n, s) => n + (s.kind === "group" ? s.members.length : 1), 0);
-
-/** What a measure of the staff writes beyond the score's: every verse's onsets in its bar, charged to the work budget. */
-function rowsCost(rows: Rows, bar: PlayedBar | undefined): number {
+/**
+ * What a measure of the staff writes beyond the score's, charged to the work
+ * budget: each of its rhythm's segments (`segmentsOf`, every verse's onsets
+ * together), one and a note for each value it is written in.
+ */
+function rhythmCost(rows: Rows, m: Measure, bar: PlayedBar | undefined): number {
 	if (!bar) return 0;
+	const length = barLength(m.meter);
+	const verses = [...rowCells(rows, bar).values()].map((cell) => tokensOf(cell, length));
 	let n = 0;
-	for (const cell of rowCells(rows, bar).values()) n += onsets(cell);
+	for (const s of segmentsOf(verses, length, false))
+		n += 1 + meterValues(s.at, s.length, m.meter, s.kind === "rest").length;
 	return n;
 }
 
@@ -234,7 +238,7 @@ function staffBars(parse: ChartParse, work?: Work): MeasureEvents[] {
 	const out: MeasureEvents[] = [];
 	let carried = false;
 	const extra = (m: Measure) =>
-		rowsCost(rows, m.played === null ? undefined : byIndex.get(m.played));
+		rhythmCost(rows, m, m.played === null ? undefined : byIndex.get(m.played));
 	for (const written of writtenMeasures(parse, work, extra)) {
 		const m = bareMeasure(written);
 		const played = m.played === null ? undefined : byIndex.get(m.played);

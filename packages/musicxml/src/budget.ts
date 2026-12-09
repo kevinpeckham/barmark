@@ -10,31 +10,41 @@ export class TooLarge extends Error {}
 export type Budget = { left: number };
 
 /**
- * The most the export writes again, over every part and line: in measures
- * that write a bar already written (a chart in play order, a repeat holding
- * a repeat, a replay) or a bar a `%` copies. Each such measure counts one,
- * one for each beat, and for each slot or group member one, its chord
- * symbol's notes, and a note for each of its notes (a note set's, a
- * voicing's, what a hold sounds again; one for a slash or rest) in each
- * value it is written in; each word, heading, rehearsal mark and syllable
- * sung on a note one and its length; a lyric staff every syllable so, and
- * one more for each onset its rows give the bar. Text lines are written
- * once. A hold pays for the notes it sounds again even where
- * its bar is written once. Counted in `charge.ts`, before any event is
- * built. The first writing of a bar's own slots is free, so a chart that
- * writes itself once, holding no large note set over, is never refused.
- * The examples charge at most 912, the longest fixture 168, and a
- * 1,000-bar chart of two parts with `%` in half its bars 15,250; at the
- * limit, what this counts takes up to about 3 s and 330 MB to export
- * (MusicXML of 15 to 66 MB).
+ * The most the export writes beyond what it writes once, over every part
+ * and line: in measures that write a bar already written (a chart in play
+ * order, a repeat holding a repeat, a replay), a bar a `%` copies, or a
+ * tutti bar a part before wrote (free only in the first part to write it).
+ * Each such measure counts one, one for each beat, and for each slot or
+ * group member one, its chord symbol's notes, and a note for each of its
+ * notes (a note set's, a voicing's, what a hold sounds again; one for a
+ * slash or rest) in each value it is written in; each word, heading,
+ * rehearsal mark and syllable (every one `withLyrics` builds) one and its
+ * length. A lyric staff pays its syllables again (a row with no melody is
+ * counted twice) and one for each segment of its rhythm, and one for each
+ * value the segment is written in. A hold pays for the notes it sounds
+ * again even where its bar is written once. Counted in `charge.ts`, before
+ * any event is built. The examples charge at most 912, the longest fixture
+ * 168, a 15-part big-band chart of 500 bars with tutti bars 63,331. At the
+ * limit, an export takes about 2 s and 380 MB (MusicXML of up to 76 MB),
+ * with the chart's own bars written once on top, which are free: at most
+ * about 60 MB, 2 s and 300 MB more (10,000 bars of 32/2; with a chart at
+ * the limit, 115 MB, 3 s and 480 MB in all). A chart of very many parts
+ * takes time in proportion to its parts times its length before anything
+ * is counted (each part is read first): 1,500 parts and one bar of 4,000
+ * notes take about 40 s to be refused.
  */
 export const MAX_WRITTEN_OUT = 250_000;
 
 /** Bars written again or copied past the work budget (`MAX_WRITTEN_OUT`): caught by the export, which refuses. */
 export class TooMuchWork extends Error {}
 
-/** What is left of the work budget; one is shared by every part and line of an export. */
-export type Work = { left: number };
+/**
+ * What is left of the work budget; one is shared by every part and line of
+ * an export. `tutti`: the source lines of the bars every part writes (a bar
+ * line with no part's label, in a chart of parts), free only in the first
+ * part's first line to write them (`streams` counts those that have).
+ */
+export type Work = { left: number; tutti?: Set<number>; streams?: number };
 
 /** Charges `xml` to the budget, if there is one, and gives it back; past the limit, throws `TooLarge` (caught by the export). */
 export function spend(budget: Budget | undefined, xml: string): string {

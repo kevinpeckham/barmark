@@ -296,7 +296,7 @@ const tooLarge = (limit: number): MusicXmlResult => ({
 	],
 });
 
-/** Bars written out again or copied by `%` past `MAX_WRITTEN_OUT`: refused, before their events are built. */
+/** Work past `MAX_WRITTEN_OUT` (bars written again, copied or played by every part, notes held on): refused, before their events are built. */
 const tooMuchWork: MusicXmlResult = {
 	ok: false,
 	tooLarge: true,
@@ -304,7 +304,7 @@ const tooMuchWork: MusicXmlResult = {
 		{
 			line: 0,
 			severity: "error",
-			message: `the chart would write more than ${MAX_WRITTEN_OUT.toLocaleString("en-US")} notes, words and syllables again in MusicXML (bars its repeats, replays and jumps write out, and bars a % copies): play its busiest bars fewer times, copy fewer dense bars, or export one part`,
+			message: `the chart would write more than ${MAX_WRITTEN_OUT.toLocaleString("en-US")} notes, words and syllables in MusicXML beyond what it writes once (bars its repeats, replays and jumps write out, bars a % copies, bars every part plays, notes a hold carries on): play, copy or hold its busiest bars less, or export one part`,
 			token: "",
 		},
 	],
@@ -344,6 +344,14 @@ function sourcesFor(
 	return { parse, sources };
 }
 
+/** The source lines of a chart's tutti bar lines, which every part writes: none in a chart of no parts. */
+function tuttiLines(parse: ChartParse): Set<number> {
+	const out = new Set<number>();
+	if (parse.parts.length === 0) return out;
+	for (const l of parse.lines) if (l.kind === "bars" && l.part === undefined) out.add(l.line);
+	return out;
+}
+
 function writeMusicXml(chart: string, options: MusicXmlOptions, budget?: Budget): MusicXmlResult {
 	const read = sourcesFor(chart, options);
 	if ("failed" in read) return { ok: false, diagnostics: read.failed };
@@ -357,7 +365,7 @@ function writeMusicXml(chart: string, options: MusicXmlOptions, budget?: Budget)
 		identificationXml(parse.credits),
 		el("part-list", {}, [...sources.map(scorePart), words ? lyricScorePart(wordsId) : ""]),
 	];
-	const work: Work = { left: MAX_WRITTEN_OUT };
+	const work: Work = { left: MAX_WRITTEN_OUT, tutti: tuttiLines(parse) };
 	const written = partsXml(sources, work, budget);
 	const parts = [
 		...written.xml,

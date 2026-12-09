@@ -80,6 +80,24 @@ function slotsCost(m: Measure, held: Held, all: boolean): number {
 }
 
 /**
+ * A measure written for the first time: only the notes its holds sound
+ * again, timed (`slotsCost`) only when a hold sounds a note set, so a
+ * chart of plain bars costs a walk of its slots and nothing more.
+ */
+function holdsCost(m: Measure, held: Held): number {
+	if (m.tacet) {
+		held.pitches = 0;
+		return 0;
+	}
+	const before = held.pitches;
+	let sounds = false;
+	for (const slot of m.slots)
+		for (const s of slot.kind === "group" ? slot.members : [slot])
+			if (notesOf(s, held).notes > 0 && s.kind === "hold") sounds = true;
+	return sounds ? slotsCost(m, { pitches: before }, false) : 0;
+}
+
+/**
  * The text a measure writes again: its words, heading and rehearsal mark,
  * each by its length. Text lines are written once, on a bar's first play.
  */
@@ -101,18 +119,18 @@ function firstWritings(out: Measure[], copies: Set<number>): boolean[] {
 	});
 }
 
-/**
- * What else a lyric staff's measure writes, beyond what every part writes:
- * the onsets its rows give the bar. Given, every syllable counts, as the
- * staff sings them all; a part sings only those on its notes.
- */
+/** What else a lyric staff's measure writes, beyond what every part writes: the rhythm its rows give the bar. */
 export type Extra = (m: Measure) => number;
 
-/** The syllables a measure sings, each by its length: all of them, or those on a note. */
-function sungCost(bars: PlayedBar[], all: boolean): number {
+/**
+ * The syllables a measure is given (`withLyrics`), each by its length: every
+ * one, sung on a note or not, as each is built. A lyric row with no melody
+ * is so charged in its part and again on the lyric staff, which writes it:
+ * counted twice, never missed.
+ */
+function sungCost(bars: PlayedBar[]): number {
 	let n = 0;
-	for (const l of versesOf(bars))
-		for (const s of l.syllables) if (all || s.note) n += syllableCost(s.syllable);
+	for (const l of versesOf(bars)) for (const s of l.syllables) n += syllableCost(s.syllable);
 	return n;
 }
 
@@ -122,7 +140,7 @@ function sungCost(bars: PlayedBar[], all: boolean): number {
  * its own slots for the first time (a bar written again, or one whose
  * written number is in `copies`, the bars a `%` copies) pays one, and one
  * for each beat (a slash or a value each), its slots and their notes, its
- * text, the syllables it writes and `extra`; any other pays for its holds' notes.
+ * text, its syllables and `extra`; any other pays for its holds' notes.
  */
 export function chargeMeasures(
 	parse: ChartParse,
@@ -132,16 +150,17 @@ export function chargeMeasures(
 	extra?: Extra,
 ): void {
 	const firsts = firstWritings(out, copies);
-	const sung = sungBars(parse, out);
+	// Read only when a measure pays: a chart written once never needs it.
+	let sung: PlayedBar[][] | undefined;
 	const held: Held = { pitches: 0 };
 	out.forEach((m, i) => {
-		const first = firsts[i] === true;
-		let n = slotsCost(m, held, !first);
-		if (!first) {
-			n += 1 + beatsOf(m.meter) + textsCost(m) + (extra?.(m) ?? 0);
-			n += sungCost(sung[i] ?? [], extra !== undefined);
+		if (firsts[i] === true) {
+			work.left -= holdsCost(m, held);
+		} else {
+			sung ??= sungBars(parse, out);
+			work.left -= slotsCost(m, held, true) + 1 + beatsOf(m.meter) + textsCost(m);
+			work.left -= (extra?.(m) ?? 0) + sungCost(sung[i] ?? []);
 		}
-		work.left -= n;
 		if (work.left < 0) throw new TooMuchWork();
 	});
 }
