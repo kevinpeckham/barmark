@@ -13,7 +13,7 @@ chart to timed notes, is the `@barmark/midi/perform` subpath.
 npm install @barmark/midi
 ```
 
-It requires `barmark` 0.26.0 or later. It has no runtime MIDI library:
+It requires `barmark` 0.29.0 or later. It has no runtime MIDI library:
 the file is written and read by hand.
 
 ## Export
@@ -338,6 +338,16 @@ line gets.
 - `simile`: write a bar that repeats the one before as `%` (default
   true).
 - `barsPerLine`: bars a line (default 4).
+- `readKey`: read the key from the chords when the file keeps no key
+  signature (none, or only doubtful ones; default false). The chords are
+  named once with no key, barmark's `keyFromChart` reads the chart, and
+  when its home key is sure (margin at least `KEY_SURE`, 0.1) that key is
+  written as the starting `key:` and the chords are named again for it,
+  as under a signature: `Ab` and `Eb` under a flat key, not `G#` and
+  `D#` (`key-read`). Unsure, nothing is written (`key-unsure`). A kept
+  signature always wins, and the read never writes a key change. A file
+  written as one line of notes reads no key: the option does nothing
+  there.
 
 ### Diagnostics
 
@@ -360,6 +370,8 @@ is reported once, with a count and its first bars.
 | `meta-invalid` | warning | a tempo, time or key signature Barmark can't use, ignored |
 | `meter-mid-bar` | warning | a time signature inside a bar |
 | `key-doubtful` | warning | a key signature the notes don't fit, left out |
+| `key-read` | info | `readKey`: the key was read from the chords and written |
+| `key-unsure` | info | `readKey`: the chords don't settle a key, so none is written |
 | `harmony-from-melody` | warning | every line is a single line; all are read (the chord reading only) |
 | `track-unknown` | warning | a `tracks` entry naming no track |
 | `chord-unnamed` | warning | `?` written for notes with no name |

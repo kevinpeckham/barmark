@@ -78,7 +78,7 @@
       "version": "0.4.4",
       "dependencies": {
         "@barmark/sync": "workspace:>=0.4.0 <1.0.0",
-        "barmark": "workspace:>=0.26.0 <1.0.0",
+        "barmark": "workspace:>=0.29.0 <1.0.0",
       },
       "devDependencies": {
         "midi-file": "1.2.4",
@@ -115,7 +115,7 @@
       "name": "@barmark/sync",
       "version": "0.4.6",
       "dependencies": {
-        "barmark": "workspace:>=0.26.0 <1.0.0",
+        "barmark": "workspace:>=0.29.0 <1.0.0",
       },
     },
   },

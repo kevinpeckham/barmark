@@ -8,6 +8,18 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Added
 
+- **`readKey`: the key read from the chords.** A new import option, off
+  by default. When the file keeps no key signature (it has none, or only
+  ones the notes don't fit, `key-doubtful`), the import reads the home
+  key from the chords it named and, when the read is sure, writes it as
+  the starting `key:` and names the chords again for it: a file in D♭
+  with no signature now reads `| Db | Gb | Ab | Db |` under `key: Db`
+  rather than `| Db | F# | Ab | Db |`. `key-read` says it was written;
+  `key-unsure` says the chords didn't settle a key and nothing was
+  written. A kept signature always wins. A file written as one line of
+  notes reads no key. Requires `@barmark/sync` 0.5.0 and `barmark`
+  0.29.0.
+
 - **Text lines reach the file.** A chart's text lines (the description,
   `###` notes, prose in a section) were left out of the export, with no
   loss reported; each is now a text event on the conductor track, once,

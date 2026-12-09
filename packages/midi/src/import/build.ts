@@ -104,13 +104,15 @@ export function detectionsOf(
  * symbol, a key, a run's index or seconds): each is said without it, so a message
  * carries no value read from the file and the report counts them as one.
  */
-const PLAIN: Partial<Record<BuildDiagnostic["code"], string>> = {
+export const PLAIN: Partial<Record<BuildDiagnostic["code"], string>> = {
 	"section-marks-stripped": "a marker's name was changed so it reads as a plain heading",
 	"section-unnamed": "a marker with no name once its marks are removed is left out",
 	"label-unknown": "a chord symbol sync doesn't understand is written as ?",
 	"run-invalid": "a chord run sync couldn't use was dropped",
 	"outside-bars": "chords outside the bars were dropped",
 	"key-respelled": "a key signature is written as its enharmonic key",
+	"key-read": "the key was read from the chords",
+	"key-unsure": "the chords don't settle a key, so none is written",
 };
 
 /** The nominal start of what a path names in the input: `sections[i]`, `changes[i]`, `chords.runs[i]`. */
@@ -149,14 +151,17 @@ function mapBuild(d: BuildDiagnostic, grid: Grid, input: Detections): MidiImport
 /** Whether an error has been reported. */
 export const failed = (report: Report) => report.list.some((d) => d.severity === "error");
 
-/** Sync's chart from the detections, its diagnostics reported as the import's. */
+/** Sync's chart from the detections, its diagnostics reported as the import's. The import reads its own key (`key.ts`): sync is not asked to. */
 export function built(
 	input: Detections,
 	grid: Grid,
 	options: MidiImportOptions,
 	report: Report,
 ): string {
-	const { chart, diagnostics } = chartFromDetections(input, options);
+	const { chart, diagnostics } = chartFromDetections(input, {
+		...(options.simile === undefined ? {} : { simile: options.simile }),
+		...(options.barsPerLine === undefined ? {} : { barsPerLine: options.barsPerLine }),
+	});
 	for (const d of diagnostics) {
 		const mapped = mapBuild(d, grid, input);
 		if (mapped) report.add(mapped.code, mapped.severity, mapped.message, { bar: mapped.bar });

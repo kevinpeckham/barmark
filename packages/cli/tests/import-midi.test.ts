@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { exportMidi, importMidi } from "@barmark/midi";
 import { COMMAND_HELP } from "../src/help.js";
 import { importCommand, midiLine, tracksOf } from "../src/import.js";
+import { key } from "../src/key.js";
 import { main } from "../src/main.js";
 import { folder, ROOT } from "./charts.js";
 
@@ -141,6 +142,30 @@ describe("barmark import of a MIDI file", () => {
 		expect(await main(["import", "s.musicxml", "--chords"], xml)).toBe(2);
 		expect(xml.err()).toBe("barmark: --chords is for MIDI; a MusicXML score takes --part\n");
 	});
+	test("--read-key writes the key read from the chords, the one barmark key reads", async () => {
+		const flat = exportMidi("| Db | Gb | Ab | Db |\n| Bbm | Gb | Ab | Db |\n".repeat(2));
+		if (!flat.ok) throw new Error("the chart did not export");
+		const io = withFiles({ "flat.mid": flat.bytes });
+		expect(await importCommand(["flat.mid", "--read-key", "--out", "flat.chart.md"], io)).toBe(0);
+		const chart = readFileSync(join(io.dir, "flat.chart.md"), "utf8");
+		expect(chart).toBe(importMidi(flat.bytes, { readKey: true }).text);
+		expect(chart.split("\n")[0]).toBe("key: Db, time: 4/4, tempo: 120");
+		expect(chart).toContain("| Db | Gb | Ab | Db |");
+		expect(io.err()).toBe("flat.mid: info: the key was read from the chords\n");
+		expect(await key(["flat.chart.md"], io)).toBe(0);
+		expect(io.out()).toStartWith("Db major (a clear read)\n");
+		// without the flag, no key
+		const plain = withFiles({ "flat.mid": flat.bytes });
+		expect(await importCommand(["flat.mid"], plain)).toBe(0);
+		expect(plain.out()).toStartWith("time: 4/4");
+	});
+	test("--read-key is for MIDI", async () => {
+		const xml = withFiles({ "s.musicxml": "<score-partwise/>" });
+		expect(await main(["import", "s.musicxml", "--read-key"], xml)).toBe(2);
+		expect(xml.err()).toBe(
+			"barmark: --read-key is for MIDI; a MusicXML score keeps the key it declares\n",
+		);
+	});
 	test("help's MIDI paragraph wraps as its neighbours do", () => {
 		expect(COMMAND_HELP.import).toContain(
 			"bass line or a melody, is written as those notes), lyrics as lyric rows;\n" +
@@ -153,5 +178,6 @@ describe("barmark import of a MIDI file", () => {
 		expect(COMMAND_HELP.import).toContain(".mid");
 		expect(COMMAND_HELP.import).toContain("--tracks");
 		expect(COMMAND_HELP.import).toContain("--chords");
+		expect(COMMAND_HELP.import).toContain("--read-key");
 	});
 });

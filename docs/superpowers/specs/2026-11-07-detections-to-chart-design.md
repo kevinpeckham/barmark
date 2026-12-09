@@ -169,6 +169,8 @@ type BuildOptions = {
   simile?: boolean;
   /** Bars per line (default 4). */
   barsPerLine?: number;
+  /** Read the key from the chords when none is given (default false; §6.5). */
+  readKey?: boolean;
 };
 ```
 
@@ -182,7 +184,7 @@ are near-barmark, use the builder too).
 type BuildCode =
   | "grid-unusable" | "grid-unsorted"
   | "meter-unreadable" | "meter-assumed"
-  | "key-unreadable" | "key-respelled"
+  | "key-unreadable" | "key-respelled" | "key-read" | "key-unsure"
   | "tempo-unreadable" | "tempo-grid-disagree"
   | "run-invalid" | "run-overlap" | "label-unknown" | "no-chord-detected"
   | "outside-bars" | "pickup-ignored"
@@ -427,6 +429,30 @@ no confidences today, so for SS the record is agreement only.
   when it changed). Unreadable: no `key:` line, `key-unreadable`. With no
   key given, none is written; the grammar says a converter that doesn't
   know leaves it out.
+- **Key read from the chords** (`readKey`, Kevin, 2026-12-09; off by
+  default). It runs only when no starting key results (none given,
+  `null`, or unreadable) and the input gives no key change: a key or key
+  change the caller supplies always wins. A key change counts only once
+  it is resolved: one the builder cannot read (`change-unreadable`) or
+  one at or after the grid's end (`after-last-bar`) is dropped, and the
+  read runs as if it were not given. One read, on the input runs as
+  given (valid ones, before overlaps are settled or runs cut to the
+  bars, and none over `MAX_SYMBOL_LENGTH`, 64, which the builder writes
+  `?`), in the recording's seconds: Harte labels as barmark's
+  `keyFromLabels` reads them (`step` the frame length), symbols through
+  `parseChord`, with `recording.duration` as the read's `duration` when
+  it is a positive number; this is the input stem-bench's Study 53
+  measured. Only `home` is used: it is written as the starting `key:`
+  (after `conventionalKey`) when `homeMargin` is at least barmark's
+  `KEY_SURE` (0.1, the threshold Stem Shovel's `CHORDS_KEY_SURE` uses;
+  a rounding short of it counts, `>= KEY_SURE - 1e-9`, as `barmark key`
+  judges it, so the same music is sure at any tempo),
+  and the runs are then spelled for it exactly as for a key the caller
+  passes; info `key-read` names the key and its margin. Under
+  `KEY_SURE` nothing is written and info `key-unsure` names the likeliest
+  key and its runner-up (or says there were no chords to read). The read
+  never writes a key change, and the margin is not put in
+  `confidence.key`, which is a detector's 0..1 confidence.
 - **Tempo**, in grammar 2.1's beat. A given tempo is written as given,
   decimals included (`tempo: 87.5`). Omitted, it is 60 ÷ the grid's
   folded median beat length, rounded to a whole bpm: a bar under 0.6× the
@@ -453,7 +479,8 @@ are separate from chart diagnostics: they point into the input (`path`,
 `at`) and the chart (`bar`), never at a line, because the host never sees
 the intermediate text. `error` means a whole input was unusable (the
 grid); everything else that is skipped or repaired is a `warning`, and
-`info` is a value the builder chose or respelled.
+`info` is a value the builder chose or respelled (`key-read` and
+`key-unsure` among them: what `readKey` decided).
 
 ## 8. What it deliberately does not do
 

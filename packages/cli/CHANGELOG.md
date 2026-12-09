@@ -6,6 +6,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **`barmark import song.mid --read-key`.** A MIDI file with no key
+  signature it keeps (none, or only ones the notes don't fit) gets its
+  key read from the chords: when the read is clear, the chart says
+  `key:` and its chords are named for that key (`Db Gb Ab`, not
+  `Db F# Ab`), and `barmark key` on the chart names the same key. When
+  it is not clear, nothing is written and stderr says so. `--read-key`
+  with a MusicXML score is a usage error, as `--chords` is.
+
 ## [0.23.0] - 2026-12-07
 
 ### Changed

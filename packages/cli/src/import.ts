@@ -64,15 +64,13 @@ async function scoreText(bytes: Buffer, path: string): Promise<string> {
 
 type Imported = { text: string; lines: string[] };
 
-function midiImport(
-	bytes: Buffer,
-	path: string,
-	tracks: (number | string)[] | undefined,
-	chords: boolean,
-): Imported {
+type MidiFlags = { tracks: (number | string)[] | undefined; chords: boolean; readKey: boolean };
+
+function midiImport(bytes: Buffer, path: string, flags: MidiFlags): Imported {
 	const result = importMidi(new Uint8Array(bytes), {
-		...(tracks === undefined ? {} : { tracks }),
-		...(chords ? { notes: false } : {}),
+		...(flags.tracks === undefined ? {} : { tracks: flags.tracks }),
+		...(flags.chords ? { notes: false } : {}),
+		...(flags.readKey ? { readKey: true } : {}),
 	});
 	return {
 		text: result.text,
@@ -111,6 +109,7 @@ export async function importCommand(args: string[], io: Io): Promise<number> {
 		chords: { type: "boolean" },
 		part: { type: "string" },
 		tracks: { type: "string" },
+		"read-key": { type: "boolean" },
 	});
 	const [path, ...rest] = positionals;
 	if (path === undefined) throw new UsageError("no file given");
@@ -122,10 +121,16 @@ export async function importCommand(args: string[], io: Io): Promise<number> {
 		throw new UsageError("--tracks is for MIDI; a MusicXML score takes --part");
 	if (!midi && values.chords)
 		throw new UsageError("--chords is for MIDI; a MusicXML score takes --part");
+	if (!midi && values["read-key"])
+		throw new UsageError("--read-key is for MIDI; a MusicXML score keeps the key it declares");
 	const tracks = values.tracks === undefined ? undefined : tracksOf(values.tracks);
 	const bytes = readBytes(path, io);
 	const { text, lines } = midi
-		? midiImport(bytes, path, tracks, values.chords === true)
+		? midiImport(bytes, path, {
+				tracks,
+				chords: values.chords === true,
+				readKey: values["read-key"] === true,
+			})
 		: await scoreImport(bytes, path, values.part);
 	for (const l of lines) io.stderr(`${l}\n`);
 	// As export does: no file written from an import that gave nothing.

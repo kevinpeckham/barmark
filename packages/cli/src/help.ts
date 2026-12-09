@@ -106,6 +106,9 @@ not read stdin.
                            comma-separated (default: chosen)
   --chords                 MIDI: read chords from a file that is one line of
                            notes, instead of writing its notes
+  --read-key               MIDI: when no key signature is kept, read the key
+                           from the chords and write it when the read is
+                           clear (not for a file written as one line of notes)
 `,
 	key: `Usage: barmark key <file> [options]
 
