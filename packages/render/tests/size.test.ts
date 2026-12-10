@@ -130,13 +130,13 @@ const ROOT = join(import.meta.dir, "../../..");
  * accessibility audit's A3: a chart that scrolls sideways inside its box
  * is a named, described, focusable group while it scrolls (a
  * ResizeObserver on the chart and its grids, and a focused bar restored
- * among the bars only). Then 60,622 (125 more) for the parser, 2026-12-10:
+ * among the bars only). Then 60,632 (135 more) for the parser, 2026-12-10:
  * a chart read once for several parses of it (`readChart`, which
  * `parseChart` and `extractPart` now go through), and the directions' and
  * the Harte shorthands' tables built once, which read a chart two and a
  * half times as fast.
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (53,872) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (53,882) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -159,7 +159,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 53_872;
+const BEFORE_DIAGRAMS = 53_882;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -226,7 +226,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 60,622 bytes gzipped (a limit re-anchored at 53,872 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 60,632 bytes gzipped (a limit re-anchored at 53,882 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);

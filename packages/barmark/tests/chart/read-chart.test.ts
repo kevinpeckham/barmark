@@ -53,6 +53,31 @@ const SMALL: [string, string][] = [
 		["part: A = Alto", "part: B = Bass", "A | C Z9 |", "B | Q | x0", "C | D |", ""].join("\n"),
 	],
 	["an unknown label", "part: A = Alto\npart: B = Bass\nA | C |\nB | D |\n"],
+	// What a voice remembers shows here: a row that opens on a hold reads what the bar before sang.
+	// A voice shared by two parses of a reading would carry the first one's last note into the second.
+	[
+		"a row that holds over from the bar before",
+		[
+			"part: V = Vox, instrument: voice",
+			"part: B = Bass",
+			"V | {C4} {D4} | {E4} {F4} |",
+			"B | C | F |",
+			"lyrics: | / la | la / |",
+			"",
+		].join("\n"),
+	],
+	[
+		"verses in a repeat, with a hold across its passes",
+		[
+			"part: V = Vox, instrument: voice",
+			"part: B = Bass",
+			"V |: {C4}:la {D4}:/ | {E4} {F4} :|",
+			"B |: C | F :|",
+			"lyrics 2: | / lo | lo / |",
+			"lyrics 3: | li / | / li |",
+			"",
+		].join("\n"),
+	],
 ];
 
 const CHARTS: [string, string][] = [
@@ -88,6 +113,26 @@ describe("a chart read once gives the parses a fresh read gives", () => {
 				expect(reading.part(label, line)).toEqual(extractPart(text, label, line));
 			expect(reading.parse()).toEqual(parseChart(text));
 		});
+});
+
+test("a label that is no string names no part, from a reading or from the text: neither throws", () => {
+	// Only a caller without types gets here; a chart with no parts answered null before, one with parts threw.
+	const none = undefined as unknown as string;
+	for (const text of ["| C |\n", "part: A = Alto\npart: B = Bass\nA | C |\nB | D |\n"]) {
+		expect(extractPart(text, none)).toBeNull();
+		expect(readChart(text).part(none)).toBeNull();
+		expect(readChart(text).part(none, "RH")).toBeNull();
+	}
+});
+
+test("an extract's part and the one in its parts are equal and separate when it sings, as two reads gave them", () => {
+	const part = readChart(
+		"part: S = Soprano, instrument: voice\npart: B = Bass\nS | {C4}:la |\nB | C |\n",
+	).part("S");
+	const soprano = { label: "S", name: "Soprano", instrument: "voice" as const, sings: "" };
+	expect(part?.part).toEqual(soprano);
+	expect(part?.parts).toEqual([soprano]);
+	expect(part?.parts[0]).not.toBe(part?.part);
 });
 
 test("the parses of one reading are separate values: each can be asked again", () => {
@@ -126,6 +171,34 @@ test(
 		};
 		// About a twelfth: reading the text is most of an extract's work.
 		expect(growth(once, each)).toBeGreaterThan(3);
+	},
+	TIMING_TIMEOUT,
+);
+
+/** `n` parts that each sing one bar of their own. */
+const choir = (n: number) => {
+	const labels = Array.from({ length: n }, (_, i) => `P${i}`);
+	return [
+		...labels.map((p) => `part: ${p} = Voice`),
+		...labels.map((p) => `${p} | {C4}:la |`),
+		"",
+	].join("\n");
+};
+
+test(
+	"a choir's extracts each make their own voice: four times the singers, under ten times as long",
+	() => {
+		const all = (n: number) => {
+			const text = choir(n);
+			return () => {
+				const reading = readChart(text);
+				for (let i = 0; i < n; i++) reading.part(`P${i}`);
+			};
+		};
+		expect(readChart(choir(3)).part("P2")?.parts[0]?.sings).toBe("");
+		// Each extract walks the chart's lines, so four times the parts is more than four times
+		// the work: about 6. A voice for every singer at every extract made it 16.
+		expect(growth(all(300), all(1200), { balance: 4, under: 10 })).toBeLessThan(10);
 	},
 	TIMING_TIMEOUT,
 );

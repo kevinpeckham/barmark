@@ -120,8 +120,9 @@ reading.part("Pno", "LH"); // and a line of it (below)
 
 Each call gives a new parse, and none reads the text again: writing
 every part of a 15-part chart this way takes about a fifteenth of the
-time. The parses of one reading share what was read, so read them and
-don't change them.
+time. The parses of one reading share what was read (lines, cells,
+chords, credits, diagnostics), so read them and don't change them;
+`parseChart` and `extractPart` still give values that share nothing.
 
 A part can also write up to four **lines** that play together, a
 pianist's two hands (grammar 7.6), and name its instrument and clef

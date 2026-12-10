@@ -27,6 +27,7 @@ test(
 			growth(
 				times(20000, once),
 				times(20000, () => readDirection(cell)),
+				{ under: 12 },
 			),
 		).toBeLessThan(12);
 	},
@@ -42,11 +43,12 @@ test(
 		expect(toHarte(chord)).toBe(chord.harte);
 		// The chord's own intervals as a set, once: the label needs a few of these.
 		const once = () => new Set(chord.intervals.map(intervalKey));
-		// About 6 now; 28 when each call built all 25 shorthands' sets.
+		// About 6 to 8 now; 28 when each call built all 24 shorthands' sets.
 		expect(
 			growth(
 				times(20000, once),
 				times(20000, () => toHarte(chord)),
+				{ under: 12 },
 			),
 		).toBeLessThan(12);
 	},

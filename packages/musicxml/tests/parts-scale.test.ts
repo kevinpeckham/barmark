@@ -5,6 +5,7 @@
  * the parts took sixteen times as long.
  */
 import { expect, test } from "bun:test";
+import { parseChart } from "barmark";
 import { growth, TIMING_TIMEOUT } from "../../../test-support/growth.js";
 import { exportMusicXml } from "../src/index.js";
 
@@ -47,10 +48,35 @@ for (const [name, chart] of [
 	test(
 		`four times the ${name}, each as long, export in under ten times the time`,
 		() => {
-			// Four times the parts write four times the music: about 5 now, 15 when each part read the text again.
+			// Four times the parts write four times the music: about 3.5 now, 11 to 14 when each part read the text again.
 			expect(
 				growth(exported(chart(10, 40)), exported(chart(40, 40)), { balance: 4, under: 10 }),
 			).toBeLessThan(10);
 		},
 		TIMING_TIMEOUT,
 	);
+
+/** `n` parts of one plain bar each, in one system (more bars and the parser stops a chart of so many parts). */
+const crowd = (n: number) => {
+	const labels = Array.from({ length: n }, (_, i) => `P${i}`);
+	return [
+		...labels.map((p) => `part: ${p} = Piano`),
+		"",
+		...labels.map((p) => `${p} | C |`),
+		"",
+	].join("\n");
+};
+
+test(
+	"one part exported alone is the only part extracted: it takes under two and a half parses of the chart",
+	() => {
+		const text = crowd(2400);
+		const alone = () => {
+			const r = exportMusicXml(text, { part: "P0" });
+			if (!r.ok) throw new Error(r.diagnostics.map((d) => d.message).join("; "));
+		};
+		// About 1: the chart parsed, one part of it extracted and written. Extracting all 2,400 to keep one made it 4.
+		expect(growth(() => parseChart(text), alone, { under: 2.5 })).toBeLessThan(2.5);
+	},
+	TIMING_TIMEOUT,
+);

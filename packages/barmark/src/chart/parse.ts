@@ -401,7 +401,8 @@ function extractRead(
 	label: string,
 	lineName?: string,
 ): ChartParse | null {
-	const part = byLabel.get(label.toLowerCase());
+	// A label that is no string (a caller without types) names no part.
+	const part = typeof label === "string" ? byLabel.get(label.toLowerCase()) : undefined;
 	const voices = part ? voicesIn(who, part, lineName) : [];
 	const extract = part ? extractOf(doc, part, voices, lineName) : null;
 	if (!part || !extract) return null;
@@ -413,11 +414,10 @@ function extractRead(
 	const all = numbered(extract.lines, doc.lines, played, pickup);
 	const lines = rows ? all : all.filter((l) => l.kind !== "lyrics");
 	const kept = ownLines(lines, doc, part);
-	const shown = withSing(part, who);
 	return {
 		title: doc.title,
-		part: shown,
-		parts: [shown],
+		part: withSing(part, who),
+		parts: [withSing(part, who)],
 		credits: doc.credits,
 		lines,
 		events: played.events,
@@ -436,8 +436,9 @@ function extractRead(
  * A chart read once, to be parsed more than one way: whole, and as each of
  * its parts and lines. A parse it gives is the one `parseChart` or
  * `extractPart` gives of the same text, without reading the text again.
- * The parses share what was read (a bar line's cells, a chord), so treat
- * them as values to read, not to change.
+ * The parses share what was read (lines that are the same in each, their
+ * cells and chords, the credits, the diagnostics, a part that doesn't
+ * sing), so treat them as values to read, not to change.
  */
 export type ChartReading = {
 	/** The whole chart, as `parseChart` gives it. */

@@ -781,8 +781,15 @@ showed the rule needed refining.
   0.9 seconds, the 1,500 parts in 0.2 to 1.5, the choir in 0.4.
 - **How it was checked.** Every parse, every extract and every export of
   53 repository charts and 1,500 generated ones is byte for byte what
-  `main` gives. With everything a reading shares frozen, five packages'
-  tests found no code that writes to it. Tests:
+  `main` gives, and of the review's own 49 charts and 1,200 generated
+  ones. With everything a reading shares frozen, five packages' tests
+  found no code that writes to it.
+- **What the review found.** The equivalence test could not see a voice
+  shared between two parses of a reading: no chart in it had output that
+  depends on what a voice remembers, and nor did the generators. A lyric
+  row that opens on a hold (`lyrics: | / la |`) does, and is in the test
+  now. A differential test proves only what its inputs can show: before
+  trusting one, break the thing it guards and watch it fail. Tests:
   `packages/barmark/tests/chart/read-chart.test.ts`,
   `read-speed.test.ts`, `packages/musicxml/tests/parts-scale.test.ts`.
 - **The lesson.** A function that takes the text is a function that reads

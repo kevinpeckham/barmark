@@ -72,7 +72,8 @@ test(
 		// 100 and 1,000 since the parser reads a chart two and a half times as fast (2026-12-10):
 		// at 200 and 2,000 the replays' own layout, which grows faster than the replays (queued),
 		// became most of the time and the measure rose from 12 to 15 to 16 to 17, and 21 on a busy
-		// machine. Here it is 13; a melody read once a replay is still the product, near 100.
+		// machine. Here it is 11 to 14, and about 800 with the melody read once a replay (measured with
+		// `melodyOnly`'s memory taken out).
 		expect(tenfold(off(replayed(100)), off(replayed(1000)))).toBeLessThan(LINEAR);
 	},
 	TIMING_TIMEOUT,
