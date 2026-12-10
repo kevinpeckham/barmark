@@ -27,7 +27,7 @@ export {
 export { type KeyLabelOptions, keyFromLabels, type LabelRun } from "./keyFromLabels.js";
 export { conventionalKey, keyFromText, printKey, spellPitch } from "./keys.js";
 export { MAX_LINES } from "./lines.js";
-export { extractPart, parseChart } from "./parse.js";
+export { type ChartReading, extractPart, parseChart, readChart } from "./parse.js";
 export { projectPart } from "./parts.js";
 export { pedalStates } from "./pedal.js";
 export { opensWithPickup } from "./pickup.js";

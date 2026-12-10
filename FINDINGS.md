@@ -750,6 +750,48 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### Each part of an export read the chart again, and two table lookups were most of a read (2026-12-10, barmark and `@barmark/musicxml`)
+
+- **The symptom.** A 15-part, 500-bar big-band chart (100 KB) took 8 to 9
+  seconds to export as MusicXML, 4 MB of output. Four times the parts took
+  twelve to fifteen times as long. 1,500 parts and one bar of 4,000 notes
+  took 30 to 40 seconds; 2,000 parts that each sing a bar took nearly four
+  minutes. Every scale test passed: they grow bars, syllables and
+  repeats, and the parts tests time `parseChart`, which reads once.
+- **The causes.** Three, found with a CPU profile (`bun --cpu-prof`), not
+  by reading the export.
+  (1) `exportMusicXml` called `extractPart(text, label)` for every part
+  and every named line, and each call began with `readDocument(text)`:
+  sixteen reads of the whole text where one would do.
+  (2) Two thirds of one read was two lookups. `readDirection` compared a
+  cell with the ten directions by normalizing each constant spelling
+  again (two regular expressions each, twice), for every cell of every
+  bar; `toHarte` built a `Set` for each of the 24 Harte shorthands for
+  every chord.
+  (3) Each extract made a voice (`singing`) for every singer of the
+  chart and kept its own, and looked its part up by scanning the parts.
+- **The fix.** `readChart(text)` (`parse.ts`) reads once and gives
+  `parse()` and `part(label, line)`; `parseChart` and `extractPart` are
+  that with a reading of their own. What a reading keeps (`Singers`,
+  `verses.ts`) holds nothing of a performance: each parse makes its own
+  voices, since a voice remembers what it sang. The two tables are built
+  once (`EXACT` and `LOOSE` in `direction.ts`, `SHORTHANDS` in
+  `harte.ts`). The export asks one reading for every part, and with
+  `part` extracts only that one. The big-band chart exports in 0.6 to
+  0.9 seconds, the 1,500 parts in 0.2 to 1.5, the choir in 0.4.
+- **How it was checked.** Every parse, every extract and every export of
+  53 repository charts and 1,500 generated ones is byte for byte what
+  `main` gives. With everything a reading shares frozen, five packages'
+  tests found no code that writes to it. Tests:
+  `packages/barmark/tests/chart/read-chart.test.ts`,
+  `read-speed.test.ts`, `packages/musicxml/tests/parts-scale.test.ts`.
+- **The lesson.** A function that takes the text is a function that reads
+  the text: calling it in a loop multiplies the most expensive step, and
+  nothing in its signature says so. When a caller needs several views of
+  one input, give it the read as a value. And profile before fixing: the
+  queued note said "extract lazily and charge as you go", which would
+  have left all three causes in place.
+
 ### A per-heading scan of every section made empty headings quadratic (2026-11-29, barmark)
 
 - **The symptom.** `parseChart` on N headings that play no bars (`## E1`,

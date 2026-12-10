@@ -9,6 +9,34 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- **`readChart(text)`: a chart read once, for several parses of it.**
+  It gives a `ChartReading` with `parse()`, the whole chart as
+  `parseChart` gives it, and `part(label, lineName?)`, one part or one
+  of its lines as `extractPart` gives it, without reading the text
+  again for each. An export that writes every part of a 15-part chart
+  asked `extractPart` fifteen times, and each call read the whole text:
+  every part from one reading takes about a fifteenth of the time. The
+  parses of one reading share what was read (a bar line's cells, a
+  chord), so read them and don't change them; `parseChart` and
+  `extractPart` still give values that share nothing.
+
+### Changed
+
+- **A chart is read about two and a half times as fast.** Two lookups
+  that every cell and every chord goes through did their whole table's
+  work each time: a cell was compared with the ten directions by
+  spelling each of them out again, twice, and a chord's Harte label
+  built every shorthand's note set again. A 100 KB big-band chart
+  (15 parts, 500 bars) was read in 370 ms and is now read in 140 ms.
+  What is read is unchanged.
+- **Extracting a part no longer makes a voice for every singer of the
+  chart.** Each extract set up every singing part's words and kept its
+  own: with the text read again for each, 2,000 parts that each sing a
+  bar took nearly four minutes to export as MusicXML. From one reading
+  they take under half a second.
+
 ## [0.29.1] - 2026-12-02
 
 ### Changed

@@ -16,7 +16,16 @@ import type {
 	PartBar,
 	PlayedBar,
 } from "./types.js";
-import { type Singer, together, type Voice, voicesIn, voicesOf, withSings } from "./verses.js";
+import {
+	type Singer,
+	type Singers,
+	singersIn,
+	together,
+	type Voice,
+	voicesIn,
+	voicesOf,
+	withSing,
+} from "./verses.js";
 
 const RANK = { error: 0, warning: 1 };
 
@@ -310,21 +319,33 @@ type Played = Pick<
 const numbered = (lines: Line[], written: Line[], played: Played, pickup: boolean) =>
 	withPageShift(withFirstWritten(lines, written, played.firsts, pickup), played);
 
-/** Read a whole barmark chart: the document as written and the bars in play order. Never throws. */
-export function parseChart(text: string): ChartParse {
+/** A chart's text read once: its lines, its singers and its parts by label, which every parse of it shares. */
+type Read = { doc: Doc; who: Singers; byLabel: Map<string, DeclaredPart> };
+
+function read(text: string): Read {
 	const doc = readDocument(text);
-	const voice = voicesOf(doc.lines, doc.parts);
+	// The first part of a label is the one a label names, as a search from the top finds it.
+	const byLabel = new Map<string, DeclaredPart>();
+	for (const p of doc.parts) {
+		const key = p.label?.toLowerCase();
+		if (key !== undefined && !byLabel.has(key)) byLabel.set(key, p);
+	}
+	return { doc, who: singersIn(doc.lines, doc.parts), byLabel };
+}
+
+/** The whole chart of a reading (`parseChart`). */
+function parseRead({ doc, who }: Read): ChartParse {
+	const voices = voicesOf(who);
 	const played =
 		doc.parts.length > 1 || lined(doc.parts)
-			? playStreams(doc.lines, doc.parts, doc.parts, voice.voices)
-			: expand(doc.lines, undefined, 1, true, together(voice.voices.map((v) => v.sing)));
-	const [part = null] = doc.part ? withSings([doc.part], voice.all) : [];
+			? playStreams(doc.lines, doc.parts, doc.parts, voices)
+			: expand(doc.lines, undefined, 1, true, together(voices.map((v) => v.sing)));
 	const bars = flattenBars(played.events);
 	const pickup = numberFromPickup(bars);
 	return {
 		title: doc.title,
-		part,
-		parts: withSings(doc.parts, voice.all),
+		part: doc.part ? withSing(doc.part, who) : null,
+		parts: doc.parts.map((p) => withSing(p, who)),
 		credits: doc.credits,
 		lines: numbered(doc.lines, doc.lines, played, pickup),
 		events: played.events,
@@ -333,9 +354,9 @@ export function parseChart(text: string): ChartParse {
 		sections: played.sections,
 		diagnostics: sortDiagnostics([
 			...doc.diagnostics,
-			...voice.diagnostics,
+			...who.diagnostics,
 			...played.diagnostics,
-			...sungChecks(voice.voices, played.stopped),
+			...sungChecks(voices, played.stopped),
 		]),
 	};
 }
@@ -364,6 +385,85 @@ function extractOf(
 	return { lines, played: expand(lines, part.label, 1, true, sing) };
 }
 
+/** The source lines whose problems are an extract's own: the lines it holds, less other parts' bar lines. */
+function ownLines(lines: Line[], doc: Doc, part: DeclaredPart): Set<number> {
+	const kept = new Set(lines.map((l) => l.line));
+	// A stand-in may sit on another part's line; that part's problems are not this one's.
+	for (const l of doc.lines)
+		if ((l.kind === "bars" || l.kind === "invalid") && l.part && l.part !== part.label)
+			kept.delete(l.line);
+	return kept;
+}
+
+/** One part of a reading, or one of its lines (`extractPart`). */
+function extractRead(
+	{ doc, who, byLabel }: Read,
+	label: string,
+	lineName?: string,
+): ChartParse | null {
+	const part = byLabel.get(label.toLowerCase());
+	const voices = part ? voicesIn(who, part, lineName) : [];
+	const extract = part ? extractOf(doc, part, voices, lineName) : null;
+	if (!part || !extract) return null;
+	const { played } = extract;
+	const bars = flattenBars(played.events);
+	const pickup = numberFromPickup(bars);
+	// The lyric rows are their owner's, or the chart's when no part sings (grammar 7.7).
+	const rows = voices.some((v) => v.singer === who.owner);
+	const all = numbered(extract.lines, doc.lines, played, pickup);
+	const lines = rows ? all : all.filter((l) => l.kind !== "lyrics");
+	const kept = ownLines(lines, doc, part);
+	const shown = withSing(part, who);
+	return {
+		title: doc.title,
+		part: shown,
+		parts: [shown],
+		credits: doc.credits,
+		lines,
+		events: played.events,
+		bars,
+		pickup,
+		sections: played.sections,
+		diagnostics: sortDiagnostics([
+			...[...doc.diagnostics, ...who.diagnostics].filter((d) => kept.has(d.line)),
+			...played.diagnostics,
+			...sungChecks(voices, played.stopped),
+		]),
+	};
+}
+
+/**
+ * A chart read once, to be parsed more than one way: whole, and as each of
+ * its parts and lines. A parse it gives is the one `parseChart` or
+ * `extractPart` gives of the same text, without reading the text again.
+ * The parses share what was read (a bar line's cells, a chord), so treat
+ * them as values to read, not to change.
+ */
+export type ChartReading = {
+	/** The whole chart, as `parseChart` gives it. */
+	parse(): ChartParse;
+	/** One part, or one of its lines, as `extractPart` gives it: null for a label or a line the chart doesn't have. */
+	part(label: string, lineName?: string): ChartParse | null;
+};
+
+/**
+ * Read a chart's text once for several parses of it (`ChartReading`): an
+ * export writing every part asks for each from one reading, where
+ * `extractPart` would read the text again for every part. Never throws.
+ */
+export function readChart(text: string): ChartReading {
+	const chart = read(text);
+	return {
+		parse: () => parseRead(chart),
+		part: (label, lineName) => extractRead(chart, label, lineName),
+	};
+}
+
+/** Read a whole barmark chart: the document as written and the bars in play order. Never throws. */
+export function parseChart(text: string): ChartParse {
+	return parseRead(read(text));
+}
+
 /**
  * One part of a chart as a single-part chart (grammar 7.4): the tutti bars,
  * its own bars, and `N.C.` marked `tacet` where it rests. With `lineName`,
@@ -376,38 +476,5 @@ function extractOf(
  * with that label, or the part no line of that name. Never throws.
  */
 export function extractPart(text: string, label: string, lineName?: string): ChartParse | null {
-	const doc = readDocument(text);
-	const part = doc.parts.find((p) => p.label?.toLowerCase() === label.toLowerCase());
-	const voice = voicesOf(doc.lines, doc.parts);
-	const voices = part ? voicesIn(voice.voices, part, lineName) : [];
-	const extract = part ? extractOf(doc, part, voices, lineName) : null;
-	if (!part || !extract) return null;
-	const { played } = extract;
-	const bars = flattenBars(played.events);
-	const pickup = numberFromPickup(bars);
-	// The lyric rows are their owner's, or the chart's when no part sings (grammar 7.7).
-	const rows = voices.some((v) => v.singer === voice.owner);
-	const all = numbered(extract.lines, doc.lines, played, pickup);
-	const lines = rows ? all : all.filter((l) => l.kind !== "lyrics");
-	const kept = new Set(lines.map((l) => l.line));
-	// A stand-in may sit on another part's line; that part's problems are not this one's.
-	for (const l of doc.lines)
-		if ((l.kind === "bars" || l.kind === "invalid") && l.part && l.part !== part.label)
-			kept.delete(l.line);
-	return {
-		title: doc.title,
-		part: withSings([part], voice.all)[0] ?? part,
-		parts: withSings([part], voice.all),
-		credits: doc.credits,
-		lines,
-		events: played.events,
-		bars,
-		pickup,
-		sections: played.sections,
-		diagnostics: sortDiagnostics([
-			...[...doc.diagnostics, ...voice.diagnostics].filter((d) => kept.has(d.line)),
-			...played.diagnostics,
-			...sungChecks(voices, played.stopped),
-		]),
-	};
+	return extractRead(read(text), label, lineName);
 }

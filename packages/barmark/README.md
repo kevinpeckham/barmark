@@ -49,6 +49,7 @@ import {
 	printParsed,
 	printPart,
 	projectPart,
+	readChart,
 	spellPitch,
 	transposeChart,
 } from "barmark";
@@ -107,6 +108,20 @@ extractPart(text, "Pno"); // one part as a single-part ChartParse, or null
 printPart(text, "Pno"); // the same as text: tacet bars written N.C.
 projectPart(chart.lines, chart.parts, "Pno"); // one part's lines
 ```
+
+For more than one of these from the same text, read it once:
+
+```ts
+const reading = readChart(text); // the text read once
+reading.parse(); // what parseChart(text) gives
+reading.part("Pno"); // what extractPart(text, "Pno") gives
+reading.part("Pno", "LH"); // and a line of it (below)
+```
+
+Each call gives a new parse, and none reads the text again: writing
+every part of a 15-part chart this way takes about a fifteenth of the
+time. The parses of one reading share what was read, so read them and
+don't change them.
 
 A part can also write up to four **lines** that play together, a
 pianist's two hands (grammar 7.6), and name its instrument and clef
