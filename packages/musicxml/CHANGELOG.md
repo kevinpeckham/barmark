@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-10
+
 ### Fixed
 
 - **A chart of a few kilobytes can no longer make the export write
@@ -909,7 +911,8 @@ and each grammar example's sounding notes and chord symbols.
 - **Errors:** a chart with errors, or with no bars, returns its
   diagnostics and no XML; characters XML can't hold are left out.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.12.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.12.1...HEAD
+[0.12.1]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.12.0...musicxml-v0.12.1
 [0.12.0]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.11.0...musicxml-v0.12.0
 [0.11.0]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.10.2...musicxml-v0.11.0
 [0.10.2]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.10.1...musicxml-v0.10.2

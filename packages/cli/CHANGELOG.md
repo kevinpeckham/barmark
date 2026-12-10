@@ -6,6 +6,23 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-10
+
+### Fixed
+
+- **`barmark export` (MusicXML) and `barmark render --score` refuse a
+  short chart that would write an enormous score.** A large note set
+  played many times, copied by `%`, held bar after bar, or shared by
+  many parts could write hundreds of megabytes from a few kilobytes of
+  chart, or run out of memory. The export now counts notes, not slots,
+  and counts the bars a `%` copies and the bars every part plays; past
+  250,000 `export` prints the reason and what to do, `render --score`
+  says the score is too large to draw, and each exits 1. Ordinary
+  charts are written exactly as before.
+- **A chart with a very large number of text lines no longer crashes
+  the export.**
+- Uses @barmark/musicxml 0.12.1.
+
 ## [0.24.0] - 2026-12-09
 
 ### Added
@@ -699,7 +716,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.1...HEAD
+[0.24.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.0...cli-v0.24.1
 [0.24.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.23.0...cli-v0.24.0
 [0.23.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.1...cli-v0.23.0
 [0.22.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.0...cli-v0.22.1

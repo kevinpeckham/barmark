@@ -27,7 +27,7 @@
     },
     "packages/cli": {
       "name": "@barmark/cli",
-      "version": "0.24.0",
+      "version": "0.24.1",
       "bin": {
         "barmark": "./dist/cli.js",
       },
@@ -86,7 +86,7 @@
     },
     "packages/musicxml": {
       "name": "@barmark/musicxml",
-      "version": "0.12.0",
+      "version": "0.12.1",
       "dependencies": {
         "barmark": "workspace:>=0.27.0 <1.0.0",
         "fast-xml-parser": "5.12.1",
