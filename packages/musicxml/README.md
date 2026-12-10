@@ -32,24 +32,38 @@ none). Whatever it is set to, the export writes at most 250,000 notes,
 words and syllables beyond what it writes once (`MAX_WRITTEN_OUT` in
 `budget.ts`), over every part and line: the bars it writes a second time or
 more, where MusicXML can't hold the chart's repeats, replays or jumps; the
-bars a `%` copies; a bar every part plays (free in the first part to write
-it, paid by every other); and the notes a hold carries on, even in a bar
-written once. Every note counts, each pitch of a note set or voicing in
-each value it is written in, as do words, syllables, headings and rehearsal
-marks by their length, and a lyric staff's rhythm by its values. A chart
-that needs more is refused with `{ ok: false, tooLarge: true }` and a
-diagnostic saying to play, copy or hold its busiest bars less or export one
-part, before any of that is built. The examples count at most 912 and a
-15-part big-band chart of 500 bars with tutti bars 63,331. At the limit an
-export takes about 2 seconds and 380 MB on our machine (MusicXML of up to
-76 MB), with the chart's own bars written once, which are not counted but
-for their holds, on top: at most about 60 MB, 2 seconds and 300 MB more
-(10,000 bars of 32/2; with a chart at the limit, 115 MB, 3 seconds and 480
-MB in all). A chart of very many parts takes time in proportion to its
-parts times its length before anything is counted: 1,500 parts and one bar
-of 4,000 notes take about 40 seconds to be refused. The
-[`barmark` command](https://www.npmjs.com/package/@barmark/cli) does the
-same from a terminal: `barmark export --musicxml chart.md --out
+bars a `%` copies; a bar every part plays (free only in the export's first
+part line to write it, paid by every other part and line, a first part's
+bare line beside its named lines too); and the notes a hold carries on,
+even in a bar written once. Every note counts, each pitch of a note set or
+voicing in each value it is written in, as do words, syllables, headings
+and rehearsal marks by their length, and a lyric staff's rhythm by its
+values. A chart that needs more is refused with `{ ok: false, tooLarge:
+true }` and a diagnostic saying to play, copy or hold its busiest bars less
+or export one part. The part that would cross the limit is refused before
+it is built; in a chart of parts, the parts before it are built and written
+first, within the limit. The examples count at most 912 and a 15-part
+big-band chart of 500 bars with tutti bars 63,331.
+
+At the limit an export takes about 2 seconds and 450 MB on our machine
+under Bun (the standalone `barmark` binary; under Node, 380 MB), and writes
+up to 76 MB of MusicXML. The chart's own bars, written once, are not
+counted but for their holds, and come on top: what they take grows with
+the chart's own length. 10,000 bare bars of 32/2 (a 41 KB chart) take
+about 60 MB, 3 seconds and 370 MB more; with a chart at the limit, 115 MB,
+4 seconds and 590 MB in all; a 125 KB chart of bars under long lyric rows,
+written once, 95 MB, 4.5 seconds and 490 MB. A chart too large to write at
+all (a string longer than JavaScript holds) is refused with `tooLarge` and
+a diagnostic saying to export one part or split the chart.
+
+A known limit, queued: every part is read on its own before anything is
+counted, which takes time in proportion to the parts times the chart's
+length, for a chart the export accepts as for one it refuses: 1,500 parts
+and one bar of 4,000 notes take about 40 seconds, and up to about 750 MB
+when refused.
+
+The [`barmark` command](https://www.npmjs.com/package/@barmark/cli) does
+the same from a terminal: `barmark export --musicxml chart.md --out
 chart.musicxml`.
 
 ## Import

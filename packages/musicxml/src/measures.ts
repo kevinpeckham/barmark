@@ -587,11 +587,10 @@ function closeText(w: Walk): void {
 	w.pending.text = [];
 	closeSection(w);
 	const last = w.out[w.out.length - 1];
-	if (!last) {
-		w.pending.lead.push(...text);
-		return;
-	}
-	last.foot.push(...text);
+	// A loop, not `push(...text)`: one argument a line overflows Node's stack.
+	const into = last ? last.foot : w.pending.lead;
+	for (const t of text) into.push(t);
+	if (!last) return;
 	if (last.played !== null) w.feet.set(last.played, last.foot);
 }
 

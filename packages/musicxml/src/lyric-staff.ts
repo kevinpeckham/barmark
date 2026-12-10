@@ -104,36 +104,47 @@ function tokensOf(cell: LyricSlot[], length: Frac): Token[] {
 
 type Segment = { at: Frac; length: Frac; kind: "attack" | "held" | "rest" };
 
-/** A fraction's key: fractions are kept in lowest terms, so equal onsets share one. */
-const onsetKey = (at: Frac) => `${at.n}/${at.d}`;
+/** An onset of the bar and each verse's first token there: `kind` by verse. */
+type Onset = { at: Frac; kinds: Map<number, Token["kind"]> };
 
-/** A verse's tokens by onset, the first at each: one lookup an onset, where a scan of the row made a crowded bar quadratic. */
-function kindsByOnset(tokens: Token[]): Map<string, Token["kind"]> {
-	const out = new Map<string, Token["kind"]>();
-	for (const t of tokens) if (!out.has(onsetKey(t.at))) out.set(onsetKey(t.at), t.kind);
+/** Every verse's tokens grouped by onset, in order, the bar's start always one: a sort, not a lookup per verse per onset. */
+function onsetsOf(verses: Token[][]): Onset[] {
+	// Stable: at one onset, each verse's tokens keep their order, so its first comes first.
+	const tokens = verses
+		.flatMap((row, v) => row.map((t) => ({ ...t, v })))
+		.sort((a, b) => cmp(a.at, b.at));
+	const out: Onset[] = [{ at: ZERO, kinds: new Map() }];
+	for (const t of tokens) {
+		const last = out[out.length - 1] as Onset;
+		const here = cmp(last.at, t.at) === 0 ? last : { at: t.at, kinds: new Map() };
+		if (here !== last) out.push(here);
+		if (!here.kinds.has(t.v)) here.kinds.set(t.v, t.kind);
+	}
 	return out;
 }
 
 /**
  * The staff's rhythm in a bar, from every verse's row: a new slash where
  * any verse sings a syllable, held while any holds one, a rest where all
- * breathe. `carried` says the staff was sounding as the bar began.
+ * breathe. `carried` says the staff was sounding as the bar began. Each
+ * onset reads only the verses with a token there, so a bar of many verses
+ * and onsets takes time in proportion to its tokens, not verses times
+ * onsets (Vercel's finding 61).
  */
 function segmentsOf(verses: Token[][], length: Frac, carried: boolean): Segment[] {
-	const starts = [ZERO, ...verses.flat().map((t) => t.at)]
-		.sort(cmp)
-		.filter((at, i, all) => i === 0 || cmp(at, all[i - 1] as Frac) !== 0);
 	const sounding = verses.map(() => carried);
-	const kinds = verses.map(kindsByOnset);
-	return starts.map((at, i) => {
+	let count = carried ? verses.length : 0;
+	const onsets = onsetsOf(verses);
+	return onsets.map(({ at, kinds }, i) => {
 		let attack = false;
-		kinds.forEach((byOnset, v) => {
-			const kind = byOnset.get(onsetKey(at));
+		for (const [v, kind] of kinds) {
+			const was = sounding[v] === true;
 			if (kind === "syllable") attack = sounding[v] = true;
 			else if (kind === "breath") sounding[v] = false;
-		});
-		const kind = attack ? "attack" : sounding.some(Boolean) ? "held" : "rest";
-		return { at, length: minus(starts[i + 1] ?? length, at), kind };
+			count += Number(sounding[v]) - Number(was);
+		}
+		const kind = attack ? "attack" : count > 0 ? "held" : "rest";
+		return { at, length: minus(onsets[i + 1]?.at ?? length, at), kind };
 	});
 }
 

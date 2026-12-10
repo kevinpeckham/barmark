@@ -316,13 +316,46 @@ const tooMuchWork: MusicXmlResult = {
  */
 export function exportMusicXml(chart: string, options: MusicXmlOptions = {}): MusicXmlResult {
 	const limit = options.maxLength;
-	try {
+	return guarded(() => {
 		if (limit === undefined) return writeMusicXml(chart, options);
 		const r = writeMusicXml(chart, options, { left: limit });
 		return r.ok && r.xml.length > limit ? tooLarge(limit) : r;
+	}, limit);
+}
+
+/** What the export charges a chart's work budget, with no limit: for tests and measurement, on small charts (it writes them). */
+export function exportCharge(chart: string, options: MusicXmlOptions = {}): number {
+	const work: Work = { left: Number.MAX_SAFE_INTEGER };
+	writeMusicXml(chart, options, undefined, work);
+	return Number.MAX_SAFE_INTEGER - work.left;
+}
+
+/** A chart too large to write at all: a string or the stack past what JavaScript holds. */
+const tooLargeToWrite: MusicXmlResult = {
+	ok: false,
+	tooLarge: true,
+	diagnostics: [
+		{
+			line: 0,
+			severity: "error",
+			message: "the chart is too large to write as MusicXML: export one part, or split the chart",
+			token: "",
+		},
+	],
+};
+
+/**
+ * `write`'s answer, or a refusal when it stops: past the work budget, past
+ * `limit` (`maxLength`), or with a `RangeError` (a string longer than
+ * JavaScript holds, or a stack overflowed). Any other error propagates.
+ */
+export function guarded(write: () => MusicXmlResult, limit?: number): MusicXmlResult {
+	try {
+		return write();
 	} catch (e) {
 		if (e instanceof TooMuchWork) return tooMuchWork;
 		if (limit !== undefined && e instanceof TooLarge) return tooLarge(limit);
+		if (e instanceof RangeError) return tooLargeToWrite;
 		throw e;
 	}
 }
@@ -352,7 +385,12 @@ function tuttiLines(parse: ChartParse): Set<number> {
 	return out;
 }
 
-function writeMusicXml(chart: string, options: MusicXmlOptions, budget?: Budget): MusicXmlResult {
+function writeMusicXml(
+	chart: string,
+	options: MusicXmlOptions,
+	budget?: Budget,
+	work: Work = { left: MAX_WRITTEN_OUT },
+): MusicXmlResult {
 	const read = sourcesFor(chart, options);
 	if ("failed" in read) return { ok: false, diagnostics: read.failed };
 	const { parse, sources } = read;
@@ -365,7 +403,7 @@ function writeMusicXml(chart: string, options: MusicXmlOptions, budget?: Budget)
 		identificationXml(parse.credits),
 		el("part-list", {}, [...sources.map(scorePart), words ? lyricScorePart(wordsId) : ""]),
 	];
-	const work: Work = { left: MAX_WRITTEN_OUT, tutti: tuttiLines(parse) };
+	work.tutti = tuttiLines(parse);
 	const written = partsXml(sources, work, budget);
 	const parts = [
 		...written.xml,

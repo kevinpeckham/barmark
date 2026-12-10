@@ -23,14 +23,31 @@ package uses [semantic versioning](https://semver.org/).
   plays, for every part but the first to write it; the notes a hold
   carries on, even in a bar written once; and a lyric staff's rhythm by
   its values. The limit is now 250,000 (README, "Limits"): at it an export
-  takes about 2 seconds and 380 MB, with the chart's own bars written once
-  on top (at most about 60 MB, 2 seconds and 300 MB more). A chart past it
+  takes about 2 seconds and 450 MB under Bun (380 MB under Node), and the
+  chart's own bars written once come on top, growing with the chart's
+  length (10,000 bare bars of 32/2, a 41 KB chart: about 60 MB, 3 seconds
+  and 370 MB more). The part that would cross the limit is refused before
+  it is built; in a chart of parts, the parts before it are built first,
+  within the limit. A chart past it
   is refused with `tooLarge` and the diagnostic "the chart would write
   more than 250,000 notes, words and syllables in MusicXML beyond what it
   writes once (bars its repeats, replays and jumps write out, bars a %
   copies, bars every part plays, notes a hold carries on): play, copy or
   hold its busiest bars less, or export one part". Every chart within the
   limit exports exactly as before; the examples count at most 912.
+- **The export no longer throws on a chart too large to write.** One bar
+  and 130,000 text lines overflowed Node's stack (`RangeError: Maximum call
+  stack size exceeded`, on the version before this too), and a chart of
+  1,400 bars of 32/2 under two long lyric rows, written once, ran past the
+  longest string JavaScript holds (`RangeError: Invalid string length`,
+  after 18 seconds and a gigabyte). The text lines are now gathered without
+  the stack, and a `RangeError` while writing is answered with `tooLarge`
+  and the diagnostic "the chart is too large to write as MusicXML: export
+  one part, or split the chart".
+- **A lyric staff of many verses over a row of many onsets no longer takes
+  verses times onsets to read** (Vercel's Security Review, finding 61): a
+  1 MB chart of 10,000 verses over a row of 300,000 breaths is refused in
+  half a second, where its rhythm alone was three billion lookups.
 
 ## [0.12.0] - 2026-12-09
 
