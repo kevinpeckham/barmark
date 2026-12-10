@@ -9,6 +9,8 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-10
+
 ### Added
 
 - **`readChart(text)`: a chart read once, for several parses of it.**
@@ -1147,7 +1149,8 @@ The first working release: the reference parser and printer for the
 
 - **A placeholder package that holds the `barmark` name** while the spec and parser are written.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.29.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.30.0...HEAD
+[0.30.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.29.1...barmark-v0.30.0
 [0.29.1]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.29.0...barmark-v0.29.1
 [0.29.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.28.0...barmark-v0.29.0
 [0.28.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.27.0...barmark-v0.28.0

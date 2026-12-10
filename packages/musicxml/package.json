@@ -1,6 +1,6 @@
 {
 	"name": "@barmark/musicxml",
-	"version": "0.12.1",
+	"version": "0.12.2",
 	"description": "Convert between barmark chord charts and MusicXML 4.0: export charts with several parts, and import MusicXML or .mxl scores, for MuseScore, Dorico, Sibelius and Finale.",
 	"type": "module",
 	"exports": {
@@ -41,7 +41,7 @@
 		"url": "https://github.com/kevinpeckham/barmark/issues"
 	},
 	"dependencies": {
-		"barmark": "workspace:>=0.27.0 <1.0.0",
+		"barmark": "workspace:>=0.30.0 <1.0.0",
 		"fast-xml-parser": "5.12.1"
 	},
 	"scripts": {
