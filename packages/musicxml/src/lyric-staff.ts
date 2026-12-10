@@ -26,6 +26,7 @@ import {
 	type Frac,
 	frac,
 	memberLength,
+	meterValues,
 	minus,
 	plus,
 	times,
@@ -103,36 +104,47 @@ function tokensOf(cell: LyricSlot[], length: Frac): Token[] {
 
 type Segment = { at: Frac; length: Frac; kind: "attack" | "held" | "rest" };
 
-/** A fraction's key: fractions are kept in lowest terms, so equal onsets share one. */
-const onsetKey = (at: Frac) => `${at.n}/${at.d}`;
+/** An onset of the bar and each verse's first token there: `kind` by verse. */
+type Onset = { at: Frac; kinds: Map<number, Token["kind"]> };
 
-/** A verse's tokens by onset, the first at each: one lookup an onset, where a scan of the row made a crowded bar quadratic. */
-function kindsByOnset(tokens: Token[]): Map<string, Token["kind"]> {
-	const out = new Map<string, Token["kind"]>();
-	for (const t of tokens) if (!out.has(onsetKey(t.at))) out.set(onsetKey(t.at), t.kind);
+/** Every verse's tokens grouped by onset, in order, the bar's start always one: a sort, not a lookup per verse per onset. */
+function onsetsOf(verses: Token[][]): Onset[] {
+	// Stable: at one onset, each verse's tokens keep their order, so its first comes first.
+	const tokens = verses
+		.flatMap((row, v) => row.map((t) => ({ ...t, v })))
+		.sort((a, b) => cmp(a.at, b.at));
+	const out: Onset[] = [{ at: ZERO, kinds: new Map() }];
+	for (const t of tokens) {
+		const last = out[out.length - 1] as Onset;
+		const here = cmp(last.at, t.at) === 0 ? last : { at: t.at, kinds: new Map() };
+		if (here !== last) out.push(here);
+		if (!here.kinds.has(t.v)) here.kinds.set(t.v, t.kind);
+	}
 	return out;
 }
 
 /**
  * The staff's rhythm in a bar, from every verse's row: a new slash where
  * any verse sings a syllable, held while any holds one, a rest where all
- * breathe. `carried` says the staff was sounding as the bar began.
+ * breathe. `carried` says the staff was sounding as the bar began. Each
+ * onset reads only the verses with a token there, so a bar of many verses
+ * and onsets takes time in proportion to its tokens, not verses times
+ * onsets (Vercel's finding 61).
  */
 function segmentsOf(verses: Token[][], length: Frac, carried: boolean): Segment[] {
-	const starts = [ZERO, ...verses.flat().map((t) => t.at)]
-		.sort(cmp)
-		.filter((at, i, all) => i === 0 || cmp(at, all[i - 1] as Frac) !== 0);
 	const sounding = verses.map(() => carried);
-	const kinds = verses.map(kindsByOnset);
-	return starts.map((at, i) => {
+	let count = carried ? verses.length : 0;
+	const onsets = onsetsOf(verses);
+	return onsets.map(({ at, kinds }, i) => {
 		let attack = false;
-		kinds.forEach((byOnset, v) => {
-			const kind = byOnset.get(onsetKey(at));
+		for (const [v, kind] of kinds) {
+			const was = sounding[v] === true;
 			if (kind === "syllable") attack = sounding[v] = true;
 			else if (kind === "breath") sounding[v] = false;
-		});
-		const kind = attack ? "attack" : sounding.some(Boolean) ? "held" : "rest";
-		return { at, length: minus(starts[i + 1] ?? length, at), kind };
+			count += Number(sounding[v]) - Number(was);
+		}
+		const kind = attack ? "attack" : count > 0 ? "held" : "rest";
+		return { at, length: minus(onsets[i + 1]?.at ?? length, at), kind };
 	});
 }
 
@@ -215,13 +227,34 @@ function staffBar(m: Measure, cells: Map<number, LyricSlot[]>, carried: boolean)
 	return { bar, held: segments[0]?.kind === "held", sounding: segments.at(-1)?.kind !== "rest" };
 }
 
+/**
+ * What a measure of the staff writes beyond the score's, charged to the work
+ * budget: each verse's tokens read, one each, and each of its rhythm's
+ * segments (`segmentsOf`, every verse's onsets together), one and a note for
+ * each value it is written in.
+ */
+function rhythmCost(rows: Rows, m: Measure, bar: PlayedBar | undefined): number {
+	if (!bar) return 0;
+	const length = barLength(m.meter);
+	const verses = [...rowCells(rows, bar).values()].map((cell) => tokensOf(cell, length));
+	let n = 0;
+	// Every verse's tokens, read here and again by the writer, before the rhythm
+	// they make: verses sharing their onsets cost work beyond the segments.
+	for (const tokens of verses) n += tokens.length;
+	for (const s of segmentsOf(verses, length, false))
+		n += 1 + meterValues(s.at, s.length, m.meter, s.kind === "rest").length;
+	return n;
+}
+
 /** The lyric staff's bars, in written order. */
 function staffBars(parse: ChartParse, work?: Work): MeasureEvents[] {
 	const byIndex = new Map(parse.bars.map((b) => [b.index, b]));
 	const rows = rowsIn(parse);
 	const out: MeasureEvents[] = [];
 	let carried = false;
-	for (const written of writtenMeasures(parse, work)) {
+	const extra = (m: Measure) =>
+		rhythmCost(rows, m, m.played === null ? undefined : byIndex.get(m.played));
+	for (const written of writtenMeasures(parse, work, extra)) {
 		const m = bareMeasure(written);
 		const played = m.played === null ? undefined : byIndex.get(m.played);
 		const { bar, held, sounding } = staffBar(

@@ -375,8 +375,10 @@ export function voicesFor(staves: 1 | 2, lines: number): { voice: number; staff:
  * next voice on the upper staff, after the named lines' places.
  */
 function besideNamed(places: { voice: number; staff: number }[]): { voice: number; staff: number } {
-	const upper = places.filter((p) => p.staff === 1).map((p) => p.voice);
-	return { voice: Math.max(0, ...upper) + 1, staff: 1 };
+	// A loop, not `Math.max(...voices)`: one argument a named line could overflow Node's stack.
+	let voice = 0;
+	for (const p of places) if (p.staff === 1) voice = Math.max(voice, p.voice);
+	return { voice: voice + 1, staff: 1 };
 }
 
 /** Each line's place, clef and stems: a staff two lines share stems its first line up and the others down. */

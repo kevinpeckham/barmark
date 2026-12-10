@@ -296,7 +296,7 @@ const tooLarge = (limit: number): MusicXmlResult => ({
 	],
 });
 
-/** Bars written out again past `MAX_WRITTEN_OUT`: refused, before their events are built. */
+/** Work past `MAX_WRITTEN_OUT` (bars written again, copied or played by every part, notes held on): refused, before their events are built. */
 const tooMuchWork: MusicXmlResult = {
 	ok: false,
 	tooLarge: true,
@@ -304,7 +304,7 @@ const tooMuchWork: MusicXmlResult = {
 		{
 			line: 0,
 			severity: "error",
-			message: `the chart would write more than ${MAX_WRITTEN_OUT.toLocaleString("en-US")} slots, words and syllables out again in MusicXML (its repeats, replays and jumps written out): play its busiest bars fewer times, or export one part`,
+			message: `the chart would write more than ${MAX_WRITTEN_OUT.toLocaleString("en-US")} notes, words and syllables in MusicXML beyond what it writes once (bars its repeats, replays and jumps write out, bars a % copies, bars every part plays, notes a hold carries on): play, copy or hold its busiest bars less, or export one part`,
 			token: "",
 		},
 	],
@@ -316,13 +316,46 @@ const tooMuchWork: MusicXmlResult = {
  */
 export function exportMusicXml(chart: string, options: MusicXmlOptions = {}): MusicXmlResult {
 	const limit = options.maxLength;
-	try {
+	return guarded(() => {
 		if (limit === undefined) return writeMusicXml(chart, options);
 		const r = writeMusicXml(chart, options, { left: limit });
 		return r.ok && r.xml.length > limit ? tooLarge(limit) : r;
+	}, limit);
+}
+
+/** What the export charges a chart's work budget, with no limit: for tests and measurement, on small charts (it writes them). */
+export function exportCharge(chart: string, options: MusicXmlOptions = {}): number {
+	const work: Work = { left: Number.MAX_SAFE_INTEGER };
+	writeMusicXml(chart, options, undefined, work);
+	return Number.MAX_SAFE_INTEGER - work.left;
+}
+
+/** A chart too large to write at all: a string or the stack past what JavaScript holds. */
+const tooLargeToWrite: MusicXmlResult = {
+	ok: false,
+	tooLarge: true,
+	diagnostics: [
+		{
+			line: 0,
+			severity: "error",
+			message: "the chart is too large to write as MusicXML: export one part, or split the chart",
+			token: "",
+		},
+	],
+};
+
+/**
+ * `write`'s answer, or a refusal when it stops: past the work budget, past
+ * `limit` (`maxLength`), or with a `RangeError` (a string longer than
+ * JavaScript holds, or a stack overflowed). Any other error propagates.
+ */
+export function guarded(write: () => MusicXmlResult, limit?: number): MusicXmlResult {
+	try {
+		return write();
 	} catch (e) {
 		if (e instanceof TooMuchWork) return tooMuchWork;
 		if (limit !== undefined && e instanceof TooLarge) return tooLarge(limit);
+		if (e instanceof RangeError) return tooLargeToWrite;
 		throw e;
 	}
 }
@@ -344,7 +377,20 @@ function sourcesFor(
 	return { parse, sources };
 }
 
-function writeMusicXml(chart: string, options: MusicXmlOptions, budget?: Budget): MusicXmlResult {
+/** The source lines of a chart's tutti bar lines, which every part writes: none in a chart of no parts. */
+function tuttiLines(parse: ChartParse): Set<number> {
+	const out = new Set<number>();
+	if (parse.parts.length === 0) return out;
+	for (const l of parse.lines) if (l.kind === "bars" && l.part === undefined) out.add(l.line);
+	return out;
+}
+
+function writeMusicXml(
+	chart: string,
+	options: MusicXmlOptions,
+	budget?: Budget,
+	work: Work = { left: MAX_WRITTEN_OUT },
+): MusicXmlResult {
 	const read = sourcesFor(chart, options);
 	if ("failed" in read) return { ok: false, diagnostics: read.failed };
 	const { parse, sources } = read;
@@ -357,7 +403,7 @@ function writeMusicXml(chart: string, options: MusicXmlOptions, budget?: Budget)
 		identificationXml(parse.credits),
 		el("part-list", {}, [...sources.map(scorePart), words ? lyricScorePart(wordsId) : ""]),
 	];
-	const work: Work = { left: MAX_WRITTEN_OUT };
+	work.tutti = tuttiLines(parse);
 	const written = partsXml(sources, work, budget);
 	const parts = [
 		...written.xml,

@@ -6,9 +6,10 @@
  */
 import { describe, expect, test } from "bun:test";
 import { parseChart } from "barmark";
-import { MAX_WRITTEN_OUT } from "../src/budget.js";
+import { MAX_WRITTEN_OUT, TooMuchWork } from "../src/budget.js";
 import { exportMusicXml } from "../src/index.js";
-import { type Measure, writtenMeasures } from "../src/measures.js";
+import { lyricPartXml } from "../src/lyric-staff.js";
+import { chargedMeasures, type Measure, writtenMeasures } from "../src/measures.js";
 
 const slots = (n: number) => Array.from({ length: n }, () => "C").join(" ");
 
@@ -40,41 +41,50 @@ describe("bars written out again", () => {
 		test(`${name}: grow with plays times slots, while the chart does not`, () => {
 			const [small, large] = [chart(1000, 50), chart(1000, 400)];
 			expect(large.length / small.length).toBeLessThan(1.01);
-			const [a, b] = [small, large].map((t) => again(writtenMeasures(parseChart(t))));
+			const [a, b] = [small, large].map((t) =>
+				again(writtenMeasures(parseChart(t), { left: Number.POSITIVE_INFINITY })),
+			);
 			expect((b as number) / (a as number)).toBeGreaterThan(7);
 		});
 
 	for (const [name, chart] of Object.entries(SHAPES))
 		test(`${name}: past the limit, the export refuses, saying what to do`, () => {
-			const r = exportMusicXml(chart(2000, 1000));
+			// Just past it (about 10,000 a play again): some 10 MB if it were wrongly accepted.
+			const r = exportMusicXml(chart(2000, 27));
 			expect(r.ok).toBe(false);
 			if (r.ok) return;
 			expect(r.tooLarge).toBe(true);
 			expect(r.diagnostics.map((d) => d.message)).toEqual([
-				"the chart would write more than 1,000,000 slots, words and syllables out again in MusicXML (its repeats, replays and jumps written out): play its busiest bars fewer times, or export one part",
+				"the chart would write more than 250,000 notes, words and syllables in MusicXML beyond what it writes once (bars its repeats, replays and jumps write out, bars a % copies, bars every part plays, notes a hold carries on): play, copy or hold its busiest bars less, or export one part",
 			]);
 		});
 
-	test("the finding's chart, 40 KB, is refused at once", () => {
-		const start = performance.now();
-		const r = exportMusicXml(SHAPES["a Fine before the first bar"](20_000, 5_000));
-		expect(r.ok).toBe(false);
-		// Refused before a single event is built; the old export ran out of memory.
-		expect(performance.now() - start).toBeLessThan(5_000);
+	test("the finding's 40 KB bar of 20,000 chords is refused at once", () => {
+		// By the charge alone: refused before a single event is built (the old export ran
+		// out of memory). Played 100 times, not the finding's 5,000: a test without the
+		// charge's stop then still ends in seconds.
+		const parse = parseChart(SHAPES["a Fine before the first bar"](20_000, 100));
+		expect(() => chargedMeasures(parse, { left: MAX_WRITTEN_OUT })).toThrow(TooMuchWork);
 	});
 
 	test("at the limit a chart is written out; one slot past it, refused", () => {
 		const chart = SHAPES["a Fine before the first bar"];
-		// 101 plays of ten slots: 100 plays again, 1,000 slots.
-		expect(() => writtenMeasures(parseChart(chart(10, 101)), { left: 1000 })).not.toThrow();
-		expect(() => writtenMeasures(parseChart(chart(10, 102)), { left: 1000 })).toThrow();
-		expect(MAX_WRITTEN_OUT).toBe(1_000_000);
+		// 101 plays of ten C chords in 4/4: 100 plays again, each 55: one for the measure,
+		// four for its beats, and five for each chord (one, its symbol's three notes, its slash).
+		expect(() => writtenMeasures(parseChart(chart(10, 101)), { left: 5500 })).not.toThrow();
+		expect(() => writtenMeasures(parseChart(chart(10, 101)), { left: 5499 })).toThrow();
+		expect(() => writtenMeasures(parseChart(chart(10, 102)), { left: 5500 })).toThrow();
+		expect(MAX_WRITTEN_OUT).toBe(250_000);
 	});
 
 	test("syllables count: a lyric row under a replayed bar", () => {
 		const row = Array.from({ length: 600 }, () => "la").join(" ");
 		const text = `## A\n|: C :|\nlyrics: | ${row} |\n${"## B\n| D |\n## A\n".repeat(2)}`;
-		expect(() => writtenMeasures(parseChart(text), { left: 2000 })).toThrow();
-		expect(() => writtenMeasures(parseChart(text), { left: 10_000 })).not.toThrow();
+		// No note sings them: the lyric staff writes them, and is charged for them and
+		// for each token it reads (16,844 in all).
+		const staff = (left: number) => () =>
+			lyricPartXml(parseChart(text), "P2", false, undefined, { left });
+		expect(staff(15_000)).toThrow();
+		expect(staff(20_000)).not.toThrow();
 	});
 });

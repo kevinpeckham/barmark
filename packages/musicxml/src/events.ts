@@ -76,7 +76,7 @@ function simple(slot: SimpleSlot, length: Frac, words: string[], lyrics: Sung[] 
 }
 
 /** A group's members' lengths: a dotted figure's three to one, or equal shares (barmark's grammar 2.2). */
-function memberLengths(slot: Frac, members: SimpleSlot[]): Frac[] {
+export function memberLengths(slot: Frac, members: SimpleSlot[]): Frac[] {
 	const dotted = members.findIndex((m) => m.dotted);
 	if (dotted < 0) return members.map(() => memberLength(slot, members.length));
 	return members.map((_, j) => times(slot, frac(j === dotted ? 3 : 1, 4)));

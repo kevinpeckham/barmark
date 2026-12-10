@@ -64,3 +64,30 @@ test(
 	},
 	TIMING_TIMEOUT,
 );
+
+/**
+ * Vercel's finding 61: a bar under `verses` numbered rows, the first one
+ * syllable and `breaths - 1` breaths, the rest one breath each. The lyric
+ * staff's rhythm (`segmentsOf`) looked up every verse at every onset.
+ */
+const breaths = (verses: number, breaths: number) =>
+	[
+		"| C |",
+		`lyrics 1: | a${" --".repeat(breaths - 1)} |`,
+		...Array.from({ length: verses - 1 }, (_, i) => `lyrics ${i + 2}: | -- |`),
+		"",
+	].join("\n");
+
+test(
+	"many verses over a row of breaths: twice the verses and the onsets, about twice the time",
+	() => {
+		// Linear, about two; verses times onsets, about four.
+		expect(
+			growth(exported(breaths(300, 3000)), exported(breaths(600, 6000)), {
+				balance: 2,
+				under: 3,
+			}),
+		).toBeLessThan(3);
+	},
+	TIMING_TIMEOUT,
+);

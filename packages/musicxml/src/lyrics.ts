@@ -61,7 +61,7 @@ export function sungAtOf(sung: Sung[]): (at: Frac) => Sung[] {
  * Each measure's played bars: its own, and the passes no measure of their
  * own writes (a repeat's), on the measure of their bar's first play.
  */
-function barsOf(parse: ChartParse, measures: Measure[]): PlayedBar[][] {
+export function sungBars(parse: ChartParse, measures: Measure[]): PlayedBar[][] {
 	const claimed = new Set(measures.map((m) => m.played));
 	const first = new Map<number, number>();
 	const passes = new Map<number, PlayedBar[]>();
@@ -82,7 +82,7 @@ function barsOf(parse: ChartParse, measures: Measure[]): PlayedBar[][] {
 }
 
 /** A measure's verses, each once: a pass back over bars (a jump's) sings the words already there. */
-function versesOf(bars: PlayedBar[]): PlayedLyrics[] {
+export function versesOf(bars: PlayedBar[]): PlayedLyrics[] {
 	const seen = new Set<string>();
 	return bars
 		.flatMap((b) => b.lyrics ?? [])
@@ -106,7 +106,7 @@ const syllabicOf = (before: boolean, continues: boolean): Syllabic =>
  */
 export function withLyrics(parse: ChartParse, measures: Measure[]): void {
 	const before = new Map<string, Sung>();
-	barsOf(parse, measures).forEach((bars, i) => {
+	sungBars(parse, measures).forEach((bars, i) => {
 		const m = measures[i] as Measure;
 		m.lyrics = versesOf(bars).flatMap((l) => {
 			const key = `${l.part ?? ""}\u0000${l.verse}`;

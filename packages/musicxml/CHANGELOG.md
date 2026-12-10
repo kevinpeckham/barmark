@@ -6,6 +6,54 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A chart of a few kilobytes can no longer make the export write
+  hundreds of megabytes.** The limit on what the export writes again
+  counted a slot as one whatever it wrote, and never counted a bar copied
+  by `%`, a bar every part plays or the notes a hold carries on: a note
+  set of 1,000 pitches played 500 times in play order wrote 62 MB, the
+  same bar copied by 5,000 `%` 620 MB, 1,000 `C13` chords played 999
+  times 478 MB in 55 seconds (Vercel's Security Review), and one bar of
+  5,000 notes that 200 parts all play 124 MB. It now counts what is
+  written beyond what the chart writes once: every note (each pitch of a
+  note set or voicing, in each value it is written in), every beat, and
+  words, syllables, headings and rehearsal marks by their length, in the
+  bars written again, in every bar a `%` copies and in a bar every part
+  plays, for every part but the first to write it; the notes a hold
+  carries on, even in a bar written once; and a lyric staff's syllables
+  and breaths, every verse's, and its rhythm by
+  its values. The limit is now 250,000 (README, "Limits"): at it an export
+  takes about 2 seconds and 450 MB under Bun (380 MB under Node), and the
+  chart's own bars written once come on top, growing with the chart's
+  length (10,000 bare bars of 32/2, a 41 KB chart: about 60 MB, 3 seconds
+  and 370 MB more). The part that would cross the limit is refused before
+  it is built; in a chart of parts, the parts before it are built first,
+  within the limit. A chart past it
+  is refused with `tooLarge` and the diagnostic "the chart would write
+  more than 250,000 notes, words and syllables in MusicXML beyond what it
+  writes once (bars its repeats, replays and jumps write out, bars a %
+  copies, bars every part plays, notes a hold carries on): play, copy or
+  hold its busiest bars less, or export one part". Every chart within the
+  limit exports exactly as before; the examples count at most 912.
+- **The export no longer throws on a chart too large to write.** One bar
+  and 130,000 text lines overflowed Node's stack (`RangeError: Maximum call
+  stack size exceeded`, on the version before this too), and a chart of
+  1,400 bars of 32/2 under two long lyric rows, written once, ran past the
+  longest string JavaScript holds (`RangeError: Invalid string length`,
+  after 18 seconds and a gigabyte). The text lines are now gathered without
+  the stack, and a `RangeError` while writing is answered with `tooLarge`
+  and the diagnostic "the chart is too large to write as MusicXML: export
+  one part, or split the chart".
+- **A lyric staff of many verses over a row of many onsets no longer takes
+  verses times onsets to read** (Vercel's Security Review, finding 61): a
+  1 MB chart of 10,000 verses over a row of 300,000 breaths is refused in
+  about a second (0.7 s under Bun, 1.1 s under Node), where its rhythm
+  alone was three billion lookups. Each syllable and breath a lyric staff
+  reads is now charged too: 2,000 verses under a bar played 9,990 times
+  (a 39 KB chart) took 17.5 seconds to be written and is now refused in
+  about one.
+
 ## [0.12.0] - 2026-12-09
 
 ### Fixed
