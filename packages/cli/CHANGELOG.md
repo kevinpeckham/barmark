@@ -6,6 +6,19 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.24.2] - 2026-12-10
+
+### Changed
+
+- **`barmark export --musicxml` and `barmark render --score` are many
+  times faster on a chart of several parts.** The chart's text was read
+  again for every part; it is read once. A 15-part, 500-bar big-band
+  chart took 8 to 9 seconds to export and takes under one. What is
+  written is byte for byte the same.
+- **Every command parses a chart faster**, up to three times as fast
+  for a chart of notes.
+- Uses barmark 0.30.0 and @barmark/musicxml 0.12.2.
+
 ## [0.24.1] - 2026-12-10
 
 ### Fixed
@@ -716,7 +729,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.2...HEAD
+[0.24.2]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.1...cli-v0.24.2
 [0.24.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.0...cli-v0.24.1
 [0.24.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.23.0...cli-v0.24.0
 [0.23.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.1...cli-v0.23.0
