@@ -60,11 +60,10 @@ is written out: a 1.2 MB chart of bars under long lyric rows, written once,
 gives 593 MB of MusicXML at about 3 GB. Anyone exporting charts that are
 not their own should pass `maxLength`.
 
-A known limit, queued: every part is read on its own before anything is
-counted, which takes time in proportion to the parts times the chart's
-length, for a chart the export accepts as for one it refuses: 1,500 parts
-and one bar of 4,000 notes take about 40 seconds, and up to about 750 MB
-when refused.
+Every part is extracted before anything is counted, from one reading of
+the chart: 1,500 parts and one bar of 4,000 notes take 0.2 to 1.5 seconds
+and about 160 MB, accepted or refused (30 to 40 seconds and up to 720 MB
+before 0.12.2, when each part read the text again).
 
 The [`barmark` command](https://www.npmjs.com/package/@barmark/cli) does
 the same from a terminal: `barmark export --musicxml chart.md --out

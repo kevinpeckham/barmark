@@ -98,16 +98,6 @@ function singerLines(singer: Singer | null, bars: BarsLine[], parts: number): Ba
 	return singer.part ? linesOf(singer.part, bars, parts === 1) : bars;
 }
 
-/** The parts as the parse reports them: each that sings with the line it sings on. */
-export function withSings(parts: DeclaredPart[], singers: Singer[]): DeclaredPart[] {
-	const by = new Map<DeclaredPart | null, Singer>();
-	for (const x of singers) if (!by.has(x.part)) by.set(x.part, x);
-	return parts.map((p) => {
-		const sings = by.get(p)?.sings;
-		return sings === undefined ? p : { ...p, sings };
-	});
-}
-
 /**
  * The rows that sing: `over` gives those over a bar line under a replay
  * heading (null for none), or undefined; `all` is every row over some
@@ -698,32 +688,62 @@ function singing(
 export type Voice = { singer: Singer | null } & ReturnType<typeof singing>;
 
 /**
- * Every voice of a chart: each part that sings, the owner with the lyric
- * rows; or, when no part sings, the chart's words alone. `diagnostics`
- * are the rows' errors, `all` the parts that sing.
+ * Who sings a chart and what its lyric rows hold, read from its lines once:
+ * `all` the parts that sing, `owner` the one with the lyric rows,
+ * `diagnostics` the rows' errors. It keeps nothing of a performance, so
+ * every parse of the chart can share it; each makes its own voices from it
+ * (`voicesOf`, `voicesIn`), which remember what they sang.
  */
-export function voicesOf(
-	lines: Line[],
-	parts: DeclaredPart[],
-): { voices: Voice[]; all: Singer[]; owner: Singer | null; diagnostics: ChartDiagnostic[] } {
+export type Singers = {
+	all: Singer[];
+	owner: Singer | null;
+	diagnostics: ChartDiagnostic[];
+	rows: Rows;
+	/** Each part that sings, by the part: a part is in `all` once. */
+	of: Map<DeclaredPart, Singer>;
+};
+
+/** A chart's singers and their rows (`Singers`). */
+export function singersIn(lines: Line[], parts: DeclaredPart[]): Singers {
 	const { owner, all } = singersOf(lines, parts);
 	const verses = versesOf(lines, owner, parts.length);
-	const singers = owner ? all : [null];
-	const voices = singers.map((singer) => ({
-		singer,
-		...singing(singer === owner ? verses.rows : NO_SINGING_ROWS, singer),
-	}));
-	return { voices, all, owner, diagnostics: verses.diagnostics };
+	const of = new Map<DeclaredPart, Singer>();
+	for (const s of all) if (s.part) of.set(s.part, s);
+	return { all, owner, diagnostics: verses.diagnostics, rows: verses.rows, of };
 }
 
-/** The voices an extract of a part, or of one of its lines, sings: its own, and the chart's words when no part sings. */
-export function voicesIn(voices: Voice[], part: DeclaredPart, lineName?: string): Voice[] {
-	return voices.filter(({ singer }) => {
-		if (!singer) return true;
-		if (singer.part !== part) return false;
-		const line = singer.sings ?? part.lines?.[0] ?? "";
-		return lineName === undefined || same(lineName, line);
-	});
+/** A new voice for one singer: the owner sings the lyric rows. */
+const voiceOf = (who: Singers, singer: Singer | null): Voice => ({
+	singer,
+	...singing(singer === who.owner ? who.rows : NO_SINGING_ROWS, singer),
+});
+
+/**
+ * Every voice of a chart, new for this parse: each part that sings, the
+ * owner with the lyric rows; or, when no part sings, the chart's words alone.
+ */
+export function voicesOf(who: Singers): Voice[] {
+	return (who.owner ? who.all : [null]).map((singer) => voiceOf(who, singer));
+}
+
+/**
+ * The voices an extract of a part, or of one of its lines, sings, new for
+ * this parse: its own, and the chart's words when no part sings. Only the
+ * part's own singer is looked at, so a choir's extracts don't each walk
+ * every singer.
+ */
+export function voicesIn(who: Singers, part: DeclaredPart, lineName?: string): Voice[] {
+	if (!who.owner) return [voiceOf(who, null)];
+	const singer = who.of.get(part);
+	if (!singer) return [];
+	const line = singer.sings ?? part.lines?.[0] ?? "";
+	return lineName === undefined || same(lineName, line) ? [voiceOf(who, singer)] : [];
+}
+
+/** A part as the parse reports it: with the line it sings on, when it sings. */
+export function withSing(part: DeclaredPart, who: Singers): DeclaredPart {
+	const sings = who.of.get(part)?.sings;
+	return sings === undefined ? part : { ...part, sings };
 }
 
 /** Several voices' words on one line (verse order, then the voices' order), or none. */

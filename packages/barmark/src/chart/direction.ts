@@ -22,6 +22,13 @@ const SYMBOLS = new Map([
 const exact = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
 /** Dots and spaces dropped: what a near miss still shares with the spelling. */
 const loose = (text: string) => exact(text).replace(/[.\s]/g, "");
+/** Each spelling's direction by its exact text, and each spelling by its loose text: worked out once, the first of a text kept. */
+const EXACT = new Map<string, Direction>();
+const LOOSE = new Map<string, string>();
+for (const [spelling, direction] of SPELLINGS) {
+	if (!EXACT.has(exact(spelling))) EXACT.set(exact(spelling), direction);
+	if (!LOOSE.has(loose(spelling))) LOOSE.set(loose(spelling), spelling);
+}
 /** The words directions are made of, which a chord never is. */
 const WORDS = new Set(["segno", "coda", "to", "fine", "dc", "ds", "al", "𝄋", "𝄌"]);
 
@@ -30,10 +37,10 @@ export function readDirection(
 	cell: string,
 ): { direction: Direction } | { suggestion: string } | null {
 	const text = SYMBOLS.get(cell.trim()) ?? cell;
-	const hit = SPELLINGS.find(([s]) => exact(s) === exact(text));
-	if (hit) return { direction: hit[1] };
-	const near = SPELLINGS.find(([s]) => loose(s) === loose(text));
-	return near ? { suggestion: near[0] } : null;
+	const direction = EXACT.get(exact(text));
+	if (direction) return { direction };
+	const near = LOOSE.get(loose(text));
+	return near ? { suggestion: near } : null;
 }
 
 /** A slot token that belongs to a direction, which must have its cell to itself. */

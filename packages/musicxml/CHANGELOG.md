@@ -6,6 +6,22 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **A chart of several parts exports many times faster: its text is
+  read once.** The export read the whole chart again for every part and
+  every named line, so the time grew with the square of the parts. A
+  15-part, 500-bar big-band chart (100 KB) took 8 to 9 seconds and now
+  takes under one; a piano and voice chart of 250 bars went from 0.3 to
+  0.14 seconds. The MusicXML written is byte for byte the same.
+  Requires `barmark` 0.30.0 (`readChart`).
+- **The known limit of 0.12.1 is gone.** A chart of 1,500 parts and one
+  bar of 4,000 notes took 30 to 40 seconds and up to 720 MB to be
+  accepted or refused; it now takes 0.2 to 1.5 seconds and 160 MB.
+  3,000 one-bar parts took 24 seconds and take 0.6.
+- **`exportMusicXml(chart, { part })` extracts only that part**, where
+  it extracted every part and kept one.
+
 ## [0.12.1] - 2026-12-10
 
 ### Fixed

@@ -2,10 +2,10 @@
 import {
 	type ChartDiagnostic,
 	type ChartParse,
+	type ChartReading,
 	type Credits,
 	type DeclaredPart,
-	extractPart,
-	parseChart,
+	readChart,
 } from "barmark";
 import { type Budget, MAX_WRITTEN_OUT, spend, TooLarge, TooMuchWork, type Work } from "./budget.js";
 import { clefPlan } from "./clefs.js";
@@ -71,30 +71,42 @@ type PartSource = {
 };
 
 /** Some of a part's lines, each extracted alone. */
-const extractLines = (part: DeclaredPart | null, text: string, names: string[]): ChartParse[] =>
-	names.flatMap((name) => extractPart(text, part?.label ?? "", name) ?? []);
+const extractLines = (
+	part: DeclaredPart | null,
+	chart: ChartReading,
+	names: string[],
+): ChartParse[] => names.flatMap((name) => chart.part(part?.label ?? "", name) ?? []);
 
 /** A part's named lines, each extracted alone; empty when it writes none. */
-const linesOf = (part: DeclaredPart | null, text: string): ChartParse[] =>
+const linesOf = (part: DeclaredPart | null, chart: ChartReading): ChartParse[] =>
 	extractLines(
 		part,
-		text,
+		chart,
 		(part?.lines ?? []).filter((name) => name !== ""),
 	);
 
 /** The bare line a part writes beside its named lines, if it does. */
-const bareOf = (part: DeclaredPart | null, text: string): ChartParse | undefined =>
-	part?.lines?.includes("") ? extractLines(part, text, [""])[0] : undefined;
+const bareOf = (part: DeclaredPart | null, chart: ChartReading): ChartParse | undefined =>
+	part?.lines?.includes("") ? extractLines(part, chart, [""])[0] : undefined;
 
-/** Each part as single-part parses: several parts through extractPart, one chart as it is. */
-function partsOf(parse: ChartParse, text: string): PartSource[] {
-	const whole = (part: DeclaredPart | null, own: ChartParse): PartSource => {
-		const [first, ...rest] = linesOf(part, text);
-		const bare = first ? bareOf(part, text) : undefined;
-		return { part, parses: first ? [first, ...rest] : [own], ...(bare ? { bare } : {}) };
-	};
-	if (parse.parts.length < 2) return [whole(parse.parts[0] ?? null, parse)];
-	return parse.parts.map((part) => whole(part, extractPart(text, part.label ?? "") ?? parse));
+/**
+ * Each part as single-part parses: several parts each extracted from the
+ * one reading of the chart (never the text read again for a part), one
+ * chart as it is. With `wanted`, a label in lower case, only that part: the
+ * others are not extracted.
+ */
+function partsOf(parse: ChartParse, chart: ChartReading, wanted?: string): PartSource[] {
+	const several = parse.parts.length > 1;
+	const parts: (DeclaredPart | null)[] = several ? parse.parts : [parse.parts[0] ?? null];
+	return parts
+		.filter((part) => !wanted || part?.label?.toLowerCase() === wanted)
+		.map((part) => {
+			const [first, ...rest] = linesOf(part, chart);
+			const bare = first ? bareOf(part, chart) : undefined;
+			// A part with no lines of its own: the chart itself when it is the only one.
+			const own = () => (several ? (chart.part(part?.label ?? "") ?? parse) : parse);
+			return { part, parses: first ? [first, ...rest] : [own()], ...(bare ? { bare } : {}) };
+		});
 }
 
 function scorePart(source: PartSource, i: number): string {
@@ -365,13 +377,11 @@ function sourcesFor(
 	chart: string,
 	options: MusicXmlOptions,
 ): { parse: ChartParse; sources: PartSource[] } | { failed: ChartDiagnostic[] } {
-	const parse = parseChart(chart);
+	const reading = readChart(chart);
+	const parse = reading.parse();
 	if (parse.diagnostics.some((d) => d.severity === "error")) return { failed: parse.diagnostics };
 	if (parse.bars.length === 0) return { failed: [NO_BARS, ...parse.diagnostics] };
-	const wanted = options.part?.toLowerCase();
-	const sources = partsOf(parse, chart).filter(
-		(s) => !wanted || s.part?.label?.toLowerCase() === wanted,
-	);
+	const sources = partsOf(parse, reading, options.part?.toLowerCase());
 	if (options.part && sources.length === 0)
 		return { failed: [noPart(options.part), ...parse.diagnostics] };
 	return { parse, sources };

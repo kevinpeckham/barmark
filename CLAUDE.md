@@ -68,7 +68,8 @@ Fallow, CI, Swamp), the grammar, `examples/`, the scripts and FINDINGS.md.
   - `src/chords/`: chord symbols, note sets, intervals, Harte labels
   - `src/chart/`: the chart reader (`document.ts`, `barLine.ts`,
     `directives.ts`), play-order expansion (`expand.ts`), `parseChart`
-    (`parse.ts`), the canonical printer (`print.ts`) and the key read
+    (`parse.ts`; `readChart` there reads a chart once for its whole parse
+    and each part's), the canonical printer (`print.ts`) and the key read
     from chords (`keyFromChords.ts`: `keyFromChords` and `keyFromChart`,
     a port of Stem Shovel's rule, the app's arithmetic in the app's order)
   - `tests/`: `bun test`; `tests/chart/fixtures.ts` reads the spec's own

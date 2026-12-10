@@ -16,6 +16,14 @@ import {
 	isOmission,
 } from "./vocabulary.js";
 
+/** Each Harte shorthand with its intervals' keys and their written names, worked out once. */
+const SHORTHANDS = HARTE_SHORTHANDS.map(([name, ivs]) => ({
+	name,
+	used: new Set(ivs.map(intervalKey)),
+	names: ivs.map(formatInterval),
+}));
+const ROOT_ALONE = new Set([intervalKey({ degree: 1, alter: 0 })]);
+
 /**
  * The Harte label for a parsed chord or note set: the largest shorthand
  * contained in the chord, the remaining intervals in parentheses, and the
@@ -29,11 +37,10 @@ export function toHarte(r: ChordRecord): string {
 	const written = new Set(r.intervals.map(formatInterval));
 	// Most intervals wins; ties go to the shorthand naming more degrees exactly as
 	// written (sus4 over sus2 in a 9sus4, whose 9 only shares the 2's pitch class).
-	let best = { name: "1", used: new Set([intervalKey({ degree: 1, alter: 0 })]), exact: 1 };
-	for (const [name, ivs] of HARTE_SHORTHANDS) {
-		const used = new Set(ivs.map(intervalKey));
-		if (![...used].every((k) => keys.has(k))) continue;
-		const exact = ivs.filter((i) => written.has(formatInterval(i))).length;
+	let best = { name: "1", used: ROOT_ALONE, exact: 1 };
+	for (const { name, used, names } of SHORTHANDS) {
+		if (!contains(keys, used)) continue;
+		const exact = names.filter((n) => written.has(n)).length;
 		if (used.size > best.used.size || (used.size === best.used.size && exact > best.exact)) {
 			best = { name, used, exact };
 		}
@@ -46,6 +53,12 @@ export function toHarte(r: ChordRecord): string {
 	const list = items.length ? `(${items.join(",")})` : "";
 	const bass = r.bass === root ? "" : `/${formatInterval(intervalBetween(root, r.bass))}`;
 	return `${root}:${shorthand}${list}${bass}`;
+}
+
+/** Whether every key of `part` is in `whole`. */
+function contains(whole: Set<string>, part: Set<string>): boolean {
+	for (const k of part) if (!whole.has(k)) return false;
+	return true;
 }
 
 /** The intervals a chord's `no3`/`no5` leave out, so its label can name them. */

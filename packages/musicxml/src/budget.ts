@@ -33,10 +33,10 @@ export type Budget = { left: number };
  * up to 76 MB. The chart's own bars written once are free and come on top,
  * growing with the chart's own length: 10,000 bare bars of 32/2 (41 KB)
  * about 60 MB, 3 s and 370 MB more; with a chart at the limit, 115 MB, 4 s
- * and 590 MB in all. Known limit (queued): each part is read on its own
- * before anything is counted, in time proportional to parts times the
- * chart's length, accepted or refused: 1,500 parts and one bar of 4,000
- * notes take about 40 s, and up to 750 MB when refused.
+ * and 590 MB in all. Every part is extracted before anything is counted,
+ * from one reading of the chart (`readChart`): 1,500 parts and one bar of
+ * 4,000 notes take 0.2 to 1.5 s and 160 MB, accepted or refused (30 to
+ * 40 s and up to 720 MB when each part read the text again).
  */
 export const MAX_WRITTEN_OUT = 250_000;
 
