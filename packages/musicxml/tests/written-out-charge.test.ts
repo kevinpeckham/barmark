@@ -103,9 +103,9 @@ describe("the work budget charges what a measure writes", () => {
 		const text = inPlayOrder("C", 3, rows);
 		const work = { left: BIG };
 		lyricPartXml(parseChart(text), "P2", false, undefined, work);
-		// Beyond what its measures charge every part: twice again, the verses' 300 shared
-		// onsets, each a slash of one value.
-		expect(BIG - work.left - chargeOf(text)).toBe(2 * 300 * 2);
+		// Beyond what its measures charge every part: twice again, the three verses' 900
+		// tokens read, and their 300 shared onsets, each a slash of one value.
+		expect(BIG - work.left - chargeOf(text)).toBe(2 * (900 + 300 * 2));
 	});
 
 	test("a lyric staff: rows that don't align, each segment in the values it is written in", () => {
@@ -290,12 +290,15 @@ describe("the terms the second review's mutants showed untested", () => {
 			lyricPartXml(parseChart(text), "P2", false, undefined, work);
 			return BIG - work.left - chargeOf(text);
 		};
-		// Each segment one and its values, the bar charged twice. In 12/8, a third of
+		// Each token one, each segment one and its values, the bar charged twice. In 12/8, a third of
 		// the bar is two quarters: the two slashes two values each (a dotted quarter and
 		// an eighth; two quarters), the rest two (an eighth and a dotted quarter rest,
 		// where a note is one half). In 3/4: a rest of one value, and a slash from the
 		// middle of beat two in two (from the bar's start, one).
-		expect([staff("12/8", "a a --"), staff("3/4", "-- a")]).toEqual([2 * (3 + 3 + 3), 2 * (2 + 3)]);
+		expect([staff("12/8", "a a --"), staff("3/4", "-- a")]).toEqual([
+			2 * (3 + 3 + 3 + 3),
+			2 * (2 + 2 + 3),
+		]);
 	});
 });
 
@@ -315,4 +318,37 @@ test("syllables are built after the charge: a refusal takes no longer than the c
 	const charged = refusal(() => chargedMeasures(parse, { left: MAX_WRITTEN_OUT }));
 	const written = refusal(() => writtenMeasures(parse, { left: MAX_WRITTEN_OUT }));
 	expect(written).toBeLessThan(5 * charged + 20);
+});
+
+describe("a lyric staff pays for every verse's tokens it reads", () => {
+	const staffCharge = (text: string) => {
+		const work = { left: BIG };
+		lyricPartXml(parseChart(text), "P2", false, undefined, work);
+		return BIG - work.left - chargeOf(text);
+	};
+
+	test("fifty verses sharing one onset: each verse's token, beside the one segment", () => {
+		const rows = (n: number) =>
+			Array.from({ length: n }, (_, v) => `lyrics ${v + 1}: | -- |\n`).join("");
+		// The bar charged twice; each time, one more for each verse's breath.
+		expect(
+			staffCharge(inPlayOrder("C", 3, rows(50))) - staffCharge(inPlayOrder("C", 3, rows(1))),
+		).toBe(2 * 49);
+	});
+
+	test("2,000 verses under a bar played 9,990 times: refused by the charge", () => {
+		// The second review's 39 KB chart: accepted at 219,812, it took 17.5 s under Node.
+		const rows = Array.from(
+			{ length: 2000 },
+			(_, v) => `lyrics ${v + 1}: | ${v ? "--" : "a"} |\n`,
+		).join("");
+		const text = `| Fine |\n## A x10\n| C | x999\n${rows}## B\n| D | D.C. al Fine |\n`;
+		let threw: unknown = null;
+		try {
+			lyricPartXml(parseChart(text), "P2", false, undefined, { left: MAX_WRITTEN_OUT });
+		} catch (e) {
+			threw = e;
+		}
+		expect(threw).toBeInstanceOf(TooMuchWork);
+	});
 });

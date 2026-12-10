@@ -80,10 +80,11 @@ describe("bars written out again", () => {
 	test("syllables count: a lyric row under a replayed bar", () => {
 		const row = Array.from({ length: 600 }, () => "la").join(" ");
 		const text = `## A\n|: C :|\nlyrics: | ${row} |\n${"## B\n| D |\n## A\n".repeat(2)}`;
-		// No note sings them: the lyric staff writes them, and is charged for them.
+		// No note sings them: the lyric staff writes them, and is charged for them and
+		// for each token it reads (16,844 in all).
 		const staff = (left: number) => () =>
 			lyricPartXml(parseChart(text), "P2", false, undefined, { left });
-		expect(staff(10_000)).toThrow();
-		expect(staff(15_000)).not.toThrow();
+		expect(staff(15_000)).toThrow();
+		expect(staff(20_000)).not.toThrow();
 	});
 });

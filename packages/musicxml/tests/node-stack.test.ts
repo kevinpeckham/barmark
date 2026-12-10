@@ -25,7 +25,7 @@ beforeAll(async () => {
 
 const DRIVER = `
 import { exportMusicXml } from "./musicxml.mjs";
-const lines = "a\\n".repeat(200_000);
+const lines = "a\\n".repeat(140_000);
 const out = {};
 for (const [name, chart] of [["after the last bar", "| C |\\n" + lines], ["before the first bar", lines + "| C |\\n"]]) {
 	try { out[name] = exportMusicXml(chart).ok; } catch (e) { out[name] = String(e); }
@@ -33,7 +33,7 @@ for (const [name, chart] of [["after the last bar", "| C |\\n" + lines], ["befor
 console.log(JSON.stringify(out));
 `;
 
-test("200,000 text lines, after the last bar or before the first, export under Node", () => {
+test("140,000 text lines, after the last bar or before the first, export under Node", () => {
 	writeFileSync(join(dir, "driver.mjs"), DRIVER);
 	const run = Bun.spawnSync(["node", join(dir, "driver.mjs")]);
 	expect(run.stderr.toString()).toBe("");

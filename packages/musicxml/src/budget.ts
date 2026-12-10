@@ -21,7 +21,8 @@ export type Budget = { left: number };
  * set's, a voicing's, what a hold sounds again; one for a slash or rest)
  * in each value it is written in; each word, heading, rehearsal mark and
  * syllable (every one `withLyrics` builds) one and its length. A lyric
- * staff pays its syllables again (a row with no melody is counted twice)
+ * staff pays its syllables again (a row with no melody is counted twice),
+ * one for each token (syllable, hold or breath) of every verse it reads,
  * and one for each segment of its rhythm, and one for each value the
  * segment is written in. A hold pays for the notes it sounds again even
  * where its bar is written once. Counted in `charge.ts`, each stream before

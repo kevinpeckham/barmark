@@ -21,7 +21,8 @@ package uses [semantic versioning](https://semver.org/).
   words, syllables, headings and rehearsal marks by their length, in the
   bars written again, in every bar a `%` copies and in a bar every part
   plays, for every part but the first to write it; the notes a hold
-  carries on, even in a bar written once; and a lyric staff's rhythm by
+  carries on, even in a bar written once; and a lyric staff's syllables
+  and breaths, every verse's, and its rhythm by
   its values. The limit is now 250,000 (README, "Limits"): at it an export
   takes about 2 seconds and 450 MB under Bun (380 MB under Node), and the
   chart's own bars written once come on top, growing with the chart's
@@ -47,7 +48,11 @@ package uses [semantic versioning](https://semver.org/).
 - **A lyric staff of many verses over a row of many onsets no longer takes
   verses times onsets to read** (Vercel's Security Review, finding 61): a
   1 MB chart of 10,000 verses over a row of 300,000 breaths is refused in
-  half a second, where its rhythm alone was three billion lookups.
+  about a second (0.7 s under Bun, 1.1 s under Node), where its rhythm
+  alone was three billion lookups. Each syllable and breath a lyric staff
+  reads is now charged too: 2,000 verses under a bar played 9,990 times
+  (a 39 KB chart) took 17.5 seconds to be written and is now refused in
+  about one.
 
 ## [0.12.0] - 2026-12-09
 

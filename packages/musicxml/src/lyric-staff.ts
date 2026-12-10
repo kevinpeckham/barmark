@@ -229,14 +229,18 @@ function staffBar(m: Measure, cells: Map<number, LyricSlot[]>, carried: boolean)
 
 /**
  * What a measure of the staff writes beyond the score's, charged to the work
- * budget: each of its rhythm's segments (`segmentsOf`, every verse's onsets
- * together), one and a note for each value it is written in.
+ * budget: each verse's tokens read, one each, and each of its rhythm's
+ * segments (`segmentsOf`, every verse's onsets together), one and a note for
+ * each value it is written in.
  */
 function rhythmCost(rows: Rows, m: Measure, bar: PlayedBar | undefined): number {
 	if (!bar) return 0;
 	const length = barLength(m.meter);
 	const verses = [...rowCells(rows, bar).values()].map((cell) => tokensOf(cell, length));
 	let n = 0;
+	// Every verse's tokens, read here and again by the writer, before the rhythm
+	// they make: verses sharing their onsets cost work beyond the segments.
+	for (const tokens of verses) n += tokens.length;
 	for (const s of segmentsOf(verses, length, false))
 		n += 1 + meterValues(s.at, s.length, m.meter, s.kind === "rest").length;
 	return n;

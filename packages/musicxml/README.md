@@ -37,8 +37,8 @@ part line to write it, paid by every other part and line, a first part's
 bare line beside its named lines too); and the notes a hold carries on,
 even in a bar written once. Every note counts, each pitch of a note set or
 voicing in each value it is written in, as do words, syllables, headings
-and rehearsal marks by their length, and a lyric staff's rhythm by its
-values. A chart that needs more is refused with `{ ok: false, tooLarge:
+and rehearsal marks by their length, and a lyric staff each syllable and
+breath of every verse it reads and its rhythm by its values. A chart that needs more is refused with `{ ok: false, tooLarge:
 true }` and a diagnostic saying to play, copy or hold its busiest bars less
 or export one part. The part that would cross the limit is refused before
 it is built; in a chart of parts, the parts before it are built and written
@@ -52,9 +52,13 @@ counted but for their holds, and come on top: what they take grows with
 the chart's own length. 10,000 bare bars of 32/2 (a 41 KB chart) take
 about 60 MB, 3 seconds and 370 MB more; with a chart at the limit, 115 MB,
 4 seconds and 590 MB in all; a 125 KB chart of bars under long lyric rows,
-written once, 95 MB, 4.5 seconds and 490 MB. A chart too large to write at
-all (a string longer than JavaScript holds) is refused with `tooLarge` and
-a diagnostic saying to export one part or split the chart.
+written once, 95 MB, 4.5 seconds and 490 MB. Under Node, a chart too large
+to write at all (a string longer than JavaScript holds) is refused with
+`tooLarge` and a diagnostic saying to export one part or split the chart.
+Bun holds longer strings, so under Bun (the `barmark` binary) such a chart
+is written out: a 1.2 MB chart of bars under long lyric rows, written once,
+gives 593 MB of MusicXML at about 3 GB. Anyone exporting charts that are
+not their own should pass `maxLength`.
 
 A known limit, queued: every part is read on its own before anything is
 counted, which takes time in proportion to the parts times the chart's
