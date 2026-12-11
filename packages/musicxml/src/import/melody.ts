@@ -10,6 +10,7 @@
 import { beatLength, cmp, div, frac, minus, plus } from "../rhythm.js";
 import type { Bar } from "./cells.js";
 import type { Attack } from "./read.js";
+import { semitonesOf } from "./spell.js";
 
 /** An attack's pitches as one key, in any order. */
 const keyOf = (a: Attack) =>
@@ -17,6 +18,28 @@ const keyOf = (a: Attack) =>
 		.map((p) => `${p.name}${p.octave}`)
 		.sort()
 		.join(" ");
+
+/** An attack's sounds as one key, in any order. */
+const soundsOf = (a: Attack) =>
+	a.pitches
+		.map((p) => semitonesOf(p.name, p.octave))
+		.sort((x, y) => x - y)
+		.join(" ");
+
+/** What is sounding: its names, its sounds, and whether they were read under a respelled key (`read.ts`'s `keyOf`). */
+const soundingOf = (a: Attack): Voicing => ({
+	names: keyOf(a),
+	sounds: soundsOf(a),
+	respelled: a.respell !== undefined,
+});
+
+/**
+ * Whether an attack moves from the voicing: by name, as always, where
+ * neither was read under a respelled key; by sound where either was, since
+ * a respelled name may be spelled either way.
+ */
+const movesFrom = (v: Voicing, a: Attack) =>
+	v.respelled || a.respell ? v.sounds !== soundsOf(a) : v.names !== keyOf(a);
 
 const PUSHES = [frac(1, 2), frac(1, 4)];
 
@@ -43,9 +66,9 @@ function isMelodyAttack(
 	a: Attack,
 	bar: Bar,
 	next: Bar | undefined,
-	sounding: string | null,
+	sounding: Voicing | null,
 ): boolean {
-	const moves = sounding !== null && sounding !== keyOf(a);
+	const moves = sounding !== null && movesFrom(sounding, a);
 	return moves && !onChangeOrBeat(a, bar) && !pushes(a, bar, next);
 }
 
@@ -64,13 +87,14 @@ function melodyBar(line: Attack[], bar: Bar, next: Bar | undefined, sounding: So
 		if (changes.some((c) => cmp(c.at, a.at) <= 0)) sounding.key = null;
 		changes.splice(0, changes.filter((c) => cmp(c.at, a.at) <= 0).length);
 		melody ||= isMelodyAttack(a, bar, next, sounding.key);
-		sounding.key = keyOf(a);
+		sounding.key = soundingOf(a);
 	}
 	if (changes.length > 0) sounding.key = null;
 	return melody;
 }
 
-type Sounding = { key: string | null };
+type Voicing = { names: string; sounds: string; respelled: boolean };
+type Sounding = { key: Voicing | null };
 
 /** The indices of the bars where a line's notes are a melody's. */
 export function melodyBars(line: Attack[][], bars: Bar[]): number[] {

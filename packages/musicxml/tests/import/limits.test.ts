@@ -282,31 +282,41 @@ describe("a key whose tonic a chart can't write", () => {
 		])
 			expect(keyed(fifths as string)).toEqual({ text: `key: ${tonic}\n| C |\n`, messages: [] });
 	});
-	test("more is left out, with a loss, for any size", () => {
-		for (const fifths of ["13", "26", "27", "-13", "-15", "1000000000", "-1000000000"])
+	// One past is respelled as the key twelve fifths away (respell-key.test.ts); a key still past after that is left out.
+	test("more than twelve fifths past is left out, with a loss, for any size", () => {
+		for (const fifths of ["25", "26", "27", "-21", "-25", "1000000000", "-1000000000"])
 			expect(keyed(fifths)).toEqual({ text: "| C |\n", messages: [LEFT] });
 	});
 	test("the writable range moves with the mode: major -8 to 12, minor -11 to 9", () => {
 		expect(keyed("-8").text).toBe("key: Fb\n| C |\n");
-		expect(keyed("-9")).toEqual({ text: "| C |\n", messages: [LEFT] });
+		// Bbb major, respelled as A major. Its C (Bbb's raised second) is A major's minor third,
+		// inside its harmonic chromatic scale (b2 to #4), so it keeps its name rather than B#.
+		expect(keyed("-9")).toEqual({ text: "key: A\n| C |\n", messages: [] });
+		expect(keyed("-21")).toEqual({ text: "| C |\n", messages: [LEFT] });
 		const minor = (fifths: string) => keyed(`${fifths}</fifths><mode>minor</mode><fifths>`);
 		expect(minor("9").text).toBe("key: B#m\n| C |\n");
-		expect(minor("10")).toEqual({ text: "| C |\n", messages: [LEFT] });
+		// F## minor, respelled as G minor: its C is G minor's fourth, so C, not Dbb.
+		expect(minor("10")).toEqual({ text: "key: Gm\n| C |\n", messages: [] });
+		expect(minor("22")).toEqual({ text: "| C |\n", messages: [LEFT] });
 		expect(minor("-11").text).toBe("key: Fbm\n| C |\n");
-		expect(minor("-12")).toEqual({ text: "| C |\n", messages: [LEFT] });
+		// Bbb minor, respelled as A minor: C is its own third.
+		expect(minor("-12")).toEqual({ text: "key: Am\n| C |\n", messages: [] });
+		expect(minor("-24")).toEqual({ text: "| C |\n", messages: [LEFT] });
 	});
-	test("an alto sax part written in Gb major (Bbb at concert pitch)", () => {
+	test("an alto sax part written in Gb major (Bbb at concert pitch), respelled as A major", () => {
+		// Its written C, Gb major's raised fourth, sounds Eb in Bbb major: in A major, the same raised fourth is D#.
 		expect(
 			keyed("-6", "<transpose><diatonic>-5</diatonic><chromatic>-9</chromatic></transpose>"),
-		).toEqual({ text: "| Eb |\n", messages: [LEFT] });
+		).toEqual({ text: "key: A\n| D# |\n", messages: [] });
 	});
 	test("no loss where an earlier part's key is the one the chart writes", () => {
 		const part = (id: string, attrs: string) =>
 			`<part id="${id}"><measure number="1"><attributes><divisions>1</divisions>${attrs}</attributes>${C}${SLASH}</measure></part>`;
 		const two = (first: string, second: string) =>
 			`<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part><score-part id="P2"><part-name>Alto Sax</part-name></score-part></part-list>${part("P1", first)}${part("P2", second)}</score-partwise>`;
+		// An alto sax written with 18 flats sounds 21 flats: past one sharp or flat even respelled.
 		const ALTO =
-			"<key><fifths>-6</fifths></key><transpose><diatonic>-5</diatonic><chromatic>-9</chromatic></transpose>";
+			"<key><fifths>-18</fifths></key><transpose><diatonic>-5</diatonic><chromatic>-9</chromatic></transpose>";
 		const behind = importMusicXml(two("<key><fifths>3</fifths></key>", ALTO));
 		expect(behind.text.startsWith("part: P = Piano\npart: AS = Alto Sax\nkey: A\n")).toBe(true);
 		expect(behind.diagnostics.map((d) => d.message)).toEqual([]);
@@ -319,7 +329,7 @@ describe("a key whose tonic a chart can't write", () => {
 	});
 	test("a key change to one names its measure; the key before stays", () => {
 		const r = importMusicXml(
-			xml`${measure(1, attributes("<divisions>1</divisions><key><fifths>1</fifths></key>") + C + SLASH)}${measure(2, attributes("<key><fifths>13</fifths></key>") + C + SLASH)}`,
+			xml`${measure(1, attributes("<divisions>1</divisions><key><fifths>1</fifths></key>") + C + SLASH)}${measure(2, attributes("<key><fifths>26</fifths></key>") + C + SLASH)}`,
 		);
 		expect(r.text).toBe("key: G\n| C | % |\n");
 		expect(r.diagnostics.map((d) => d.message)).toEqual([
