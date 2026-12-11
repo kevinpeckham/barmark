@@ -30,11 +30,24 @@ package uses [semantic versioning](https://semver.org/).
   3.8 GB to import, its chart 100 MB of `#`; a `<bass-alter>`,
   `<degree-alter>`, a note's `<alter>`, a `<key>`'s `<fifths>` or a
   `<transpose>` whose `<diatonic>` disagrees with its `<chromatic>` did
-  the same. A name is now spelled with at most three sharps or flats
-  (MusicXML's own accidentals stop at the triple sharp). Past that a
-  chord symbol is read as one barmark can't read (`?`, with the file's
-  own text, if any, as words), a key is not read, and a note is spelled
-  by its sound (`C#`). Alterations up to three read exactly as before.
+  the same. The rule is on the sounding (concert) alteration, after a
+  transposing part's `<transpose>`: up to three sharps or flats (MusicXML's
+  own accidentals stop at the triple sharp) a name reads as before. Past
+  three, a chord symbol is `?` and its name is lost: the words beside it
+  are the file's own kind text alone (`"m7" ?`), or nothing; a bass past
+  three makes the whole chord `?`; and a note is spelled by its sound
+  (`{E4}` for a C with four sharps). So in a B-flat part a written C
+  triple flat, which sounds as B with four flats, comes back as `?` and
+  `{G3}` where it was `"Bbbbb" ?` and `{Bbbbb3}`.
+- **A key whose tonic a chart can't write is left out, with a warning,
+  never an importer bug.** `key:` takes one sharp or flat on its tonic.
+  A `<fifths>` that needs more (13 or more, or -13 or less, in a major
+  key) ended in an "importer bug" with no chart, and so did a realistic
+  file: an alto sax part written in G-flat major, B double
+  flat at concert pitch. Such a key is now not written, the key before it
+  stays, and the import warns "keys whose tonic a chart can't write left
+  out" with its measures. Keys of one sharp or flat, `<fifths>` 8 to 12
+  included, read as before; no key is respelled.
 - **A note outside the octaves a chart writes is left out, with a
   warning.** A note set takes octaves 0 to 8, so `<octave>9</octave>`,
   `<octave>-1</octave>`, or an `<alter>` that carries a note past them,
@@ -61,6 +74,8 @@ package uses [semantic versioning](https://semver.org/).
   memory. A chart numbers a pass with at most three digits, so an ending
   now keeps its numbers up to 999, each once, and the import warns
   "ending numbers past 999 left out". Endings up to 999 read as before.
+  A number written twice in one ending is read once: `number="2,2,2"`
+  is ending 2, where the import wrote the repeat out in played order.
 
 ## [0.12.2] - 2026-12-10
 

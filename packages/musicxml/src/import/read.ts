@@ -5,7 +5,7 @@ import { cmp, type Frac, frac, minus, pickupMeter, plus, ZERO } from "../rhythm.
 import { writtenPitch } from "../written.js";
 import { moveLeadJumps } from "./lead.js";
 import type { Losses } from "./losses.js";
-import { accidentals, pitchName } from "./spell.js";
+import { pitchName } from "./spell.js";
 import { child, children, textOf, type XNode } from "./tree.js";
 
 export type Attack = {
@@ -169,6 +169,7 @@ export const LEFT_OUT = {
 	slurs: "slurs and ornaments left out",
 	grace: "grace notes left out",
 	passes: "ending numbers past 999 left out",
+	keys: "keys whose tonic a chart can't write left out",
 	octaves: "notes outside the octaves a chart writes (0 to 8) left out",
 } as const;
 
@@ -350,16 +351,16 @@ function readNote(n: XNode, p: PartState, raw: RawMeasure, cur: Cursor): void {
 
 const intOf = (s: string | undefined) => Math.round(num(s ?? ""));
 
-/** Fifths of the key a major tonic names (F is -1, B is 5), as a note name; null past what a name can spell. */
+/** Fifths of the key a major tonic names (F is -1, B is 5), as a note name; null when it needs more than one sharp or flat, which `key:` can't write. */
 function tonicName(fifths: number): string | null {
 	const i = fifths + 1;
 	const letter = "FCGDAEB"[((i % 7) + 7) % 7] ?? "C";
-	const mark = accidentals(Math.floor(i / 7));
-	return mark === null ? null : letter + mark;
+	const mark = Math.floor(i / 7);
+	return mark === 0 ? letter : mark === 1 ? `${letter}#` : mark === -1 ? `${letter}b` : null;
 }
 
-/** A `<key>` at sounding pitch: a transposing part's written key moves by the interval's fifths. */
-function keyOf(k: XNode, p: PartState): Key | null {
+/** A `<key>` at sounding pitch: a transposing part's written key moves by the interval's fifths; one whose tonic a chart can't write is a loss. */
+function keyOf(k: XNode, p: PartState, measure: string): Key | null {
 	const fifthsText = textOf(k, "fifths");
 	if (fifthsText === "") return null;
 	const mode = textOf(k, "mode");
@@ -367,6 +368,7 @@ function keyOf(k: XNode, p: PartState): Key | null {
 	const diatonic = p.diatonic ?? Math.round((p.chromatic * 7) / 12);
 	const sounding = num(fifthsText) + 7 * p.chromatic - 12 * diatonic;
 	const tonic = tonicName(sounding - MODE_FIFTHS[name]);
+	if (tonic === null) lose(p, "keys", measure);
 	return tonic === null ? null : { tonic, mode: name };
 }
 
@@ -412,7 +414,7 @@ function readAttributes(a: XNode, p: PartState, raw: RawMeasure): void {
 	}
 	readTime(child(a, "time"), p, raw);
 	const key = child(a, "key");
-	const read = key ? keyOf(key, p) : null;
+	const read = key ? keyOf(key, p, raw.number) : null;
 	if (read) raw.key = read;
 }
 

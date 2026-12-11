@@ -92,13 +92,35 @@ describe("a staff number of any size", () => {
 		for (const text of [file(1, 1_000_000), file(1, 2, "<staves>1000000</staves>")])
 			for (const m of measuresOf(text)) expect(m.lines.length).toBeLessThanOrEqual(MAX_LINES + 1);
 	});
-	test("imports as a few staves past the lines barmark keeps do", () => {
-		const few = importMusicXml(file(1, 6));
-		for (const text of [file(1, 1_000_000), file(1, 2, "<staves>1000000</staves>")]) {
-			const many = importMusicXml(text);
-			expect(many.text).toBe(few.text);
-			expect(many.diagnostics).toEqual(few.diagnostics);
+	test("imports as main did: the line that sings, past the lines barmark keeps", () => {
+		for (const text of [file(1, 6), file(1, 1_000_000), file(1, 2, "<staves>1000000</staves>")]) {
+			const r = importMusicXml(text);
+			expect(r.text).toBe(
+				"part: T = Test\nT     | C       | F       |\nT.Mel | {C4}:la | {D4}:lo |\n",
+			);
+			expect(r.diagnostics.map((d) => d.message)).toEqual([
+				"more than four lines with the harmony; only the line that sings kept",
+			]);
 		}
+	});
+});
+
+describe("three sharps or flats, and four", () => {
+	const SLASH =
+		"<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><notehead>slash</notehead></note>";
+	const chart = (harmony: string) =>
+		importMusicXml(
+			xml`${measure(1, attributes("<divisions>1</divisions>") + `<harmony>${harmony}</harmony>` + SLASH)}`,
+		).text;
+	test("on a root", () => {
+		expect(chart(`${root("3")}<kind>major</kind>`)).toBe('| "C###" ? |\n');
+		expect(chart(`${root("-3")}<kind>major</kind>`)).toBe('| "Cbbb" ? |\n');
+		expect(chart(`${root("4")}<kind>major</kind>`)).toBe("| ? |\n");
+		expect(chart(`${root("-4")}<kind>major</kind>`)).toBe("| ? |\n");
+	});
+	test("on a bass", () => {
+		expect(chart(`${root("0")}<kind>major</kind>${bass("3")}`)).toBe('| "C/E###" ? |\n');
+		expect(chart(`${root("0")}<kind>major</kind>${bass("4")}`)).toBe("| ? |\n");
 	});
 });
 
@@ -198,5 +220,48 @@ describe("a note a chart can't write", () => {
 	test("octave 8 and 0 as before", () => {
 		expect(notes(pitch("B", "1", "8")).text).toBe("| {B#8} | {D4} |\n");
 		expect(notes(pitch("C", "-1", "0")).text).toBe("| {Cb0} | {D4} |\n");
+	});
+});
+
+describe("a key whose tonic a chart can't write", () => {
+	const SLASH =
+		"<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><notehead>slash</notehead></note>";
+	const C = `<harmony>${root("0")}<kind>major</kind></harmony>`;
+	const keyed = (key: string, transpose = "") => {
+		const r = importMusicXml(
+			xml`${measure(1, attributes(`<divisions>1</divisions><key><fifths>${key}</fifths></key>${transpose}`) + C + SLASH)}`,
+		);
+		return { text: r.text, messages: r.diagnostics.map((d) => d.message) };
+	};
+	const LEFT = "keys whose tonic a chart can't write left out in measure 1";
+
+	test("one sharp or flat on the tonic, as before", () => {
+		for (const [fifths, tonic] of [
+			["8", "G#"],
+			["9", "D#"],
+			["10", "A#"],
+			["11", "E#"],
+			["12", "B#"],
+			["-8", "Fb"],
+		])
+			expect(keyed(fifths as string)).toEqual({ text: `key: ${tonic}\n| C |\n`, messages: [] });
+	});
+	test("more is left out, with a loss, for any size", () => {
+		for (const fifths of ["13", "26", "27", "-13", "-15", "1000000000", "-1000000000"])
+			expect(keyed(fifths)).toEqual({ text: "| C |\n", messages: [LEFT] });
+	});
+	test("an alto sax part written in Gb major (Bbb at concert pitch)", () => {
+		expect(
+			keyed("-6", "<transpose><diatonic>-5</diatonic><chromatic>-9</chromatic></transpose>"),
+		).toEqual({ text: "| Eb |\n", messages: [LEFT] });
+	});
+	test("a key change to one names its measure; the key before stays", () => {
+		const r = importMusicXml(
+			xml`${measure(1, attributes("<divisions>1</divisions><key><fifths>1</fifths></key>") + C + SLASH)}${measure(2, attributes("<key><fifths>13</fifths></key>") + C + SLASH)}`,
+		);
+		expect(r.text).toBe("key: G\n| C | % |\n");
+		expect(r.diagnostics.map((d) => d.message)).toEqual([
+			"keys whose tonic a chart can't write left out in measure 2",
+		]);
 	});
 });
