@@ -810,6 +810,53 @@ showed the rule needed refining.
   fixed expected chart, not the branch against itself (a review's mutants
   of `MOST_ACCIDENTALS` and of `lineLayout`'s count passed every test).
 
+### `@barmark/listen` built per frame and per slot before it checked a length (2026-12-11)
+
+- **The symptom.** Two denial-of-service findings. `findGrid` and
+  `chartFromRecording` with `chords.frameSec: 1e-9` over 10 seconds of
+  features took 1.6 s and 830 MB, a run ending at frame 1e9 ran out of
+  4 GB, and 30,000 overlapping runs over 10 minutes at 1 ms frames took
+  7 s. `alignChart` with one bar of 1,000 chords played 10,000 times
+  took 2.4 s and 1.4 GB only to refuse `chart-too-long`; 50,000 chords a
+  bar ran out of memory.
+- **The causes.** `beatChords` kept a label for every chord frame the
+  beats read, about `duration / frameSec` of them, and wrote each run's
+  frames one by one (runs × frames when they overlap). `alignChart` built every pad (an object per
+  slot of every played bar) before `alignPath` checked the bars' seconds.
+- **The fix.** `alignChart` asks `pathRefusal` (`align/path.ts`) from each
+  bar's seconds (`chartBarTimes`, `align/bars.ts`) before any pad: the
+  same refusals in the same order, no new limit. A chart within the
+  recording's length can still be dense in slots (900,000 slots in 18 s of
+  chart: 2.7 s, 700 MB), so `chart-too-dense` refuses past 100,000 slots
+  played (the option `MAX_CHART_SLOTS`, `align/align.ts`), a row of the listen
+  design's §11.3. `beatChords` keeps no label per frame: each run is the
+  interval of whole frames the dense loop would have written, the
+  overlaps are settled into disjoint pieces (the later run winning, a
+  disjoint-set walk over the runs' ends, `grid/labels.ts`), and each beat
+  counts its vote from the pieces in its frames: the same results at
+  about runs × log(runs) + beats + pieces, whatever `frameSec` is. A first
+  round refused a `frameSec` finer than a hundredth of a feature frame
+  instead; review showed it refused real input (a recording shorter than
+  one chroma window has no feature frame, and 1 ms runs at 8 kHz), so it
+  is gone. The dense function is kept as the tests' oracle
+  (`tests/helpers/dense-beat-chords.ts`, 4,000 seeded inputs in
+  `beats-intervals.test.ts`).
+- **What surprised us.** The dense function's odd corners are part of
+  what it returns, so the intervals have to reproduce them: in frame mode
+  a run's start need not be whole, and the loop's `f++` from a fractional
+  start writes keys no beat reads until float rounding makes `f` whole
+  (from `1e-20` the first step gives exactly 1; from `2 + 2⁻⁵¹`, the step
+  to 4), which `firstWhole` replays in at most about 55 steps; a frame
+  below 0, or past a fractional last frame, that no run wrote held no
+  label at all, and a beat can vote for that.
+- **What is left.** Every refusal here comes before any pad is built, not
+  before any slot is read: `alignChart` parses the whole chart first, and
+  neither limit bounds the parse. One bar of 500,000 slots (a 1 MB chart)
+  took 4.5 s and 826 MB, nearly all of it `parseChart`, before
+  `chart-too-dense` refused it; 2.5 million slots (5 MB) took 24 s and
+  3.7 GB. The fix belongs to barmark's parser, not to listen; the README's
+  limits section says so.
+
 ### Each part of an export read the chart again, and two table lookups were most of a read (2026-12-10, barmark and `@barmark/musicxml`)
 
 - **The symptom.** A 15-part, 500-bar big-band chart (100 KB) took 8 to 9

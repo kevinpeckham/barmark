@@ -26,7 +26,7 @@ const tonesOf = (chord: Pitches) => [
 ];
 
 /** The render's length in samples: the bars' seconds summed from 0 in bar order, times the rate, rounded up (the app's). */
-export function renderLength(bars: PadBar[], sampleRate: number): number {
+export function renderLength(bars: readonly { seconds: number }[], sampleRate: number): number {
 	return Math.ceil(bars.reduce((a, b) => a + b.seconds, 0) * sampleRate);
 }
 

@@ -6,6 +6,47 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **`alignChart` refuses `chart-too-dense` when a chart plays more than
+  `MAX_CHART_SLOTS` slots** (a new option, 100,000 by default; a bar of
+  holds counts as one). The render draws every
+  slot, so a 200 KB chart of 900,000 slots within the recording's length
+  took 2.7 s and 700 MB to align, and longer charts ran out of memory.
+  It is now refused before any pad is built. A 27-minute chart in 4/4 at
+  300 beats a minute with 16 slots a bar plays about 32,000, so no real
+  chart meets the limit. The chart is still parsed in full first, and
+  this limit does not bound the parse: one bar of 500,000 slots (1 MB)
+  takes 4.5 s and 826 MB to be refused, nearly all of it barmark's
+  parser.
+
+### Fixed
+
+- **`findGrid` and `chartFromRecording` read any `chords.frameSec` above 0
+  at a cost that no longer grows with it.** The harmonic witness kept a
+  label for every chord frame the beats read, so `frameSec: 1e-9` over 10
+  seconds of features took 1.6 s and 950 MB with a run ending at frame
+  1e8, a run ending at frame 1e9 ran out of memory, and 30,000
+  overlapping runs over 10 minutes at 1 ms frames took 7 s. It now reads
+  the runs as intervals of frames, the later run winning where they
+  overlap, and counts each beat's vote from the pieces in its frames:
+  each of those takes about 0.1 to 0.3 s and 100 MB, whatever the run's
+  end. Every result main returned is the same, chord, confidence and
+  merging. Two inputs main could not finish now return: runs whose
+  frames some beat reads past 2^32 (`findGrid` threw a `RangeError`;
+  `chartFromRecording` refused `invalid-input`), and a `frameSec` so
+  small that a beat before 0:00 falls at minus infinity frames (the vote
+  never ended).
+- **`alignChart` refuses a chart too long for the recording before it
+  builds any pad.** It used to read every slot of every played
+  bar into pads first, then refuse `chart-too-long` or `too-long` from the
+  bars' seconds: one bar of 1,000 chords played 10,000 times against a
+  10-second recording took 2.4 s and 1.4 GB to be refused, and 50,000
+  chords a bar ran out of memory. The same refusals, with the same
+  messages and in the same order, now come from the bars' seconds alone:
+  that chart is refused in 0.04 s. A chart that fits builds the same pads
+  and aligns exactly as before.
+
 ## [0.2.6] - 2026-12-02
 
 ### Changed

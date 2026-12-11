@@ -260,7 +260,7 @@ seconds and bar numbers; `detail` has the numbers behind it.
 
 | Reason | Stage | When |
 | --- | --- | --- |
-| `invalid-input` | all | `beats` or `downbeats` not an ascending list of at most 200,000 times from 0 to `duration`; `duration` not above 0; a declared meter or tempo that cannot be read; samples empty or not finite; a sample rate outside 8,000 to 384,000; a meter `parseMeter` cannot read; a tempo not 1 to 999; `startAt` not a finite number ≥ 0; a chart not a string; `chords.frames` not a whole number ≥ 0; samples and features both given. `detail.field` names the field. |
+| `invalid-input` | all | `beats` or `downbeats` not an ascending list of at most 200,000 times from 0 to `duration`; `duration` not above 0; a declared meter or tempo that cannot be read; samples empty or not finite; a sample rate outside 8,000 to 384,000; a meter `parseMeter` cannot read; a tempo not 1 to 999; `startAt` not a finite number ≥ 0; a chart not a string; `chords.frames` not a whole number ≥ 0; `chords.frameSec` not above 0; samples and features both given. `detail.field` names the field. |
 | `invalid-option` | all | An option is unknown, not taken by that call, or out of its range. `detail.option` names it. |
 | `features-invalid` | features | Not a features record, or one whose arrays, rates or values do not match what it says. |
 | `features-version` | features | The record's `version` is not this package's `FEATURES_VERSION`. A cache treats it as a miss. |
@@ -274,6 +274,7 @@ seconds and bar numbers; `detail` has the numbers behind it.
 | `too-short` | align | The recording or the chart's render has no chroma frame. |
 | `too-long` | align | The warping's step table, `(n + 1)(m + 1)` cells for `n` chart and `m` recording frames, exceeds `DTW_MAX_CELLS`. Checked before anything is rendered. |
 | `chart-too-long` | align | The warping found no path: the chart runs more than twice as long as the recording. |
+| `chart-too-dense` | align | The chart plays more than `MAX_CHART_SLOTS` slots (100,000; a bar of holds counts one). The render sums every slot, so this bounds its cost. Checked before any pad is built, after the refusals the bars' seconds decide; the chart is parsed first, at a cost this does not bound (see "Size limits"). |
 | `not-same-piece` | align | The tritone control's cost is under `ALIGNMENT_SAME_PIECE_RATIO` times the chart's, or the median local cost is over `ALIGNMENT_SAME_PIECE_LOCAL_COST`. |
 | `bars-off-middle` | align | The re-phase's trusted span covers less than `REPAIR_MIN_TRUSTED_SHARE` of the bar starts. |
 | `bar-one-far` | align | Bar one is more than one declared bar from where the music starts. |
@@ -340,6 +341,7 @@ every other sweep reuses them.
 | `HEDGE_LOCAL_COST_FACTOR` | `2` | ≥ 1 | set in the app, not by a study |
 | `DTW_MAX_CELLS` | `150_000_000` | whole number from 1 to 2^31 | set in the app, not by a study |
 | `MAX_GRID_BARS` | `2000` | whole number ≥ 1 | set in the app, not by a study |
+| `MAX_CHART_SLOTS` | `100_000` | whole number ≥ 1 | set in this package, not by a study |
 | `PICKUP_MAX_BAR_FRACTION` | `0.5` | (0, 1] | set in the design, not by a study |
 | `TRACKER_MIN_BARS` | `4` | whole number ≥ 1 | set in the app, not by a study |
 | `TRACKER_MIN_STEADY_SHARE` | `0.4` | [0, 1]; 0 turns the rule off | Study 44 |
@@ -419,6 +421,26 @@ from the chart's bar seconds and checked before anything is rendered or
 allocated; `too-long` names the limit and the counts. A browser host should lower `DTW_MAX_CELLS` to about 40 M
 (around 9 minutes). The grid has no quadratic stage; `MAX_GRID_BARS`
 (2,000 bars) bounds it.
+
+The harmonic witness reads the chord runs as intervals of frames, so
+its cost is the runs and the beats whatever `chords.frameSec` is.
+
+The render also does a little work for every slot the chart plays, so
+`alignChart` refuses `chart-too-dense` past `MAX_CHART_SLOTS` slots
+(100,000 by default, about 0.25 s and 50 MB of pads; a caller who raises
+`DTW_MAX_CELLS` for a long recording can raise it too): a 27-minute chart,
+the longest the default `DTW_MAX_CELLS` warps, in 4/4 at 300 beats a
+minute with 16 slots a bar plays about 32,000. The refusals the bars'
+seconds decide (`too-short`, `too-long`, `chart-too-long`) and this one
+come before any pad is built.
+
+None of these bounds the chart's parse. `alignChart` reads the whole
+chart with barmark's `parseChart` first, and a very dense bar costs the
+parser time and memory that no limit here bounds: one bar of 500,000
+slots (a 1 MB chart) took 4.5 s and 826 MB, nearly all of it the parse,
+before `chart-too-dense` refused it, and 2.5 million slots (5 MB) 24 s
+and 3.7 GB. A host that takes charts from strangers should bound their
+size before it calls; the fix belongs to barmark's parser.
 
 ## Charts, pickups and groups
 
