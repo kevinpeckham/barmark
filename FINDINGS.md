@@ -763,11 +763,16 @@ showed the rule needed refining.
   spells at most three sharps or flats (at concert pitch) and says when
   it can't; the callers read such a chord as `?` and spell such a note by
   its sound. A key's tonic takes one accidental (`key:`), so `tonicName`
-  has its own bound and a key past it is a loss (`LEFT_OUT.keys`). A note
-  outside octaves 0 to 8 is a loss too (`LEFT_OUT.octaves`): spelling a
-  huge alteration by its sound first turned a clean, if absurd, chart into
-  an importer bug (`{C9}`), and a plain `<octave>9</octave>` already was
-  one on main.
+  has its own bound; a key past it is marked on its measure (`keyLost`)
+  and `reportKeys` warns only where the chart would have written it (the
+  first part with a key there, imported). A note outside octaves 0 to 8
+  is a loss too (`LEFT_OUT.octaves`), and is dropped only where notes are
+  written (`writtenPitches` in `cells.ts` and `voice.ts`), so the part's
+  reading (melody or not) is main's: turning it into a rest while reading
+  added a `--` to bars main wrote as chords alone. Spelling a huge
+  alteration by its sound first turned a clean, if absurd, chart into an
+  importer bug (`{C9}`), and a plain `<octave>9</octave>` already was one
+  on main.
   (2) A line's index was `voice rank × staves + staff − 1`, and every
   measure made that many lines, so `<staff>10000000</staff>` made ten
   million empty lines per measure. Past `MAX_LINES` a part keeps only its
@@ -786,12 +791,17 @@ showed the rule needed refining.
   the lowest free number only rises, so `PartState.free` remembers it.
   (5) Not a number but the same review: `textLine` (`import/text.ts`)
   probed each text line with a `parseChart` of the whole part header, so
-  parts × text lines was quadratic (1,900 parts, 1 MB, 46 s). Whether a
-  line is text depends on the parts only when its first word, before a
-  `|`, is a part's label, so any other line is probed alone (`headerFor`);
-  the labels are read once per header. 1.4 s. Checked output-identical
-  against main's `textLine` and `headingLine` over 2,436 line and header
-  pairs, and over the review's 2,949 generated files.
+  parts × text lines was quadratic (1,900 parts, 1 MB, 46 s). A line
+  looks at the parts only for the word before its bar line, and finds at
+  most the one part that word names, so `headerFor` probes it after that
+  part's line alone (a plain line, after none); the parts' lines by label
+  are read once per header. The first version kept the whole header for a
+  line led by a label, which is the shape an attacker would choose
+  (`P7 | hello`: 63 s at 1 MB); now 1.4 s. Output-identical to main over
+  8,000 generated files, apart from one class it fixes: a line that reads
+  as `part: …` with an error is now escaped (`textLine` escapes on an
+  error, not only on another kind), where main wrote it and gave an
+  importer bug.
 - **What surprised us.** The review named `<root-alter>`; the same
   `repeat` was in five more places, one reached only through a
   transposition. Grep for `.repeat(` over anything a file sizes. And a

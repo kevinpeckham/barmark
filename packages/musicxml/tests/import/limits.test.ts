@@ -1,6 +1,6 @@
 /** Numbers in an untrusted file that once sized the import's work or output: each is read at what it can mean. */
 import { describe, expect, test } from "bun:test";
-import { MAX_LINES } from "barmark";
+import { MAX_LINES, parseChart } from "barmark";
 import { growth, TIMING_TIMEOUT } from "../../../../test-support/growth.js";
 import { readHarmony } from "../../src/import/chords.js";
 import { parseXml } from "../../src/import/tree.js";
@@ -213,6 +213,27 @@ describe("a note a chart can't write", () => {
 		])
 			expect(notes(first)).toEqual({ text: "| -- | {D4} |\n", messages: [OUT] });
 	});
+	test("in a rhythm, a rest where it was", () => {
+		const half = (step: string, octave: string) =>
+			`<note><pitch><step>${step}</step><octave>${octave}</octave></pitch><duration>2</duration><voice>1</voice></note>`;
+		expect(notes(half("C", "9") + half("D", "4"))).toEqual({
+			text: "| -- {D4} | {D4} |\n",
+			messages: [OUT],
+		});
+	});
+	test("in a part of chords and slashes, the bar as the chords alone, no rest added", () => {
+		const SLASH2 =
+			"<note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><notehead>slash</notehead></note>";
+		const C9 =
+			"<note><pitch><step>C</step><octave>9</octave></pitch><duration>2</duration><voice>1</voice></note>";
+		const r = importMusicXml(
+			xml`${measure(1, attributes("<divisions>1</divisions>") + `<harmony>${root("0")}<kind>major</kind></harmony>` + SLASH2 + C9)}`,
+		);
+		expect(r.text).toBe("| C |\n");
+		expect(r.diagnostics.map((d) => d.message)).toEqual([
+			"notes read as a melody and left out in measure 1",
+		]);
+	});
 	test("alone in a chord, the others kept", () => {
 		const chord = `${pitch("C", "", "4")}${pitch("E", "", "9").replace("<pitch>", "<chord/><pitch>")}`;
 		expect(notes(chord)).toEqual({ text: "| {C4} | {D4} |\n", messages: [OUT] });
@@ -250,10 +271,33 @@ describe("a key whose tonic a chart can't write", () => {
 		for (const fifths of ["13", "26", "27", "-13", "-15", "1000000000", "-1000000000"])
 			expect(keyed(fifths)).toEqual({ text: "| C |\n", messages: [LEFT] });
 	});
+	test("the writable range moves with the mode: major -8 to 12, minor -11 to 9", () => {
+		expect(keyed("-8").text).toBe("key: Fb\n| C |\n");
+		expect(keyed("-9")).toEqual({ text: "| C |\n", messages: [LEFT] });
+		const minor = (fifths: string) => keyed(`${fifths}</fifths><mode>minor</mode><fifths>`);
+		expect(minor("9").text).toBe("key: B#m\n| C |\n");
+		expect(minor("10")).toEqual({ text: "| C |\n", messages: [LEFT] });
+		expect(minor("-11").text).toBe("key: Fbm\n| C |\n");
+		expect(minor("-12")).toEqual({ text: "| C |\n", messages: [LEFT] });
+	});
 	test("an alto sax part written in Gb major (Bbb at concert pitch)", () => {
 		expect(
 			keyed("-6", "<transpose><diatonic>-5</diatonic><chromatic>-9</chromatic></transpose>"),
 		).toEqual({ text: "| Eb |\n", messages: [LEFT] });
+	});
+	test("no loss where an earlier part's key is the one the chart writes", () => {
+		const part = (id: string, attrs: string) =>
+			`<part id="${id}"><measure number="1"><attributes><divisions>1</divisions>${attrs}</attributes>${C}${SLASH}</measure></part>`;
+		const two = (first: string, second: string) =>
+			`<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part><score-part id="P2"><part-name>Alto Sax</part-name></score-part></part-list>${part("P1", first)}${part("P2", second)}</score-partwise>`;
+		const ALTO =
+			"<key><fifths>-6</fifths></key><transpose><diatonic>-5</diatonic><chromatic>-9</chromatic></transpose>";
+		const behind = importMusicXml(two("<key><fifths>3</fifths></key>", ALTO));
+		expect(behind.text.startsWith("part: P = Piano\npart: AS = Alto Sax\nkey: A\n")).toBe(true);
+		expect(behind.diagnostics.map((d) => d.message)).toEqual([]);
+		const first = importMusicXml(two(ALTO, "<key><fifths>3</fifths></key>"));
+		expect(first.text.includes("key: A\n")).toBe(true);
+		expect(first.diagnostics.map((d) => d.message)).toEqual([LEFT]);
 	});
 	test("a key change to one names its measure; the key before stays", () => {
 		const r = importMusicXml(
@@ -263,5 +307,43 @@ describe("a key whose tonic a chart can't write", () => {
 		expect(r.diagnostics.map((d) => d.message)).toEqual([
 			"keys whose tonic a chart can't write left out in measure 2",
 		]);
+	});
+});
+
+describe("a text line in a score of parts", () => {
+	const H = `<harmony>${root("0")}<kind>major</kind></harmony>`;
+	const SLASH =
+		"<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><notehead>slash</notehead></note>";
+	/** Guitar (Gtr) with the words below its staff, and Voice (Vox). */
+	const score = (words: string) =>
+		`<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Guitar</part-name><part-abbreviation>Gtr</part-abbreviation></score-part><score-part id="P2"><part-name>Voice</part-name><part-abbreviation>Vox</part-abbreviation></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes><direction placement="below"><direction-type><words>${words}</words></direction-type></direction>${H}${SLASH}</measure></part><part id="P2"><measure number="1"><attributes><divisions>1</divisions></attributes>${H}${SLASH}</measure></part></score-partwise>`;
+	const HEADER = "part: Gtr = Guitar\npart: Vox = Voice\n";
+	const line = (words: string) => {
+		const r = importMusicXml(score(words));
+		expect(r.diagnostics).toEqual([]);
+		expect(parseChart(r.text).diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+		expect(r.text.startsWith(HEADER)).toBe(true);
+		return r.text.slice(HEADER.length).split("\n")[0];
+	};
+
+	test("led by a part's label and a bar line, escaped", () => {
+		expect(line("Gtr | hello")).toBe("\\Gtr | hello");
+		expect(line("Vox|x")).toBe("\\Vox|x");
+	});
+	test("led by a part's line name, escaped", () => {
+		expect(line("Gtr.Mel | x")).toBe("\\Gtr.Mel | x");
+	});
+	test("led by a label in another case, escaped", () => {
+		expect(line("gTR | x")).toBe("\\gTR | x");
+	});
+	test("led by a word that is no part's label, as written", () => {
+		expect(line("Bass | x")).toBe("Bass | x");
+		expect(line("Gtrs | x")).toBe("Gtrs | x");
+	});
+	test("that reads as a part, escaped", () => {
+		expect(line("part: X = Y")).toBe("\\part: X = Y");
+		expect(line("part: Y")).toBe("\\part: Y");
+		expect(line("part: Gtr = Z")).toBe("\\part: Gtr = Z");
+		expect(line("part:")).toBe("\\part:");
 	});
 });

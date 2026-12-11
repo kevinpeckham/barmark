@@ -6,7 +6,7 @@
 import { type ImportDiagnostic, Losses, measuresText } from "./losses.js";
 import type { Words } from "./lyrics.js";
 import { barsOf, importPart, linesOf } from "./parts.js";
-import { type ReadPart, type ReadScore, readScore, reportMeters } from "./read.js";
+import { type ReadPart, type ReadScore, readScore, reportKeys, reportMeters } from "./read.js";
 import { readStructure } from "./structure.js";
 import { readXml } from "./tree.js";
 import { staffWords } from "./voice.js";
@@ -112,10 +112,9 @@ function run(xml: string, options: ImportOptions, losses: Losses): string {
 		losses,
 	);
 	// A part left out reports no losses.
-	reportMeters(
-		chosenParts.filter((_, i) => imported[i] !== null),
-		losses,
-	);
+	const kept = chosenParts.filter((_, i) => imported[i] !== null);
+	reportMeters(kept, losses);
+	reportKeys(score.parts, new Set(kept), losses);
 	// With --part, words on the bars, text lines and lyrics come from the chosen part
 	// alone; the score's structure (headings, tempo, repeats) from every part.
 	const scoped = forced ? { ...score, parts: chosenParts } : score;

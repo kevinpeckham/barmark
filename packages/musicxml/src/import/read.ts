@@ -61,6 +61,8 @@ export type ReadMeasure = {
 	/** A bar of its own meter: a `<time>` that reverts on the next measure, or an implicit pickup in the running meter's beat unit; null when it is neither, or the length isn't expressible. */
 	oneBar: Meter | null;
 	key: Key | null;
+	/** A `<key>` here whose tonic a chart can't write (`key:` takes one sharp or flat), left out. */
+	keyLost?: true;
 	repeatStart: boolean;
 	repeatEnd: { times: number } | null;
 	ending: { numbers: number[]; start: boolean; stop: boolean; discontinue: boolean } | null;
@@ -96,6 +98,24 @@ export type ReadPart = {
 
 /** A meter barmark can't write, in a measure (`at`, its index in the part). */
 export type MeterLoss = { measure: string; at: number; message: string };
+
+const KEY_LOST = "keys whose tonic a chart can't write left out";
+
+/**
+ * Keys left out (`keyLost`), where the chart would have written them: the
+ * score's key at a measure is the first part's that has one there, so a
+ * key left out is a loss only when no part before has a key at that
+ * measure, and only in a part the chart imports.
+ */
+export function reportKeys(parts: ReadPart[], imported: Set<ReadPart>, losses: Losses): void {
+	const count = Math.max(0, ...parts.map((p) => p.measures.length));
+	for (let i = 0; i < count; i++) {
+		const decides = parts.find((p) => p.measures[i]?.key || p.measures[i]?.keyLost);
+		const m = decides?.measures[i];
+		if (decides && m?.keyLost && imported.has(decides))
+			losses.add("keys", KEY_LOST, decides.name, m.number);
+	}
+}
 
 /**
  * The meters barmark can't write, in the parts imported: a loss of the
@@ -169,7 +189,6 @@ export const LEFT_OUT = {
 	slurs: "slurs and ornaments left out",
 	grace: "grace notes left out",
 	passes: "ending numbers past 999 left out",
-	keys: "keys whose tonic a chart can't write left out",
 	octaves: "notes outside the octaves a chart writes (0 to 8) left out",
 } as const;
 
@@ -281,15 +300,18 @@ const kindOf = (n: XNode): Attack["kind"] => {
 	return child(n, "pitch") && textOf(n, "notehead") !== "slash" ? "notes" : "slash";
 };
 
-/** The octaves a note set writes (grammar 4). */
-const [LOWEST_OCTAVE, HIGHEST_OCTAVE] = [0, 8];
+/** Whether a note set can write the pitch: octaves 0 to 8 (grammar 4), judged as spelled. */
+const writable = (pitch: { octave: number }) => pitch.octave >= 0 && pitch.octave <= 8;
 
-/** A note's own part of an attack: its pitch (left out past the octaves a chart writes), ties, fermata and lyrics. */
+/** An attack's pitches a note set can write: the others are left out where the notes are written (`cells.ts`, `voice.ts`). */
+export const writtenPitches = (a: Attack) => a.pitches.filter(writable);
+
+/** A note's own part of an attack: its pitch (a loss past the octaves a chart writes), ties, fermata and lyrics. */
 function addNote(attack: Attack, n: XNode, p: PartState, measure: string): void {
 	if (attack.kind === "notes" && child(n, "pitch")) {
 		const pitch = soundingPitch(n, p);
-		if (pitch.octave < LOWEST_OCTAVE || pitch.octave > HIGHEST_OCTAVE) lose(p, "octaves", measure);
-		else attack.pitches.push({ ...pitch, root: n.pis.includes("barmark root") });
+		if (!writable(pitch)) lose(p, "octaves", measure);
+		attack.pitches.push({ ...pitch, root: n.pis.includes("barmark root") });
 	}
 	attack.tieIn ||= hasTie(n, "stop");
 	attack.tieOut ||= hasTie(n, "start");
@@ -360,7 +382,7 @@ function tonicName(fifths: number): string | null {
 }
 
 /** A `<key>` at sounding pitch: a transposing part's written key moves by the interval's fifths; one whose tonic a chart can't write is a loss. */
-function keyOf(k: XNode, p: PartState, measure: string): Key | null {
+function keyOf(k: XNode, p: PartState): Key | "unwritable" | null {
 	const fifthsText = textOf(k, "fifths");
 	if (fifthsText === "") return null;
 	const mode = textOf(k, "mode");
@@ -368,8 +390,14 @@ function keyOf(k: XNode, p: PartState, measure: string): Key | null {
 	const diatonic = p.diatonic ?? Math.round((p.chromatic * 7) / 12);
 	const sounding = num(fifthsText) + 7 * p.chromatic - 12 * diatonic;
 	const tonic = tonicName(sounding - MODE_FIFTHS[name]);
-	if (tonic === null) lose(p, "keys", measure);
-	return tonic === null ? null : { tonic, mode: name };
+	return tonic === null ? "unwritable" : { tonic, mode: name };
+}
+
+/** A measure's `<key>`: its key, or marked left out when the chart can't write its tonic. */
+function readKey(key: XNode | undefined, p: PartState, raw: RawMeasure): void {
+	const read = key ? keyOf(key, p) : null;
+	if (read === "unwritable") raw.keyLost = true;
+	else if (read) raw.key = read;
 }
 
 /** A `<time>`'s meter, as text `n/d`; null when it has none. */
@@ -413,9 +441,7 @@ function readAttributes(a: XNode, p: PartState, raw: RawMeasure): void {
 		p.diatonic = textOf(transpose, "diatonic") === "" ? null : num(textOf(transpose, "diatonic"));
 	}
 	readTime(child(a, "time"), p, raw);
-	const key = child(a, "key");
-	const read = key ? keyOf(key, p, raw.number) : null;
-	if (read) raw.key = read;
+	readKey(child(a, "key"), p, raw);
 }
 
 const placementOf = (d: XNode): Mark["placement"] =>
@@ -583,12 +609,6 @@ const READERS: Record<string, Reader> = {
 /** What a measure plays: once one is read, a mark is no longer its `lead`. */
 const BEGINS = new Set(["note", "forward", "harmony"]);
 
-/** An attack whose every note was left out (`addNote`) is a rest. */
-function restWhereLeftOut(raw: RawMeasure): void {
-	for (const attacks of raw.voices.values())
-		for (const a of attacks) if (a.kind === "notes" && a.pitches.length === 0) a.kind = "rest";
-}
-
 function readMeasure(node: XNode, p: PartState): RawMeasure {
 	const raw = blankMeasure(node);
 	const cur: Cursor = { at: ZERO, end: ZERO, last: null, begun: false };
@@ -598,7 +618,6 @@ function readMeasure(node: XNode, p: PartState): RawMeasure {
 	}
 	if ([...raw.voices.values()].some((v) => v.slice(0, -1).some((a) => a.fermata)))
 		lose(p, "fermatas", raw.number);
-	restWhereLeftOut(raw);
 	raw.length = raw.implicit && cmp(cur.end, ZERO) > 0 ? cur.end : barOf(p.meter);
 	return raw;
 }

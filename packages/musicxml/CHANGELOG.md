@@ -40,20 +40,29 @@ package uses [semantic versioning](https://semver.org/).
   triple flat, which sounds as B with four flats, comes back as `?` and
   `{G3}` where it was `"Bbbbb" ?` and `{Bbbbb3}`.
 - **A key whose tonic a chart can't write is left out, with a warning,
-  never an importer bug.** `key:` takes one sharp or flat on its tonic.
-  A `<fifths>` that needs more (13 or more, or -13 or less, in a major
-  key) ended in an "importer bug" with no chart, and so did a realistic
-  file: an alto sax part written in G-flat major, B double
-  flat at concert pitch. Such a key is now not written, the key before it
-  stays, and the import warns "keys whose tonic a chart can't write left
-  out" with its measures. Keys of one sharp or flat, `<fifths>` 8 to 12
-  included, read as before; no key is respelled.
+  never an importer bug.** `key:` takes one sharp or flat on its tonic,
+  so a major key is writable from `<fifths>` -8 (F flat) to 12 (B sharp),
+  a minor key from -11 to 9, and the other modes as far from their
+  relative major. Past that the import ended in an "importer bug" with no
+  chart, and so did a realistic file: an alto sax part written in G-flat
+  major, B double flat at concert pitch. Such a key is now not written,
+  the key before it stays, and when it is the key the chart would have
+  written (the first part with a key at that measure, among the parts
+  imported) the import warns "keys whose tonic a chart can't write left
+  out" with its measures. A key left out behind another part's key, which
+  the chart writes anyway, gives no warning. Writable keys read as
+  before; no key is respelled.
 - **A note outside the octaves a chart writes is left out, with a
   warning.** A note set takes octaves 0 to 8, so `<octave>9</octave>`,
   `<octave>-1</octave>`, or an `<alter>` that carries a note past them,
   ended in an "importer bug" with no chart. Such a note is now left out
-  ("notes outside the octaves a chart writes (0 to 8) left out"), the
-  rest of its chord kept; a chord with no note left is a rest (`--`).
+  where the notes are written ("notes outside the octaves a chart writes
+  (0 to 8) left out"), the rest of its chord kept; a line of notes that
+  loses every note of an attack has a rest (`--`) there, and a bar the
+  import writes as its chords alone stays as it was. The octave is judged
+  as the note is spelled, so `Cb9`, which sounds as B8, is left out. A
+  part whose only notes are left out reports "has no chord symbols or
+  notes".
 - **A huge `<staff>` or `<staves>` number no longer makes a line for every
   staff it skips.** `<staff>10000000</staff>` took 2.5 seconds and 3.3 GB
   to import, and 100,000,000 ran out of memory. A part with more lines
@@ -63,8 +72,13 @@ package uses [semantic versioning](https://semver.org/).
 - **A text line in each of many parts imports in time proportional to
   the parts.** Each text line was checked against the whole list of
   parts, so 600 parts with one line each (300 KB) took 5.5 seconds and
-  1,900 (1 MB) took 46. They take 0.6 and 1.5 seconds; the chart is the
-  same.
+  1,900 (1 MB) took 46; a line that starts with a part's label and a bar
+  line (`P7 | hello`) the same. They take 0.5 and 1.4 seconds, and the
+  chart is the same.
+- **A text line that reads as a `part:` line is escaped.** Words such as
+  `part: X = Y` in a score of named parts, `part: Gtr = Z` with a label
+  already taken, or `part:` alone, were written as they read and ended in
+  an "importer bug". They are now written as text (`\part: X = Y`).
 - **Many named verses import in time proportional to their count.** Each
   new `<lyric name="…">` looked for a free verse number from 1, so a note
   with 30,000 named verses (1.3 MB) took 4.7 seconds and 100,000 took 70.
