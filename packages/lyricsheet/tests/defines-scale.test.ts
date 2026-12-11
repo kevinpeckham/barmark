@@ -53,16 +53,26 @@ test("20,000 distinct names (100,000 uses) cost four times 5,000's, not sixteen"
 	expect(b.ms / a.ms).toBeLessThan(7);
 }, 120_000);
 
-test("a chord written 100,000 times over two bar numbers keeps four bar records, not one per use", () => {
+test("a chord written 100,000 times in two bars keeps two bar records (its voiced plays), not one per use", () => {
 	const [one, two] = parseChart("| C{E3 G3 C4} | G |").bars;
 	const slot = one?.slots[0];
 	if (!one || !two || slot?.kind !== "chord" || !slot.voicing) throw new Error("setup");
 	const uses = new ChordUses();
 	for (let i = 0; i < 100_000; i++)
 		uses.add({ chord: slot.chord, voicing: i % 2 ? slot.voicing : null, bar: i % 3 ? one : two });
-	// One name; per bar number, the lowest played bar (all the losses report), for its voiced uses and for all.
-	expect(uses.kept).toBe(4);
+	// One name, not a gap: only the bars of its voiced uses, each once, are kept for a loss.
+	expect(uses.kept).toBe(2);
 	expect(defineLines(uses, { lines: [], losses: new Losses() })).toEqual([
 		"{define: C base-fret 1 frets x 3 2 0 1 0}",
 	]);
+});
+
+test("a chord with no voicing, not a gap, keeps no bar however many bars it is written in", () => {
+	const [bar] = parseChart("| C |").bars;
+	const slot = bar?.slots[0];
+	if (!bar || slot?.kind !== "chord") throw new Error("setup");
+	const uses = new ChordUses();
+	for (let i = 1; i <= 10_000; i++)
+		uses.add({ chord: slot.chord, voicing: null, bar: { ...bar, index: i, written: i } });
+	expect(uses.kept).toBe(0);
 });

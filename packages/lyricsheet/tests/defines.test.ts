@@ -185,3 +185,20 @@ describe("defineLines", () => {
 		expect(out.losses.list()).toEqual([]);
 	});
 });
+
+describe("the bars a loss names", () => {
+	test("a voicing loss names the voiced chord's first play, not a later one", () => {
+		const r = sheet(
+			"# T\n## V\n| G | Dm7{F3 A3 C4} Dm7{D3 A3 C4} |\nlyrics: | la | la |\n\n## V\n",
+		);
+		const voicing = r.losses.find((l) => l.code === "voicing");
+		expect(voicing?.bar).toBe(2);
+		expect(voicing?.written).toBe(2);
+	});
+
+	test("a gap chord with no shape names its first play", () => {
+		const r = sheet("# T\n## V\n| G | C7(b9)(#11)(b13)/Db |\nlyrics: | la | la |\n\n## V\n");
+		const gap = r.losses.find((l) => l.code === "chord-names");
+		expect(gap === undefined ? null : gap.bar).toBe(2);
+	});
+});

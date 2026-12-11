@@ -8,7 +8,6 @@
 import { type Shape, shapeFor } from "@barmark/fretboard";
 import { lose } from "./lyrics.js";
 import { directive } from "./meta.js";
-import { isGap } from "./spell.js";
 import type { Out } from "./types.js";
 import type { ChordUses, Entry } from "./uses.js";
 
@@ -52,10 +51,10 @@ const NOT_DRAWN =
 	"a voicing is written as its chord's name and its notes are not drawn: the chord's own shape is, when it has one (a name has one shape, and the chart's voicings of it differ, or the voicing does not fit the guitar)";
 
 /** What a name's diagram does not carry: the voicing's notes (unless drawn), and a gap's name (unless defined). */
-function report(e: Entry, got: Shown | null, out: Out): void {
-	if (!got?.voiced) for (const bar of e.voiced.values()) out.losses.add("voicing", NOT_DRAWN, bar);
-	if (got === null && isGap(e.chord))
-		for (const bar of e.bars.values()) lose(out, "chord-names", bar);
+function report(e: Entry, got: Shown | null, uses: ChordUses, out: Out): void {
+	if (!got?.voiced && e.voiced)
+		for (const bar of uses.bars(e.voiced)) out.losses.add("voicing", NOT_DRAWN, bar);
+	if (got === null && e.bars) for (const bar of uses.bars(e.bars)) lose(out, "chord-names", bar);
 }
 
 /**
@@ -69,7 +68,7 @@ export function defineLines(uses: ChordUses, out: Out): string[] {
 	const shell: string[] = [];
 	for (const e of uses.list()) {
 		const got = shapeOf(e);
-		report(e, got, out);
+		report(e, got, uses, out);
 		if (got === null) {
 			bare.push(e.name);
 			continue;
