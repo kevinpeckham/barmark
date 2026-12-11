@@ -6,6 +6,15 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **`barmark export` says why nothing was written when the export is too
+  large.** A chart refused because its export would pass the library's
+  work budget (`--midi`, `--musicxml`, and now `--lyricsheet`) printed
+  "`<out>` not written: the chart has errors", though the chart had
+  none; it now prints "`<out>` not written: the export is too large".
+  The exit status is 1, as before.
+
 ## [0.24.2] - 2026-12-10
 
 ### Changed
