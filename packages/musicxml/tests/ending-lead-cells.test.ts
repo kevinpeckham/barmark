@@ -26,6 +26,26 @@ describe("a To Coda, Fine or jump leading an ending's bar line", () => {
 		const r = importMusicXml(xmlOf(text));
 		expect(played(r.text)).toEqual(played(text));
 	});
+	// The chart the import writes of Dorico's To Coda at the start of a second ending.
+	test("a file Dorico wrote, imported and exported again, still plays what the chart plays", () => {
+		const bar = (step: string) =>
+			`<harmony><root><root-step>${step}</root-step></root><kind>major</kind></harmony><forward><duration>4</duration></forward>`;
+		const ending = (n: number, type: string, side = "left") =>
+			`<barline location="${side}"><ending number="${n}" type="${type}"/></barline>`;
+		const bodies = [
+			`<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><sound segno="1"/><direction><direction-type><segno/></direction-type></direction><barline location="left"><repeat direction="forward"/></barline>${bar("C")}`,
+			`${ending(1, "start")}${bar("D")}${ending(1, "stop", "right")}<barline location="right"><repeat direction="backward"/></barline>`,
+			`${ending(2, "start")}<sound tocoda="1"/><direction><direction-type><words font-weight="bold">To Coda</words></direction-type></direction>${bar("E")}${ending(2, "discontinue", "right")}`,
+			bar("F"),
+			`<sound coda="1"/><sound dalsegno="1"/><direction><direction-type><coda/></direction-type></direction><direction><direction-type><words font-weight="bold">Coda</words></direction-type></direction><direction><direction-type><words font-weight="bold">D.S. al Coda</words></direction-type></direction>${bar("G")}`,
+		];
+		const dorico = `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><identification><encoding><software>Dorico 6.2.31.6349</software></encoding></identification><part-list><score-part id="P1"><part-name>Chart</part-name></score-part></part-list><part id="P1">${bodies
+			.map((b, i) => `<measure number="${i + 1}">${b}</measure>`)
+			.join("")}</part></score-partwise>`;
+		const chart = importMusicXml(dorico).text;
+		expect(chart).toContain("|2 To Coda | E |");
+		plays(chart);
+	});
 	test("a Fine leading a second ending ends play on entering it", () => {
 		plays("|: C |\n|1 D :|\n|2 Fine | E |\n| F | D.C. al Fine |\n| G | A |\n");
 	});

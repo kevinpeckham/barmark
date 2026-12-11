@@ -2213,11 +2213,30 @@ choosing a fix, and ask where the retry would run.
     measure before ends in a backward repeat
     (`packages/musicxml/src/import/lead.ts`). Since 2026-12-11 a To Coda
     or Fine moves after a backward repeat too, unless that measure is in
-    an ending: it acts only after the jump, when the repeat plays once. A
-    D.C. or D.S. there, and a To Coda or Fine at the start of a second
-    ending, still act a bar late; the whole fix is a jump that acts on
-    entering its measure, in `order.ts` and in where `marks.ts` puts the
-    cell. Other writers are read as
+    an ending: it acts only after the jump, when the repeat plays once.
+    The rest of them (a D.C. or D.S. after a backward repeat, which moved
+    there would be taken on the first pass; a To Coda or Fine after one
+    inside an ending) stay on their own measure marked `enter`: play
+    (`order.ts`) takes one on entering its measure, when it came through
+    the bar line before and not to a sign, and the chart writes it where
+    barmark plays it so: on a bar line of its own after the repeat
+    (`BarInfo.trail`), or leading a later ending's bar line
+    (`BarInfo.enter`). A bar line of cells alone belongs to the section
+    above it, which decided three things: under the *next* heading the
+    section would begin, play no bar and begin again after the jump;
+    under `## Verse x2` it would be played on every pass, so that section
+    keeps its `|: :|`; and a section it ends is no replay of one without
+    it. Still a bar late: a To Coda or Fine on the segno's own bar. The
+    review's random files (4,500, three seeds) found the new chart shape
+    `|2 To Coda | F |` does not survive our own export: `exportMusicXml`
+    writes a cell that leads a bar line at the end of the bar written
+    before it, which for a later ending is the first ending's last bar,
+    never reached after the jump (on main too, for a chart written by
+    hand; the import had never written one). Fixed the same day: a To
+    Coda or Fine that leads an ending's bar line sends the chart out in
+    play order (`leadsEnding`, `packages/musicxml/src/measures.ts`), as a
+    jump after a repeat's bar line already did. Other
+    writers are read as
     before: ireal-musicxml writes a jump at the start of the measure it
     ends. Read
     from the saved files, `rt-ds-al-coda` plays 10 bars and When the

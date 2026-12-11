@@ -38,6 +38,20 @@ export type BarInfo = {
 	/** Cells between bars before this one and after it: directions (5.2) and `...`. */
 	before: string[];
 	after: string[];
+	/**
+	 * A jump, To Coda or Fine taken on entering this bar, once the repeat the
+	 * bar before closes has played (`lead.ts`): the first cells of the bar's
+	 * own bar line. Only a bar in an ending keeps them; see `trail`.
+	 */
+	enter: string[];
+	/**
+	 * The cells the bar after this one would `enter` with, when that bar is
+	 * in no ending: on a bar line of their own after this bar's, so they stay
+	 * in this bar's section, ahead of the next heading (under it, the
+	 * section would begin, play no bar and begin again after the jump). This
+	 * bar closes a repeat, so its own bar line ends with it.
+	 */
+	trail: string[];
 	opens: boolean;
 	/** The bar closes a repeat played this many times, or open-ended (`x ...`); on an ending bar always 2, a plain `:|`, as the endings give the count (grammar 5.1). */
 	closes: number | "open" | null;
@@ -124,13 +138,48 @@ function jumpText(jump: MeasureMarks["soundJump"], jumps: Jumps): string | null 
 	return jump + (jumps.toCoda ? " al Coda" : jumps.fine ? " al Fine" : "");
 }
 
-function cellsOf(marks: MeasureMarks[], jumps: Jumps): Pick<BarInfo, "before" | "after"> {
+function cellsOf(
+	marks: MeasureMarks[],
+	jumps: Jumps,
+): Pick<BarInfo, "before" | "after" | "enter" | "trail"> {
 	const cells = marks.flatMap((m) => m.cells);
 	const named = cells.some((c) => c.kind === "jump");
-	const jump = named ? null : jumpText(first(marks.map((m) => m.soundJump)), jumps);
-	const text = (before: boolean) =>
-		once(cells.filter((c) => c.before === before).map((c) => c.text));
-	return { before: text(true), after: [...text(false), ...(jump === null ? [] : [jump])] };
+	const sound = marks.find((m) => m.soundJump !== null);
+	const jump = named ? null : jumpText(sound?.soundJump ?? null, jumps);
+	const enters = sound?.soundJumpEnters === true;
+	const text = (keep: (c: MeasureMarks["cells"][number]) => boolean) =>
+		once(cells.filter(keep).map((c) => c.text));
+	const with_ = (texts: string[], own: boolean) => [
+		...texts,
+		...(jump !== null && own ? [jump] : []),
+	];
+	// The <sound> is what plays: when it enters, the jump its words name enters with it,
+	// wherever in the bar they were drawn.
+	const entering = (c: MeasureMarks["cells"][number]) =>
+		c.enter === true || (enters && c.kind === "jump");
+	return {
+		before: text((c) => c.before && !entering(c)),
+		after: with_(
+			text((c) => !c.before && !entering(c)),
+			!enters,
+		),
+		enter: with_(text(entering), enters),
+		trail: [],
+	};
+}
+
+/**
+ * The cells a bar is entered with, written where barmark plays them so: a
+ * bar in an ending keeps them, leading its ending's bar line; any other
+ * hands them to the bar before, for a bar line of their own after it.
+ */
+function placeEntering(bars: BarInfo[]): void {
+	bars.forEach((bar, i) => {
+		const prev = bars[i - 1];
+		if (bar.enter.length === 0 || bar.ending !== null || !prev) return;
+		prev.trail = bar.enter;
+		bar.enter = [];
+	});
 }
 
 type Context = { losses: Losses; jumps: Jumps };
@@ -184,6 +233,8 @@ const flattened = (bar: BarInfo, directives: string | null): BarInfo => ({
 	ending: null,
 	before: [],
 	after: bar.after.filter((t) => t === "..."),
+	enter: [],
+	trail: [],
 	textLines: [...bar.textLines],
 	leadLines: [...bar.leadLines],
 	footLines: [...bar.footLines],
@@ -194,13 +245,15 @@ const flattened = (bar: BarInfo, directives: string | null): BarInfo => ({
 function withoutCells(bars: BarInfo[], dropped: DirectionCell[], losses: Losses): BarInfo[] {
 	for (const c of dropped) {
 		const bar = bars[c.bar] as BarInfo;
-		const side = c.before ? bar.before : bar.after;
+		const side = bar[c.side];
 		side.splice(side.indexOf(c.text), 1);
+		// A trailing cell is the next measure's mark, written after this bar's line.
+		const from = c.side === "trail" ? (bars[c.bar + 1] ?? bar) : bar;
 		losses.add(
 			`direction ${c.text}`,
 			`a ${c.text} barmark can't place left out`,
 			undefined,
-			bar.measure,
+			from.measure,
 		);
 	}
 	return bars;
@@ -282,6 +335,7 @@ export function readStructure(score: ReadScore, losses: Losses, words?: Set<Read
 			...(repeats[i] as Repeats),
 		}),
 	);
+	placeEntering(bars);
 	const chordy = own ? [] : chordWordMeasures(bars);
 	chordWords(chordy, losses);
 	const placed = placeStructure(bars.map((b) => ({ ...b, heading: b.heading !== null })));

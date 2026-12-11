@@ -18,13 +18,49 @@ package uses [semantic versioning](https://semver.org/).
   repeat plays once, so it now moves there too and the chart plays C D D
   E F, C D, then the coda. Its bold words are no longer read as a section
   heading (`## To Coda`).
-  Still a bar late, as before: a D.C. or D.S. written there (moved onto
-  the repeat's last bar it would be taken on the first pass), which
-  includes Dorico's own D.S. al Coda when the section before the coda
-  ends in a `:|`; a To Coda or Fine after a `:|` bar that is inside an
-  ending (after the jump only the last ending is played, so a mark moved
-  into an earlier one would never be reached); and a To Coda or Fine on
-  the bar that carries the segno.
+- **In a file Dorico wrote, a D.S. or D.C. at the start of the bar after a
+  `:|` is taken once the repeat has played, not a bar late.** Dorico
+  writes its own D.S. al Coda at the start of the coda's first bar; when
+  the section before the coda ends in a repeat, `| Segno | C | To Coda |`,
+  `| D |`, `|: E :|`, then the coda `F` came back playing C D E E **F**,
+  C, F: the coda's bar once before the jump. It now plays C D E E, C, F.
+  Moved onto the repeat's last bar the jump would be taken on the first
+  pass, so the chart writes it on a bar line of its own after the repeat,
+  before the next heading:
+
+  ```
+  | E | x2
+  | D.S. al Coda |
+
+  ## Coda
+  | Coda | F |
+  ```
+
+  A To Coda or Fine at the start of a second ending is likewise taken on
+  entering that ending (`|2 To Coda | F |`), where it too played a bar
+  late. The jump's bold words are no longer read as a heading or a text
+  line. A section the jump follows keeps its own repeat marks (`|: … :|`,
+  not `## Verse x2`) and is written out, not as a replay, since the
+  jump's bar line is part of it.
+  The `<sound>` is what plays, so the jump's words go where it goes even
+  when they were drawn later in the bar. As after a plain bar since
+  0.12.0, the words name the jump: where they disagree with the file's
+  marks ("D.S. al Coda" in a file with no To Coda, a plain "D.C." in a
+  file with a Fine) the chart follows the words, and a jump barmark
+  cannot place is left out with a warning; before, such words after a
+  `:|` were read as a heading and the jump came from the `<sound>` alone.
+
+  Not yet right:
+  - a To Coda or Fine on the bar that carries the segno, or at the start
+    of bar 1 under a D.C., still acts a bar late (after the jump, play
+    arrives at the sign, not through the bar line before it);
+  - a To Coda or Fine at the start of a first ending is moved onto the
+    repeat's last bar before the endings, as since 0.12.0, and is taken
+    after the jump;
+  - a D.S. to a segno inside a first ending comes back as an error
+    ("importer bug: written bar N never plays") and a chart that stops
+    at the jump, as it already did when the D.S. was written after the
+    notes.
 - **The export of a To Coda or Fine that leads an ending's bar line
   (`|2 To Coda | F |`) plays as the chart does.** barmark takes such a
   mark on entering that ending. The file held it on the measure written
