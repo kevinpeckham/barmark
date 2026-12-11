@@ -23,8 +23,15 @@ export type Occurrence = {
 	heading: number | null;
 	/** The line of the heading its bars are written under (a replay's written section's); null before the first heading. */
 	source: number | null;
-	/** One pass of verses stacked on the same bars (spec 4.5): its bars hold that verse only. */
+	/** One pass of verses stacked on the same bars (spec 4.5): it sings that verse only. */
 	stacked?: true;
+	/**
+	 * A verse picked from rows stacked on the same bars: its words, by
+	 * position in `bars`, whose bars then hold no words (`versed` puts these
+	 * in). Every verse of an environment shares its `bars`, so a verse costs
+	 * the bars it sings on, not the section's.
+	 */
+	sings?: Map<number, PlayedLyrics[]>;
 };
 
 type Span = Pick<Occurrence, "name" | "replay" | "form" | "heading" | "source"> & {
@@ -110,41 +117,70 @@ function environments(bars: PlayedBar[]): PlayedBar[][] {
 	return out;
 }
 
-const sings = (bar: PlayedBar) =>
-	bar.lyrics?.some((l) => l.syllables.some((s) => s.syllable.kind === "sung")) ?? false;
+const singsRows = (rows: readonly PlayedLyrics[]) =>
+	rows.some((l) => l.syllables.some((s) => s.syllable.kind === "sung"));
 
-/** A bar's words by verse, found once: a filter of its lyrics for each verse is quadratic in the verses stacked. */
-type Verses = { rest: Omit<PlayedBar, "lyrics">; byVerse: Map<number, PlayedLyrics[]> };
+const sings = (bar: PlayedBar) => singsRows(bar.lyrics ?? []);
 
-const versesOf = (bar: PlayedBar): Verses => {
-	const { lyrics, ...rest } = bar;
-	return { rest, byVerse: groupBy(lyrics ?? [], (l) => l.verse) };
-};
+/** A bar without its words. */
+function unsung(bar: PlayedBar): PlayedBar {
+	const { lyrics: _, ...rest } = bar;
+	return rest;
+}
 
-/** A bar with only verse `verse`'s words, or none. */
-function withVerse({ rest, byVerse }: Verses, verse: number): PlayedBar {
-	const kept = byVerse.get(verse);
-	return kept ? { ...rest, lyrics: kept } : rest;
+/**
+ * Each verse's words by position in the bars, found once from the rows
+ * themselves: a filter of a bar's lyrics for each verse is quadratic in the
+ * verses stacked, and a bar array for each verse is the verses times the bars.
+ */
+function versesOf(bars: PlayedBar[]): Map<number, Map<number, PlayedLyrics[]>> {
+	const out = new Map<number, Map<number, PlayedLyrics[]>>();
+	bars.forEach((bar, at) => {
+		for (const [verse, rows] of groupBy(bar.lyrics ?? [], (l) => l.verse)) {
+			const own = out.get(verse) ?? new Map<number, PlayedLyrics[]>();
+			own.set(at, rows);
+			out.set(verse, own);
+		}
+	});
+	return out;
+}
+
+/** A stacked verse's bars, each holding only that verse's words; any other occurrence's own bars. */
+export function versed(o: Occurrence): Occurrence {
+	const { sings: own, ...rest } = o;
+	if (!own) return o;
+	const bars = o.bars.slice();
+	for (const [at, lyrics] of own) {
+		const bar = bars[at];
+		if (bar) bars[at] = { ...bar, lyrics };
+	}
+	return { ...rest, bars };
 }
 
 /** One environment's bars as occurrences: themselves, or with verses stacked, one per verse in verse order. */
 function ofEnvironment(span: Span, bars: PlayedBar[]): Occurrence[] {
-	const verses = [...new Set(bars.flatMap((b) => (b.lyrics ?? []).map((l) => l.verse)))].sort(
-		(a, b) => a - b,
-	);
 	const { bars: _, ...base } = span;
 	if (!bars.some((b) => (b.lyrics?.length ?? 0) > 1)) {
-		const verse = verses.length === 1 ? (verses[0] ?? null) : null;
+		const verses = new Set(bars.flatMap((b) => (b.lyrics ?? []).map((l) => l.verse)));
+		const [only] = verses;
+		const verse = verses.size === 1 ? (only ?? null) : null;
 		return [{ ...base, bars, sung: bars.some(sings), verse }];
 	}
 	// A stacked verse that sings no syllable (`lyrics 2: | -- |`) writes nothing.
-	const indexed = bars.map(versesOf);
-	const sung = verses
-		.map((verse) => ({ verse, own: indexed.map((b) => withVerse(b, verse)) }))
-		.filter((v) => v.own.some(sings));
+	const sung = [...versesOf(bars)]
+		.sort(([a], [b]) => a - b)
+		.filter(([, own]) => [...own.values()].some(singsRows));
 	if (!sung.length) return [{ ...base, bars, sung: false, verse: null }];
+	const shared = bars.map(unsung);
 	const stacked = sung.length > 1 ? { stacked: true as const } : {};
-	return sung.map(({ verse, own }) => ({ ...base, bars: own, sung: true, verse, ...stacked }));
+	return sung.map(([verse, own]) => ({
+		...base,
+		bars: shared,
+		sung: true,
+		verse,
+		...stacked,
+		sings: own,
+	}));
 }
 
 /** The played bars as section occurrences in play order; bars before the first heading are one unnamed occurrence. */

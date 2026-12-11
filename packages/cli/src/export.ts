@@ -70,7 +70,8 @@ export async function exportCommand(args: string[], io: Io): Promise<number> {
 	// As transpose does: problems to stderr, and no file written from a chart with errors.
 	for (const d of result.diagnostics) io.stderr(`${diagnosticLine(path, d)}\n`);
 	if (!result.ok) {
-		if (values.out !== undefined) io.stderr(`${values.out} not written: the chart has errors\n`);
+		const why = "tooLarge" in result ? "the export is too large" : "the chart has errors";
+		if (values.out !== undefined) io.stderr(`${values.out} not written: ${why}\n`);
 		return 1;
 	}
 	writeResult(result, path, values.out, io);

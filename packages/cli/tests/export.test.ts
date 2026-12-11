@@ -50,6 +50,19 @@ describe("barmark export", () => {
 		expect(await exportCommand(["--musicxml", "s.chart.md", "--part", "Bass"], bass)).toBe(1);
 		expect(bass.err()).toContain("s.chart.md: no part labelled Bass");
 	});
+	test("a score too large to write is refused, and nothing is written", async () => {
+		const chart = `|: ${Array.from({ length: 2000 }, () => "C").join(" ")} | x27\n| D :|\n`;
+		const io = folder({ "big.chart.md": chart });
+		expect(await exportCommand(["--musicxml", "big.chart.md", "--out", "big.musicxml"], io)).toBe(
+			1,
+		);
+		const r = exportMusicXml(chart, { title: "big" });
+		if (r.ok) throw new Error("not refused");
+		expect(io.err()).toBe(
+			`big.chart.md: ${r.diagnostics[0]?.message}\nbig.musicxml not written: the export is too large\n`,
+		);
+		expect(existsSync(join(io.dir, "big.musicxml"))).toBe(false);
+	});
 	test("an error goes to stderr and exits 1, and --out is not written", async () => {
 		const io = folder({ "p.chart.md": PROBLEMS });
 		expect(await exportCommand(["--musicxml", "p.chart.md", "--out", "p.musicxml"], io)).toBe(1);
@@ -127,7 +140,7 @@ describe("barmark export --midi", () => {
 		expect(await exportCommand(["--midi", "big.chart.md", "--out", "big.mid"], io)).toBe(1);
 		expect(io.err()).toBe(
 			"big.chart.md: the chart would play more than 250,000 notes and events in MIDI (its repeats, replays and jumps played out, on every track): play its busiest bars fewer times, or export one part\n" +
-				"big.mid not written: the chart has errors\n",
+				"big.mid not written: the export is too large\n",
 		);
 		expect(existsSync(join(io.dir, "big.mid"))).toBe(false);
 	});
@@ -242,6 +255,17 @@ describe("barmark export --lyricsheet", () => {
 			expect(io.err()).toContain(textLine("p.chart.md", d));
 		expect(io.err()).toContain("p.cho not written: the chart has errors");
 		expect(existsSync(join(io.dir, "p.cho"))).toBe(false);
+	});
+	test("a sheet too large to write is refused, and nothing is written", async () => {
+		const chart = `# T\n## V\n|${" C".repeat(2000)} |\nlyrics: | la |\n${"\n## V\n".repeat(1000)}`;
+		const io = folder({ "big.chart.md": chart });
+		expect(await exportCommand(["--lyricsheet", "big.chart.md", "--out", "big.cho"], io)).toBe(1);
+		const r = exportLyricsheet(chart, { title: "big" });
+		if (r.ok) throw new Error("not refused");
+		expect(io.err()).toBe(
+			`big.chart.md: ${r.diagnostics[0]?.message}\nbig.cho not written: the export is too large\n`,
+		);
+		expect(existsSync(join(io.dir, "big.cho"))).toBe(false);
 	});
 	test("help lists it", () => {
 		expect(HELP).toContain("--lyricsheet");

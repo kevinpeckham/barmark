@@ -54,7 +54,12 @@ export type LyricsheetLoss = {
 
 export type LyricsheetResult =
 	| { ok: true; text: string; diagnostics: ChartDiagnostic[]; losses: LyricsheetLoss[] }
-	| { ok: false; diagnostics: ChartDiagnostic[] };
+	| {
+			ok: false;
+			diagnostics: ChartDiagnostic[];
+			/** Refused because the sheet could be longer than 2,000,000 characters plus the chart's own length (`limitFor` in budget.ts): the first diagnostic says so. */
+			tooLarge?: true;
+	  };
 
 /** One chord the body writes, with the voicing written after it and the bar it is in. */
 export type Use = { chord: ChordRecord; voicing: ChordRecord | null; bar: PlayedBar };
@@ -63,6 +68,6 @@ export type Use = { chord: ChordRecord; voicing: ChordRecord | null; bar: Played
 export type Out = {
 	lines: string[];
 	losses: Losses;
-	/** With diagrams: every chord the body writes, in order (set only then). */
-	uses?: Use[];
+	/** With diagrams: where the body adds every chord it writes, in order (set only then; uses.ts). */
+	uses?: { add(use: Use): void };
 };

@@ -750,6 +750,83 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### A lyric sheet writes every replay and every stacked verse in full, so its length had no bound (2026-12-11, `@barmark/lyricsheet`)
+
+- **The symptom.** Two denial-of-service findings. With `diagrams:
+  "guitar"`, one sung bar of 2,000 chords replayed by 3,000 headings (a
+  22 KB chart) took 5 s and 906 MB; at 20,000,000 chords written, 25 to
+  43 s and 3.4 GB. 32,000 verses stacked on one bar of a 1,000-bar section
+  (633 KB) took 28 s and 1.1 GB, writing 129 MB; at 10,000 bars it ran
+  past 120 s.
+- **The cause.** Three things. The define block kept a record for every
+  chord written and grouped them at the end (`out.uses`). The planner
+  gave every stacked verse its own copy of the section's bars and searched
+  all of it, words or not. And underneath both, the sheet itself: ChordPro
+  has no repeat and no stacking, so a section is written in full each time
+  it is played and each stacked verse over its whole section. That output
+  is what the chart says, and nothing bounded it: the parser's 10,000
+  played bars bound neither the chords in a bar nor the verses stacked on
+  it, and past a gigabyte the joined text would pass what a JavaScript
+  string holds (a `RangeError`, from a call documented never to throw).
+- **The fix.** `ChordUses` (`src/export/uses.ts`) keeps each name once
+  as chords arrive, with its voicings and, only where `report` reads
+  them (a voiced use; every use of a gap chord), the played bars a loss
+  can name: 6,000,000 chords written went from 906 to 172 MB. Stacked
+  verses share one array of the bars without their words, each verse's
+  words found once by position (`versesOf`, `versed` in `plan.ts`):
+  planning 32,000 verses on 1,000 bars went from 464 ms and 372 MB to
+  48 ms and 167 MB. Then a work budget (`src/export/budget.ts`): an
+  upper bound on the sheet's characters, counted from the plan before
+  any of the body is written, refused with `tooLarge: true` past
+  `MAX_WRITTEN` (2,000,000) plus the chart's own length (`limitFor`), as
+  the MusicXML and MIDI exports refuse. The costliest chart found just
+  under it (810 verses stacked over 810 one-bar lines that only hold,
+  17 KB: each line of each verse is charged 3 and writes nothing) took
+  1.1 s in `exportLyricsheet`, and 1.6 s and 3.3 s padded to 1 MB and
+  5 MB; every chart found took at most 170 MB peak for the whole Bun
+  process; the two findings' charts are refused in 0.15 s and 0.64 s,
+  parsing included.
+- **A bound that was not one, twice.** The count is meant to be at least
+  the characters written, and a test held it there over 2,000 seeded
+  charts. Vercel's review of the pull request and our own reviewer each
+  found the same hole the generator never drew: a grid joins the chords
+  of one beat with `~`, which the count left out, so a bar of 2,000
+  one-letter chords wrote nearly twice its count. Each grid chord is now
+  charged its `~`, and a test draws the dense bars. The first write-up
+  also said "at most 0.49 s" from the shapes the implementer had tried;
+  the reviewer's stacked verses over hold lines took twice that. A bound
+  claimed from a generator is a claim about the generator.
+- **What surprised us.** Only the memory of the define block was a
+  defect of the code; the time was the output's. A sparse planner alone
+  would have fixed nothing a user could measure (the writer then pays
+  the verses times the bars), and deduplicating uses alone left the
+  20,000,000-chord chart at 12 s. Both needed the budget, and the budget
+  needed the planner sparse first, or counting would have cost what
+  writing did. The first budget was then wrong both ways, as an
+  independent review showed: it charged a chord 1 whatever its name's
+  length, an occurrence 1 for the 40-odd characters of its start and end
+  lines, and nothing for the key, time and tempo lines before a line, so
+  charts under the limit still took 2 to 3 s and up to 900 MB (and
+  `ChordUses` keeping a bar per name and bar number brought the define
+  block's memory back through `%` bars); and it charged a run's text
+  once per written line where the writer writes it once per run, which
+  refused a real 64-line hymn with a 2 KB note. The second budget, in
+  "units close to characters", was still below the sheet for some
+  charts (an open repeat's `{comment: repeat ad lib.}`, a fermata's
+  `[*…]`, `N.C.` and `--` charged 1 and written as 8, the header and the
+  define block not charged at all), so a chart under the limit could
+  write several times the limit; and a limit of four times the chart's
+  length let padding buy four characters of sheet for each one. The
+  count is now an upper bound, each thing charged at its written length
+  or a fixed bound above it, and a property test
+  (`tests/budget-bound.test.ts`, with `tests/seeded.ts`) holds
+  `text.length <= count` over the fixtures, the examples and 2,000 seeded
+  charts, each with and without diagrams and for each part; it failed on
+  the second budget (a sheet 6.1 times its count). The limit is
+  additive. Exact counts on small charts (`tests/budget.test.ts`) keep
+  each charge from drifting upward unseen, and the change lines' carry
+  from one section to the next has its own test.
+
 ### Numbers in a MusicXML file sized the import's work (2026-12-11, `@barmark/musicxml`)
 
 - **The symptom.** Files of a few hundred bytes took seconds and

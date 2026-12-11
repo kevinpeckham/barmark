@@ -6,6 +6,58 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **A chart whose sheet would be very long is refused.** A sheet writes
+  each section in full every time it is played and each stacked verse
+  over its whole section, so a short chart could ask for gigabytes: one
+  sung bar of 2,000 chords replayed 9,999 times (a 60 KB chart), or
+  32,000 verses stacked on a 10,000-bar section, ran for minutes or ran
+  out of memory. The export now counts, before writing any of the body,
+  an upper bound on the characters the sheet would write (each line and
+  section start, chord, cell, word, mark, syllable, key, time and tempo
+  line and text line at its written length or a fixed bound above it, as
+  often as each is written; a test holds the count at or above the
+  sheet's length over the fixtures, the examples and 2,000 seeded
+  charts), and when it passes 2,000,000 characters plus the chart's own
+  length (so padding a chart buys one character of sheet for each
+  character added) returns `{ ok: false, tooLarge: true, diagnostics }`,
+  the first diagnostic saying "the sheet could be longer than N
+  characters (2,000,000 and the chart's own length)". `tooLarge` is a
+  new optional field of the refusal. Measured on the development VM
+  (Bun 1.4.5): the costliest chart found just under the limit (810
+  verses stacked over 810 one-bar lines that only hold, 17 KB) took 1.1 s
+  in `exportLyricsheet`, and 1.6 s and 3.3 s padded to 1 MB and 5 MB,
+  the time growing with the limit; every chart found took at most 170 MB
+  peak for the whole process; the two charts above are refused in 0.15 s
+  and 0.64 s (parsing included). No chart in the repository comes near
+  the limit: the largest of `examples/` counts 4,919 with diagrams, the
+  longest chart in the repository 11,722. A chart of 140,000 distinct
+  chord names exported with diagrams (a 2.7 MB chart whose sheet, with a
+  define line for each name, is about 9 MB), which took 16 s before, is
+  now refused.
+
+### Fixed
+
+- **`diagrams: "guitar"` no longer keeps a record for every chord the
+  sheet writes.** A short chart whose sung bar of many chords was replayed
+  by many headings (6,000,000 chords written from a 22 KB chart) took
+  900 MB, five times the same export without diagrams, because each chord
+  written was kept until the `{define}` lines were made. Each name is now
+  kept once as the chords arrive, with its voicings and, only where a
+  loss can name them (a voiced use, a gap chord's uses), the bars it was
+  played in: the same chart takes 170 MB, as without diagrams, and 1,000
+  distinct chords copied by 1,950 `%` bars no longer keep a record per
+  chord and bar. The `{define}` lines and losses are unchanged.
+- **Planning verses stacked on a long section no longer costs the verses
+  times the bars.** Each stacked verse was given its own copy of the
+  section's bars before anything was written, words or not: 32,000 verses
+  on the first bar of a 1,000-bar section took 0.46 s and 370 MB to plan.
+  The verses now share the section's bars, and each verse's words are put
+  in as it is written: 0.05 s and 170 MB. The sheet is unchanged: a
+  stacked verse is still written over its whole section, each with its
+  chords.
+
 ## [0.1.5] - 2026-12-02
 
 ### Changed
