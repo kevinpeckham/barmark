@@ -151,6 +151,30 @@ function headingsAt(parse: ChartParse): Map<number, string> {
 	return at;
 }
 
+/** A played bar's seconds and the tempo they used, `barSeconds`'s read. */
+export type BarTime = { seconds: number; tempo: number };
+
+/**
+ * Each played bar's seconds and tempo, read from the bars' metadata alone,
+ * without a slot: what `chartPadBars` times its pads by, and what the
+ * alignment's length checks read before any pad is built. Refuses as
+ * `chartPadBars` does, in its order: `no-bars`, then `no-tempo` at the
+ * first bar without one.
+ */
+export function chartBarTimes(
+	parse: ChartParse,
+	fallback: number | undefined,
+): { ok: true; bars: BarTime[] } | { ok: false; reason: "no-bars" | "no-tempo"; index?: number } {
+	if (parse.bars.length === 0) return { ok: false, reason: "no-bars" };
+	const bars: BarTime[] = [];
+	for (const bar of parse.bars) {
+		const timed = barSeconds(bar, fallback);
+		if (timed === null) return { ok: false, reason: "no-tempo", index: bar.index };
+		bars.push(timed);
+	}
+	return { ok: true, bars };
+}
+
 /**
  * A chart's played bars as pads, the app's `barmarkChartBars` then its
  * render's slots (`slotsOf`). `fallback` (grammar 2.1's beat) times the
@@ -159,14 +183,14 @@ function headingsAt(parse: ChartParse): Map<number, string> {
  * no fallback.
  */
 export function chartPadBars(parse: ChartParse, fallback: number | undefined): ChartPadBars {
-	if (parse.bars.length === 0) return { ok: false, reason: "no-bars" };
+	const times = chartBarTimes(parse, fallback);
+	if (!times.ok) return times;
 	const sectionAt = headingsAt(parse);
 	const bars: PadBar[] = [];
 	let carried: Carried;
 	let held: Pitches | null = null;
-	for (const bar of parse.bars) {
-		const timed = barSeconds(bar, fallback);
-		if (timed === null) return { ok: false, reason: "no-tempo", index: bar.index };
+	for (const [i, bar] of parse.bars.entries()) {
+		const timed = times.bars[i] as BarTime;
 		const reads = barReads(bar, carried);
 		if (reads.length > 0) carried = reads[reads.length - 1];
 		const pads = padsOf(reads, held);

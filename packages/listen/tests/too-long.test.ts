@@ -5,6 +5,8 @@
  */
 import { afterAll, describe, expect, spyOn, test } from "bun:test";
 import { parseChart } from "barmark";
+import { alignChart } from "../src/align/align.js";
+import * as barsModule from "../src/align/bars.js";
 import { chartPadBars, type PadBar } from "../src/align/bars.js";
 import { alignPath } from "../src/align/path.js";
 import * as render from "../src/align/render.js";
@@ -113,5 +115,57 @@ describe("too-long, before any render", () => {
 		fresh();
 		alignPath(chartOf(4), featuresOf({ duration: 10 }), settingsOf({}));
 		expect(renders).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("alignChart refuses from the bar seconds, before any pad is built", () => {
+	// A spy on the namespace, as for the render: alignChart's pads come from chartPadBars.
+	const realPads = barsModule.chartPadBars;
+	const pads = spyOn(barsModule, "chartPadBars");
+	afterAll(() => pads.mockRestore());
+	const freshPads = () => pads.mockReset().mockImplementation(realPads);
+
+	/** One bar of `slots` chords, played `times` times, at 120 (two seconds a bar). */
+	const dense = (slots: number, times: number) =>
+		`time: 4/4, tempo: 120\n## A x${times}\n|${" C".repeat(slots)} |\n`;
+
+	test("one bar of 200 chords played 5,000 times against 10 s: chart-too-long, no pads", () => {
+		freshPads();
+		const r = alignChart({ chart: dense(200, 5_000), features: featuresOf({ duration: 10 }) });
+		expect(r.ok).toBe(false);
+		if (r.ok) return;
+		expect(r.refusals).toEqual([
+			{
+				reason: "chart-too-long",
+				message:
+					"The chart runs more than twice as long as the recording (10000.0 s against 10.0 s); check its tempo.",
+				detail: { chartSeconds: 10_000, recordingSeconds: 10 },
+			},
+		]);
+		expect(r.alignment).toBeNull();
+		expect(pads).toHaveBeenCalledTimes(0);
+	});
+
+	test("too-long too is refused before any pad", () => {
+		freshPads();
+		const r = alignChart(
+			{ chart: dense(200, 8), features: featuresOf({ duration: 10 }) },
+			{ DTW_MAX_CELLS: 1_000 },
+		);
+		expect(r.ok ? [] : r.refusals.map((x) => x.reason)).toEqual(["too-long"]);
+		expect(pads).toHaveBeenCalledTimes(0);
+	});
+
+	test("no-tempo still comes before chart-too-long", () => {
+		freshPads();
+		const chart = `| C | G |\ntempo: 100\n## A x5000\n| C C C C |\n`;
+		const r = alignChart({ chart, features: featuresOf({ duration: 10 }) });
+		expect(r.ok ? [] : r.refusals).toMatchObject([{ reason: "no-tempo", detail: { bar: 1 } }]);
+	});
+
+	test("a chart that fits builds its pads", () => {
+		freshPads();
+		alignChart({ chart: dense(4, 4), features: featuresOf({ duration: 10 }) });
+		expect(pads).toHaveBeenCalledTimes(1);
 	});
 });

@@ -6,6 +6,18 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`alignChart` refuses a chart too long for the recording before it
+  builds anything per slot.** It used to read every slot of every played
+  bar into pads first, then refuse `chart-too-long` or `too-long` from the
+  bars' seconds: one bar of 1,000 chords played 10,000 times against a
+  10-second recording took 2.4 s and 1.4 GB to be refused, and 50,000
+  chords a bar ran out of memory. The same refusals, with the same
+  messages and in the same order, now come from the bars' seconds alone:
+  that chart is refused in 0.04 s. A chart that fits builds the same pads
+  and aligns exactly as before.
+
 ## [0.2.6] - 2026-12-02
 
 ### Changed

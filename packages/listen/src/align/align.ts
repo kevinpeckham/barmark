@@ -12,9 +12,9 @@ import type { Declared } from "../grid/grid.js";
 import { invalid, isRefusal, isTempo, readDeclared, readRecording, readStart } from "../input.js";
 import { type ListenOptions, resolveOptions, type Settings } from "../options.js";
 import { type ListenWarning, type Ok, ok, type Refused, refusal, refused } from "../result.js";
-import { chartPadBars, type PadBar } from "./bars.js";
+import { chartBarTimes, chartPadBars, type PadBar } from "./bars.js";
 import { alignmentFit, type Fit } from "./fit.js";
-import { type Alignment, alignPath } from "./path.js";
+import { type Alignment, alignPath, pathRefusal } from "./path.js";
 import { alignedPlacements, type Placements } from "./placements.js";
 import { rephaseAlignment } from "./rephase.js";
 import { alignedTimingMap, keptBars, mapLines } from "./timing.js";
@@ -111,10 +111,29 @@ function diagnosticsOf(parse: ChartParse): ListenWarning[] {
 	return [{ code: "chart-diagnostics", message, detail: { count } }];
 }
 
-/** The chart's pad bars, or `no-bars` / `no-tempo`. */
-function padBarsOf(parse: ChartParse, tempo: number | undefined): PadBar[] | Refused {
+/**
+ * The chart's pad bars, or `no-bars` / `no-tempo`, or the path's refusals
+ * the bar seconds decide (`pathRefusal`), all before any pad is built.
+ */
+function padBarsOf(
+	parse: ChartParse,
+	tempo: number | undefined,
+	features: Features,
+	s: Settings,
+): PadBar[] | Refused {
+	const times = chartBarTimes(parse, tempo);
+	if (times.ok) return pathRefusal(times.bars, features, s) ?? padsOrRefusal(parse, tempo);
+	return timesRefusal(times);
+}
+
+/** The pad bars, once their seconds have passed (`chartPadBars` refuses as `chartBarTimes` did). */
+function padsOrRefusal(parse: ChartParse, tempo: number | undefined): PadBar[] | Refused {
 	const r = chartPadBars(parse, tempo);
-	if (r.ok) return r.bars;
+	return r.ok ? r.bars : timesRefusal(r);
+}
+
+/** `no-bars`, or `no-tempo` with the bar. */
+function timesRefusal(r: { reason: "no-bars" | "no-tempo"; index?: number }): Refused {
 	if (r.reason === "no-bars") return refused([refusal("no-bars", "The chart plays no bars.")]);
 	const bar = r.index ?? 0;
 	const message = `Bar ${bar} has no tempo, and no fallback tempo was given.`;
@@ -152,7 +171,7 @@ function barsCut(parse: ChartParse, barStarts: number[], duration: number): List
 function alignChecked(c: Checked, s: Settings): AlignResult {
 	const parse = parseChart(c.chart);
 	const warnings = diagnosticsOf(parse);
-	const bars = padBarsOf(parse, c.tempo);
+	const bars = padBarsOf(parse, c.tempo, c.features, s);
 	if (!Array.isArray(bars)) return before(bars, warnings);
 	const path = alignPath(bars, c.features, s);
 	if (!path.ok) return before(path, warnings);
