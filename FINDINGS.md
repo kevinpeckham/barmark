@@ -760,9 +760,14 @@ showed the rule needed refining.
   a chord's root, bass and degrees, a note's pitch, a key's tonic, and a
   root moved by a `<transpose>` whose `<diatonic>` disagrees with its
   `<chromatic>` (that one was not in the review). `import/spell.ts` now
-  spells at most three sharps or flats and says when it can't; the
-  callers read such a chord as `?`, drop such a key and spell such a
-  note by its sound.
+  spells at most three sharps or flats (at concert pitch) and says when
+  it can't; the callers read such a chord as `?` and spell such a note by
+  its sound. A key's tonic takes one accidental (`key:`), so `tonicName`
+  has its own bound and a key past it is a loss (`LEFT_OUT.keys`). A note
+  outside octaves 0 to 8 is a loss too (`LEFT_OUT.octaves`): spelling a
+  huge alteration by its sound first turned a clean, if absurd, chart into
+  an importer bug (`{C9}`), and a plain `<octave>9</octave>` already was
+  one on main.
   (2) A line's index was `voice rank × staves + staff − 1`, and every
   measure made that many lines, so `<staff>10000000</staff>` made ten
   million empty lines per measure. Past `MAX_LINES` a part keeps only its
@@ -779,9 +784,21 @@ showed the rule needed refining.
   an importer bug, 1.4 s at 400 KB.
   (4) `verseOf` searched for a named verse's number from 1 every time;
   the lowest free number only rises, so `PartState.free` remembers it.
+  (5) Not a number but the same review: `textLine` (`import/text.ts`)
+  probed each text line with a `parseChart` of the whole part header, so
+  parts × text lines was quadratic (1,900 parts, 1 MB, 46 s). Whether a
+  line is text depends on the parts only when its first word, before a
+  `|`, is a part's label, so any other line is probed alone (`headerFor`);
+  the labels are read once per header. 1.4 s. Checked output-identical
+  against main's `textLine` and `headingLine` over 2,436 line and header
+  pairs, and over the review's 2,949 generated files.
 - **What surprised us.** The review named `<root-alter>`; the same
   `repeat` was in five more places, one reached only through a
-  transposition. Grep for `.repeat(` over anything a file sizes.
+  transposition. Grep for `.repeat(` over anything a file sizes. And a
+  read-level test passed while the import gave an importer bug: test a
+  bound through `importMusicXml`, at the bound and one past it, and pin a
+  fixed expected chart, not the branch against itself (a review's mutants
+  of `MOST_ACCIDENTALS` and of `lineLayout`'s count passed every test).
 
 ### Each part of an export read the chart again, and two table lookups were most of a read (2026-12-10, barmark and `@barmark/musicxml`)
 

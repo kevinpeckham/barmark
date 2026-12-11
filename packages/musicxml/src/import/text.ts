@@ -35,6 +35,36 @@ function firstReading(
 	return (ok.find((r) => r.worst === 0) ?? ok[0])?.c ?? null;
 }
 
+/** Each header's part labels, lowercased: read once, not once for every line probed against it. */
+const declared = new WeakMap<string[], Set<string>>();
+
+function labelsOf(header: string[]): Set<string> {
+	const known = declared.get(header);
+	if (known) return known;
+	const labels = new Set(
+		parseChart(header.join("\n")).parts.flatMap((p) => (p.label ? [p.label.toLowerCase()] : [])),
+	);
+	declared.set(header, labels);
+	return labels;
+}
+
+/** The word before a bar line (`Gtr | G |`, `Pno.RH | C |`): the one place a line's reading looks at the parts. */
+const LABELLED = /^([^\s|]+)\s*\|/;
+
+/**
+ * The header a line reads the same after: whether a line is text depends
+ * on the parts only when it starts with one's label (`A | x` is A's bar
+ * line), so any other line is probed alone, and a score of many parts
+ * isn't read again for each of its text lines.
+ */
+function headerFor(line: string, header: string[]): string[] {
+	const word = LABELLED.exec(line)?.[1]?.toLowerCase();
+	if (word === undefined || header.length === 0) return [];
+	const labels = labelsOf(header);
+	const dot = word.lastIndexOf(".");
+	return labels.has(word) || (dot > 0 && labels.has(word.slice(0, dot))) ? header : [];
+}
+
 /**
  * A text line saying `text`, escaped only when it would read as something
  * else (a text line that merely warns, `Chorus:`, stays as written); null
@@ -44,7 +74,7 @@ export function textLine(text: string, header: string[]): string | null {
 	const said = tidy(text);
 	if (said === "") return null;
 	const isText = (read: Line | undefined) => read?.kind === "text";
-	return isText(probe(said, header).read) ? said : `\\${said}`;
+	return isText(probe(said, headerFor(said, header)).read) ? said : `\\${said}`;
 }
 
 /** Words for a bar (grammar 2.6): no quote or pipe inside, which would end them; null when empty. */

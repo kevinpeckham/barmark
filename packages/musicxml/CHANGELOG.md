@@ -60,6 +60,11 @@ package uses [semantic versioning](https://semver.org/).
   than barmark keeps is read as its first line or the line that sings, so
   the import now makes only the lines that have notes; the chart is the
   same as before.
+- **A text line in each of many parts imports in time proportional to
+  the parts.** Each text line was checked against the whole list of
+  parts, so 600 parts with one line each (300 KB) took 5.5 seconds and
+  1,900 (1 MB) took 46. They take 0.6 and 1.5 seconds; the chart is the
+  same.
 - **Many named verses import in time proportional to their count.** Each
   new `<lyric name="…">` looked for a free verse number from 1, so a note
   with 30,000 named verses (1.3 MB) took 4.7 seconds and 100,000 took 70.
