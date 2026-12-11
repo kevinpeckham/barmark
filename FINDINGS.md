@@ -775,14 +775,15 @@ showed the rule needed refining.
   verses share one array of the bars without their words, each verse's
   words found once by position (`versesOf`, `versed` in `plan.ts`):
   planning 32,000 verses on 1,000 bars went from 464 ms and 372 MB to
-  48 ms and 167 MB. Then a work budget (`src/export/budget.ts`,
-  `MAX_WRITTEN` = 2,000,000 in units close to characters, or four times
-  the chart's length when that is more: `limitFor`), counted from
-  the plan before any of the body is written, refuses with `tooLarge:
-  true`, as the MusicXML and MIDI exports do. The costliest chart found
-  just under it (1,000 distinct chords sung in one bar, copied by 291 `%`
-  bars, with diagrams) takes about 0.8 s and up to 175 MB; both findings' charts at
-  their claimed sizes are refused in under half a second of export.
+  48 ms and 167 MB. Then a work budget (`src/export/budget.ts`): an
+  upper bound on the sheet's characters, counted from the plan before
+  any of the body is written, refused with `tooLarge: true` past
+  `MAX_WRITTEN` (2,000,000) plus the chart's own length (`limitFor`), as
+  the MusicXML and MIDI exports refuse. The costliest charts found just
+  under it, at 10 KB to 50 KB and padded to 1 MB and 5 MB, took at most
+  0.49 s in `exportLyricsheet` and 170 MB peak for the whole Bun process;
+  the two findings' charts are refused in 0.15 s and 0.64 s, parsing
+  included.
 - **What surprised us.** Only the memory of the define block was a
   defect of the code; the time was the output's. A sparse planner alone
   would have fixed nothing a user could measure (the writer then pays
@@ -797,14 +798,22 @@ showed the rule needed refining.
   `ChordUses` keeping a bar per name and bar number brought the define
   block's memory back through `%` bars); and it charged a run's text
   once per written line where the writer writes it once per run, which
-  refused a real 64-line hymn with a 2 KB note. Counting right then
-  refused two of our own scale tests, long charts that write about their
-  own length (2.7 MB of distinct chord names; 32,000 verses on two bars):
-  a fixed limit stops a long chart for being long, so the limit grows
-  with the chart past 500 KB. A budget is only as good
-  as its agreement with the writer: each charge is now held by a test of
-  an exact count on a small chart (`tests/budget.test.ts`), and each was
-  shown to fail with its charge removed.
+  refused a real 64-line hymn with a 2 KB note. The second budget, in
+  "units close to characters", was still below the sheet for some
+  charts (an open repeat's `{comment: repeat ad lib.}`, a fermata's
+  `[*…]`, `N.C.` and `--` charged 1 and written as 8, the header and the
+  define block not charged at all), so a chart under the limit could
+  write several times the limit; and a limit of four times the chart's
+  length let padding buy four characters of sheet for each one. The
+  count is now an upper bound, each thing charged at its written length
+  or a fixed bound above it, and a property test
+  (`tests/budget-bound.test.ts`, with `tests/seeded.ts`) holds
+  `text.length <= count` over the fixtures, the examples and 2,000 seeded
+  charts, each with and without diagrams and for each part; it failed on
+  the second budget (a sheet 6.1 times its count). The limit is
+  additive. Exact counts on small charts (`tests/budget.test.ts`) keep
+  each charge from drifting upward unseen, and the change lines' carry
+  from one section to the next has its own test.
 
 ### Each part of an export read the chart again, and two table lookups were most of a read (2026-12-10, barmark and `@barmark/musicxml`)
 

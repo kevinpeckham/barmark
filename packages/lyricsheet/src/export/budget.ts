@@ -1,111 +1,171 @@
 /**
- * The export's work budget: what the body will write, counted from the
- * plan before any of it is written, so a short chart whose replays or
- * stacked verses would write each of its bars millions of times is refused
- * without writing them. A sheet writes every section occurrence in full,
- * pass by pass and verse by verse (ChordPro has no repeat and no
- * stacking), so its length is the chart's played bars times what each
- * bar writes, which the chart's own length does not bound.
+ * The export's work budget: an upper bound on the characters the sheet
+ * writes, counted from the plan before any of the body is written, so a
+ * short chart whose replays or stacked verses would write each of its bars
+ * millions of times is refused without writing them. A sheet writes every
+ * section occurrence in full, pass by pass and verse by verse (ChordPro
+ * has no repeat and no stacking), so its length is the chart's played bars
+ * times what each bar writes, which the chart's own length does not bound.
+ *
+ * The count is never less than the sheet's length (`budget-bound.test.ts`
+ * holds it over the fixtures, the examples and seeded charts): each thing
+ * the writer writes is charged at its written length, or at a fixed bound
+ * above it, with its newline. A text is charged its length and one more
+ * for each backslash, which `unescapable` may follow with a word joiner;
+ * a label twice, which `labelValue` may escape.
  */
-import { beatsOf, type PlayedBar, type PlayedLyrics, type SimpleSlot } from "barmark";
+import {
+	beatsOf,
+	type ChordRecord,
+	type PlayedBar,
+	type PlayedLyrics,
+	type SimpleSlot,
+} from "barmark";
 import { changeLines } from "./changes.js";
 import { Losses } from "./losses.js";
 import type { Layout, Occurrence, Run } from "./plan.js";
+import { spelled } from "./spell.js";
 
 /**
- * The most an export writes, over every occurrence, in units close to the
- * characters written. Each occurrence counts its own lines (`OCCURRENCE`)
- * and its heading's length; each bar it writes one, one for each cell of
- * its own meter, each slot or group member one and its name's length (a
- * note set three for each note), each word and its rehearsal mark one and
- * its length, and each syllable sung there one and its length; each
- * written line it enters one, the key, time, tempo and feel lines written
- * before it (as `changeLines` writes them), and the text lines around its
- * run of bar lines when it comes into that run (as `lineLines` writes
- * them). Every bar counts, its first writing too, as the MIDI export's
- * budget counts every note. `examples/` charge at most 1,971, the
- * lyricsheet fixtures 1,060, the longest chart in the repository
- * (`packages/engraver/tests/fixtures/long.chart.md`) 4,938, and a
- * 1,000-bar chart of four chords a bar, every chord sung, 27,299: a
- * 10,000-bar one about 270,000.
- *
- * Measured 2026-12-11 (Bun 1.4.5, this VM), each kind sized to just
- * under the limit: the costliest found is 1,000 distinct chords sung in
- * one bar then copied by 291 `%` bars, with diagrams: 0.7 to 0.8 s and
- * 130 to 175 MB over three runs (2.6 MB written). Also tried: one sung
- * bar of 2,000 chords replayed 492 times with diagrams 0.72 s, 97 MB;
- * three verses stacked on one bar replayed 9,999 times 0.66 s, 166 MB; 283 verses
- * stacked on a 1,000-bar section 0.53 s; 89 verses stacked on 700
- * one-bar lines with a key change before each 0.58 s; 32/4 grid bars
- * replayed 0.51 s; long voiced gap chords replayed with diagrams 0.57 s.
- * A refusal costs the parse and at most the limit's count: 32,000 verses
- * on 10,000 bars (669 KB) 0.43 s in the export.
- *
- * Past 500 KB of chart the limit is four times the chart's length
- * (`limitFor`), so what a chart can ask for grows with what it is: a 1 MB
- * chart padded with text lines to raise its limit, then the costliest kind
- * above sized to it, 0.94 s and 210 MB; 5 MB, 3.7 s and 322 MB. A
- * legitimate long chart costs more for its length than that: 140,000
- * distinct chord names in 3,500 bars (2.7 MB) with diagrams, 16 s and
- * 860 MB (17 s and 915 MB before this budget), most of it the parse and
- * the define block.
+ * The characters a sheet may write beyond its chart's own length
+ * (`limitFor`). Measured 2026-12-11 on the development VM (Bun 1.4.5):
+ * the costliest charts found just under the limit, from 10 KB to padded
+ * 5 MB, took at most 0.49 s in `exportLyricsheet` and 170 MB peak for the
+ * whole process (FINDINGS, "A lyric sheet writes every replay…").
  */
 export const MAX_WRITTEN = 2_000_000;
 
 /**
- * How many units a chart may write for each character of its own: a
- * chart written once charges about one to three times its length (140,000
- * distinct chord names in 3,500 bars, 2.7 MB, charge 2.7 million; 32,000
- * verses stacked on two bars, 970 KB, 2.4 million), so a long chart that
- * writes each bar once or a few times is never refused for its length.
- * What the limit stops is a chart that asks for more than this many times
- * its own length, which only replays and stacked verses do.
+ * The limit for a chart: 2,000,000 characters and the chart's own length,
+ * so a long chart that writes about its own length is not refused for
+ * being long, and padding a chart buys one character of sheet for each
+ * character added.
  */
-const WRITTEN_PER_CHAR = 4;
+export const limitFor = (chart: string) => MAX_WRITTEN + chart.length;
 
-/** The limit for a chart: `MAX_WRITTEN`, or four times its length when that is more. */
-export const limitFor = (chart: string) => Math.max(MAX_WRITTEN, WRITTEN_PER_CHAR * chart.length);
-
-/**
- * An occurrence's own lines, its name aside: the blank line before it,
- * `{start_of_chorus: label=""}` or a grid's start with its shape, and
- * `{end_of_chorus}`: about 44.
- */
-const OCCURRENCE = 44;
-
-/** A text's charge: one, and its length. */
-const textCost = (text: string) => 1 + text.length;
-
-/** A slot as written: a chord's name (as the chart spells it), a note set's notes (three letters each at most). */
-function slotCost(slot: SimpleSlot): number {
-	if (slot.kind !== "chord") return 1;
-	const { chord } = slot;
-	return chord.kind === "notes" ? 1 + 3 * chord.pitches.length : 1 + chord.source.length;
-}
-
-function lyricsCost(rows: readonly PlayedLyrics[] | undefined): number {
+function backslashes(text: string): number {
 	let n = 0;
-	for (const l of rows ?? [])
-		for (const s of l.syllables)
-			n += s.syllable.kind === "sung" ? 1 + s.syllable.parts.join("").length : 1;
+	for (let i = text.indexOf("\\"); i >= 0; i = text.indexOf("\\", i + 1)) n++;
 	return n;
 }
 
-/** What one bar writes, its words aside: the bar, its cells (by its own meter, as a grid writes them), its slots, its words and mark. */
-function barCost(bar: PlayedBar): number {
-	let n = 1 + beatsOf(bar.meter);
-	for (const slot of bar.slots)
-		if (slot.kind === "group") for (const m of slot.members) n += slotCost(m);
-		else n += slotCost(slot);
-	for (const w of bar.words ?? []) n += textCost(w.text);
-	return bar.rehearsal === undefined ? n : n + textCost(bar.rehearsal);
+/** A text as written: its length, and a word joiner `unescapable` may add after each backslash. */
+const written = (text: string) => text.length + backslashes(text);
+
+/** A line of its own: the text and its newline. */
+const lineOf = (text: string) => written(text) + 1;
+
+/** A text line as `{comment: …}`, with its newline. */
+const commentOf = (text: string) => written(text) + 12;
+
+/**
+ * An occurrence's own lines, its name aside, each with its newline: the
+ * blank line before it, `{start_of_chorus: label=""}` and
+ * `{end_of_chorus}` (45); a grid's start with `shape="1+NxM+1"` and its
+ * end, at most 67.
+ */
+const OCCURRENCE = { sung: 46, grid: 70 };
+
+/**
+ * A written line's own characters: its newline and a space `unhashed` may
+ * add; a grid row's too, its signs and count and the spaces between them
+ * (`|10000`, `:|`, `x10000`: barmark stops a repeat at 10,000 bars): 20.
+ */
+const LINE = { sung: 2, grid: 20 };
+
+/** `{comment: repeat ad lib.}` after an open repeat's pass. */
+const AD_LIB = 26;
+
+/** A `{define}` line, its name aside: `{define:  base-fret 12 frets x 0 2 2 1 0}` and a newline. */
+const DEFINE = 50;
+
+/** Where the count stands. */
+type Count = {
+	n: number;
+	/** The last bar counted: the bar played before the next one. */
+	prev: PlayedBar | undefined;
+	layout: Layout;
+	first: PlayedBar;
+	/** With diagrams: each chord name written, for the define block. */
+	names: Set<string> | null;
+	/** Each chord's spelling, found once. */
+	spellings: Map<ChordRecord, string>;
+};
+
+function spellingOf(chord: ChordRecord, c: Count): string {
+	let name = c.spellings.get(chord);
+	if (name === undefined) {
+		name = spelled(chord);
+		c.spellings.set(chord, name);
+	}
+	if (c.names && !c.names.has(name)) {
+		c.names.add(name);
+		c.n += DEFINE + name.length;
+	}
+	return name;
 }
 
-/** The text lines around a run of bar lines: written each time an occurrence comes into the run. */
+/**
+ * A slot as either writer writes it, with a space or a `~`: in a lyric
+ * line a chord in brackets (`[C] `), a note set's notes (`[*C E G] `, four
+ * for each note at most), `[*N.C.] `, `[*Stop] `, `[*?] `; in a grid the
+ * same without the brackets (`C`, `*C,E,G`), written in place of a beat's
+ * `.`, which the bar has charged with its space.
+ */
+function slotCost(slot: SimpleSlot, sung: boolean, c: Count): number {
+	if (slot.kind === "hold") return 1;
+	if (slot.kind !== "chord") return 8;
+	const { chord } = slot;
+	const brackets = sung ? 3 : 0;
+	return chord.kind === "notes"
+		? 1 + brackets + 4 * chord.pitches.length
+		: brackets + spellingOf(chord, c).length;
+}
+
+/** A bar's syllables: each with a space before it and a hyphen after, its parts joined by spaces. */
+function lyricsCost(rows: readonly PlayedLyrics[] | undefined): number {
+	let n = 0;
+	for (const l of rows ?? [])
+		for (const s of l.syllables) {
+			n += 1;
+			if (s.syllable.kind === "sung") for (const part of s.syllable.parts) n += written(part) + 2;
+		}
+	return n;
+}
+
+/** A bar's slots, each group member on its own. */
+function slotsCost(bar: PlayedBar, sung: boolean, c: Count): number {
+	let n = 0;
+	for (const slot of bar.slots)
+		if (slot.kind === "group") for (const m of slot.members) n += slotCost(m, sung, c);
+		else n += slotCost(slot, sung, c);
+	return n;
+}
+
+/**
+ * A bar's words (`[*words] `, or in a grid's margin perhaps quoted), its
+ * mark (`[*@B] `, or in a grid `@B ` and the row it starts), its fermata
+ * and one before the first bar (`[*…] ` or a measure ` | *…`), and the
+ * comment after an open repeat's pass.
+ */
+function marksCost(bar: PlayedBar, layout: Layout): number {
+	let n = 0;
+	for (const w of bar.words ?? []) n += written(w.text) + 4;
+	if (bar.rehearsal !== undefined) n += written(bar.rehearsal) + 5 + LINE.grid;
+	if (layout.fermatas.has(bar.index)) n += 6;
+	if (bar.index === 1 && layout.fermatas.has(0)) n += 6;
+	return layout.openEnds.has(bar.index) ? n + AD_LIB : n;
+}
+
+/** What a bar writes in either writer, its words aside: a grid's ` | ` and a cell per beat (`.` and a space). */
+const barCost = (bar: PlayedBar, sung: boolean, c: Count) =>
+	(sung ? 0 : 3 + 2 * beatsOf(bar.meter)) + slotsCost(bar, sung, c) + marksCost(bar, c.layout);
+
+/** The text lines around a run of bar lines, as comments: written each time an occurrence comes into the run. */
 function runCost(run: Run | undefined): number {
 	let n = 0;
-	for (const t of run?.before ?? []) n += textCost(t);
-	for (const t of run?.after ?? []) n += textCost(t);
+	for (const t of run?.before ?? []) n += commentOf(t);
+	for (const t of run?.after ?? []) n += commentOf(t);
 	return n;
 }
 
@@ -113,28 +173,8 @@ function runCost(run: Run | undefined): number {
 function changeCost(prev: PlayedBar | undefined, bar: PlayedBar, first: PlayedBar): number {
 	let n = 0;
 	for (const line of changeLines(prev, bar, first, { lines: [], losses: new Losses() }))
-		n += textCost(line);
+		n += lineOf(line);
 	return n;
-}
-
-/** Where the count stands: its total, and the last bar counted (the bar played before the next). */
-type Count = { n: number; prev: PlayedBar | undefined; layout: Layout; first: PlayedBar };
-
-/**
- * One occurrence, counted until the count passes `limit`. A written line
- * starts where `byLine` starts one (a new line, or play going back), and
- * its run's text is charged when the run changes, as `lineLines` writes it.
- */
-function countOccurrence(o: Occurrence, c: Count, limit: number): void {
-	c.n += OCCURRENCE + (o.name?.length ?? 0);
-	let before: PlayedBar | undefined;
-	for (let at = 0; at < o.bars.length && c.n <= limit; at++) {
-		const bar = o.bars[at] as PlayedBar;
-		c.n += barCost(bar) + lyricsCost(o.sings ? o.sings.get(at) : bar.lyrics);
-		if (startsLine(before, bar)) c.n += lineCost(before, bar, c);
-		before = bar;
-		c.prev = bar;
-	}
 }
 
 /** Whether `byLine` starts a written line at `bar`: the first bar, a new line, or play going back. */
@@ -142,21 +182,71 @@ const startsLine = (before: PlayedBar | undefined, bar: PlayedBar) =>
 	!before || bar.line !== before.line || bar.written <= before.written;
 
 /** A written line's own lines: the line, the changes before it, and its run's text when the run changes. */
-function lineCost(before: PlayedBar | undefined, bar: PlayedBar, c: Count): number {
+function lineCost(before: PlayedBar | undefined, bar: PlayedBar, sung: boolean, c: Count): number {
 	const run = c.layout.runs.get(bar.line);
 	const fresh = !before || c.layout.runs.get(before.line) !== run;
-	return 1 + changeCost(c.prev, bar, c.first) + (fresh ? runCost(run) : 0);
+	return (
+		(sung ? LINE.sung : LINE.grid) + changeCost(c.prev, bar, c.first) + (fresh ? runCost(run) : 0)
+	);
+}
+
+/** An occurrence's own lines: its start with its label, its end, and the text under a replay's heading. */
+function occurrenceCost(o: Occurrence, layout: Layout): number {
+	const name = o.name ?? "";
+	let n = (o.sung ? OCCURRENCE.sung : OCCURRENCE.grid) + 2 * name.length + backslashes(name);
+	if (o.heading !== null) for (const t of layout.headings.get(o.heading) ?? []) n += commentOf(t);
+	return n;
 }
 
 /**
- * What the body would write, in the budget's units, counted only until it
- * passes `limit`: the count's own time is at most the limit's, and a
- * chart that writes too much is never counted to the end.
+ * One occurrence, counted until the count passes `limit`. A written line
+ * starts where `byLine` starts one (a new line, or play going back), and
+ * its run's text is charged when the run changes, as `lineLines` writes it.
  */
-export function workOf(plan: Occurrence[], layout: Layout, limit = MAX_WRITTEN): number {
+function countOccurrence(o: Occurrence, c: Count, limit: number): void {
+	c.n += occurrenceCost(o, c.layout);
+	let before: PlayedBar | undefined;
+	for (let at = 0; at < o.bars.length && c.n <= limit; at++) {
+		const bar = o.bars[at] as PlayedBar;
+		// Read the bar first: a chord name first written adds its define line to `c.n`.
+		const cost = barCost(bar, o.sung, c) + lyricsCost(o.sings ? o.sings.get(at) : bar.lyrics);
+		c.n += cost;
+		if (startsLine(before, bar)) c.n += lineCost(before, bar, o.sung, c);
+		before = bar;
+		c.prev = bar;
+	}
+}
+
+/** What is written whatever the body: the header's lines, the text before the first bar, a define block's blank lines. */
+function fixedCost(layout: Layout, header: readonly string[], diagrams: boolean): number {
+	let n = diagrams ? 2 : 0;
+	for (const line of header) n += lineOf(line);
+	for (const t of layout.header) n += commentOf(t);
+	return n;
+}
+
+/**
+ * At least the characters the sheet writes (its header lines `header`,
+ * already made), counted only until the count passes `limit`: the count's
+ * own time is at most the limit's, and a chart that writes too much is
+ * never counted to the end.
+ */
+export function workOf(
+	plan: Occurrence[],
+	layout: Layout,
+	limit = MAX_WRITTEN,
+	{ header = [], diagrams = false }: { header?: readonly string[]; diagrams?: boolean } = {},
+): number {
 	const first = plan[0]?.bars[0];
 	if (!first) return 0;
-	const c: Count = { n: 0, prev: undefined, layout, first };
+	const c: Count = {
+		n: fixedCost(layout, header, diagrams),
+		prev: undefined,
+		layout,
+		first,
+		names: diagrams ? new Set() : null,
+		spellings: new Map(),
+	};
 	for (const o of plan) {
 		if (c.n > limit) break;
 		countOccurrence(o, c, limit);

@@ -1,4 +1,10 @@
-import { type ChartDiagnostic, type ChartParse, extractPart, parseChart } from "barmark";
+import {
+	type ChartDiagnostic,
+	type ChartParse,
+	extractPart,
+	type PlayedBar,
+	parseChart,
+} from "barmark";
 import { limitFor, workOf } from "./budget.js";
 import { comment } from "./changes.js";
 import { defineLines } from "./defines.js";
@@ -7,7 +13,7 @@ import { pushAll } from "./lists.js";
 import { Losses } from "./losses.js";
 import { lyricSection } from "./lyrics.js";
 import { headerLines, headerLosses } from "./meta.js";
-import { layout, type Occurrence, occurrences } from "./plan.js";
+import { type Layout, layout, type Occurrence, occurrences } from "./plan.js";
 import { sheetOf } from "./sheet.js";
 import { textChanged, unescapable, untagged } from "./text.js";
 import type { LyricsheetOptions, LyricsheetResult, Out } from "./types.js";
@@ -60,11 +66,33 @@ const tooMuchWork = (limit: number, diagnostics: ChartDiagnostic[]): LyricsheetR
 	tooLarge: true,
 	diagnostics: [
 		refusal(
-			`the sheet would write more than ${limit.toLocaleString("en-US")} bars, beats, chords, words and syllables: it writes a section in full each time it is played, and each verse stacked on a section over the whole section, so play the longest sections fewer times or stack fewer verses on them`,
+			`the sheet could be longer than ${limit.toLocaleString("en-US")} characters (2,000,000 and the chart's own length): it writes a section in full each time it is played, and each verse stacked on a section over the whole section, so play the longest sections fewer times or stack fewer verses on them`,
 		),
 		...diagnostics,
 	],
 });
+
+/** What the body is written from: the sheet's first bar, its layout and its occurrences in play order. */
+type Prepared = { first: PlayedBar; lay: Layout; plan: Occurrence[]; sheet: ChartParse };
+
+function prepared(
+	chart: string,
+	p: Parsed & { ok: true },
+	options: LyricsheetOptions,
+	out: Out,
+): Prepared | null {
+	const sheet = sheetOf(chart, p.parse, options, out, p.whole);
+	const first = sheet.bars[0];
+	if (!first) return null;
+	return { first, lay: layout(sheet), plan: occurrences(sheet), sheet };
+}
+
+/** The count the limit is held to (`budget.ts`): the header written so far, then the body and any define block. */
+const chargeFor = (ready: Prepared, out: Out, options: LyricsheetOptions, limit: number) =>
+	workOf(ready.plan, ready.lay, limit, {
+		header: out.lines,
+		diagrams: options.diagrams === "guitar",
+	});
 
 /**
  * The sheet after its header: text lines written before any bar, then
@@ -79,12 +107,10 @@ function body(
 	out: Out,
 	limit: number,
 ): boolean {
-	const sheet = sheetOf(chart, p.parse, options, out, p.whole);
-	const first = sheet.bars[0];
-	if (!first) return true;
-	const lay = layout(sheet);
-	const plan = occurrences(sheet);
-	if (workOf(plan, lay, limit) > limit) return false;
+	const ready = prepared(chart, p, options, out);
+	if (!ready) return true;
+	if (chargeFor(ready, out, options, limit) > limit) return false;
+	const { first, lay, plan, sheet } = ready;
 	pushAll(
 		out.lines,
 		lay.header.map((text) => comment(text, undefined, out)),
@@ -155,4 +181,18 @@ export function exportWithin(
 	if (uses) defined(uses, out, headed);
 	const text = joined(out);
 	return { ok: true, text, diagnostics: p.diagnostics, losses: out.losses.list() };
+}
+
+/**
+ * What `exportWithin` counts a chart's sheet at, the limit aside (0 when
+ * there is nothing to export): the tests' way to hold the count to what
+ * the sheet writes.
+ */
+export function chargeOf(chart: string, options: LyricsheetOptions = {}): number {
+	const p = parsed(chart, options);
+	if (!p.ok) return 0;
+	const out: Out = { lines: [], losses: new Losses() };
+	pushAll(out.lines, headerLines(p.parse, options.title));
+	const ready = prepared(chart, p, options, out);
+	return ready ? chargeFor(ready, out, options, Number.MAX_SAFE_INTEGER) : 0;
 }

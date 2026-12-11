@@ -57,7 +57,7 @@ export type LyricsheetResult =
 	| {
 			ok: false;
 			diagnostics: ChartDiagnostic[];
-			/** Refused because the sheet would write more than the export's work budget (`limitFor` in budget.ts): the first diagnostic says so. */
+			/** Refused because the sheet could be longer than 2,000,000 characters plus the chart's own length (`limitFor` in budget.ts): the first diagnostic says so. */
 			tooLarge?: true;
 	  };
 

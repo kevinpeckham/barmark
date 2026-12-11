@@ -13,22 +13,27 @@ package uses [semantic versioning](https://semver.org/).
   over its whole section, so a short chart could ask for gigabytes: one
   sung bar of 2,000 chords replayed 9,999 times (a 60 KB chart), or
   32,000 verses stacked on a 10,000-bar section, ran for minutes or ran
-  out of memory. The export now counts what the sheet would write before
-  writing it, in units close to its characters (each section's own
-  lines; each bar, cell and chord, chords by their name's length; words,
-  marks and syllables by their length; the key, time and tempo lines
-  before a line; the text around a run of bar lines each time it is
-  written) and past 2,000,000, or four times the chart's own length when
-  that is more (so a long chart that writes each bar once or a few times
-  is never refused for its length), returns `{ ok: false, tooLarge: true,
-  diagnostics }`, the first diagnostic saying why, in under half a
-  second. `tooLarge` is a new optional field of the refusal. The
-  costliest chart found just under the limit (1,000 distinct chords sung
-  in one bar, then 291 `%` bars, with diagrams) takes 0.8 s and up to
-  175 MB.
+  out of memory. The export now counts, before writing any of the body,
+  an upper bound on the characters the sheet would write (each line and
+  section start, chord, cell, word, mark, syllable, key, time and tempo
+  line and text line at its written length or a fixed bound above it, as
+  often as each is written; a test holds the count at or above the
+  sheet's length over the fixtures, the examples and 2,000 seeded
+  charts), and when it passes 2,000,000 characters plus the chart's own
+  length (so padding a chart buys one character of sheet for each
+  character added) returns `{ ok: false, tooLarge: true, diagnostics }`,
+  the first diagnostic saying "the sheet could be longer than N
+  characters (2,000,000 and the chart's own length)". `tooLarge` is a
+  new optional field of the refusal. Measured on the development VM
+  (Bun 1.4.5): the costliest charts found just under the limit, at 10 KB,
+  25 KB, 50 KB and padded to 1 MB and 5 MB, took at most 0.49 s in
+  `exportLyricsheet` and at most 170 MB peak for the whole process; the
+  two charts above are refused in 0.15 s and 0.64 s (parsing included).
   No chart in the repository comes near the limit: the largest of
-  `examples/` charges 1,971, the longest chart in the repository 4,938,
-  and a 1,000-bar sung chart 27,299.
+  `examples/` counts 4,766 with diagrams, the longest chart in the
+  repository 10,567. A chart of 140,000 distinct chord names exported
+  with diagrams (a 2.7 MB chart whose sheet, with a define line for each
+  name, is about 9 MB) is now refused.
 
 ### Fixed
 
