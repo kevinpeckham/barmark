@@ -76,6 +76,10 @@ jobs:
         with:
           node-version: 22
       - run: bun install --frozen-lockfile
+      # Some hosted runners start with an empty Ubuntu package source, and
+      # no Ubuntu package installs (actions/runner-images#15501): written
+      # again here, on those runners only.
+      - run: sudo bash "$GITHUB_WORKSPACE/scripts/ci-apt-sources.sh"
       # The MusicXML tests validate against the schema with xmllint.
       - run: sudo apt-get install -y -q libxml2-utils
       - run: bun scripts/test-shard.ts "$SHARD"
@@ -176,6 +180,10 @@ jobs:
         with:
           name: engraver-dist
           path: packages/engraver/dist
+      # Some hosted runners start with an empty Ubuntu package source, and
+      # no Ubuntu package installs (actions/runner-images#15501): written
+      # again here, on those runners only.
+      - run: sudo bash "$GITHUB_WORKSPACE/scripts/ci-apt-sources.sh"
       - run: bunx playwright install --with-deps chromium firefox webkit
       - run: bun run test:browser
         env:
@@ -276,6 +284,10 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun test
+      # Some hosted runners start with an empty Ubuntu package source, and
+      # no Ubuntu package installs (actions/runner-images#15501): written
+      # again here, on those runners only.
+      - run: sudo bash "$GITHUB_WORKSPACE/scripts/ci-apt-sources.sh"
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:browser
   # Goes red when a package is released and the site still runs the older

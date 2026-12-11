@@ -331,6 +331,11 @@ Fallow, CI, Swamp), the grammar, `examples/`, the scripts and FINDINGS.md.
 - `scripts/test-shard.ts <n>`: one of the four shards of `bun test` that
   CI runs as parallel jobs; a new package must be
   added to its `SHARDS` (every shard fails until it is)
+- `scripts/ci-apt-sources.sh`: CI only, run with `sudo` before a job's
+  first `apt-get install` or `playwright install --with-deps`: writes the
+  Ubuntu package source again on a hosted runner that started with an empty
+  one (actions/runner-images#15501; a test holds every such job to it);
+  to be removed when that is fixed (FINDINGS, 2026-12-11)
 - `scripts/ci-passed.ts [--wait <minutes>] [--json] [<commit>]`: did CI
   pass on this exact commit (the `ci` run its push to `main` started, every
   job but `site-versions` and `workflow-lint`)? A release does not run the
