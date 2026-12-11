@@ -750,6 +750,37 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### `@barmark/listen` built per frame and per slot before it checked a length (2026-12-11)
+
+- **The symptom.** Two denial-of-service findings. `findGrid` and
+  `chartFromRecording` with `chords.frameSec: 1e-9` over 10 seconds of
+  features took 1.6 s and 830 MB, and a run ending at frame 1e9 ran out
+  of 4 GB. `alignChart` with one bar of 1,000 chords played 10,000 times
+  took 2.4 s and 1.4 GB only to refuse `chart-too-long`; 50,000 chords a
+  bar ran out of memory.
+- **The causes.** `beatChords` keeps a label for every chord frame the
+  beats read, about `duration / frameSec` of them, and `readFrames`
+  checked only `frameSec > 0`. `alignChart` built every pad (an object per
+  slot of every played bar) before `alignPath` checked the bars' seconds.
+- **The fix.** `alignChart` asks `pathRefusal` (`align/path.ts`) from each
+  bar's seconds (`chartBarTimes`, `align/bars.ts`) before any pad: the
+  same refusals in the same order, no new limit. A chart within the
+  recording's length can still be dense in slots (900,000 slots in 18 s of
+  chart: 2.7 s, 700 MB), so `chart-too-dense` refuses past 100,000 slots
+  played (`MAX_CHART_SLOTS`, `align/align.ts`). The grid refuses a
+  `frameSec` that puts more than 100 chord frames in a feature frame
+  (`tooFine`, `grid/grid.ts`). Both limits are rows of the listen design's
+  §11.3.
+- **What surprised us.** A sparse vote over the runs' intervals, the
+  preferred fix for the frames, cannot be shown bit-identical: in frame
+  mode a run's start need not be whole, and the dense loop's `f++` from a
+  fractional start writes non-index keys that no beat reads, until float
+  rounding makes `f` whole (from `1e-17` the first increment gives exactly
+  1). Matching that would mean replaying the float walk. And `parseChart`
+  itself takes about a second on a 200 KB chart of one 100,000-slot bar,
+  which `alignChart` pays before it can refuse; that is barmark's, not
+  listen's.
+
 ### Each part of an export read the chart again, and two table lookups were most of a read (2026-12-10, barmark and `@barmark/musicxml`)
 
 - **The symptom.** A 15-part, 500-bar big-band chart (100 KB) took 8 to 9

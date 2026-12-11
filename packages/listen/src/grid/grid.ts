@@ -159,6 +159,27 @@ export function readChords(chords: unknown): { chords: ListenChordRuns | null } 
 	}
 }
 
+/**
+ * The most chord frames the beats may read for each feature frame (new in
+ * this package, design §11.3): the harmonic witness keeps a label for
+ * every chord frame the beats read (`beatChords`), about `duration /
+ * frameSec` of them. 100 a feature frame is a chord frame of about
+ * 0.93 ms (0.85 ms at 48 kHz): a hundredth of ChordMini's 93 ms, a
+ * twenty-fifth of a 512-sample hop at 22,050 Hz (23 ms). An hour's
+ * recording at the bound took 0.3 s and 100 MB.
+ */
+const CHORD_FRAMES_PER_FEATURE_FRAME = 100;
+
+/** `invalid-input` (`chords.frameSec`) when the chords' frames over the recording pass the bound; null otherwise. */
+function tooFine(chords: ListenChordRuns | null, features: Features): Refusal | null {
+	if (chords?.frameSec === undefined) return null;
+	const limit = CHORD_FRAMES_PER_FEATURE_FRAME * features.frames;
+	const chordFrames = Math.ceil(features.duration / chords.frameSec);
+	if (chordFrames <= limit) return null;
+	const message = `The chords' frameSec is too fine for the recording: ${chordFrames} chord frames over it, more than ${CHORD_FRAMES_PER_FEATURE_FRAME} for each of its ${features.frames} feature frames.`;
+	return refusal("invalid-input", message, { field: "chords.frameSec", chordFrames, limit });
+}
+
 /** The input checked in the design's order (§6.2), the first problem refused. */
 function readInput(input: unknown): Ok<Checked> | Refused {
 	if (typeof input !== "object" || input === null)
@@ -172,6 +193,8 @@ function readInput(input: unknown): Ok<Checked> | Refused {
 	if (isRefusal(start)) return refused([start]);
 	const chords = readChords(given.chords);
 	if (isRefusal(chords)) return refused([chords]);
+	const fine = tooFine(chords.chords, features.value);
+	if (fine) return refused([fine]);
 	const barLine = readBarLine(given.startsOnBarLine);
 	if (isRefusal(barLine)) return refused([barLine]);
 	return ok({ features: features.value, ...declared, ...start, ...chords, ...barLine });

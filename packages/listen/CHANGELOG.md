@@ -15,6 +15,13 @@ package uses [semantic versioning](https://semver.org/).
   It is now refused before any slot is read. A 27-minute chart in 4/4 at
   300 beats a minute with 16 slots a bar plays about 32,000, so no real
   chart meets the limit.
+- **`findGrid` and `chartFromRecording` refuse a `chords.frameSec` finer
+  than a hundredth of a feature frame** (`invalid-input`, `detail.field:
+  "chords.frameSec"`, with `detail.chordFrames` and `detail.limit`). The
+  harmonic witness keeps a label for every chord frame the beats read, so
+  `frameSec: 1e-9` over 10 seconds took 1.6 s and 830 MB, and a run ending
+  at frame 1e9 ran out of memory. The finest `frameSec` read is now about
+  0.93 ms (0.85 ms at 48 kHz); ChordMini's frame is 93 ms.
 
 ### Fixed
 

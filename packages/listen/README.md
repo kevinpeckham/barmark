@@ -260,7 +260,7 @@ seconds and bar numbers; `detail` has the numbers behind it.
 
 | Reason | Stage | When |
 | --- | --- | --- |
-| `invalid-input` | all | `beats` or `downbeats` not an ascending list of at most 200,000 times from 0 to `duration`; `duration` not above 0; a declared meter or tempo that cannot be read; samples empty or not finite; a sample rate outside 8,000 to 384,000; a meter `parseMeter` cannot read; a tempo not 1 to 999; `startAt` not a finite number ≥ 0; a chart not a string; `chords.frames` not a whole number ≥ 0; samples and features both given. `detail.field` names the field. |
+| `invalid-input` | all | `beats` or `downbeats` not an ascending list of at most 200,000 times from 0 to `duration`; `duration` not above 0; a declared meter or tempo that cannot be read; samples empty or not finite; a sample rate outside 8,000 to 384,000; a meter `parseMeter` cannot read; a tempo not 1 to 999; `startAt` not a finite number ≥ 0; a chart not a string; `chords.frames` not a whole number ≥ 0; `chords.frameSec` not above 0, or (in `findGrid` and `chartFromRecording`) so fine that the recording spans more than 100 chord frames for each feature frame, about 0.93 ms a frame (`detail.chordFrames`, `detail.limit`); samples and features both given. `detail.field` names the field. |
 | `invalid-option` | all | An option is unknown, not taken by that call, or out of its range. `detail.option` names it. |
 | `features-invalid` | features | Not a features record, or one whose arrays, rates or values do not match what it says. |
 | `features-version` | features | The record's `version` is not this package's `FEATURES_VERSION`. A cache treats it as a miss. |
@@ -421,12 +421,19 @@ allocated; `too-long` names the limit and the counts. A browser host should lowe
 (around 9 minutes). The grid has no quadratic stage; `MAX_GRID_BARS`
 (2,000 bars) bounds it.
 
+The harmonic witness keeps a label for each chord frame the beats read,
+so `findGrid` and `chartFromRecording` refuse a `chords.frameSec` that
+puts more than 100 chord frames in each feature frame (about 0.93 ms;
+ChordMini's frame is 93 ms): an hour's recording at that bound
+takes about 0.3 s and 100 MB.
+
 The render also does a little work for every slot the chart plays, so
 `alignChart` refuses `chart-too-dense` past 100,000 slots
 (`MAX_CHART_SLOTS`, about 0.25 s and 50 MB of pads): a 27-minute chart,
-the longest the default `DTW_MAX_CELLS` warps, in 4/4 at 300 beats a minute with 16 slots a bar plays about 32,000. The
-refusals the bars' seconds decide (`too-short`, `too-long`,
-`chart-too-long`) and this one come before any slot is read.
+the longest the default `DTW_MAX_CELLS` warps, in 4/4 at 300 beats a
+minute with 16 slots a bar plays about 32,000. The refusals the bars'
+seconds decide (`too-short`, `too-long`, `chart-too-long`) and this one
+come before any slot is read.
 
 ## Charts, pickups and groups
 
