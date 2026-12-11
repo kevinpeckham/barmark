@@ -6,6 +6,19 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.24.4] - 2026-12-11
+
+### Changed
+
+- **`barmark import` respells a key a chart can't write.** A part whose
+  key at sounding pitch has a tonic with more than one sharp or flat (an
+  alto sax written in G♭ major sounds in B𝄫 major) had its key left out
+  with a warning; it is now read as the enharmonic key (`key: A`), its
+  chords and notes spelled to match. No sound changes, and a file whose
+  keys a chart can write imports as before (@barmark/musicxml 0.13.0 has
+  the details).
+- Uses @barmark/musicxml 0.13.0.
+
 ## [0.24.3] - 2026-12-11
 
 ### Changed
@@ -750,7 +763,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.3...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.4...HEAD
+[0.24.4]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.3...cli-v0.24.4
 [0.24.3]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.2...cli-v0.24.3
 [0.24.2]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.1...cli-v0.24.2
 [0.24.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.0...cli-v0.24.1
