@@ -1,5 +1,6 @@
 /** Numbers in an untrusted file that once sized the import's work or output: each is read at what it can mean. */
 import { describe, expect, test } from "bun:test";
+import { MAX_LINES } from "barmark";
 import { readHarmony } from "../../src/import/chords.js";
 import { parseXml } from "../../src/import/tree.js";
 import { importMusicXml } from "../../src/index.js";
@@ -77,6 +78,31 @@ describe("an alteration no name can carry", () => {
 			const r = importMusicXml(body(inner));
 			expect(r.text.length).toBeLessThan(400);
 			expect(r.diagnostics.every((d) => d.severity === "warning")).toBe(true);
+		}
+	});
+});
+
+describe("a staff number of any size", () => {
+	const staffNote = (step: string, staff: number, voice: number, words = "") =>
+		`<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>4</duration><voice>${voice}</voice><type>whole</type><staff>${staff}</staff>${words}</note>`;
+	const back = "<backup><duration>4</duration></backup>";
+	const chord = (step: string) =>
+		`<harmony><root><root-step>${step}</root-step></root><kind>major</kind></harmony>`;
+	const sung = (text: string) => `<lyric number="1"><text>${text}</text></lyric>`;
+	/** Two measures: staff `a` sings, staff `b` plays, and `a` has a second voice; `declared` staves. */
+	const file = (a: number, b: number, declared = "") =>
+		xml`${measure(1, attributes(`<divisions>1</divisions>${declared}`) + chord("C") + staffNote("C", a, 1, sung("la")) + back + staffNote("E", b, 5) + back + staffNote("G", a, 2))}${measure(2, chord("F") + staffNote("D", a, 1, sung("lo")) + back + staffNote("A", b, 5) + back + staffNote("B", a, 2))}`;
+
+	test("makes no line for each staff it skips", () => {
+		for (const text of [file(1, 1_000_000), file(1, 2, "<staves>1000000</staves>")])
+			for (const m of measuresOf(text)) expect(m.lines.length).toBeLessThanOrEqual(MAX_LINES + 1);
+	});
+	test("imports as a few staves past the lines barmark keeps do", () => {
+		const few = importMusicXml(file(1, 6));
+		for (const text of [file(1, 1_000_000), file(1, 2, "<staves>1000000</staves>")]) {
+			const many = importMusicXml(text);
+			expect(many.text).toBe(few.text);
+			expect(many.diagnostics).toEqual(few.diagnostics);
 		}
 	});
 });

@@ -35,6 +35,12 @@ package uses [semantic versioning](https://semver.org/).
   chord symbol is read as one barmark can't read (`?`, with the file's
   own text, if any, as words), a key is not read, and a note is spelled
   by its sound (`C#`). Alterations up to three read exactly as before.
+- **A huge `<staff>` or `<staves>` number no longer makes a line for every
+  staff it skips.** `<staff>10000000</staff>` took 2.5 seconds and 3.3 GB
+  to import, and 100,000,000 ran out of memory. A part with more lines
+  than barmark keeps is read as its first line or the line that sings, so
+  the import now makes only the lines that have notes; the chart is the
+  same as before.
 
 ## [0.12.2] - 2026-12-10
 

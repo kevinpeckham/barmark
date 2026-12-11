@@ -763,6 +763,13 @@ showed the rule needed refining.
   spells at most three sharps or flats and says when it can't; the
   callers read such a chord as `?`, drop such a key and spell such a
   note by its sound.
+  (2) A line's index was `voice rank × staves + staff − 1`, and every
+  measure made that many lines, so `<staff>10000000</staff>` made ten
+  million empty lines per measure. Past `MAX_LINES` a part keeps only its
+  first line or the one that sings, so `lineLayout` (`import/read.ts`)
+  closes up the empty lines there, keeping their order and a count past
+  `MAX_LINES`; at four lines or fewer the layout is as before (the empty
+  line in a part on staves 1 and 3 still names the other one `3`).
 - **What surprised us.** The review named `<root-alter>`; the same
   `repeat` was in five more places, one reached only through a
   transposition. Grep for `.repeat(` over anything a file sizes.

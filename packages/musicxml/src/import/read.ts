@@ -1,5 +1,5 @@
 /** Reads a MusicXML score-partwise into parts, lines and marks at exact positions. */
-import { type Credits, type Key, type Meter, parseMeter } from "barmark";
+import { type Credits, type Key, MAX_LINES, type Meter, parseMeter } from "barmark";
 import { MODE_FIFTHS } from "../measure-xml.js";
 import { cmp, type Frac, frac, minus, pickupMeter, plus, ZERO } from "../rhythm.js";
 import { writtenPitch } from "../written.js";
@@ -638,9 +638,27 @@ function lineIndexes(places: string[], staves: number): Map<string, number> {
 	return out;
 }
 
-/** The measures with each voice's attacks on its line; every measure has every line. */
-function withLines(raws: RawMeasure[], index: Map<string, number>): ReadMeasure[] {
+/**
+ * The lines a measure has, and each place's: one per index while they are
+ * no more than barmark keeps. Past that a part is read as its first line or
+ * the line that sings, so only their order counts, and the lines no voice
+ * has (a staff numbered 10,000,000 skips the rest) are not made: the first
+ * stays first, the others close up, and the count stays past what is kept.
+ */
+function lineLayout(index: Map<string, number>): { index: Map<string, number>; count: number } {
 	const count = Math.max(1, ...[...index.values()].map((i) => i + 1));
+	if (count <= MAX_LINES + 1) return { index, count };
+	const used = [...new Set(index.values())].filter((i) => i > 0).sort((a, b) => a - b);
+	const closed = new Map(used.map((i, k) => [i, k + 1]));
+	return {
+		index: new Map([...index].map(([place, i]) => [place, closed.get(i) ?? i])),
+		count: Math.max(MAX_LINES + 1, used.length + 1),
+	};
+}
+
+/** The measures with each voice's attacks on its line; every measure has every line. */
+function withLines(raws: RawMeasure[], places: Map<string, number>): ReadMeasure[] {
+	const { index, count } = lineLayout(places);
 	return raws.map(({ voices, ...m }): ReadMeasure => {
 		const lines: Attack[][] = Array.from({ length: count }, () => []);
 		for (const [place, attacks] of voices) lines[index.get(place) ?? 0] = attacks;
