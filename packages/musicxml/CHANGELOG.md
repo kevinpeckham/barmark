@@ -135,6 +135,22 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- **A key whose tonic a chart can't write is respelled, not left out.**
+  An alto sax part written in G♭ major sounds in B𝄫 major, and a chart's
+  `key:` takes one sharp or flat, so the import left the key out with the
+  warning "keys whose tonic a chart can't write left out" and wrote the
+  part's chords as B𝄫, E𝄫 and F♭ (B𝄫 and E𝄫 as `?`, which barmark can't
+  read). It now reads the part as a notation program shows it at concert
+  pitch: `key: A`, the chords A, D and E, and the notes in A major's
+  spelling, every sound the same. The respelling is the key twelve fifths
+  away (any mode: B𝄫 minor is A minor, F𝄪 dorian is G dorian), and
+  everything the part reads under that key moves with it, up to the
+  part's next `<key>`. A note the respelling would take past octaves 0 to
+  8, or a chord it would spell past what barmark reads, keeps its plain
+  name. A key still past one sharp or flat after that step is left out
+  with the warning, as before; every file whose keys a chart can write
+  imports exactly as before.
+
 - **An ending numbered past 999 loses those numbers, with a warning.**
   `<ending number="1-10000000">` took 2 seconds and 1.5 GB and ended in
   an "importer bug" (a call stack overflow); 100,000,000 ran out of

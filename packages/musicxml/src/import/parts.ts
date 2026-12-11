@@ -6,7 +6,7 @@
 import { INSTRUMENTS, type InstrumentName, instrumentInfo, MAX_LINES, type Meter } from "barmark";
 import { instrumentOf as exportedAs } from "../instruments.js";
 import { type Bar, type LineRead, readLine, type Unread } from "./cells.js";
-import { harmonyOf } from "./chords.js";
+import { respelledHarmony } from "./chords.js";
 import type { Losses } from "./losses.js";
 import type { Words } from "./lyrics.js";
 import { melodyBars } from "./melody.js";
@@ -58,7 +58,10 @@ export function barsOf(part: ReadPart): Bar[] {
 			number: m.number,
 			length: m.length,
 			meter: m.oneBar ?? running,
-			chords: m.harmonies.map((h) => ({ at: h.at, ...harmonyOf(h.node, part.transpose) })),
+			chords: m.harmonies.map((h) => ({
+				at: h.at,
+				...respelledHarmony(h.node, part.transpose, h.respell),
+			})),
 			ending,
 		};
 		if (m.ending?.stop || m.ending?.discontinue) ending = null;

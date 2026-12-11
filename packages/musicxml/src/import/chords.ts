@@ -76,7 +76,7 @@ const read = new Map<string, ReadChord>();
 const REMEMBERED = 10_000;
 
 /** `readHarmony`, remembered: a long score repeats a few chords. */
-export function harmonyOf(node: XNode, transpose: Transpose): ReadChord {
+function harmonyOf(node: XNode, transpose: Transpose): ReadChord {
 	const key = `${JSON.stringify(transpose)}${keyOf(node)}`;
 	const known = read.get(key);
 	if (known) return { ...known };
@@ -84,6 +84,20 @@ export function harmonyOf(node: XNode, transpose: Transpose): ReadChord {
 	if (read.size >= REMEMBERED) read.clear();
 	read.set(key, chord);
 	return { ...chord };
+}
+
+/**
+ * `harmonyOf` under a respelled key (`respell`, the diatonic step from
+ * `read.ts`'s `keyOf`): the names move twelve fifths with the key. A chord
+ * the respelling would take past the sharps a name spells keeps its plain
+ * reading, the same sound.
+ */
+export function respelledHarmony(node: XNode, transpose: Transpose, respell = 0): ReadChord {
+	const plain = () => harmonyOf(node, transpose);
+	if (respell === 0) return plain();
+	const diatonic = (transpose.diatonic ?? Math.round((transpose.chromatic * 7) / 12)) + respell;
+	const moved = harmonyOf(node, { ...transpose, diatonic });
+	return moved.slot === "?" ? plain() : moved;
 }
 
 /** A <harmony> as a slot symbol, its names moved to concert pitch by the part's <transpose>. */

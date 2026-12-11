@@ -1,0 +1,151 @@
+/**
+ * A key whose tonic a chart can't write (`key:` takes one sharp or flat) is
+ * respelled as the enharmonic key twelve fifths away, when that one can be
+ * written (Kevin, 2026-12-11), and everything the part reads under it moves
+ * with it: chord roots and basses, and notes. Changing the part's diatonic
+ * step by one, its semitones unchanged, moves every name twelve fifths and
+ * no sound at all: an alto sax's major sixth down read as a diminished
+ * seventh down, as a notation program shows a transposing part at concert
+ * pitch.
+ */
+import { describe, expect, test } from "bun:test";
+import { importMusicXml } from "../../src/index.js";
+
+const ALTO = "<transpose><diatonic>-5</diatonic><chromatic>-9</chromatic></transpose>";
+
+const harmony = (step: string, alter = 0, bass = "") =>
+	`<harmony><root><root-step>${step}</root-step>${alter ? `<root-alter>${alter}</root-alter>` : ""}</root><kind>major</kind>${bass}</harmony>`;
+const SLASH =
+	"<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><notehead>slash</notehead></note>";
+const note = (step: string, alter: number, octave: number, duration = 1, extra = "") =>
+	`<note><pitch><step>${step}</step>${alter ? `<alter>${alter}</alter>` : ""}<octave>${octave}</octave></pitch><duration>${duration}</duration>${extra}</note>`;
+const key = (fifths: number, mode = "") =>
+	`<key><fifths>${fifths}</fifths>${mode ? `<mode>${mode}</mode>` : ""}</key>`;
+const measure = (n: number, attrs: string, inner: string) =>
+	`<measure number="${n}">${attrs ? `<attributes>${attrs}</attributes>` : ""}${inner}</measure>`;
+const first = (attrs: string) => `<divisions>1</divisions>${attrs}`;
+
+const score = (parts: { id: string; name: string; measures: string }[]) =>
+	`<?xml version="1.0"?><score-partwise version="4.0"><part-list>${parts
+		.map((p) => `<score-part id="${p.id}"><part-name>${p.name}</part-name></score-part>`)
+		.join(
+			"",
+		)}</part-list>${parts.map((p) => `<part id="${p.id}">${p.measures}</part>`).join("")}</score-partwise>`;
+
+const run = (measures: string, part?: string) => {
+	const r = importMusicXml(score([{ id: "P1", name: "Alto Sax", measures }]), part ? { part } : {});
+	return { text: r.text, messages: r.diagnostics.map((d) => d.message) };
+};
+
+/** One measure of a chord and a slash per chord, the first with the attributes. */
+const chords = (attrs: string, ...names: [string, number][]) =>
+	names
+		.map(([s, a], i) => measure(i + 1, i === 0 ? first(attrs) : "", harmony(s, a) + SLASH))
+		.join("");
+
+describe("a key respelled as the enharmonic key a chart can write", () => {
+	test("an alto sax in Gb major sounds in Bbb major: read as A major, its chords Gb Cb Db as A D E", () => {
+		const r = run(chords(key(-6) + ALTO, ["G", -1], ["C", -1], ["D", -1]));
+		expect(r).toEqual({ text: "key: A\n| A | D | E |\n", messages: [] });
+	});
+
+	test("its notes in A major's spelling, the octave as they sound", () => {
+		const notes = note("G", -1, 4) + note("B", -1, 4) + note("D", -1, 5) + note("C", -1, 5);
+		const r = run(measure(1, first(key(-6) + ALTO), notes), "P1");
+		// Bbb3 Db4 Fb4 Ebb4, read a diminished seventh down: A3 C#4 E4 D4.
+		expect(r).toEqual({ text: "key: A\n| {A3} {C#4} {E4} {D4} |\n", messages: [] });
+	});
+
+	test("a slash bass moves with the root", () => {
+		const bass = "<bass><bass-step>B</bass-step><bass-alter>-1</bass-alter></bass>";
+		const r = run(measure(1, first(key(-6) + ALTO), harmony("G", -1, bass) + SLASH));
+		expect(r.text).toBe("key: A\n| A/C# |\n");
+	});
+
+	test("a part at concert pitch in <fifths>-9</fifths>: Bbb major read as A major", () => {
+		const r = run(chords(key(-9), ["B", -2], ["E", -2]));
+		expect(r).toEqual({ text: "key: A\n| A | D |\n", messages: [] });
+		const notes = note("B", -2, 3) + note("C", 0, 4) + note("F", -1, 4) + note("A", -2, 4);
+		// C4 is B#3 in A major's spelling: the same sound, its octave as spelled.
+		expect(run(measure(1, first(key(-9)), notes), "P1").text).toBe(
+			"key: A\n| {A3} {B#3} {E4} {G4} |\n",
+		);
+	});
+
+	test("a note the respelling would take past the octaves a chart writes keeps its plain name", () => {
+		// C0 respelled is B#-1, which no note set writes: it stays C0, the same sound.
+		const flat = run(measure(1, first(key(-9)), note("C", 0, 0, 2) + note("B", -2, 3, 2)), "P1");
+		expect(flat).toEqual({ text: "key: A\n| {C0} {A3} |\n", messages: [] });
+		// B8 respelled up is Cb9: it stays B8.
+		const sharp = run(measure(1, first(key(13)), note("B", 0, 8, 2) + note("F", 2, 4, 2)), "P1");
+		expect(sharp).toEqual({ text: "key: G\n| {B8} {G4} |\n", messages: [] });
+	});
+
+	test("the sharp side: <fifths>13</fifths> is F## major, read as G major", () => {
+		expect(run(chords(key(13), ["F", 2], ["B", 1]))).toEqual({
+			text: "key: G\n| G | C |\n",
+			messages: [],
+		});
+	});
+
+	test("a chord the respelling can't name keeps its plain name", () => {
+		// C in F## major respelled is Dbb, a root barmark can't read: it stays C, the same sound.
+		expect(run(chords(key(13), ["C", 0]))).toEqual({ text: "key: G\n| C |\n", messages: [] });
+	});
+
+	test("the tonic that must be writable is the mode's own", () => {
+		// Minor: -12 is Bbb minor (A minor), 10 is F## minor (G minor); -11 and 9 as before.
+		expect(run(chords(key(-12, "minor"), ["B", -2])).text).toBe("key: Am\n| A |\n");
+		expect(run(chords(key(10, "minor"), ["F", 2])).text).toBe("key: Gm\n| G |\n");
+		expect(run(chords(key(-11, "minor"), ["F", -1])).text).toBe("key: Fbm\n| Fb |\n");
+		// Dorian: 11 is F## dorian, read as G dorian; lydian: -8 is Bbb lydian, read as A lydian.
+		expect(run(chords(key(11, "dorian"), ["F", 2])).text).toBe("key: G dorian\n| G |\n");
+		expect(run(chords(key(-8, "lydian"), ["B", -2])).text).toBe("key: A lydian\n| A |\n");
+		// -7 lydian is Fb lydian, written as it is.
+		expect(run(chords(key(-7, "lydian"), ["F", -1])).text).toBe("key: Fb lydian\n| Fb |\n");
+	});
+
+	test("a key change to a writable key reads plainly again, and back; a tie across it still holds", () => {
+		const measures =
+			measure(1, first(key(-6) + ALTO), note("G", -1, 4, 4)) +
+			measure(2, "", note("G", -1, 4, 4, '<tie type="start"/>')) +
+			measure(3, key(-3), note("G", -1, 4, 2, '<tie type="stop"/>') + note("G", -1, 4, 2)) +
+			measure(4, key(-6), note("G", -1, 4, 4));
+		// Measure 3 is Eb major written, Gb major sounding: Bbb is its own spelling there.
+		// The tied note keeps the name it started with (A3) and holds (`/`): a tie joins by its marks, not its names.
+		expect(run(measures, "P1")).toEqual({
+			text: "key: A\n| {A3} | % |\nkey: Gb\n| / {Bbb3} |\nkey: A\n| {A3} |\n",
+			messages: [],
+		});
+	});
+
+	test("chords follow the key change too", () => {
+		const measures =
+			measure(1, first(key(-6) + ALTO), harmony("G", -1) + SLASH) +
+			measure(2, key(-3), harmony("E", -1) + SLASH) +
+			measure(3, key(-6), harmony("G", -1) + SLASH);
+		expect(run(measures).text).toBe("key: A\n| A |\nkey: Gb\n| Gb |\nkey: A\n| A |\n");
+	});
+
+	test("two parts, only the second respelled: its chords and notes still as they sound", () => {
+		const piano = measure(1, first(key(0)), harmony("C") + SLASH);
+		const twoParts = (alto: string) =>
+			score([
+				{ id: "P", name: "Piano", measures: piano },
+				{ id: "AS", name: "Alto Sax", measures: measure(1, first(key(-6) + ALTO), alto) },
+			]);
+		// The piano's key is the chart's (C); the alto's Cb chord sounds D in its own A major, not Ebb.
+		expect(importMusicXml(twoParts(harmony("C", -1) + SLASH)).text).toBe(
+			"part: P = Piano\npart: AS = Alto Sax\nkey: C\nP  | C |\nAS | D |\n",
+		);
+		// Its notes, as note sets under the score's key: Gb4 and Cb5 sound A3 and D4.
+		const notes = twoParts(note("G", -1, 4, 2) + note("C", -1, 5, 2));
+		expect(importMusicXml(notes, { part: "AS" }).text).toBe("key: C\n| {A3} {D4} |\n");
+	});
+
+	test("a key still past one sharp or flat after one step stays left out, nothing respelled", () => {
+		const LEFT = "keys whose tonic a chart can't write left out in measure 1";
+		for (const fifths of [26, -21, 100_000_000, -100_000_000])
+			expect(run(chords(key(fifths), ["C", 0]))).toEqual({ text: "| C |\n", messages: [LEFT] });
+	});
+});

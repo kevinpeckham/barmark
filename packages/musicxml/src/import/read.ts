@@ -31,7 +31,8 @@ export type Lyric = {
 	extend: boolean;
 };
 
-export type HarmonyMark = { at: Frac; node: XNode };
+/** A `<harmony>` where it falls; `respell`, under a respelled key, the diatonic step its names move by (`keyOf`). */
+export type HarmonyMark = { at: Frac; node: XNode; respell?: number };
 
 export type Mark = {
 	at: Frac;
@@ -63,7 +64,7 @@ export type ReadMeasure = {
 	/** A bar of its own meter: a `<time>` that reverts on the next measure, or an implicit pickup in the running meter's beat unit; null when it is neither, or the length isn't expressible. */
 	oneBar: Meter | null;
 	key: Key | null;
-	/** A `<key>` here whose tonic a chart can't write (`key:` takes one sharp or flat), left out. */
+	/** A `<key>` here whose tonic a chart can't write (`key:` takes one sharp or flat) even respelled, left out. */
 	keyLost?: true;
 	repeatStart: boolean;
 	repeatEnd: { times: number } | null;
@@ -164,6 +165,12 @@ type PartState = {
 	chromatic: number;
 	diatonic: number | null;
 	octave: number;
+	/**
+	 * Under a key respelled as the one a chart can write (`keyOf`), the
+	 * diatonic step added to the transposition (-1 or 1): every name moves
+	 * twelve fifths and no sound moves. 0 from any other `<key>` on.
+	 */
+	respell: number;
 	/** `staff|voice` in order of first appearance. */
 	places: string[];
 	/** The same places, to look up. */
@@ -221,7 +228,17 @@ type Cursor = { at: Frac; end: Frac; last: Attack | null; begun: boolean };
 /** Whether a mark at `at` comes before anything the measure plays. */
 const leads = (cur: Cursor, at: Frac) => !cur.begun && cmp(at, ZERO) === 0;
 
-/** The spelled name of a pitch at its sounding place, through the part's transposition. */
+/** Whether a note set can write the pitch: octaves 0 to 8 (grammar 4), judged as spelled. */
+const writable = (pitch: { octave: number }) => pitch.octave >= 0 && pitch.octave <= 8;
+
+/** The part's diatonic step: as given, or the nearest to its semitones. */
+const diatonicOf = (p: PartState) => p.diatonic ?? Math.round((p.chromatic * 7) / 12);
+
+/**
+ * The spelled name of a pitch at its sounding place, through the part's
+ * transposition and any respelling; a respelled name past the octaves a
+ * chart writes (C0 as B#-1) keeps its plain name, the same sound.
+ */
 function soundingPitch(note: XNode, p: PartState): { name: string; octave: number } {
 	const alter = Math.round(num(textOf(child(note, "pitch"), "alter")));
 	const pitch = child(note, "pitch");
@@ -231,12 +248,17 @@ function soundingPitch(note: XNode, p: PartState): { name: string; octave: numbe
 		alter,
 		octave: num(textOf(pitch, "octave"), 4),
 	};
-	const by = { diatonic: p.diatonic ?? Math.round((p.chromatic * 7) / 12), chromatic: p.chromatic };
-	const out = writtenPitch(written, {
-		diatonic: by.diatonic + 7 * p.octave,
-		chromatic: by.chromatic + 12 * p.octave,
-	});
-	return pitchName(out);
+	const at = (respell: number) =>
+		pitchName(
+			writtenPitch(written, {
+				diatonic: diatonicOf(p) + respell + 7 * p.octave,
+				chromatic: p.chromatic + 12 * p.octave,
+			}),
+		);
+	const plain = at(0);
+	if (p.respell === 0) return plain;
+	const respelled = at(p.respell);
+	return writable(respelled) || !writable(plain) ? respelled : plain;
 }
 
 const LYRIC_SYLLABIC = ["single", "begin", "middle", "end"] as const;
@@ -301,9 +323,6 @@ const kindOf = (n: XNode): Attack["kind"] => {
 	if (child(n, "rest")) return "rest";
 	return child(n, "pitch") && textOf(n, "notehead") !== "slash" ? "notes" : "slash";
 };
-
-/** Whether a note set can write the pitch: octaves 0 to 8 (grammar 4), judged as spelled. */
-const writable = (pitch: { octave: number }) => pitch.octave >= 0 && pitch.octave <= 8;
 
 /** An attack's pitches a note set can write: the others are left out where the notes are written (`cells.ts`, `voice.ts`). */
 export const writtenPitches = (a: Attack) => a.pitches.filter(writable);
@@ -383,23 +402,38 @@ function tonicName(fifths: number): string | null {
 	return mark === 0 ? letter : mark === 1 ? `${letter}#` : mark === -1 ? `${letter}b` : null;
 }
 
-/** A `<key>` at sounding pitch: a transposing part's written key moves by the interval's fifths; one whose tonic a chart can't write is a loss. */
-function keyOf(k: XNode, p: PartState): Key | "unwritable" | null {
+/**
+ * A `<key>` at sounding pitch: a transposing part's written key moves by
+ * the interval's fifths. A tonic a chart can't write (B𝄫, an alto sax's
+ * G♭ major) is respelled as the key twelve fifths away (A), with the
+ * diatonic step that moves every name the part reads after it the same way
+ * (`respell`; Kevin, 2026-12-11). Only one step is tried, and only one can
+ * work: the tonics a chart writes span 21 fifths (F♭ to B♯), so a tonic
+ * past one end is within twelve of that end alone. A tonic still past them
+ * is a loss.
+ */
+function keyOf(k: XNode, p: PartState): { key: Key; respell: number } | "unwritable" | null {
 	const fifthsText = textOf(k, "fifths");
 	if (fifthsText === "") return null;
 	const mode = textOf(k, "mode");
 	const name = (mode in MODE_FIFTHS ? mode : "major") as Key["mode"];
-	const diatonic = p.diatonic ?? Math.round((p.chromatic * 7) / 12);
-	const sounding = num(fifthsText) + 7 * p.chromatic - 12 * diatonic;
-	const tonic = tonicName(sounding - MODE_FIFTHS[name]);
-	return tonic === null ? "unwritable" : { tonic, mode: name };
+	const sounding = num(fifthsText) + 7 * p.chromatic - 12 * diatonicOf(p);
+	const fifths = sounding - MODE_FIFTHS[name];
+	const plain = tonicName(fifths);
+	if (plain !== null) return { key: { tonic: plain, mode: name }, respell: 0 };
+	// Twelve fifths up is one diatonic step down (sounding = written + 7·chromatic − 12·diatonic).
+	const respell = fifths < 0 ? -1 : 1;
+	const tonic = tonicName(fifths - 12 * respell);
+	return tonic === null ? "unwritable" : { key: { tonic, mode: name }, respell };
 }
 
-/** A measure's `<key>`: its key, or marked left out when the chart can't write its tonic. */
+/** A measure's `<key>`: its key (respelled when it must be), or marked left out when the chart can't write its tonic. */
 function readKey(key: XNode | undefined, p: PartState, raw: RawMeasure): void {
-	const read = key ? keyOf(key, p) : null;
+	if (!key) return;
+	const read = keyOf(key, p);
+	p.respell = read !== null && read !== "unwritable" ? read.respell : 0;
 	if (read === "unwritable") raw.keyLost = true;
-	else if (read) raw.key = read;
+	else if (read) raw.key = read.key;
 }
 
 /** A `<time>`'s meter, as text `n/d`; null when it has none. */
@@ -603,7 +637,8 @@ const READERS: Record<string, Reader> = {
 		raw.marks.push(...soundMarks(c, cur.at, null, leads(cur, soundAt(c, p, cur.at, cur.at)))),
 	harmony: (c, p, raw, cur) => {
 		if (child(c, "frame")) lose(p, "frames", raw.number);
-		raw.harmonies.push({ at: plus(cur.at, offsetOf(c, p)), node: c });
+		const at = plus(cur.at, offsetOf(c, p));
+		raw.harmonies.push(p.respell === 0 ? { at, node: c } : { at, node: c, respell: p.respell });
 	},
 	barline: (c, p, raw) => readBarline(c, p, raw),
 };
@@ -768,6 +803,7 @@ function readPart(node: XNode, meta: Meta): ReadPart {
 		chromatic: 0,
 		diatonic: null,
 		octave: 0,
+		respell: 0,
 		places: [],
 		placed: new Set(),
 		verses: new Map(),
