@@ -16,6 +16,14 @@ package uses [semantic versioning](https://semver.org/).
   kept once, with its voicings and the bar numbers its losses name, as
   the chords arrive: the same chart takes 170 MB, as without diagrams.
   The `{define}` lines and losses are unchanged.
+- **Planning verses stacked on a long section no longer costs the verses
+  times the bars.** Each stacked verse was given its own copy of the
+  section's bars before anything was written, words or not: 32,000 verses
+  on the first bar of a 1,000-bar section took 0.46 s and 370 MB to plan.
+  The verses now share the section's bars, and each verse's words are put
+  in as it is written: 0.05 s and 170 MB. The sheet is unchanged: a
+  stacked verse is still written over its whole section, each with its
+  chords.
 
 ## [0.1.5] - 2026-12-02
 

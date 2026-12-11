@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseChart } from "barmark";
-import { type Occurrence, occurrences } from "../src/export/plan.js";
+import { type Occurrence, occurrences, versed } from "../src/export/plan.js";
 
 function plan(chart: string): Occurrence[] {
 	const parse = parseChart(chart);
@@ -20,7 +20,7 @@ const brief = (o: Occurrence) => ({
 
 /** The words each bar of an occurrence sings, by verse. */
 const words = (o: Occurrence) =>
-	o.bars.map((b) =>
+	versed(o).bars.map((b) =>
 		(b.lyrics ?? []).map(
 			(l) =>
 				`${l.verse}:${l.syllables.map((s) => (s.syllable.kind === "sung" ? s.syllable.parts.join("~") : "/")).join(" ")}`,
