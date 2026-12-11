@@ -2090,6 +2090,52 @@ and round-trip it through `format`.
 
 ## Tooling
 
+### Some hosted runners start with no Ubuntu package source, and a retry on the same machine cannot help (2026-12-11, CI)
+
+**Symptom.** Three install steps failed in two days and each passed when
+the job was run again: Playwright's `install --with-deps` in `site`
+(2026-12-10 00:50 UTC) and in `browser` (14:32), and `apt-get install
+libxml2-utils` in `test (1)` (16:54), which printed `E: Unable to locate
+package libxml2-utils`. The third was on a release's merge commit, so the
+release check refused the commit ("ci has not passed on this commit") and
+the release stopped until the job was run again.
+
+**Cause.** GitHub's, and open upstream: actions/runner-images#15501. On
+some runners hosted in AWS with image ubuntu-26.04 20261207.23.1,
+`/etc/apt/sources.list.d/ubuntu.sources` is zero bytes. apt then knows
+only Microsoft's repository. `apt-get update` succeeds all the same (it
+contacts `packages.microsoft.com` and nothing else), and every Ubuntu
+package is "Unable to locate". Over the last 14 `ci` runs, 102 jobs that
+install a package: 91 on Azure, none failed; 11 on AWS, 3 failed. The cloud
+is in each job log's first lines ("Runner Image Provisioner", `Cloud:`).
+The time from the job's start to the step made no difference (8 to 31
+seconds, failures at 12, 12 and 31).
+
+**What we nearly did.** The plan was "update the package list before
+installing, and try the step again once". Neither would have helped:
+Playwright already runs `apt-get update` and it had succeeded, and a
+second try runs on the same machine with the same empty file. Running the
+job again worked only because it landed on another machine. The failing
+step's own output showed it (no line from an Ubuntu mirror), once it was
+read beside a passing job's.
+
+**Fix.** `scripts/ci-apt-sources.sh`, run with `sudo` before the first
+install step of `test`, `browser` and `site`: when the file is there and
+empty it writes the source again (through the runner's own mirror list,
+which the failing machines have) and updates apt; otherwise it prints one
+line and does nothing. A repair shows as a warning on the run.
+`packages/engraver/tests/ci-apt-sources.test.ts` runs the script on
+made-up machines and holds the three jobs to running it before they
+install. It was tried on real runners by emptying the file first (a
+throwaway branch): the install fails as above without the script and
+passes with it.
+
+**To remove.** When the upstream issue is closed and no run has shown the
+warning for a few weeks: the script, its three steps and its test.
+
+**Lesson.** Read a failed step's output beside a passing run's before
+choosing a fix, and ask where the retry would run.
+
 ### What a chart keeps through Dorico and back, first full run (2026-12-08, `scripts/dorico-roundtrip.ts`, musicxml)
 
 - **The run.** Dorico Elements 6.2.31 (`mac-bench dorico --health`)
