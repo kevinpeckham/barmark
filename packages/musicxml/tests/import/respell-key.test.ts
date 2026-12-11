@@ -171,6 +171,22 @@ describe("a key respelled as the enharmonic key a chart can write", () => {
 		expect(importMusicXml(notes, { part: "AS" }).text).toBe("key: C\n| {A3} {D4} |\n");
 	});
 
+	test("a voicing struck again after a key change is compared by sound, not read as a melody", () => {
+		const chord = (step: string, alter: number, octave: number, duration: number) =>
+			note(step, alter, octave, duration).replace("<note>", "<note><chord/>");
+		const voicing = (d: number) =>
+			note("G", -1, 4, d) + chord("B", -1, 4, d) + chord("D", -1, 5, d);
+		const measures =
+			measure(1, `<divisions>2</divisions>${key(-9)}`, harmony("G", -1) + voicing(8)) +
+			measure(2, key(-6), `<note><rest/><duration>1</duration></note>${voicing(7)}`) +
+			measure(3, "", SLASH.replace("<duration>4</duration>", "<duration>8</duration>"));
+		// Bar 1 is read in A major (Gb4 Bb4 Db5 as F#4 Bb4 C#5), bar 2 in Gb major: the same sounds, struck again.
+		expect(run(measures)).toEqual({
+			text: "key: A\n| F#{F#4 Bb4 C#5} |\nkey: Gb\n| --_{Gb4 Bb4 Db5} / / / | / |\n",
+			messages: [],
+		});
+	});
+
 	test("a <key> with no <fifths> is not read and keeps the respelling", () => {
 		const keyless = "<key><key-step>B</key-step><key-alter>-1</key-alter></key>";
 		const measures =

@@ -55,3 +55,9 @@ export const movedIsNearer = (
 	moved: { step: string; alter: number },
 	r: Respell,
 ) => outside(moved, r) < outside(plain, r);
+
+/** A sound's semitones from C0, by its name (`F#`, `Bbb`) and octave. */
+export function semitonesOf(name: string, octave: number): number {
+	const alter = [...name.slice(1)].reduce((a, c) => a + (c === "#" ? 1 : c === "b" ? -1 : 0), 0);
+	return 12 * octave + (NATURAL[name[0] ?? "C"] ?? 0) + alter;
+}
