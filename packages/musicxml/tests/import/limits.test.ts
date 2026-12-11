@@ -60,12 +60,6 @@ describe("an alteration no name can carry", () => {
 		expect(chord.slot).toBe("?");
 		expect((chord.original ?? "").length).toBeLessThan(10);
 	});
-	test("a note's pitch is spelled by its sound", () => {
-		const [m] = measuresOf(
-			xml`${measure(1, attributes("<divisions>1</divisions>") + note("C", 4, 4, "", 99_999_997))}`,
-		);
-		expect(m?.lines[0]?.[0]?.pitches).toEqual([{ name: "C#", octave: 8_333_337, root: false }]);
-	});
 	test("a whole import stays the size of its file", () => {
 		const body = (inner: string) =>
 			xml`${measure(1, attributes("<divisions>1</divisions>") + inner + note("C", 4, 4))}`;
@@ -166,4 +160,43 @@ describe("named verses", () => {
 		},
 		TIMING_TIMEOUT,
 	);
+});
+
+describe("a note a chart can't write", () => {
+	const pitch = (step: string, alter: string, octave: string) =>
+		`<note><pitch><step>${step}</step>${alter === "" ? "" : `<alter>${alter}</alter>`}<octave>${octave}</octave></pitch><duration>4</duration><voice>1</voice></note>`;
+	const D4 = pitch("D", "", "4");
+	const notes = (first: string) => {
+		const r = importMusicXml(
+			xml`${measure(1, attributes("<divisions>1</divisions>") + first)}${measure(2, D4)}`,
+			{ part: "P1" },
+		);
+		return { text: r.text, messages: r.diagnostics.map((d) => d.message) };
+	};
+	const OUT = "notes outside the octaves a chart writes (0 to 8) left out in measure 1";
+
+	test("up to three sharps or flats, spelled as written; past that, by its sound", () => {
+		expect(notes(pitch("C", "3", "4"))).toEqual({ text: "| {C###4} | {D4} |\n", messages: [] });
+		expect(notes(pitch("C", "-3", "4"))).toEqual({ text: "| {Cbbb4} | {D4} |\n", messages: [] });
+		expect(notes(pitch("C", "4", "4"))).toEqual({ text: "| {E4} | {D4} |\n", messages: [] });
+		expect(notes(pitch("C", "-4", "4"))).toEqual({ text: "| {G#3} | {D4} |\n", messages: [] });
+	});
+	test("outside octaves 0 to 8 is left out, with a loss", () => {
+		for (const first of [
+			pitch("C", "", "9"),
+			pitch("C", "", "-1"),
+			pitch("C", "60", "4"),
+			pitch("C", "-60", "4"),
+			pitch("C", "100000000", "4"),
+		])
+			expect(notes(first)).toEqual({ text: "| -- | {D4} |\n", messages: [OUT] });
+	});
+	test("alone in a chord, the others kept", () => {
+		const chord = `${pitch("C", "", "4")}${pitch("E", "", "9").replace("<pitch>", "<chord/><pitch>")}`;
+		expect(notes(chord)).toEqual({ text: "| {C4} | {D4} |\n", messages: [OUT] });
+	});
+	test("octave 8 and 0 as before", () => {
+		expect(notes(pitch("B", "1", "8")).text).toBe("| {B#8} | {D4} |\n");
+		expect(notes(pitch("C", "-1", "0")).text).toBe("| {Cb0} | {D4} |\n");
+	});
 });

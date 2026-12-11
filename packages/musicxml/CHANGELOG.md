@@ -35,6 +35,12 @@ package uses [semantic versioning](https://semver.org/).
   chord symbol is read as one barmark can't read (`?`, with the file's
   own text, if any, as words), a key is not read, and a note is spelled
   by its sound (`C#`). Alterations up to three read exactly as before.
+- **A note outside the octaves a chart writes is left out, with a
+  warning.** A note set takes octaves 0 to 8, so `<octave>9</octave>`,
+  `<octave>-1</octave>`, or an `<alter>` that carries a note past them,
+  ended in an "importer bug" with no chart. Such a note is now left out
+  ("notes outside the octaves a chart writes (0 to 8) left out"), the
+  rest of its chord kept; a chord with no note left is a rest (`--`).
 - **A huge `<staff>` or `<staves>` number no longer makes a line for every
   staff it skips.** `<staff>10000000</staff>` took 2.5 seconds and 3.3 GB
   to import, and 100,000,000 ran out of memory. A part with more lines

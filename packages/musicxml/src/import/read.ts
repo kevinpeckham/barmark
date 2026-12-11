@@ -169,12 +169,13 @@ export const LEFT_OUT = {
 	slurs: "slurs and ornaments left out",
 	grace: "grace notes left out",
 	passes: "ending numbers past 999 left out",
+	octaves: "notes outside the octaves a chart writes (0 to 8) left out",
 } as const;
 
 export type LeftOut = keyof typeof LEFT_OUT;
 
 /** Marks on the notes alone: not worth reporting when the part's notes are left out. */
-export const ON_NOTES: readonly LeftOut[] = ["accents", "slurs", "grace"];
+export const ON_NOTES: readonly LeftOut[] = ["accents", "slurs", "grace", "octaves"];
 
 /** `<notations>` children that are slurs, ornaments and the like. */
 const SLURS = [
@@ -279,10 +280,16 @@ const kindOf = (n: XNode): Attack["kind"] => {
 	return child(n, "pitch") && textOf(n, "notehead") !== "slash" ? "notes" : "slash";
 };
 
-/** A note's own part of an attack: its pitch, ties, fermata and lyrics. */
-function addNote(attack: Attack, n: XNode, p: PartState): void {
-	if (attack.kind === "notes" && child(n, "pitch"))
-		attack.pitches.push({ ...soundingPitch(n, p), root: n.pis.includes("barmark root") });
+/** The octaves a note set writes (grammar 4). */
+const [LOWEST_OCTAVE, HIGHEST_OCTAVE] = [0, 8];
+
+/** A note's own part of an attack: its pitch (left out past the octaves a chart writes), ties, fermata and lyrics. */
+function addNote(attack: Attack, n: XNode, p: PartState, measure: string): void {
+	if (attack.kind === "notes" && child(n, "pitch")) {
+		const pitch = soundingPitch(n, p);
+		if (pitch.octave < LOWEST_OCTAVE || pitch.octave > HIGHEST_OCTAVE) lose(p, "octaves", measure);
+		else attack.pitches.push({ ...pitch, root: n.pis.includes("barmark root") });
+	}
 	attack.tieIn ||= hasTie(n, "stop");
 	attack.tieOut ||= hasTie(n, "start");
 	attack.fermata ||= fermataOn(n);
@@ -336,7 +343,7 @@ function readNote(n: XNode, p: PartState, raw: RawMeasure, cur: Cursor): void {
 			cur.last = newAttack(n, cur.at, duration);
 			attacks.push(cur.last);
 		}
-		if (cur.last) addNote(cur.last, n, p);
+		if (cur.last) addNote(cur.last, n, p, raw.number);
 	}
 	if (!chord) advance(cur, duration);
 }
@@ -574,6 +581,12 @@ const READERS: Record<string, Reader> = {
 /** What a measure plays: once one is read, a mark is no longer its `lead`. */
 const BEGINS = new Set(["note", "forward", "harmony"]);
 
+/** An attack whose every note was left out (`addNote`) is a rest. */
+function restWhereLeftOut(raw: RawMeasure): void {
+	for (const attacks of raw.voices.values())
+		for (const a of attacks) if (a.kind === "notes" && a.pitches.length === 0) a.kind = "rest";
+}
+
 function readMeasure(node: XNode, p: PartState): RawMeasure {
 	const raw = blankMeasure(node);
 	const cur: Cursor = { at: ZERO, end: ZERO, last: null, begun: false };
@@ -583,6 +596,7 @@ function readMeasure(node: XNode, p: PartState): RawMeasure {
 	}
 	if ([...raw.voices.values()].some((v) => v.slice(0, -1).some((a) => a.fermata)))
 		lose(p, "fermatas", raw.number);
+	restWhereLeftOut(raw);
 	raw.length = raw.implicit && cmp(cur.end, ZERO) > 0 ? cur.end : barOf(p.meter);
 	return raw;
 }
