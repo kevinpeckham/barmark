@@ -2,8 +2,10 @@
  * The order a notation program plays a part's measures in: repeats with
  * their `times`, endings, and the jumps `<sound>` makes (`dacapo`,
  * `dalsegno`, `tocoda`, `fine`). After the jump every repeat plays once,
- * and a To Coda is taken once, forward only. It is the order the
- * written-out fallback writes bars in.
+ * and a To Coda is taken once, forward only. A `<sound>` acts at the end
+ * of its measure; one marked `enter` (`lead.ts`) acts on entering it,
+ * before it plays. It is the order the written-out fallback writes bars
+ * in.
  */
 import { MAX_EXPANDED_BARS } from "barmark";
 import type { Losses } from "./losses.js";
@@ -12,8 +14,8 @@ import type { ReadMeasure } from "./read.js";
 /** The most bars a played order holds: four times the measures, and at least 64. A longer one (a loop in a broken file, a huge `times`) isn't written out. */
 const maxPlayed = (measures: number) => Math.max(4 * measures, 64);
 
-/** What a measure says about the order: each `<sound>` attribute play reads, the first that names it, and the signs drawn in it. */
-type Heard = { sound: Record<string, string>; drawn: Set<string> };
+/** What a measure says about the order: each `<sound>` attribute play reads, the first that names it, at its end (`sound`) or on entering it (`enter`), and the signs drawn in it. */
+type Heard = { sound: Record<string, string>; enter: Record<string, string>; drawn: Set<string> };
 const SOUNDS = ["dacapo", "dalsegno", "tocoda", "fine", "segno", "coda"];
 const heard = new WeakMap<ReadMeasure, Heard>();
 
@@ -21,21 +23,28 @@ const heard = new WeakMap<ReadMeasure, Heard>();
 function heardIn(m: ReadMeasure): Heard {
 	let h = heard.get(m);
 	if (h) return h;
-	h = { sound: {}, drawn: new Set() };
+	h = { sound: {}, enter: {}, drawn: new Set() };
 	for (const k of m.marks) {
 		if (k.kind === "segno" || k.kind === "coda") h.drawn.add(k.kind);
-		if (k.kind !== "sound") continue;
-		for (const name of SOUNDS) {
-			const value = k.node.attrs[name];
-			if (value !== undefined && h.sound[name] === undefined) h.sound[name] = value;
-		}
+		if (k.kind === "sound") hear(k.node.attrs, k.enter ? h.enter : h.sound);
 	}
 	heard.set(m, h);
 	return h;
 }
 
-const soundOf = (m: ReadMeasure | undefined, name: string): string | undefined =>
-	m ? heardIn(m).sound[name] : undefined;
+/** A `<sound>`'s attributes that play reads, each kept the first time it is named. */
+function hear(attrs: Record<string, string>, into: Record<string, string>): void {
+	for (const name of SOUNDS) {
+		const value = attrs[name];
+		if (value !== undefined && into[name] === undefined) into[name] = value;
+	}
+}
+
+/** When a measure's `<sound>`s are heard: at its end, or on entering it. */
+type When = "sound" | "enter";
+
+const soundOf = (m: ReadMeasure | undefined, name: string, when: When): string | undefined =>
+	m ? heardIn(m)[when][name] : undefined;
 
 /** Where each sign is: the first measure whose `<sound>` names it by each value, and the first that draws it. */
 type Signs = { named: Map<string, number>; drawn: Map<string, number> };
@@ -98,28 +107,28 @@ function complete(w: Walk, start: number, next: number): void {
 }
 
 /** After the jump, To Coda (once, and only to a coda ahead) and Fine: where play goes, null to stop, undefined for neither. */
-function afterJump(ms: ReadMeasure[], i: number, w: Walk): number | null | undefined {
+function afterJump(ms: ReadMeasure[], i: number, w: Walk, when: When): number | null | undefined {
 	const m = ms[i] as ReadMeasure;
-	const toCoda = soundOf(m, "tocoda");
+	const toCoda = soundOf(m, "tocoda", when);
 	const coda = toCoda === undefined || w.coda ? undefined : signAt(ms, "coda", toCoda, w);
 	if (coda !== undefined && coda > i) {
 		w.coda = true;
 		return coda;
 	}
-	return soundOf(m, "fine") !== undefined ? null : undefined;
+	return soundOf(m, "fine", when) !== undefined ? null : undefined;
 }
 
 /** Where a measure's jump goes: the start, or the segno; undefined for no jump, or no sign to go to. */
-function jumpTarget(ms: ReadMeasure[], m: ReadMeasure, w: Walk): number | undefined {
-	if (soundOf(m, "dacapo") !== undefined) return 0;
-	const segno = soundOf(m, "dalsegno");
+function jumpTarget(ms: ReadMeasure[], m: ReadMeasure, w: Walk, when: When): number | undefined {
+	if (soundOf(m, "dacapo", when) !== undefined) return 0;
+	const segno = soundOf(m, "dalsegno", when);
 	return segno === undefined ? undefined : signAt(ms, "segno", segno, w);
 }
 
-/** The jump itself, taken once; after it, To Coda and Fine. */
-function jump(ms: ReadMeasure[], i: number, w: Walk): number | null | undefined {
-	if (w.jumped) return afterJump(ms, i, w);
-	const to = jumpTarget(ms, ms[i] as ReadMeasure, w);
+/** The jump itself, taken once; after it, To Coda and Fine: those at measure `i`'s end, or those met on entering it. */
+function jump(ms: ReadMeasure[], i: number, w: Walk, when: When): number | null | undefined {
+	if (w.jumped) return afterJump(ms, i, w, when);
+	const to = jumpTarget(ms, ms[i] as ReadMeasure, w, when);
 	if (to !== undefined) w.jumped = true;
 	return to;
 }
@@ -229,14 +238,24 @@ function walk(measures: ReadMeasure[], cap: number, visit: (i: number) => void):
 	};
 	let count = 0;
 	let i: number | null = 0;
+	// Whether play came to `i` through the bar line before it: a jump or a To Coda arrives at the sign instead.
+	let through = false;
 	while (i !== null && i < measures.length) {
 		if (count === cap) return false;
 		i = landing(measures, i, w);
 		const m = measures[i];
 		if (!m) break;
+		// Each is taken once (the jump, the To Coda) or ends play, so no walk stays here.
+		const away: number | null | undefined = through ? jump(measures, i, w, "enter") : undefined;
+		through = away === undefined;
+		if (away !== undefined) {
+			i = away;
+			continue;
+		}
 		visit(i);
 		count++;
-		const to = jump(measures, i, w);
+		const to = jump(measures, i, w, "sound");
+		through = to === undefined;
 		i = to === undefined ? repeatFrom(m, i, w) : to;
 	}
 	return true;

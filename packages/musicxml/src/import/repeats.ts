@@ -60,7 +60,13 @@ export function repeatsOf(parts: ReadMeasure[][], count: number): Repeats[] {
 }
 
 /** A bar for the candidate: its cells and what its bar line says. */
-export type CandidateBar = Repeats & { heading: boolean; before: string[]; after: string[] };
+export type CandidateBar = Repeats & {
+	heading: boolean;
+	before: string[];
+	after: string[];
+	enter: string[];
+	trail: string[];
+};
 
 const sameEnding = (a: number[] | null, b: number[] | null) => a?.join() === b?.join();
 
@@ -71,9 +77,12 @@ export function closing(bar: Repeats): string {
 	return bar.closes === "open" ? ":| x ..." : `:| x${bar.closes}`;
 }
 
-/** A new bar line starts at a heading, at `|:`, and where an ending starts or ends. */
+/** A new bar line starts at a heading, at `|:`, where an ending starts or ends, and at cells a bar is entered with. */
 const breaksBefore = (bar: CandidateBar, before: CandidateBar | undefined) =>
-	bar.heading || bar.opens || !sameEnding(bar.ending, before?.ending ?? null);
+	bar.heading ||
+	bar.opens ||
+	bar.enter.length > 0 ||
+	!sameEnding(bar.ending, before?.ending ?? null);
 
 /** How a bar line starting at `bar` opens: `|`, `|:` or an ending's `|1`. */
 export function opening(bar: Repeats): string {
@@ -81,7 +90,7 @@ export function opening(bar: Repeats): string {
 	return bar.opens ? "|:" : "|";
 }
 
-/** The bar lines barmark would write: a new line at a heading, `|:` or an ending, a line ending at `:|`. */
+/** The bar lines barmark would write: a new line at a heading, `|:` or an ending, a line ending at `:|`, and a bar's trailing cells on a line of their own. */
 function candidate(bars: CandidateBar[]): string {
 	const lines: string[] = [];
 	let cells: string[] = [];
@@ -94,8 +103,9 @@ function candidate(bars: CandidateBar[]): string {
 		if (breaksBefore(bar, bars[i - 1])) flush("|");
 		if (bar.heading) lines.push(`## Section ${i + 1}`);
 		if (cells.length === 0) open = opening(bar);
-		cells.push(...bar.before, "C", ...bar.after);
+		cells.push(...bar.enter, ...bar.before, "C", ...bar.after);
 		if (bar.closes !== null) flush(closing(bar));
+		if (bar.trail.length > 0) lines.push(`| ${bar.trail.join(" | ")} |`);
 	});
 	flush("|");
 	return lines.join("\n");
@@ -110,21 +120,29 @@ const plain = (b: CandidateBar) =>
 	b.closes === null &&
 	b.ending === null &&
 	b.before.length === 0 &&
+	b.enter.length === 0 &&
+	b.trail.length === 0 &&
 	b.after.every((t) => t === "...");
 
-/** A direction cell on a bar (`...` isn't one: it holds the bar before it). */
-export type DirectionCell = { bar: number; before: boolean; text: string };
+/** Where a bar's direction cells are written, in the order play meets them. */
+const SIDES = ["enter", "before", "after", "trail"] as const;
+type Side = (typeof SIDES)[number];
 
-const keyOf = (c: DirectionCell) => `${c.bar}|${c.before}|${c.text}`;
+/** A direction cell on a bar (`...` isn't one: it holds the bar before it). */
+export type DirectionCell = { bar: number; side: Side; text: string };
+
+const keyOf = (c: DirectionCell) => `${c.bar}|${c.side}|${c.text}`;
 
 /** The bars with only the direction cells in `kept`. */
 function keeping(bars: CandidateBar[], kept: Set<string>): CandidateBar[] {
-	const keeps = (bar: number, before: boolean) => (text: string) =>
-		text === "..." || kept.has(keyOf({ bar, before, text }));
+	const keeps = (bar: number, side: Side) => (text: string) =>
+		text === "..." || kept.has(keyOf({ bar, side, text }));
 	return bars.map((b, i) => ({
 		...b,
-		before: b.before.filter(keeps(i, true)),
-		after: b.after.filter(keeps(i, false)),
+		enter: b.enter.filter(keeps(i, "enter")),
+		before: b.before.filter(keeps(i, "before")),
+		after: b.after.filter(keeps(i, "after")),
+		trail: b.trail.filter(keeps(i, "trail")),
 	}));
 }
 
@@ -156,10 +174,11 @@ export function placeStructure(
 	// No repeat, ending or direction: nothing can fail to pair, and a long score skips the parse.
 	if (bars.every(plain)) return { holds: true, dropped: [] };
 	if (!clean(keeping(bars, new Set()))) return { holds: false };
-	const cells = bars.flatMap((b, bar) => [
-		...b.before.filter((t) => t !== "...").map((text) => ({ bar, before: true, text })),
-		...b.after.filter((t) => t !== "...").map((text) => ({ bar, before: false, text })),
-	]);
+	const cells = bars.flatMap((b, bar) =>
+		SIDES.flatMap((side) =>
+			b[side].filter((t) => t !== "...").map((text) => ({ bar, side, text })),
+		),
+	);
 	const kept = choices(cells).find((c) => clean(keeping(bars, new Set(c.map(keyOf))))) ?? [];
 	const keys = new Set(kept.map(keyOf));
 	return { holds: true, dropped: cells.filter((c) => !keys.has(keyOf(c))) };

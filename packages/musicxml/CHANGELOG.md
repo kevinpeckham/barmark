@@ -18,13 +18,33 @@ package uses [semantic versioning](https://semver.org/).
   repeat plays once, so it now moves there too and the chart plays C D D
   E F, C D, then the coda. Its bold words are no longer read as a section
   heading (`## To Coda`).
-  Still a bar late, as before: a D.C. or D.S. written there (moved onto
-  the repeat's last bar it would be taken on the first pass), which
-  includes Dorico's own D.S. al Coda when the section before the coda
-  ends in a `:|`; a To Coda or Fine after a `:|` bar that is inside an
-  ending (after the jump only the last ending is played, so a mark moved
-  into an earlier one would never be reached); and a To Coda or Fine on
-  the bar that carries the segno.
+- **In a file Dorico wrote, a D.S. or D.C. at the start of the bar after a
+  `:|` is taken once the repeat has played, not a bar late.** Dorico
+  writes its own D.S. al Coda at the start of the coda's first bar; when
+  the section before the coda ends in a repeat, `| Segno | C | To Coda |`,
+  `| D |`, `|: E :|`, then the coda `F` came back playing C D E E **F**,
+  C, F: the coda's bar once before the jump. It now plays C D E E, C, F.
+  Moved onto the repeat's last bar the jump would be taken on the first
+  pass, so the chart writes it on a bar line of its own after the repeat,
+  before the next heading:
+
+  ```
+  | E | x2
+  | D.S. al Coda |
+
+  ## Coda
+  | Coda | F |
+  ```
+
+  A To Coda or Fine at the start of a second ending is likewise taken on
+  entering that ending (`|2 To Coda | F |`), where it too played a bar
+  late. The jump's bold words are no longer read as a heading or a text
+  line. A section the jump follows keeps its own repeat marks (`|: … :|`,
+  not `## Verse x2`) and is written out, not as a replay, since the
+  jump's bar line is part of it.
+  Still a bar late: a To Coda or Fine on the bar that carries the segno
+  (after a D.S. play arrives at the sign, not through the bar line before
+  it).
 
 ## [0.12.2] - 2026-12-10
 
