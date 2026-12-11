@@ -126,7 +126,8 @@ import warns about the rest. A name is spelled with at most three sharps or
 flats at concert pitch: past that a chord symbol comes in as `?` and a note
 is spelled by its sound; a key needs one at most on its tonic, so one past
 that (an alto sax in G♭ major, B𝄫 at concert pitch) is respelled as the key
-twelve fifths away (A major), with the part's chords and notes under it,
+twelve fifths away (A major), the part's chords and notes under it spelled
+as that key's notes and its nearest chromatic notes,
 and one still past after that is left out, with a warning when it is the
 key the chart would write; a note
 outside octaves 0 to 8 (as spelled) is left out with a warning. A part with more than four lines is read as its first line or the

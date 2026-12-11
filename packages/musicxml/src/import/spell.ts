@@ -28,3 +28,30 @@ export function pitchName(p: { step: string; alter: number; octave: number }): {
 	const octave = Math.floor(semitones / 12);
 	return { name: BY_SOUND[semitones - 12 * octave] ?? "C", octave };
 }
+
+/**
+ * A key respelled as the one a chart can write (`read.ts`'s `keyOf`): the
+ * diatonic step that moves a name twelve fifths (-1 or 1), and the
+ * respelled key's signature, its major key's fifths whatever the mode.
+ */
+export type Respell = { step: number; signature: number };
+
+const LETTER_FIFTHS: Record<string, number> = { F: -1, C: 0, G: 1, D: 2, A: 3, E: 4, B: 5 };
+
+/** How far a name lies outside the respelled key's harmonic chromatic scale (♭2 to ♯4: 5 fifths below its signature to 6 above); 0 inside. */
+function outside(p: { step: string; alter: number }, r: Respell): number {
+	const at = (LETTER_FIFTHS[p.step] ?? 0) + 7 * p.alter;
+	return Math.max(0, r.signature - 5 - at, at - r.signature - 6);
+}
+
+/**
+ * Whether a name moved by the respelling's step (`moved`) spells its sound
+ * nearer the respelled key than the name as read (`plain`). The scale is
+ * twelve fifths wide, so at most one of the two is in it, and two names
+ * twelve fifths apart are never equally far outside it.
+ */
+export const movedIsNearer = (
+	plain: { step: string; alter: number },
+	moved: { step: string; alter: number },
+	r: Respell,
+) => outside(moved, r) < outside(plain, r);

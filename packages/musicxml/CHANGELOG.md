@@ -140,16 +140,21 @@ package uses [semantic versioning](https://semver.org/).
   `key:` takes one sharp or flat, so the import left the key out with the
   warning "keys whose tonic a chart can't write left out" and wrote the
   part's chords as B𝄫, E𝄫 and F♭ (B𝄫 and E𝄫 as `?`, which barmark can't
-  read). It now reads the part as a notation program shows it at concert
-  pitch: `key: A`, the chords A, D and E, and the notes in A major's
-  spelling, every sound the same. The respelling is the key twelve fifths
-  away (any mode: B𝄫 minor is A minor, F𝄪 dorian is G dorian), and
-  everything the part reads under that key moves with it, up to the
-  part's next `<key>`. A note the respelling would take past octaves 0 to
-  8, or a chord it would spell past what barmark reads, keeps its plain
-  name. A key still past one sharp or flat after that step is left out
-  with the warning, as before; every file whose keys a chart can write
-  imports exactly as before.
+  read). It now reads the key as the enharmonic one twelve fifths away
+  (`key: A`; in any mode: B𝄫 minor is A minor, F𝄪 dorian is G dorian),
+  up to the part's next `<key>`, and the chords and notes under it as a
+  musician would spell them in that key: the key's own notes as A major's
+  (G♭ C♭ D♭ as A D E), and every other note as the key's nearest
+  chromatic note, from its flat second to its sharp fourth (the alto's
+  written C, a raised fourth, as D♯; its written E, B and A as G, D and
+  C). No sound changes. A chord barmark can't read so spelled takes its
+  other spelling. Some notes the import left out before are now written:
+  a note whose name, as the file spells it, falls outside octaves 0 to 8
+  while its other spelling is inside (C♭0 rather than B-1) is written in
+  that spelling. A key still past one sharp or flat after the step, or
+  whose fifths is not a whole number, is left out with the warning, as
+  before; every file whose keys a chart can write imports exactly as
+  before.
 
 - **An ending numbered past 999 loses those numbers, with a warning.**
   `<ending number="1-10000000">` took 2 seconds and 1.5 GB and ended in

@@ -3,10 +3,16 @@ import { harteToBarmark, type Interval, parseChord } from "barmark";
 import { type Degree, intervalsOf } from "../harmony.js";
 import { KINDS } from "../kinds.js";
 import { writtenPitch } from "../written.js";
-import { accidentals } from "./spell.js";
+import { accidentals, movedIsNearer, type Respell } from "./spell.js";
 import { child, children, textOf, type XNode } from "./tree.js";
 
 export type Transpose = { chromatic: number; octave: number; diatonic?: number | null };
+
+/**
+ * How names are spelled under a respelled key: each the nearer to the key
+ * of its two candidates (`near`), or each the other one (`far`).
+ */
+type Spelling = { respell: Respell; pick: "near" | "far" };
 
 /** A chord symbol's place in a bar: the slot symbol, and the program's own text when that is `?`. */
 export type ReadChord = { slot: string; original: string | null };
@@ -16,8 +22,18 @@ const UNKNOWN = (original: string | null): ReadChord => ({ slot: "?", original }
 /** What `nameOf` gives for an alteration no name can spell: never a note name. */
 const UNSPELLABLE = "?";
 
-/** A <root> or <bass>'s note name at concert pitch, null when it has no step, `UNSPELLABLE` past any name. */
-function nameOf(node: XNode | undefined, prefix: "root" | "bass", by: Transpose): string | null {
+/**
+ * A <root> or <bass>'s note name at concert pitch, null when it has no
+ * step, `UNSPELLABLE` past any name. Under a respelled key (`spelling`) the
+ * name is one of two for the same sound: as read, or moved twelve fifths
+ * by the respelling's step.
+ */
+function nameOf(
+	node: XNode | undefined,
+	prefix: "root" | "bass",
+	by: Transpose,
+	spelling?: Spelling,
+): string | null {
 	const step = textOf(node, `${prefix}-step`);
 	if (!/^[A-G]$/.test(step)) return null;
 	const alter = Math.round(Number(textOf(node, `${prefix}-alter`)) || 0);
@@ -26,7 +42,13 @@ function nameOf(node: XNode | undefined, prefix: "root" | "bass", by: Transpose)
 	const whole = Math.trunc(by.chromatic / 12);
 	const chromatic = by.chromatic - 12 * whole;
 	const diatonic = (by.diatonic ?? Math.round((by.chromatic * 7) / 12)) - 7 * whole;
-	const p = writtenPitch({ step, alter, octave: 4 }, { diatonic, chromatic });
+	const at = (more: number) =>
+		writtenPitch({ step, alter, octave: 4 }, { diatonic: diatonic + more, chromatic });
+	let p = at(0);
+	if (spelling) {
+		const moved = at(spelling.respell.step);
+		if (movedIsNearer(p, moved, spelling.respell) === (spelling.pick === "near")) p = moved;
+	}
 	return p.step + (accidentals(p.alter) ?? UNSPELLABLE);
 }
 
@@ -76,39 +98,39 @@ const read = new Map<string, ReadChord>();
 const REMEMBERED = 10_000;
 
 /** `readHarmony`, remembered: a long score repeats a few chords. */
-function harmonyOf(node: XNode, transpose: Transpose): ReadChord {
-	const key = `${JSON.stringify(transpose)}${keyOf(node)}`;
+function harmonyOf(node: XNode, transpose: Transpose, spelling?: Spelling): ReadChord {
+	const key = `${JSON.stringify([transpose, spelling ?? null])}${keyOf(node)}`;
 	const known = read.get(key);
 	if (known) return { ...known };
-	const chord = readHarmony(node, transpose);
+	const chord = readHarmony(node, transpose, spelling);
 	if (read.size >= REMEMBERED) read.clear();
 	read.set(key, chord);
 	return { ...chord };
 }
 
 /**
- * `harmonyOf` under a respelled key (`respell`, the diatonic step from
- * `read.ts`'s `keyOf`): the names move twelve fifths with the key. A chord
- * the respelling would take past the sharps a name spells keeps its plain
- * reading, the same sound.
+ * `harmonyOf` under a respelled key (`respell`, from `read.ts`'s `keyOf`):
+ * each name spelled nearer the key. A chord barmark can't read so spelled
+ * takes its names' other spellings when that reads, else reads as it
+ * would with no respelling.
  */
-export function respelledHarmony(node: XNode, transpose: Transpose, respell = 0): ReadChord {
-	const plain = () => harmonyOf(node, transpose);
-	if (respell === 0) return plain();
-	const diatonic = (transpose.diatonic ?? Math.round((transpose.chromatic * 7) / 12)) + respell;
-	const moved = harmonyOf(node, { ...transpose, diatonic });
-	return moved.slot === "?" ? plain() : moved;
+export function respelledHarmony(node: XNode, transpose: Transpose, respell?: Respell): ReadChord {
+	if (!respell) return harmonyOf(node, transpose);
+	const near = harmonyOf(node, transpose, { respell, pick: "near" });
+	if (near.slot !== "?") return near;
+	const far = harmonyOf(node, transpose, { respell, pick: "far" });
+	return far.slot !== "?" ? far : harmonyOf(node, transpose);
 }
 
 /** A <harmony> as a slot symbol, its names moved to concert pitch by the part's <transpose>. */
-export function readHarmony(node: XNode, transpose: Transpose): ReadChord {
+export function readHarmony(node: XNode, transpose: Transpose, spelling?: Spelling): ReadChord {
 	const kindNode = child(node, "kind");
 	const kind = textOf(kindNode);
 	const display = kindNode?.attrs.text ?? "";
 	if (kind === "none") return { slot: "N.C.", original: null };
-	const root = nameOf(child(node, "root"), "root", transpose);
+	const root = nameOf(child(node, "root"), "root", transpose, spelling);
 	const bassNode = child(node, "bass");
-	const bass = bassNode ? nameOf(bassNode, "bass", transpose) : null;
+	const bass = bassNode ? nameOf(bassNode, "bass", transpose, spelling) : null;
 	if (root === null || root.endsWith(UNSPELLABLE) || bass?.endsWith(UNSPELLABLE))
 		return UNKNOWN(textOf(node, "function") || display || null);
 	const slash = bass ? `/${bass}` : "";

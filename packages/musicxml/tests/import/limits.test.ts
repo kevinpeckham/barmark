@@ -289,16 +289,18 @@ describe("a key whose tonic a chart can't write", () => {
 	});
 	test("the writable range moves with the mode: major -8 to 12, minor -11 to 9", () => {
 		expect(keyed("-8").text).toBe("key: Fb\n| C |\n");
-		// Bbb major, respelled as A major: its C (a raised fourth's raised fourth) as B#, the same sound.
-		expect(keyed("-9")).toEqual({ text: "key: A\n| B# |\n", messages: [] });
+		// Bbb major, respelled as A major. Its C (Bbb's raised second) is A major's minor third,
+		// inside its harmonic chromatic scale (b2 to #4), so it keeps its name rather than B#.
+		expect(keyed("-9")).toEqual({ text: "key: A\n| C |\n", messages: [] });
 		expect(keyed("-21")).toEqual({ text: "| C |\n", messages: [LEFT] });
 		const minor = (fifths: string) => keyed(`${fifths}</fifths><mode>minor</mode><fifths>`);
 		expect(minor("9").text).toBe("key: B#m\n| C |\n");
-		// F## minor, respelled as G minor: its C would be Dbb, a name barmark can't read, so it keeps C.
+		// F## minor, respelled as G minor: its C is G minor's fourth, so C, not Dbb.
 		expect(minor("10")).toEqual({ text: "key: Gm\n| C |\n", messages: [] });
 		expect(minor("22")).toEqual({ text: "| C |\n", messages: [LEFT] });
 		expect(minor("-11").text).toBe("key: Fbm\n| C |\n");
-		expect(minor("-12")).toEqual({ text: "key: Am\n| B# |\n", messages: [] });
+		// Bbb minor, respelled as A minor: C is its own third.
+		expect(minor("-12")).toEqual({ text: "key: Am\n| C |\n", messages: [] });
 		expect(minor("-24")).toEqual({ text: "| C |\n", messages: [LEFT] });
 	});
 	test("an alto sax part written in Gb major (Bbb at concert pitch), respelled as A major", () => {

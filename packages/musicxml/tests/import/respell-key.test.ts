@@ -10,6 +10,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { importMusicXml } from "../../src/index.js";
+import { partOf } from "./helpers.js";
 
 const ALTO = "<transpose><diatonic>-5</diatonic><chromatic>-9</chromatic></transpose>";
 
@@ -66,19 +67,23 @@ describe("a key respelled as the enharmonic key a chart can write", () => {
 		const r = run(chords(key(-9), ["B", -2], ["E", -2]));
 		expect(r).toEqual({ text: "key: A\n| A | D |\n", messages: [] });
 		const notes = note("B", -2, 3) + note("C", 0, 4) + note("F", -1, 4) + note("A", -2, 4);
-		// C4 is B#3 in A major's spelling: the same sound, its octave as spelled.
+		// C4 is A major's minor third, inside its harmonic chromatic scale (Bb to D#): it keeps its name, not B#3.
 		expect(run(measure(1, first(key(-9)), notes), "P1").text).toBe(
-			"key: A\n| {A3} {B#3} {E4} {G4} |\n",
+			"key: A\n| {A3} {C4} {E4} {G4} |\n",
 		);
 	});
 
-	test("a note the respelling would take past the octaves a chart writes keeps its plain name", () => {
-		// C0 respelled is B#-1, which no note set writes: it stays C0, the same sound.
-		const flat = run(measure(1, first(key(-9)), note("C", 0, 0, 2) + note("B", -2, 3, 2)), "P1");
-		expect(flat).toEqual({ text: "key: A\n| {C0} {A3} |\n", messages: [] });
-		// B8 respelled up is Cb9: it stays B8.
-		const sharp = run(measure(1, first(key(13)), note("B", 0, 8, 2) + note("F", 2, 4, 2)), "P1");
-		expect(sharp).toEqual({ text: "key: G\n| {B8} {G4} |\n", messages: [] });
+	test("a note whose nearer name is past the octaves a chart writes takes the other", () => {
+		// Under A major, Cb0 is nearer as B-1, which no note set writes: it stays Cb0, the same sound.
+		const flat = run(measure(1, first(key(-9)), note("C", -1, 0, 2) + note("B", -2, 3, 2)), "P1");
+		expect(flat).toEqual({ text: "key: A\n| {Cb0} {A3} |\n", messages: [] });
+		// Under G major, B#8 is nearer as C9: it stays B#8.
+		const sharp = run(measure(1, first(key(13)), note("B", 1, 8, 2) + note("F", 2, 4, 2)), "P1");
+		expect(sharp).toEqual({ text: "key: G\n| {B#8} {G4} |\n", messages: [] });
+		// C0 needs no fallback: C is inside A major's harmonic chromatic scale.
+		expect(run(measure(1, first(key(-9)), note("C", 0, 0, 4)), "P1").text).toBe(
+			"key: A\n| {C0} |\n",
+		);
 	});
 
 	test("the sharp side: <fifths>13</fifths> is F## major, read as G major", () => {
@@ -88,9 +93,32 @@ describe("a key respelled as the enharmonic key a chart can write", () => {
 		});
 	});
 
-	test("a chord the respelling can't name keeps its plain name", () => {
-		// C in F## major respelled is Dbb, a root barmark can't read: it stays C, the same sound.
+	test("a name inside the new key's harmonic chromatic scale keeps its name", () => {
+		// C under G major (respelled F## major) is its fourth: C, not Dbb.
 		expect(run(chords(key(13), ["C", 0]))).toEqual({ text: "key: G\n| C |\n", messages: [] });
+	});
+
+	test("the alto's chords outside Gb major: each spelled as A major's nearest chromatic note", () => {
+		// Written E, B and A (the writer's Fb, Cb and Bbb) sound G, D and C: A major's b7, 4 and b3, not F##, C## and B#.
+		expect(run(chords(key(-6) + ALTO, ["E", 0], ["B", 0], ["A", 0])).text).toBe(
+			"key: A\n| G | D | C |\n",
+		);
+		// Written C, Gb major's raised fourth, is A major's: D#.
+		expect(run(chords(key(-6) + ALTO, ["C", 0])).text).toBe("key: A\n| D# |\n");
+	});
+
+	test("a voicing is spelled by the same rule as its chord", () => {
+		const chord = (step: string, alter: number, octave: number) =>
+			note(step, alter, octave, 4).replace("<note>", "<note><chord/>");
+		const voiced = note("E", 0, 4, 4) + chord("G", 1, 4) + chord("B", 0, 4);
+		// A comping part (a slash bar after): written E G# B sound G B D, not F##3 A##3 C##4.
+		const r = run(measure(1, first(key(-6) + ALTO), harmony("E") + voiced) + measure(2, "", SLASH));
+		expect(r).toEqual({ text: "key: A\n| G{G3 B3 D4} | / |\n", messages: [] });
+	});
+
+	test("a chord whose nearer name barmark can't read takes the other", () => {
+		// Bbbb major respelled is Ab major: Bbb is its b2, but barmark reads no Bbb root, so A.
+		expect(run(chords(key(-16), ["B", -2]))).toEqual({ text: "key: Ab\n| A |\n", messages: [] });
 	});
 
 	test("the tonic that must be writable is the mode's own", () => {
@@ -141,6 +169,63 @@ describe("a key respelled as the enharmonic key a chart can write", () => {
 		// Its notes, as note sets under the score's key: Gb4 and Cb5 sound A3 and D4.
 		const notes = twoParts(note("G", -1, 4, 2) + note("C", -1, 5, 2));
 		expect(importMusicXml(notes, { part: "AS" }).text).toBe("key: C\n| {A3} {D4} |\n");
+	});
+
+	test("a <key> with no <fifths> is not read and keeps the respelling", () => {
+		const keyless = "<key><key-step>B</key-step><key-alter>-1</key-alter></key>";
+		const measures =
+			measure(1, first(key(-9)), harmony("B", -2) + SLASH) +
+			measure(2, keyless, harmony("B", -2) + SLASH);
+		expect(run(measures)).toEqual({ text: "key: A\n| A | % |\n", messages: [] });
+	});
+
+	test("a fifths that is not a whole number is read as before, nothing respelled", () => {
+		// -8.5 has no tonic and is left out; 12.5 reads as C# (the base's arithmetic), both unchanged.
+		expect(run(chords(key(-8.5), ["C", 0]))).toEqual({
+			text: "| C |\n",
+			messages: ["keys whose tonic a chart can't write left out in measure 1"],
+		});
+		expect(run(chords(key(12.5), ["C", 0]))).toEqual({ text: "key: C#\n| C |\n", messages: [] });
+	});
+
+	test("a key still unwritable after the step ends the respelling", () => {
+		// Eb under A major would be D#; under a key left out it is read plainly again.
+		const measures =
+			measure(1, first(key(-9)), harmony("B", -2) + SLASH) +
+			measure(2, key(-30), harmony("E", -1) + SLASH);
+		expect(run(measures)).toEqual({
+			text: "key: A\n| A | Eb |\n",
+			messages: ["keys whose tonic a chart can't write left out in measure 2"],
+		});
+	});
+
+	test("a note with both names past the octaves a chart writes keeps the nearer, left out", () => {
+		// B#9 sounds C10: under G major C is the nearer name, and neither octave is written.
+		const doc = score([
+			{ id: "P1", name: "Alto Sax", measures: measure(1, first(key(13)), note("B", 1, 9, 4)) },
+		]);
+		expect(partOf(doc).measures[0]?.lines[0]?.[0]?.pitches).toEqual([
+			{ name: "C", octave: 10, root: false },
+		]);
+	});
+
+	test("a transposition with no <diatonic> respells its chords and notes the same way", () => {
+		const noStep = "<transpose><chromatic>-9</chromatic></transpose>";
+		expect(run(chords(key(-6) + noStep, ["G", -1], ["C", -1])).text).toBe("key: A\n| A | D |\n");
+		const notes = note("G", -1, 4, 2) + note("C", -1, 5, 2);
+		expect(run(measure(1, first(key(-6) + noStep), notes), "P1").text).toBe(
+			"key: A\n| {A3} {D4} |\n",
+		);
+	});
+
+	test("an <octave-change> moves the respelled notes' octave too", () => {
+		// A baritone sax: an alto an octave lower.
+		const BARI =
+			"<transpose><diatonic>-5</diatonic><chromatic>-9</chromatic><octave-change>-1</octave-change></transpose>";
+		const notes = note("G", -1, 4, 2) + note("C", -1, 5, 2);
+		expect(run(measure(1, first(key(-6) + BARI), notes), "P1").text).toBe(
+			"key: A\n| {A2} {D3} |\n",
+		);
 	});
 
 	test("a key still past one sharp or flat after one step stays left out, nothing respelled", () => {
