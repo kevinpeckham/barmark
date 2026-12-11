@@ -31,7 +31,12 @@ package uses [semantic versioning](https://semver.org/).
   the runs as intervals of frames, the later run winning where they
   overlap, and counts each beat's vote from the pieces in its frames:
   each of those takes about 0.1 to 0.3 s and 100 MB, whatever the run's
-  end. Every result is the same as before, chord, confidence and merging.
+  end. Every result main returned is the same, chord, confidence and
+  merging. Two inputs main could not finish now return: runs whose
+  frames some beat reads past 2^32 (`findGrid` threw a `RangeError`;
+  `chartFromRecording` refused `invalid-input`), and a `frameSec` so
+  small that a beat before 0:00 falls at minus infinity frames (the vote
+  never ended).
 - **`alignChart` refuses a chart too long for the recording before it
   builds any pad.** It used to read every slot of every played
   bar into pads first, then refuse `chart-too-long` or `too-long` from the
