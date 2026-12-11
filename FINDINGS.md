@@ -2232,7 +2232,10 @@ choosing a fix, and ask where the retry would run.
     writes a cell that leads a bar line at the end of the bar written
     before it, which for a later ending is the first ending's last bar,
     never reached after the jump (on main too, for a chart written by
-    hand; the import had never written one). Other
+    hand; the import had never written one). Fixed the same day: a To
+    Coda or Fine that leads an ending's bar line sends the chart out in
+    play order (`leadsEnding`, `packages/musicxml/src/measures.ts`), as a
+    jump after a repeat's bar line already did. Other
     writers are read as
     before: ireal-musicxml writes a jump at the start of the measure it
     ends. Read

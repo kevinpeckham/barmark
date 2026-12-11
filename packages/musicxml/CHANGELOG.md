@@ -60,12 +60,21 @@ package uses [semantic versioning](https://semver.org/).
   - a D.S. to a segno inside a first ending comes back as an error
     ("importer bug: written bar N never plays") and a chart that stops
     at the jump, as it already did when the D.S. was written after the
-    notes;
-  - `exportMusicXml` does not yet write a cell that leads a later
-    ending's bar line (`|2 To Coda | F |`) where it plays: it puts the
-    mark at the end of the first ending, so such a chart, exported, plays
-    the second ending once more after the jump. The jump's own bar line
-    (`| D.S. al Coda |`) exports correctly.
+    notes.
+- **The export of a To Coda or Fine that leads an ending's bar line
+  (`|2 To Coda | F |`) plays as the chart does.** barmark takes such a
+  mark on entering that ending. The file held it on the measure written
+  before, which for a second ending is the first ending's last measure,
+  never reached after the jump: `|: Segno | C |`, `|1 D :|`,
+  `|2 To Coda | E |`, `| F | D.S. al Coda |`, then the coda, exported and
+  played, went C D C E F, C **E F**, coda. A mark leading a first ending
+  was wrong the other way: the file took it after the jump, where barmark,
+  playing only the last ending then, never does. A chart with a To Coda
+  or Fine leading an ending's bar line is now exported in play order, as
+  a chart with a jump after a repeat's bar line already is. That includes
+  some a file could have held as written (a mark play never reaches, or
+  one leading a middle ending): those played right before and still do,
+  without their repeat signs.
 
 ## [0.12.2] - 2026-12-10
 
