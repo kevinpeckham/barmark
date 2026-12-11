@@ -779,11 +779,23 @@ showed the rule needed refining.
   upper bound on the sheet's characters, counted from the plan before
   any of the body is written, refused with `tooLarge: true` past
   `MAX_WRITTEN` (2,000,000) plus the chart's own length (`limitFor`), as
-  the MusicXML and MIDI exports refuse. The costliest charts found just
-  under it, at 10 KB to 50 KB and padded to 1 MB and 5 MB, took at most
-  0.49 s in `exportLyricsheet` and 170 MB peak for the whole Bun process;
-  the two findings' charts are refused in 0.15 s and 0.64 s, parsing
-  included.
+  the MusicXML and MIDI exports refuse. The costliest chart found just
+  under it (810 verses stacked over 810 one-bar lines that only hold,
+  17 KB: each line of each verse is charged 3 and writes nothing) took
+  1.1 s in `exportLyricsheet`, and 1.6 s and 3.3 s padded to 1 MB and
+  5 MB; every chart found took at most 170 MB peak for the whole Bun
+  process; the two findings' charts are refused in 0.15 s and 0.64 s,
+  parsing included.
+- **A bound that was not one, twice.** The count is meant to be at least
+  the characters written, and a test held it there over 2,000 seeded
+  charts. Vercel's review of the pull request and our own reviewer each
+  found the same hole the generator never drew: a grid joins the chords
+  of one beat with `~`, which the count left out, so a bar of 2,000
+  one-letter chords wrote nearly twice its count. Each grid chord is now
+  charged its `~`, and a test draws the dense bars. The first write-up
+  also said "at most 0.49 s" from the shapes the implementer had tried;
+  the reviewer's stacked verses over hold lines took twice that. A bound
+  claimed from a generator is a claim about the generator.
 - **What surprised us.** Only the memory of the define block was a
   defect of the code; the time was the output's. A sparse planner alone
   would have fixed nothing a user could measure (the writer then pays

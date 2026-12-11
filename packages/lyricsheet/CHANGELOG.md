@@ -25,15 +25,17 @@ package uses [semantic versioning](https://semver.org/).
   the first diagnostic saying "the sheet could be longer than N
   characters (2,000,000 and the chart's own length)". `tooLarge` is a
   new optional field of the refusal. Measured on the development VM
-  (Bun 1.4.5): the costliest charts found just under the limit, at 10 KB,
-  25 KB, 50 KB and padded to 1 MB and 5 MB, took at most 0.49 s in
-  `exportLyricsheet` and at most 170 MB peak for the whole process; the
-  two charts above are refused in 0.15 s and 0.64 s (parsing included).
-  No chart in the repository comes near the limit: the largest of
-  `examples/` counts 4,766 with diagrams, the longest chart in the
-  repository 10,567. A chart of 140,000 distinct chord names exported
-  with diagrams (a 2.7 MB chart whose sheet, with a define line for each
-  name, is about 9 MB) is now refused.
+  (Bun 1.4.5): the costliest chart found just under the limit (810
+  verses stacked over 810 one-bar lines that only hold, 17 KB) took 1.1 s
+  in `exportLyricsheet`, and 1.6 s and 3.3 s padded to 1 MB and 5 MB,
+  the time growing with the limit; every chart found took at most 170 MB
+  peak for the whole process; the two charts above are refused in 0.15 s
+  and 0.64 s (parsing included). No chart in the repository comes near
+  the limit: the largest of `examples/` counts 4,919 with diagrams, the
+  longest chart in the repository 11,722. A chart of 140,000 distinct
+  chord names exported with diagrams (a 2.7 MB chart whose sheet, with a
+  define line for each name, is about 9 MB), which took 16 s before, is
+  now refused.
 
 ### Fixed
 

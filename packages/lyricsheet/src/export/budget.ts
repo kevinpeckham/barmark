@@ -29,9 +29,12 @@ import { spelled } from "./spell.js";
 /**
  * The characters a sheet may write beyond its chart's own length
  * (`limitFor`). Measured 2026-12-11 on the development VM (Bun 1.4.5):
- * the costliest charts found just under the limit, from 10 KB to padded
- * 5 MB, took at most 0.49 s in `exportLyricsheet` and 170 MB peak for the
- * whole process (FINDINGS, "A lyric sheet writes every replay…").
+ * the costliest chart found just under the limit (verses stacked over
+ * one-bar lines that only hold, each line of each verse charged 3 and
+ * writing nothing) took 1.1 s in `exportLyricsheet` at 17 KB, and 1.6 s
+ * and 3.3 s padded to 1 MB and 5 MB, about half a microsecond for each
+ * character of the limit; every chart found took at most 170 MB peak for
+ * the whole process (FINDINGS, "A lyric sheet writes every replay…").
  */
 export const MAX_WRITTEN = 2_000_000;
 
@@ -109,17 +112,19 @@ function spellingOf(chord: ChordRecord, c: Count): string {
  * A slot as either writer writes it, with a space or a `~`: in a lyric
  * line a chord in brackets (`[C] `), a note set's notes (`[*C E G] `, four
  * for each note at most), `[*N.C.] `, `[*Stop] `, `[*?] `; in a grid the
- * same without the brackets (`C`, `*C,E,G`), written in place of a beat's
- * `.`, which the bar has charged with its space.
+ * same without the brackets (`C`, `*C,E,G`) and with the `~` that joins it
+ * to the others of its beat (`C~D~E~F`): the first of a beat is written in
+ * place of the beat's `.`, which the bar has charged with its space, and
+ * is charged a `~` it does not write.
  */
 function slotCost(slot: SimpleSlot, sung: boolean, c: Count): number {
 	if (slot.kind === "hold") return 1;
 	if (slot.kind !== "chord") return 8;
 	const { chord } = slot;
-	const brackets = sung ? 3 : 0;
+	const around = sung ? 3 : 1;
 	return chord.kind === "notes"
-		? 1 + brackets + 4 * chord.pitches.length
-		: brackets + spellingOf(chord, c).length;
+		? 1 + around + 4 * chord.pitches.length
+		: around + spellingOf(chord, c).length;
 }
 
 /** A bar's syllables: each with a space before it and a hyphen after, its parts joined by spaces. */

@@ -48,3 +48,31 @@ test("no sheet is longer than its count", () => {
 	expect(exported).toBeGreaterThan(SEEDS);
 	expect(worst.ratio === 0 ? null : worst.ratio <= 1 ? "bounded" : worst).toBe("bounded");
 }, 60_000);
+
+/**
+ * A grid writes chords that attack between beats in their beat's cell,
+ * joined by `~` (`C~D~E~F`): each chord costs its name and its separator.
+ * Found by Vercel's review of the pull request: counted without the `~`,
+ * a bar of many one-letter chords wrote nearly twice its count.
+ */
+test("a dense bar with no words is no longer than its count, in a grid of any meter", () => {
+	const names = ["C", "D", "E", "F", "G", "A", "B"];
+	const dense = (n: number, kinds: readonly string[]) =>
+		Array.from({ length: n }, (_, i) => kinds[i % kinds.length]).join(" ");
+	const over: string[] = [];
+	for (const meter of ["4/4", "1/4", "6/8", "7/8"])
+		for (const n of [8, 64, 400, 2000])
+			for (const [what, bar] of [
+				["chords", dense(n, names)],
+				["note sets", dense(n, ["{C}", "{D4}", "C"])],
+				["others", dense(n, ["N.C.", "C", "--", "?", "/", "D"])],
+			] as const) {
+				const chart = `time: ${meter}\n\n## A\n| ${bar} |\n\n## A\n\n## A\n`;
+				for (const options of [{}, { diagrams: "guitar" as const }]) {
+					const r = exportLyricsheet(chart, options);
+					if (r.ok && r.text.length > chargeOf(chart, options))
+						over.push(`${what} x${n} in ${meter}: ${r.text.length} > ${chargeOf(chart, options)}`);
+				}
+			}
+	expect(over).toEqual([]);
+});
