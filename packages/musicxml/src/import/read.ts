@@ -150,6 +150,8 @@ type PartState = {
 	verses: Map<string, number>;
 	/** The verses those numbers took, kept as they're taken: rebuilding it for each new number would grow with the square of the verses. */
 	taken: Set<number>;
+	/** No verse below this is free: the search for the next free number starts here, so it never walks the taken ones again. */
+	free: number;
 	/** The lines of the staff (`<staff-lines>`), null when not given. */
 	staffLines: number | null;
 	/** Measures holding marks the import leaves out, by kind of mark. */
@@ -240,8 +242,9 @@ function verseOf(key: string, p: PartState): number {
 	const known = p.verses.get(key);
 	if (known !== undefined) return known;
 	const whole = /^\d{1,6}$/.test(key) && Number(key) > 0 ? Number(key) : null;
-	let verse = whole ?? 1;
+	let verse = whole ?? p.free;
 	while (whole === null && p.taken.has(verse)) verse++;
+	if (whole === null) p.free = verse + 1;
 	p.verses.set(key, verse);
 	p.taken.add(verse);
 	return verse;
@@ -732,6 +735,7 @@ function readPart(node: XNode, meta: Meta): ReadPart {
 		placed: new Set(),
 		verses: new Map(),
 		taken: new Set(),
+		free: 1,
 		staffLines: null,
 		unread: Object.fromEntries(
 			Object.keys(LEFT_OUT).map((k) => [k, new Set<string>()]),

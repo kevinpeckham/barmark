@@ -777,6 +777,8 @@ showed the rule needed refining.
   (another change was in it): a row of a thousand endings each `1-999`
   spreads a million numbers into `Math.max`, a stack overflow reported as
   an importer bug, 1.4 s at 400 KB.
+  (4) `verseOf` searched for a named verse's number from 1 every time;
+  the lowest free number only rises, so `PartState.free` remembers it.
 - **What surprised us.** The review named `<root-alter>`; the same
   `repeat` was in five more places, one reached only through a
   transposition. Grep for `.repeat(` over anything a file sizes.

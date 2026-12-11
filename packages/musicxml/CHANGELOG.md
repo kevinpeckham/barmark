@@ -41,6 +41,11 @@ package uses [semantic versioning](https://semver.org/).
   than barmark keeps is read as its first line or the line that sings, so
   the import now makes only the lines that have notes; the chart is the
   same as before.
+- **Many named verses import in time proportional to their count.** Each
+  new `<lyric name="…">` looked for a free verse number from 1, so a note
+  with 30,000 named verses (1.3 MB) took 4.7 seconds and 100,000 took 70.
+  The search now starts where the last one stopped: 1.1 and 3 seconds.
+  The verses are numbered as before.
 
 ### Changed
 

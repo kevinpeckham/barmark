@@ -1,6 +1,7 @@
 /** Numbers in an untrusted file that once sized the import's work or output: each is read at what it can mean. */
 import { describe, expect, test } from "bun:test";
 import { MAX_LINES } from "barmark";
+import { growth, TIMING_TIMEOUT } from "../../../../test-support/growth.js";
 import { readHarmony } from "../../src/import/chords.js";
 import { parseXml } from "../../src/import/tree.js";
 import { importMusicXml } from "../../src/index.js";
@@ -131,4 +132,38 @@ describe("an ending's numbers", () => {
 		expect(numbersOf(ended("998-999"))).toEqual([998, 999]);
 		expect(messages(ended("1-999")).some((m) => m.includes("ending numbers"))).toBe(false);
 	});
+});
+
+describe("named verses", () => {
+	/** One note singing `count` verses, each named, not numbered. */
+	const named = (count: number) => {
+		let lyrics = "";
+		for (let i = 0; i < count; i++) lyrics += `<lyric name="v${i}"><text>a</text></lyric>`;
+		return xml`${measure(1, attributes("<divisions>1</divisions>") + note("C", 4, 4, lyrics))}`;
+	};
+
+	test("take the next free numbers, around the whole numbers already taken", () => {
+		const lyrics = (inner: string) =>
+			measuresOf(
+				xml`${measure(1, attributes("<divisions>1</divisions>") + note("C", 4, 4, inner))}`,
+			)[0]?.lines[0]?.[0]?.lyrics.map((l) => l.verse);
+		const by = (key: string, attr = "name") => `<lyric ${attr}="${key}"><text>a</text></lyric>`;
+		expect(lyrics(by("2", "number") + by("a") + by("b") + by("3", "number") + by("c"))).toEqual([
+			2, 1, 3, 3, 4,
+		]);
+	});
+	test(
+		"take time in proportion to their count",
+		() => {
+			const [small, large] = [named(1500), named(15_000)];
+			expect(
+				growth(
+					() => read(small),
+					() => read(large),
+					{ balance: 10, under: 25 },
+				),
+			).toBeLessThan(25);
+		},
+		TIMING_TIMEOUT,
+	);
 });
