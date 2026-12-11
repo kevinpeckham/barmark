@@ -221,6 +221,21 @@ describe("a note a chart can't write", () => {
 			messages: [OUT],
 		});
 	});
+	test("in a sung line under chords, a rest where it was: the note before does not ring on", () => {
+		const sung = (step: string, octave: string, word: string) =>
+			`<note><pitch><step>${step}</step><octave>${octave}</octave></pitch><duration>2</duration><voice>1</voice><lyric><text>${word}</text></lyric></note>`;
+		const r = importMusicXml(
+			xml`${measure(1, `${attributes("<divisions>1</divisions>")}<harmony>${root("0")}<kind>major</kind></harmony>${sung("D", "4", "di")}${sung("C", "9", "la")}`)}${measure(2, sung("E", "4", "da"))}`,
+		);
+		// The word on the note left out has no note to start on: it is reported with the other lyric losses.
+		expect(r.diagnostics.map((d) => d.message)).toEqual([
+			"lyrics in Test left out (on a rest or a tied note, where no syllable starts) in measure 1",
+			OUT,
+		]);
+		expect(r.text).toBe(
+			"part: T = Test\nT     | C          | /       |\nT.Mel | {D4}:di -- | {E4}:da |\n",
+		);
+	});
 	test("in a part of chords and slashes, the bar as the chords alone, no rest added", () => {
 		const SLASH2 =
 			"<note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><notehead>slash</notehead></note>";
@@ -295,6 +310,9 @@ describe("a key whose tonic a chart can't write", () => {
 		const behind = importMusicXml(two("<key><fifths>3</fifths></key>", ALTO));
 		expect(behind.text.startsWith("part: P = Piano\npart: AS = Alto Sax\nkey: A\n")).toBe(true);
 		expect(behind.diagnostics.map((d) => d.message)).toEqual([]);
+		// The alto's key would be the chart's, but the alto is not imported: nothing the reader asked for is lost.
+		const other = importMusicXml(two(ALTO, ""), { part: "P2" });
+		expect(other.diagnostics.map((d) => d.message)).toEqual([]);
 		const first = importMusicXml(two(ALTO, "<key><fifths>3</fifths></key>"));
 		expect(first.text.includes("key: A\n")).toBe(true);
 		expect(first.diagnostics.map((d) => d.message)).toEqual([LEFT]);

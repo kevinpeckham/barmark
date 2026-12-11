@@ -60,12 +60,21 @@ package uses [semantic versioning](https://semver.org/).
   - a D.S. to a segno inside a first ending comes back as an error
     ("importer bug: written bar N never plays") and a chart that stops
     at the jump, as it already did when the D.S. was written after the
-    notes;
-  - `exportMusicXml` does not yet write a cell that leads a later
-    ending's bar line (`|2 To Coda | F |`) where it plays: it puts the
-    mark at the end of the first ending, so such a chart, exported, plays
-    the second ending once more after the jump. The jump's own bar line
-    (`| D.S. al Coda |`) exports correctly.
+    notes.
+- **The export of a To Coda or Fine that leads an ending's bar line
+  (`|2 To Coda | F |`) plays as the chart does.** barmark takes such a
+  mark on entering that ending. The file held it on the measure written
+  before, which for a second ending is the first ending's last measure,
+  never reached after the jump: `|: Segno | C |`, `|1 D :|`,
+  `|2 To Coda | E |`, `| F | D.S. al Coda |`, then the coda, exported and
+  played, went C D C E F, C **E F**, coda. A mark leading a first ending
+  was wrong the other way: the file took it after the jump, where barmark,
+  playing only the last ending then, never does. A chart with a To Coda
+  or Fine leading an ending's bar line is now exported in play order, as
+  a chart with a jump after a repeat's bar line already is. That includes
+  some a file could have held as written (a mark play never reaches, or
+  one leading a middle ending): those played right before and still do,
+  without their repeat signs.
 - **A huge alteration no longer writes millions of sharps.** A 614-byte
   file with `<root-alter>100000000</root-alter>` took 9 seconds and
   3.8 GB to import, its chart 100 MB of `#`; a `<bass-alter>`,
@@ -101,9 +110,7 @@ package uses [semantic versioning](https://semver.org/).
   (0 to 8) left out"), the rest of its chord kept; a line of notes that
   loses every note of an attack has a rest (`--`) there, and a bar the
   import writes as its chords alone stays as it was. The octave is judged
-  as the note is spelled, so `Cb9`, which sounds as B8, is left out. A
-  part whose only notes are left out reports "has no chord symbols or
-  notes".
+  as the note is spelled, so `Cb9`, which sounds as B8, is left out.
 - **A huge `<staff>` or `<staves>` number no longer makes a line for every
   staff it skips.** `<staff>10000000</staff>` took 2.5 seconds and 3.3 GB
   to import, and 100,000,000 ran out of memory. A part with more lines
