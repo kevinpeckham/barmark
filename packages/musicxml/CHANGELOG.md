@@ -25,6 +25,17 @@ package uses [semantic versioning](https://semver.org/).
   ending (after the jump only the last ending is played, so a mark moved
   into an earlier one would never be reached); and a To Coda or Fine on
   the bar that carries the segno.
+- **The export of a To Coda or Fine that leads an ending's bar line
+  (`|2 To Coda | F |`) plays as the chart does.** barmark takes such a
+  mark on entering that ending. The file held it on the measure written
+  before, which for a second ending is the first ending's last measure,
+  never reached after the jump: `|: Segno | C |`, `|1 D :|`,
+  `|2 To Coda | E |`, `| F | D.S. al Coda |`, then the coda, exported and
+  played, went C D C E F, C **E F**, coda. A mark leading a first ending
+  was wrong the other way: the file took it after the jump, where barmark,
+  playing only the last ending then, never does. A file cannot hold
+  either as written, so such a chart is now exported in play order, as a
+  chart with a jump after a repeat's bar line already is.
 
 ## [0.12.2] - 2026-12-10
 
