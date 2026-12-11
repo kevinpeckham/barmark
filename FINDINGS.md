@@ -815,6 +815,113 @@ showed the rule needed refining.
   each charge from drifting upward unseen, and the change lines' carry
   from one section to the next has its own test.
 
+### Numbers in a MusicXML file sized the import's work (2026-12-11, `@barmark/musicxml`)
+
+- **The symptom.** Files of a few hundred bytes took seconds and
+  gigabytes to import: `<root-alter>100000000</root-alter>` 9 s and
+  3.8 GB.
+- **The causes and fixes.** A number read from the file became a
+  repeat count. (1) Every alteration was spelled with `"#".repeat(alter)`:
+  a chord's root, bass and degrees, a note's pitch, a key's tonic, and a
+  root moved by a `<transpose>` whose `<diatonic>` disagrees with its
+  `<chromatic>` (that one was not in the review). `import/spell.ts` now
+  spells at most three sharps or flats (at concert pitch) and says when
+  it can't; the callers read such a chord as `?` and spell such a note by
+  its sound. A key's tonic takes one accidental (`key:`), so `tonicName`
+  has its own bound; a key past it is marked on its measure (`keyLost`)
+  and `reportKeys` warns only where the chart would have written it (the
+  first part with a key there, imported). A note outside octaves 0 to 8
+  is a loss too (`LEFT_OUT.octaves`), and is dropped only where notes are
+  written (`writtenPitches` in `cells.ts` and `voice.ts`), so the part's
+  reading (melody or not) is main's: turning it into a rest while reading
+  added a `--` to bars main wrote as chords alone. Spelling a huge
+  alteration by its sound first turned a clean, if absurd, chart into an
+  importer bug (`{C9}`), and a plain `<octave>9</octave>` already was one
+  on main.
+  (2) A line's index was `voice rank × staves + staff − 1`, and every
+  measure made that many lines, so `<staff>10000000</staff>` made ten
+  million empty lines per measure. Past `MAX_LINES` a part keeps only its
+  first line or the one that sings, so `lineLayout` (`import/read.ts`)
+  closes up the empty lines there, keeping their order and a count past
+  `MAX_LINES`; at four lines or fewer the layout is as before (the empty
+  line in a part on staves 1 and 3 still names the other one `3`).
+  (3) `endingNumbers` expanded `1-100000000` into an array, which
+  `order.ts` then spread into `Math.max`. It now keeps each number once,
+  up to 999 (`MOST_PASS`, the chart grammar's three digits), and reports
+  the rest as a loss (`LEFT_OUT.passes`). Still open, in `order.ts`
+  (another change was in it): a row of a thousand endings each `1-999`
+  spreads a million numbers into `Math.max`, a stack overflow reported as
+  an importer bug, 1.4 s at 400 KB.
+  (4) `verseOf` searched for a named verse's number from 1 every time;
+  the lowest free number only rises, so `PartState.free` remembers it.
+  (5) Not a number but the same review: `textLine` (`import/text.ts`)
+  probed each text line with a `parseChart` of the whole part header, so
+  parts × text lines was quadratic (1,900 parts, 1 MB, 46 s). A line
+  looks at the parts only for the word before its bar line, and finds at
+  most the one part that word names, so `headerFor` probes it after that
+  part's line alone (a plain line, after none); the parts' lines by label
+  are read once per header. The first version kept the whole header for a
+  line led by a label, which is the shape an attacker would choose
+  (`P7 | hello`: 63 s at 1 MB); now 1.4 s. Output-identical to main over
+  8,000 generated files, apart from one class it fixes: a line that reads
+  as `part: …` with an error is now escaped (`textLine` escapes on an
+  error, not only on another kind), where main wrote it and gave an
+  importer bug.
+- **What surprised us.** The review named `<root-alter>`; the same
+  `repeat` was in five more places, one reached only through a
+  transposition. Grep for `.repeat(` over anything a file sizes. And a
+  read-level test passed while the import gave an importer bug: test a
+  bound through `importMusicXml`, at the bound and one past it, and pin a
+  fixed expected chart, not the branch against itself (a review's mutants
+  of `MOST_ACCIDENTALS` and of `lineLayout`'s count passed every test).
+
+### `@barmark/listen` built per frame and per slot before it checked a length (2026-12-11)
+
+- **The symptom.** Two denial-of-service findings. `findGrid` and
+  `chartFromRecording` with `chords.frameSec: 1e-9` over 10 seconds of
+  features took 1.6 s and 830 MB, a run ending at frame 1e9 ran out of
+  4 GB, and 30,000 overlapping runs over 10 minutes at 1 ms frames took
+  7 s. `alignChart` with one bar of 1,000 chords played 10,000 times
+  took 2.4 s and 1.4 GB only to refuse `chart-too-long`; 50,000 chords a
+  bar ran out of memory.
+- **The causes.** `beatChords` kept a label for every chord frame the
+  beats read, about `duration / frameSec` of them, and wrote each run's
+  frames one by one (runs × frames when they overlap). `alignChart` built every pad (an object per
+  slot of every played bar) before `alignPath` checked the bars' seconds.
+- **The fix.** `alignChart` asks `pathRefusal` (`align/path.ts`) from each
+  bar's seconds (`chartBarTimes`, `align/bars.ts`) before any pad: the
+  same refusals in the same order, no new limit. A chart within the
+  recording's length can still be dense in slots (900,000 slots in 18 s of
+  chart: 2.7 s, 700 MB), so `chart-too-dense` refuses past 100,000 slots
+  played (the option `MAX_CHART_SLOTS`, `align/align.ts`), a row of the listen
+  design's §11.3. `beatChords` keeps no label per frame: each run is the
+  interval of whole frames the dense loop would have written, the
+  overlaps are settled into disjoint pieces (the later run winning, a
+  disjoint-set walk over the runs' ends, `grid/labels.ts`), and each beat
+  counts its vote from the pieces in its frames: the same results at
+  about runs × log(runs) + beats + pieces, whatever `frameSec` is. A first
+  round refused a `frameSec` finer than a hundredth of a feature frame
+  instead; review showed it refused real input (a recording shorter than
+  one chroma window has no feature frame, and 1 ms runs at 8 kHz), so it
+  is gone. The dense function is kept as the tests' oracle
+  (`tests/helpers/dense-beat-chords.ts`, 4,000 seeded inputs in
+  `beats-intervals.test.ts`).
+- **What surprised us.** The dense function's odd corners are part of
+  what it returns, so the intervals have to reproduce them: in frame mode
+  a run's start need not be whole, and the loop's `f++` from a fractional
+  start writes keys no beat reads until float rounding makes `f` whole
+  (from `1e-20` the first step gives exactly 1; from `2 + 2⁻⁵¹`, the step
+  to 4), which `firstWhole` replays in at most about 55 steps; a frame
+  below 0, or past a fractional last frame, that no run wrote held no
+  label at all, and a beat can vote for that.
+- **What is left.** Every refusal here comes before any pad is built, not
+  before any slot is read: `alignChart` parses the whole chart first, and
+  neither limit bounds the parse. One bar of 500,000 slots (a 1 MB chart)
+  took 4.5 s and 826 MB, nearly all of it `parseChart`, before
+  `chart-too-dense` refused it; 2.5 million slots (5 MB) took 24 s and
+  3.7 GB. The fix belongs to barmark's parser, not to listen; the README's
+  limits section says so.
+
 ### Each part of an export read the chart again, and two table lookups were most of a read (2026-12-10, barmark and `@barmark/musicxml`)
 
 - **The symptom.** A 15-part, 500-bar big-band chart (100 KB) took 8 to 9
@@ -2278,11 +2385,30 @@ choosing a fix, and ask where the retry would run.
     measure before ends in a backward repeat
     (`packages/musicxml/src/import/lead.ts`). Since 2026-12-11 a To Coda
     or Fine moves after a backward repeat too, unless that measure is in
-    an ending: it acts only after the jump, when the repeat plays once. A
-    D.C. or D.S. there, and a To Coda or Fine at the start of a second
-    ending, still act a bar late; the whole fix is a jump that acts on
-    entering its measure, in `order.ts` and in where `marks.ts` puts the
-    cell. Other writers are read as
+    an ending: it acts only after the jump, when the repeat plays once.
+    The rest of them (a D.C. or D.S. after a backward repeat, which moved
+    there would be taken on the first pass; a To Coda or Fine after one
+    inside an ending) stay on their own measure marked `enter`: play
+    (`order.ts`) takes one on entering its measure, when it came through
+    the bar line before and not to a sign, and the chart writes it where
+    barmark plays it so: on a bar line of its own after the repeat
+    (`BarInfo.trail`), or leading a later ending's bar line
+    (`BarInfo.enter`). A bar line of cells alone belongs to the section
+    above it, which decided three things: under the *next* heading the
+    section would begin, play no bar and begin again after the jump;
+    under `## Verse x2` it would be played on every pass, so that section
+    keeps its `|: :|`; and a section it ends is no replay of one without
+    it. Still a bar late: a To Coda or Fine on the segno's own bar. The
+    review's random files (4,500, three seeds) found the new chart shape
+    `|2 To Coda | F |` does not survive our own export: `exportMusicXml`
+    writes a cell that leads a bar line at the end of the bar written
+    before it, which for a later ending is the first ending's last bar,
+    never reached after the jump (on main too, for a chart written by
+    hand; the import had never written one). Fixed the same day: a To
+    Coda or Fine that leads an ending's bar line sends the chart out in
+    play order (`leadsEnding`, `packages/musicxml/src/measures.ts`), as a
+    jump after a repeat's bar line already did. Other
+    writers are read as
     before: ireal-musicxml writes a jump at the start of the measure it
     ends. Read
     from the saved files, `rt-ds-al-coda` plays 10 bars and When the

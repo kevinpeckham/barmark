@@ -34,6 +34,7 @@ const linesBefore = (b: BarInfo) =>
 	b.heading !== null ||
 	b.directives !== null ||
 	b.before.length > 0 ||
+	b.enter.length > 0 ||
 	b.textLines.length > 0 ||
 	b.leadLines.length > 0;
 

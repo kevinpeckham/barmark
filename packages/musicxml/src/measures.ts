@@ -172,6 +172,8 @@ type Walk = {
 	/** The index in `parse.lines` of the line being walked, and of the cell in it. */
 	line: number;
 	cell: number;
+	/** How many measures were written before the bar line being read: none since means no bar of its own yet. */
+	lineFrom: number;
 	/** By line index, from that line on: whether something plays differently after the jump, and whether a bar is written (`armedFrom`). */
 	armed: Armed[];
 	/** The chart's jump is a D.C.: it comes back to the start. */
@@ -328,16 +330,32 @@ function cellIn(w: Walk, cell: Cell): void {
 }
 
 /**
+ * Whether the cell being read comes before the first bar of a bar line that
+ * starts an ending. barmark takes a To Coda or Fine there on entering that
+ * ending, but the measure written before it is not the one played before
+ * it: before a later ending it is the first ending's last, which play does
+ * not reach after the jump, and before a first ending it is the body's
+ * last, where the file would take the mark after the jump and barmark,
+ * playing only the last ending then, never does.
+ */
+function leadsEnding(w: Walk): boolean {
+	const line = w.parse.lines[w.line];
+	if (line?.kind !== "bars" || line.ending === null) return false;
+	return w.out.length === w.lineFrom;
+}
+
+/**
  * Segno and Coda wait for the next measure; the others go on the last, so
  * one with no bar after a waiting sign comes before it in the file, and one
  * before the first bar has no measure. A jump then needs the chart in play
- * order where the swap would play wrongly (`swapsWrongly`).
+ * order where the swap would play wrongly (`swapsWrongly`), and so does a
+ * To Coda or Fine that leads an ending (`leadsEnding`).
  */
 function directionCell(w: Walk, d: Direction, last: Measure | undefined): void {
 	if (d.kind === "segno" || d.kind === "coda") w.pending.start.push(d);
 	else {
 		last?.marks.end.push(d);
-		if (swapsWrongly(w, d, last)) w.flattened = true;
+		if (swapsWrongly(w, d, last) || (stops(d) && leadsEnding(w))) w.flattened = true;
 	}
 	// A jump on a bar line after a repeat's is taken after its passes, but
 	// MuseScore takes a jump on a repeat's last measure on its first.
@@ -673,6 +691,7 @@ export function chargedMeasures(parse: ChartParse, work: Work, extra?: Extra): M
 		orphans: new Map(),
 		line: 0,
 		cell: 0,
+		lineFrom: 0,
 		armed: armedFrom(parse),
 		fromStart: hasJump(parse, "start"),
 	};
@@ -683,6 +702,7 @@ export function chargedMeasures(parse: ChartParse, work: Work, extra?: Extra): M
 		if (line.kind !== "bars") return;
 		w.replay = null;
 		const from = w.out.length;
+		w.lineFrom = from;
 		line.cells.forEach((cell, k) => {
 			w.cell = k;
 			cellIn(w, cell);

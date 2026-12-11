@@ -177,6 +177,12 @@ function separator(previous: string[] | null, s: System): string[] {
 	return ["---"];
 }
 
+/** The cells the bar after a system is entered with, on a bar line of their own (`BarInfo.trail`). */
+function trailOf(w: Writer, s: System): string[] {
+	const cells = w.src.bars[s.to - 1]?.trail ?? [];
+	return cells.length > 0 ? [`| ${cells.join(" | ")} |`] : [];
+}
+
 /**
  * A system's lines, and its keys when its rows come last (nothing yet
  * between them and the next system); `previous` holds the keys of a
@@ -201,12 +207,14 @@ function systemLines(
 	}
 	const rows = rowsOf(w.src, s, w.last, plan.times !== null);
 	const lyrics = rowsUnder(w.verses, rowBars(w, s), w.src.bars[s.from]?.ending != null);
+	const trail = trailOf(w, s);
 	const foot = textOf(w, s, "footLines");
 	const lines = [
 		...lead,
 		...(lead.length === 0 ? separator(previous, s) : []),
 		...rows,
 		...lyrics,
+		...trail,
 		...foot,
 	];
 	return { lines, open: lyrics.length === 0 && foot.length === 0 ? keysOf(s) : null };

@@ -12,6 +12,7 @@ export type RefusalReason =
 	| "too-short"
 	| "too-long"
 	| "chart-too-long"
+	| "chart-too-dense"
 	| "not-same-piece"
 	| "bars-off-middle"
 	| "bar-one-far"

@@ -21,6 +21,8 @@ const bar = (index: number): BarInfo => ({
 	question: false,
 	before: [],
 	after: [],
+	enter: [],
+	trail: [],
 	opens: false,
 	closes: null,
 	ending: null,

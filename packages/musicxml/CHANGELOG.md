@@ -18,13 +18,131 @@ package uses [semantic versioning](https://semver.org/).
   repeat plays once, so it now moves there too and the chart plays C D D
   E F, C D, then the coda. Its bold words are no longer read as a section
   heading (`## To Coda`).
-  Still a bar late, as before: a D.C. or D.S. written there (moved onto
-  the repeat's last bar it would be taken on the first pass), which
-  includes Dorico's own D.S. al Coda when the section before the coda
-  ends in a `:|`; a To Coda or Fine after a `:|` bar that is inside an
-  ending (after the jump only the last ending is played, so a mark moved
-  into an earlier one would never be reached); and a To Coda or Fine on
-  the bar that carries the segno.
+- **In a file Dorico wrote, a D.S. or D.C. at the start of the bar after a
+  `:|` is taken once the repeat has played, not a bar late.** Dorico
+  writes its own D.S. al Coda at the start of the coda's first bar; when
+  the section before the coda ends in a repeat, `| Segno | C | To Coda |`,
+  `| D |`, `|: E :|`, then the coda `F` came back playing C D E E **F**,
+  C, F: the coda's bar once before the jump. It now plays C D E E, C, F.
+  Moved onto the repeat's last bar the jump would be taken on the first
+  pass, so the chart writes it on a bar line of its own after the repeat,
+  before the next heading:
+
+  ```
+  | E | x2
+  | D.S. al Coda |
+
+  ## Coda
+  | Coda | F |
+  ```
+
+  A To Coda or Fine at the start of a second ending is likewise taken on
+  entering that ending (`|2 To Coda | F |`), where it too played a bar
+  late. The jump's bold words are no longer read as a heading or a text
+  line. A section the jump follows keeps its own repeat marks (`|: … :|`,
+  not `## Verse x2`) and is written out, not as a replay, since the
+  jump's bar line is part of it.
+  The `<sound>` is what plays, so the jump's words go where it goes even
+  when they were drawn later in the bar. As after a plain bar since
+  0.12.0, the words name the jump: where they disagree with the file's
+  marks ("D.S. al Coda" in a file with no To Coda, a plain "D.C." in a
+  file with a Fine) the chart follows the words, and a jump barmark
+  cannot place is left out with a warning; before, such words after a
+  `:|` were read as a heading and the jump came from the `<sound>` alone.
+
+  Not yet right:
+  - a To Coda or Fine on the bar that carries the segno, or at the start
+    of bar 1 under a D.C., still acts a bar late (after the jump, play
+    arrives at the sign, not through the bar line before it);
+  - a To Coda or Fine at the start of a first ending is moved onto the
+    repeat's last bar before the endings, as since 0.12.0, and is taken
+    after the jump;
+  - a D.S. to a segno inside a first ending comes back as an error
+    ("importer bug: written bar N never plays") and a chart that stops
+    at the jump, as it already did when the D.S. was written after the
+    notes.
+- **The export of a To Coda or Fine that leads an ending's bar line
+  (`|2 To Coda | F |`) plays as the chart does.** barmark takes such a
+  mark on entering that ending. The file held it on the measure written
+  before, which for a second ending is the first ending's last measure,
+  never reached after the jump: `|: Segno | C |`, `|1 D :|`,
+  `|2 To Coda | E |`, `| F | D.S. al Coda |`, then the coda, exported and
+  played, went C D C E F, C **E F**, coda. A mark leading a first ending
+  was wrong the other way: the file took it after the jump, where barmark,
+  playing only the last ending then, never does. A chart with a To Coda
+  or Fine leading an ending's bar line is now exported in play order, as
+  a chart with a jump after a repeat's bar line already is. That includes
+  some a file could have held as written (a mark play never reaches, or
+  one leading a middle ending): those played right before and still do,
+  without their repeat signs.
+- **A huge alteration no longer writes millions of sharps.** A 614-byte
+  file with `<root-alter>100000000</root-alter>` took 9 seconds and
+  3.8 GB to import, its chart 100 MB of `#`; a `<bass-alter>`,
+  `<degree-alter>`, a note's `<alter>`, a `<key>`'s `<fifths>` or a
+  `<transpose>` whose `<diatonic>` disagrees with its `<chromatic>` did
+  the same. The rule is on the sounding (concert) alteration, after a
+  transposing part's `<transpose>`: up to three sharps or flats (MusicXML's
+  own accidentals stop at the triple sharp) a name reads as before. Past
+  three, a chord symbol is `?` and its name is lost: the words beside it
+  are the file's own kind text alone (`"m7" ?`), or nothing; a bass past
+  three makes the whole chord `?`; and a note is spelled by its sound
+  (`{E4}` for a C with four sharps). So in a B-flat part a written C
+  triple flat, which sounds as B with four flats, comes back as `?` and
+  `{G3}` where it was `"Bbbbb" ?` and `{Bbbbb3}`.
+- **A key whose tonic a chart can't write is left out, with a warning,
+  never an importer bug.** `key:` takes one sharp or flat on its tonic,
+  so a major key is writable from `<fifths>` -8 (F flat) to 12 (B sharp),
+  a minor key from -11 to 9, and the other modes as far from their
+  relative major. Past that the import ended in an "importer bug" with no
+  chart, and so did a realistic file: an alto sax part written in G-flat
+  major, B double flat at concert pitch. Such a key is now not written,
+  the key before it stays, and when it is the key the chart would have
+  written (the first part with a key at that measure, among the parts
+  imported) the import warns "keys whose tonic a chart can't write left
+  out" with its measures. A key left out behind another part's key, which
+  the chart writes anyway, gives no warning. Writable keys read as
+  before; no key is respelled.
+- **A note outside the octaves a chart writes is left out, with a
+  warning.** A note set takes octaves 0 to 8, so `<octave>9</octave>`,
+  `<octave>-1</octave>`, or an `<alter>` that carries a note past them,
+  ended in an "importer bug" with no chart. Such a note is now left out
+  where the notes are written ("notes outside the octaves a chart writes
+  (0 to 8) left out"), the rest of its chord kept; a line of notes that
+  loses every note of an attack has a rest (`--`) there, and a bar the
+  import writes as its chords alone stays as it was. The octave is judged
+  as the note is spelled, so `Cb9`, which sounds as B8, is left out.
+- **A huge `<staff>` or `<staves>` number no longer makes a line for every
+  staff it skips.** `<staff>10000000</staff>` took 2.5 seconds and 3.3 GB
+  to import, and 100,000,000 ran out of memory. A part with more lines
+  than barmark keeps is read as its first line or the line that sings, so
+  the import now makes only the lines that have notes; the chart is the
+  same as before.
+- **A text line in each of many parts imports in time proportional to
+  the parts.** Each text line was checked against the whole list of
+  parts, so 600 parts with one line each (300 KB) took 5.5 seconds and
+  1,900 (1 MB) took 46; a line that starts with a part's label and a bar
+  line (`P7 | hello`) the same. They take 0.5 and 1.4 seconds, and the
+  chart is the same.
+- **A text line that reads as a `part:` line is escaped.** Words such as
+  `part: X = Y` in a score of named parts, `part: Gtr = Z` with a label
+  already taken, or `part:` alone, were written as they read and ended in
+  an "importer bug". They are now written as text (`\part: X = Y`).
+- **Many named verses import in time proportional to their count.** Each
+  new `<lyric name="…">` looked for a free verse number from 1, so a note
+  with 30,000 named verses (1.3 MB) took 4.7 seconds and 100,000 took 70.
+  The search now starts where the last one stopped: 1.1 and 3 seconds.
+  The verses are numbered as before.
+
+### Changed
+
+- **An ending numbered past 999 loses those numbers, with a warning.**
+  `<ending number="1-10000000">` took 2 seconds and 1.5 GB and ended in
+  an "importer bug" (a call stack overflow); 100,000,000 ran out of
+  memory. A chart numbers a pass with at most three digits, so an ending
+  now keeps its numbers up to 999, each once, and the import warns
+  "ending numbers past 999 left out". Endings up to 999 read as before.
+  A number written twice in one ending is read once: `number="2,2,2"`
+  is ending 2, where the import wrote the repeat out in played order.
 
 ## [0.12.2] - 2026-12-10
 
