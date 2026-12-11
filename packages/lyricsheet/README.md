@@ -157,7 +157,7 @@ ChordPro's own chord parser rejects some chord names `barmark` reads. The export
 - Verses stacked on the same bars are written one pass per verse, each with its chords (the `stacked-verses` loss): ChordPro has no stacking.
 - A section repeated by its heading's count is written pass by pass, not as a repeat.
 - A sheet writes one part's chords; the others are left out (`other-parts`).
-- A sheet that would write more than 2,000,000 bars, beats, chords, words and syllables (words and syllables counted with their length) is refused with `tooLarge: true` before any of it is written. Since every pass and every stacked verse is written in full, a short chart can ask for that much: one sung bar of 2,000 chords replayed by 1,000 headings, or 2,000 verses stacked on a 1,000-bar section. A chart that plays each of its bars once passes at up to 200 a bar (10,000 bars play at most); a 1,000-bar sung chart counts about 21,000.
+- A sheet that would write more than about 2,000,000 characters, or four times the chart's own length when that is more, is refused with `tooLarge: true` before any of it is written (the count, close to the characters, takes in each section's own lines, each bar, cell and chord, words, marks and syllables by their length, the key, time and tempo lines and the text around a run of bar lines as often as each is written). Since every pass and every stacked verse is written in full, a short chart can ask for that much: one sung bar of 2,000 chords replayed by 500 headings, or 300 verses stacked on a 1,000-bar section. A 1,000-bar sung chart counts about 27,000; the longest chart in this repository under 5,000.
 
 ## How it is checked
 

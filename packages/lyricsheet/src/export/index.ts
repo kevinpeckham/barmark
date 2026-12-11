@@ -1,5 +1,5 @@
 import { type ChartDiagnostic, type ChartParse, extractPart, parseChart } from "barmark";
-import { MAX_WRITTEN, workOf } from "./budget.js";
+import { limitFor, workOf } from "./budget.js";
 import { comment } from "./changes.js";
 import { defineLines } from "./defines.js";
 import { gridSection } from "./grid.js";
@@ -54,7 +54,7 @@ function parsed(chart: string, options: LyricsheetOptions): Parsed {
 		: { ok: true, parse, whole, diagnostics };
 }
 
-/** Work past `MAX_WRITTEN`: refused, before any of the body is written. */
+/** Work past the limit (`limitFor`): refused, before any of the body is written. */
 const tooMuchWork = (limit: number, diagnostics: ChartDiagnostic[]): LyricsheetResult => ({
 	ok: false,
 	tooLarge: true,
@@ -132,10 +132,10 @@ function joined(out: Out): string {
 
 /**
  * A chart as a ChordPro lyric sheet, and what it could not carry; refused
- * (`tooLarge`) when it would write more than `MAX_WRITTEN`. Never throws.
+ * (`tooLarge`) when it would write more than `limitFor` allows. Never throws.
  */
 export function exportLyricsheet(chart: string, options: LyricsheetOptions = {}): LyricsheetResult {
-	return exportWithin(chart, options, MAX_WRITTEN);
+	return exportWithin(chart, options, limitFor(chart));
 }
 
 /** `exportLyricsheet` with its work limit given: the tests' way to reach it with a small chart. */

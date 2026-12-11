@@ -14,12 +14,21 @@ package uses [semantic versioning](https://semver.org/).
   sung bar of 2,000 chords replayed 9,999 times (a 60 KB chart), or
   32,000 verses stacked on a 10,000-bar section, ran for minutes or ran
   out of memory. The export now counts what the sheet would write before
-  writing it (each bar, beat, chord, word and syllable, words by their
-  length) and past 2,000,000 returns `{ ok: false, tooLarge: true,
-  diagnostics }`, the first diagnostic saying why, in under a second.
-  `tooLarge` is a new optional field of the refusal; no chart in the
-  examples or the fixtures comes near the limit (the largest charges
-  1,027, a 1,000-bar sung chart 21,256).
+  writing it, in units close to its characters (each section's own
+  lines; each bar, cell and chord, chords by their name's length; words,
+  marks and syllables by their length; the key, time and tempo lines
+  before a line; the text around a run of bar lines each time it is
+  written) and past 2,000,000, or four times the chart's own length when
+  that is more (so a long chart that writes each bar once or a few times
+  is never refused for its length), returns `{ ok: false, tooLarge: true,
+  diagnostics }`, the first diagnostic saying why, in under half a
+  second. `tooLarge` is a new optional field of the refusal. The
+  costliest chart found just under the limit (1,000 distinct chords sung
+  in one bar, then 291 `%` bars, with diagrams) takes 0.8 s and up to
+  175 MB.
+  No chart in the repository comes near the limit: the largest of
+  `examples/` charges 1,971, the longest chart in the repository 4,938,
+  and a 1,000-bar sung chart 27,299.
 
 ### Fixed
 
@@ -28,9 +37,11 @@ package uses [semantic versioning](https://semver.org/).
   by many headings (6,000,000 chords written from a 22 KB chart) took
   900 MB, five times the same export without diagrams, because each chord
   written was kept until the `{define}` lines were made. Each name is now
-  kept once, with its voicings and the bar numbers its losses name, as
-  the chords arrive: the same chart takes 170 MB, as without diagrams.
-  The `{define}` lines and losses are unchanged.
+  kept once as the chords arrive, with its voicings and, only where a
+  loss can name them (a voiced use, a gap chord's uses), the bars it was
+  played in: the same chart takes 170 MB, as without diagrams, and 1,000
+  distinct chords copied by 1,950 `%` bars no longer keep a record per
+  chord and bar. The `{define}` lines and losses are unchanged.
 - **Planning verses stacked on a long section no longer costs the verses
   times the bars.** Each stacked verse was given its own copy of the
   section's bars before anything was written, words or not: 32,000 verses

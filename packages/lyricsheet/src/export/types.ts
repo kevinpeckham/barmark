@@ -57,7 +57,7 @@ export type LyricsheetResult =
 	| {
 			ok: false;
 			diagnostics: ChartDiagnostic[];
-			/** Refused because the sheet would write more than the export's work budget (`MAX_WRITTEN`): the first diagnostic says so. */
+			/** Refused because the sheet would write more than the export's work budget (`limitFor` in budget.ts): the first diagnostic says so. */
 			tooLarge?: true;
 	  };
 

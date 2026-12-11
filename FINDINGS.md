@@ -769,25 +769,42 @@ showed the rule needed refining.
   it, and past a gigabyte the joined text would pass what a JavaScript
   string holds (a `RangeError`, from a call documented never to throw).
 - **The fix.** `ChordUses` (`src/export/uses.ts`) keeps each name once
-  as chords arrive, with its voicings and, per bar number, the lowest
-  played bar, which is all `Losses` reports: memory no longer grows with
-  replays (906 to 172 MB). Stacked verses share one array of the bars
-  without their words, each verse's words found once by position
-  (`versesOf`, `versed` in `plan.ts`): planning 32,000 verses on 1,000
-  bars went from 464 ms and 372 MB to 48 ms and 167 MB. Then a work budget
-  (`src/export/budget.ts`, `MAX_WRITTEN` = 2,000,000), counted from the
-  plan before any of the body is written, refuses with `tooLarge: true`,
-  as the MusicXML and MIDI exports do. At the limit the costliest shape
-  measured takes 1.07 s and 111 MB; both findings' charts at their
-  claimed sizes are refused in under a second.
+  as chords arrive, with its voicings and, only where `report` reads
+  them (a voiced use; every use of a gap chord), the played bars a loss
+  can name: 6,000,000 chords written went from 906 to 172 MB. Stacked
+  verses share one array of the bars without their words, each verse's
+  words found once by position (`versesOf`, `versed` in `plan.ts`):
+  planning 32,000 verses on 1,000 bars went from 464 ms and 372 MB to
+  48 ms and 167 MB. Then a work budget (`src/export/budget.ts`,
+  `MAX_WRITTEN` = 2,000,000 in units close to characters, or four times
+  the chart's length when that is more: `limitFor`), counted from
+  the plan before any of the body is written, refuses with `tooLarge:
+  true`, as the MusicXML and MIDI exports do. The costliest chart found
+  just under it (1,000 distinct chords sung in one bar, copied by 291 `%`
+  bars, with diagrams) takes about 0.8 s and up to 175 MB; both findings' charts at
+  their claimed sizes are refused in under half a second of export.
 - **What surprised us.** Only the memory of the define block was a
   defect of the code; the time was the output's. A sparse planner alone
   would have fixed nothing a user could measure (the writer then pays
   the verses times the bars), and deduplicating uses alone left the
   20,000,000-chord chart at 12 s. Both needed the budget, and the budget
   needed the planner sparse first, or counting would have cost what
-  writing did. Counting stops as soon as it passes the limit, so a
-  refusal never costs more than the limit's count.
+  writing did. The first budget was then wrong both ways, as an
+  independent review showed: it charged a chord 1 whatever its name's
+  length, an occurrence 1 for the 40-odd characters of its start and end
+  lines, and nothing for the key, time and tempo lines before a line, so
+  charts under the limit still took 2 to 3 s and up to 900 MB (and
+  `ChordUses` keeping a bar per name and bar number brought the define
+  block's memory back through `%` bars); and it charged a run's text
+  once per written line where the writer writes it once per run, which
+  refused a real 64-line hymn with a 2 KB note. Counting right then
+  refused two of our own scale tests, long charts that write about their
+  own length (2.7 MB of distinct chord names; 32,000 verses on two bars):
+  a fixed limit stops a long chart for being long, so the limit grows
+  with the chart past 500 KB. A budget is only as good
+  as its agreement with the writer: each charge is now held by a test of
+  an exact count on a small chart (`tests/budget.test.ts`), and each was
+  shown to fail with its charge removed.
 
 ### Each part of an export read the chart again, and two table lookups were most of a read (2026-12-10, barmark and `@barmark/musicxml`)
 
