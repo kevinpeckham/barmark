@@ -27,7 +27,7 @@
     },
     "packages/cli": {
       "name": "@barmark/cli",
-      "version": "0.24.2",
+      "version": "0.24.3",
       "bin": {
         "barmark": "./dist/cli.js",
       },
@@ -59,7 +59,7 @@
     },
     "packages/listen": {
       "name": "@barmark/listen",
-      "version": "0.2.6",
+      "version": "0.3.0",
       "dependencies": {
         "@barmark/sync": "workspace:>=0.4.0 <1.0.0",
         "barmark": "workspace:>=0.26.0 <1.0.0",
@@ -67,7 +67,7 @@
     },
     "packages/lyricsheet": {
       "name": "@barmark/lyricsheet",
-      "version": "0.1.5",
+      "version": "0.2.0",
       "dependencies": {
         "@barmark/fretboard": "workspace:>=0.1.0 <1.0.0",
         "barmark": "workspace:>=0.26.0 <1.0.0",
@@ -86,7 +86,7 @@
     },
     "packages/musicxml": {
       "name": "@barmark/musicxml",
-      "version": "0.12.2",
+      "version": "0.12.3",
       "dependencies": {
         "barmark": "workspace:>=0.30.0 <1.0.0",
         "fast-xml-parser": "5.12.1",

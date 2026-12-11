@@ -1,6 +1,6 @@
 {
 	"name": "@barmark/lyricsheet",
-	"version": "0.1.5",
+	"version": "0.2.0",
 	"description": "Export a barmark chart as a ChordPro lyric sheet, and say what it could not carry.",
 	"type": "module",
 	"sideEffects": false,

@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
 ### Changed
 
 - **`alignChart` refuses `chart-too-dense` when a chart plays more than
@@ -261,7 +263,8 @@ package uses [semantic versioning](https://semver.org/).
   its own, or which throws when read (`features-invalid`). The entry imports nothing from `barmark` or
   `@barmark/sync`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.6...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/listen-v0.3.0...HEAD
+[0.3.0]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.6...listen-v0.3.0
 [0.2.6]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.5...listen-v0.2.6
 [0.2.5]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.4...listen-v0.2.5
 [0.2.4]: https://github.com/kevinpeckham/barmark/compare/listen-v0.2.3...listen-v0.2.4
