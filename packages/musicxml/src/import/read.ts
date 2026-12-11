@@ -469,7 +469,7 @@ function keyOf(
 	const step = fifths < 0 ? -1 : 1;
 	const tonic = tonicName(fifths - 12 * step);
 	if (tonic === null) return "unwritable";
-	return { key: { tonic, mode: name }, respell: { step, signature: sounding - 12 * step } };
+	return { key: { tonic, mode: name }, respell: { step, tonic: fifths - 12 * step } };
 }
 
 /**

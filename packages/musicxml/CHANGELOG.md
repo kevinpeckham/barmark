@@ -10,29 +10,30 @@ package uses [semantic versioning](https://semver.org/).
 
 - **A key whose tonic a chart can't write is respelled, not left out.**
   An alto sax part written in G♭ major sounds in B𝄫 major, and a chart's
-  `key:` takes one sharp or flat, so the import left the key out with the
-  warning "keys whose tonic a chart can't write left out" and wrote the
-  part's chords as B𝄫, E𝄫 and F♭ (B𝄫 and E𝄫 as `?`, which barmark can't
-  read). It now reads the key as the enharmonic one twelve fifths away
-  (`key: A`; in any mode: B𝄫 minor is A minor, F𝄪 dorian is G dorian),
-  up to the part's next `<key>`, and spells what it reads under it as a
-  musician would in that key. A chord symbol takes the key's nearest
-  chromatic root, from its flat second to its sharp fourth (the alto's
-  G♭, C♭ and D♭ as A, D and E; its written E7 and A7, conveniences for
-  F♭7 and B𝄫7, as G7 and C7; its written C, the raised fourth, as D♯),
-  and the chord's bass and voiced notes are spelled with it (written E
-  voiced E G♯ B as `G{G3 B3 D4}`). A single note, in a note set or a
-  melody, keeps the writer's spelling moved with the key (written G, D
-  and A, G♭ major's raised first, fifth and second, as A♯, E♯ and B♯),
-  unless that needs a double sharp or flat (written E as G, not F𝄪).
-  No sound changes. A chord barmark can't read so spelled takes its
-  other spelling. Some notes the import left out before are now written:
-  a note whose name, as the file spells it, falls outside octaves 0 to 8
-  while its other spelling is inside (C♭0 rather than B-1) is written in
-  that spelling. A key still past one sharp or flat after the step, or
-  whose fifths is not a whole number, is left out with the warning, as
-  before; every file whose keys a chart can write imports exactly as
-  before.
+  `key:` takes one sharp or flat, so the import left the key out with
+  the warning "keys whose tonic a chart can't write left out" and wrote
+  the part's chords as B𝄫, E𝄫 and F♭ (B𝄫 and E𝄫 as `?`, which barmark
+  can't read). It now reads the key as the enharmonic one twelve fifths
+  away (`key: A`; in any mode: B𝄫 minor is A minor, F𝄪 dorian is G
+  dorian), up to the part's next `<key>` that has a `<fifths>`, and
+  spells what it reads under it as a musician would in that key. A chord
+  symbol takes the key's nearest chromatic root, from its flat second to
+  its sharp fourth, counted from the key's own tonic in any mode (the
+  alto's G♭, C♭ and D♭ as A, D and E; its written E7 and A7,
+  conveniences for F♭7 and B𝄫7, as G7 and C7; its written C, the raised
+  fourth, as D♯), and the chord's bass and voiced notes are spelled with
+  it (written E voiced E G♯ B as `G{G3 B3 D4}`). A single note, in a
+  note set or a melody, keeps the writer's spelling moved with the key
+  (written G, D and A, G♭ major's raised first, fifth and second, as A♯,
+  E♯ and B♯), unless that needs a double sharp or flat (written E as G,
+  not F𝄪). No sound changes. A chord barmark can't read so spelled takes
+  its other spelling. Some notes the import left out before are now
+  written: a note whose name, as the file spells it, falls outside
+  octaves 0 to 8 while its other spelling is inside (C♭0 rather than
+  B-1) is written in that spelling. A key still past one sharp or flat
+  after the step, or whose fifths is not a whole number, is left out
+  with the warning, as before; every file whose keys a chart can write
+  imports exactly as before.
 
 ## [0.12.3] - 2026-12-11
 

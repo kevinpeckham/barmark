@@ -153,6 +153,24 @@ describe("a key respelled as the enharmonic key a chart can write", () => {
 		expect(r.text).toBe("key: G\n| C{C0 E4 G4} | / |\n");
 	});
 
+	test("the chromatic names are the key's own tonic's, flat second to sharp fourth, in any mode", () => {
+		// A major's flat second is Bb, not A#: the alto's written G.
+		expect(run(chords(key(-6) + ALTO, ["G", 0])).text).toBe("key: A\n| Bb |\n");
+		// A minor (Bbb minor, three fifths above its signature's C): the leading tone's chord, written
+		// on Ab, is G#, within A's flat second to sharp fourth on the line of fifths (Bb to D#);
+		// counted from C it would read Ab.
+		expect(run(chords(key(-12, "minor"), ["A", -1])).text).toBe("key: Am\n| G# |\n");
+		// A lydian (the alto's written Gb lydian, a fifth below its signature's E): written G is Bb;
+		// counted from E it would read A#.
+		expect(run(chords(key(-5, "lydian") + ALTO, ["G", 0])).text).toBe("key: A lydian\n| Bb |\n");
+	});
+
+	test("a bass barmark can't read as its root is spelled takes its other name", () => {
+		const slashed = `<harmony><root><root-step>C</root-step></root><kind>major</kind><bass><bass-step>E</bass-step></bass></harmony>${SLASH}`;
+		// Written C/E: D#, moved, whose bass would be F##; it reads G.
+		expect(run(measure(1, first(key(-6) + ALTO), slashed)).text).toBe("key: A\n| D#/G |\n");
+	});
+
 	test("a slash chord's bass is spelled as its root is", () => {
 		const slash = (root: string, rootAlter: number, bass: string, bassAlter: number) =>
 			`<harmony><root><root-step>${root}</root-step><root-alter>${rootAlter}</root-alter></root><kind>major</kind><bass><bass-step>${bass}</bass-step><bass-alter>${bassAlter}</bass-alter></bass></harmony>${SLASH}`;
