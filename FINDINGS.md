@@ -2226,7 +2226,13 @@ choosing a fix, and ask where the retry would run.
     section would begin, play no bar and begin again after the jump;
     under `## Verse x2` it would be played on every pass, so that section
     keeps its `|: :|`; and a section it ends is no replay of one without
-    it. Still a bar late: a To Coda or Fine on the segno's own bar. Other
+    it. Still a bar late: a To Coda or Fine on the segno's own bar. The
+    review's random files (4,500, three seeds) found the new chart shape
+    `|2 To Coda | F |` does not survive our own export: `exportMusicXml`
+    writes a cell that leads a bar line at the end of the bar written
+    before it, which for a later ending is the first ending's last bar,
+    never reached after the jump (on main too, for a chart written by
+    hand; the import had never written one). Other
     writers are read as
     before: ireal-musicxml writes a jump at the start of the measure it
     ends. Read

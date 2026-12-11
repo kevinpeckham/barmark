@@ -153,16 +153,17 @@ function cellsOf(
 		...texts,
 		...(jump !== null && own ? [jump] : []),
 	];
+	// The <sound> is what plays: when it enters, the jump its words name enters with it,
+	// wherever in the bar they were drawn.
+	const entering = (c: MeasureMarks["cells"][number]) =>
+		c.enter === true || (enters && c.kind === "jump");
 	return {
-		before: text((c) => c.before && !c.enter),
+		before: text((c) => c.before && !entering(c)),
 		after: with_(
-			text((c) => !c.before),
+			text((c) => !c.before && !entering(c)),
 			!enters,
 		),
-		enter: with_(
-			text((c) => c.enter === true),
-			enters,
-		),
+		enter: with_(text(entering), enters),
 		trail: [],
 	};
 }

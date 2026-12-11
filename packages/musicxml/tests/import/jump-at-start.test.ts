@@ -248,6 +248,107 @@ describe("a jump at the start of the bar after a :| is taken once the repeat has
 		]);
 		expect(playedChords(r.text)).toEqual(["C", "D", "D", "E"]);
 	});
+
+	// Both lead the second ending's line: the D.S. on the first arrival, the To Coda on the next.
+	test("a D.S. and a To Coda at the start of a second ending are both taken on entering it", () => {
+		const r = importMusicXml(
+			file([
+				`<sound segno="1"/>${signs("segno")}${forward}${chord("C")}`,
+				ending(1, "start") + chord("D") + ending(1, "stop", "right") + backward,
+				`${ending(2, "start")}<sound tocoda="1"/><sound dalsegno="1"/>${words("To Coda", true)}${words("D.S. al Coda", true)}${chord("E")}${ending(2, "discontinue", "right")}`,
+				`<sound coda="1"/>${signs("coda")}${words("Coda", true)}${chord("F")}`,
+			]),
+		);
+		expect(r.diagnostics).toEqual([]);
+		expect(r.text).toContain("|2 To Coda | D.S. al Coda | E |");
+		expect(playedChords(r.text)).toEqual(["C", "D", "C", "C", "F"]);
+	});
+
+	// The <sound> is what plays: its words go where it goes, wherever in the bar they were drawn.
+	test("the jump's words drawn later in the bar still go with a <sound> at its start", () => {
+		const late = `<direction><direction-type><words font-weight="bold">D.S. al Coda</words></direction-type><offset>1</offset></direction>`;
+		const r = importMusicXml(
+			file([
+				`<sound segno="1"/>${signs("segno")}${chord("C")}`,
+				`<sound tocoda="1"/>${words("To Coda", true)}${chord("D")}`,
+				forward + chord("E") + backward,
+				`<sound coda="1"/>${signs("coda")}${words("Coda", true)}<sound dalsegno="1"/>${late}${chord("F")}`,
+				chord("G"),
+			]),
+		);
+		expect(r.diagnostics).toEqual([]);
+		// It played C D E E F, C, F G: the coda's bar once before the jump.
+		expect(playedChords(r.text)).toEqual(["C", "D", "E", "E", "C", "F", "G"]);
+		expect(r.text).toContain("| E | x2\n| D.S. al Coda |\n\n## Coda\n| Coda | F |");
+	});
+
+	// Written out in played order, a chart has no jump left to write: neither line survives.
+	test("bars written out in played order carry no jump's bar line", () => {
+		const r = importMusicXml(
+			file([
+				`<sound segno="1"/>${signs("segno")}${chord("C")}`,
+				forward + chord("D") + backward,
+				`<sound dalsegno="1"/>${words("D.S.", true)}${chord("E")}`,
+				forward + chord("F"),
+				forward + chord("G") + backward,
+				chord("A") + backward,
+			]),
+		);
+		expect(r.diagnostics.map((d) => d.message)).toEqual([
+			"repeats, endings or jumps barmark can't hold as written; bars written out in played order",
+		]);
+		expect(r.text).toBe("| C | D | % | C |\n| D | E | F | G |\n| A |\n");
+	});
+
+	test("nor at a section's end, the bar before the jump the last above a heading", () => {
+		const r = importMusicXml(
+			file([
+				`<sound segno="1"/>${signs("segno")}${chord("C")}`,
+				forward + chord("D") + backward,
+				`<sound dalsegno="1"/>${words("D.S.", true)}${words("Bridge", true)}${chord("E")}`,
+				forward + chord("F"),
+				forward + chord("G") + backward,
+				chord("A") + backward,
+			]),
+		);
+		expect(r.text).not.toContain("D.S.");
+		expect(playedChords(r.text)).toEqual(["C", "D", "D", "C", "D", "E", "F", "G", "A"]);
+	});
+
+	test("nor a To Coda leading an ending's bar line", () => {
+		const r = importMusicXml(
+			file([
+				`<sound segno="1"/>${signs("segno")}${forward}${chord("C")}`,
+				ending(1, "start") + chord("D") + ending(1, "stop", "right") + backward,
+				`${ending(2, "start")}<sound tocoda="1"/>${words("To Coda", true)}${chord("E")}${ending(2, "discontinue", "right")}`,
+				forward + chord("F"),
+				forward + chord("G") + backward,
+				`${chord("A")}${backward}<sound dalsegno="1"/>`,
+				`<sound coda="1"/>${signs("coda")}${words("Coda", true)}${chord("B")}`,
+			]),
+		);
+		expect(r.text).toBe("| C | D | C | E |\n| F | G | % | A |\n| C |\n\n## Coda\n| B |\n");
+	});
+
+	// The jump's bar line closes its system: after the words sung under the bars, before the text below them.
+	test("the jump's bar line comes after the system's lyric rows and before its text below", () => {
+		const sung = (step: string, word: string) =>
+			`${harmony(step)}<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type><lyric number="1"><text>${word}</text></lyric><lyric number="2"><text>${word}h</text></lyric></note>`;
+		const below =
+			'<direction placement="below"><direction-type><words>softly</words></direction-type></direction>';
+		const r = importMusicXml(
+			file([
+				sung("C", "la"),
+				forward + sung("D", "di") + below + backward,
+				`<sound dacapo="yes"/>${words("D.C.", true)}${sung("E", "da")}`,
+			]),
+		);
+		expect(r.diagnostics).toEqual([]);
+		expect(r.text).toContain(
+			"C.Mel     | {C4}:di | x2\nlyrics 2: | dih     |\n| D.C. |\nsoftly\nC         | E       |",
+		);
+		expect(playedChords(r.text)).toEqual(["C", "D", "D", "C", "D", "E"]);
+	});
 });
 
 describe("where a jump at a measure's start acts, in play order", () => {
@@ -393,6 +494,25 @@ describe("where a jump at a measure's start acts, in play order", () => {
 		expect(ms[2]?.marks.filter((k) => k.enter).map((k) => k.kind)).toEqual(["sound", "words"]);
 		// The D.S. before its own bar; then the To Coda at the end of the bar before.
 		expect(playedOrder(ms)).toEqual([0, 1, 1, 0, 1, 3]);
+	});
+
+	test("there, a Fine after the same bar's notes stays at that bar's end", () => {
+		const ms = measuresOf(
+			byDorico(
+				xml`${[
+					first(bar),
+					forward + bar + backward,
+					`<sound tocoda="c1"/>${bar}<sound fine="yes"/>`,
+					`${bar}<sound dacapo="yes"/>`,
+				]
+					.map((b, i) => measure(i + 1, b))
+					.join("")}`,
+			),
+		);
+		const sounds = (i: number) =>
+			ms[i]?.marks.filter((k) => k.kind === "sound").map((k) => Object.keys(k.node.attrs));
+		expect(sounds(1)).toEqual([["tocoda"]]);
+		expect(sounds(2)).toEqual([["fine"]]);
 	});
 
 	// After the jump the first ending is not played, so a mark moved onto it

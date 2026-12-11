@@ -42,9 +42,30 @@ package uses [semantic versioning](https://semver.org/).
   line. A section the jump follows keeps its own repeat marks (`|: … :|`,
   not `## Verse x2`) and is written out, not as a replay, since the
   jump's bar line is part of it.
-  Still a bar late: a To Coda or Fine on the bar that carries the segno
-  (after a D.S. play arrives at the sign, not through the bar line before
-  it).
+  The `<sound>` is what plays, so the jump's words go where it goes even
+  when they were drawn later in the bar. As after a plain bar since
+  0.12.0, the words name the jump: where they disagree with the file's
+  marks ("D.S. al Coda" in a file with no To Coda, a plain "D.C." in a
+  file with a Fine) the chart follows the words, and a jump barmark
+  cannot place is left out with a warning; before, such words after a
+  `:|` were read as a heading and the jump came from the `<sound>` alone.
+
+  Not yet right:
+  - a To Coda or Fine on the bar that carries the segno, or at the start
+    of bar 1 under a D.C., still acts a bar late (after the jump, play
+    arrives at the sign, not through the bar line before it);
+  - a To Coda or Fine at the start of a first ending is moved onto the
+    repeat's last bar before the endings, as since 0.12.0, and is taken
+    after the jump;
+  - a D.S. to a segno inside a first ending comes back as an error
+    ("importer bug: written bar N never plays") and a chart that stops
+    at the jump, as it already did when the D.S. was written after the
+    notes;
+  - `exportMusicXml` does not yet write a cell that leads a later
+    ending's bar line (`|2 To Coda | F |`) where it plays: it puts the
+    mark at the end of the first ending, so such a chart, exported, plays
+    the second ending once more after the jump. The jump's own bar line
+    (`| D.S. al Coda |`) exports correctly.
 
 ## [0.12.2] - 2026-12-10
 
