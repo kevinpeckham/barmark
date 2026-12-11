@@ -788,10 +788,14 @@ showed the rule needed refining.
   (from `1e-20` the first step gives exactly 1; from `2 + 2⁻⁵¹`, the step
   to 4), which `firstWhole` replays in at most about 55 steps; a frame
   below 0, or past a fractional last frame, that no run wrote held no
-  label at all, and a beat can vote for that. And `parseChart`
-  itself takes about a second on a 200 KB chart of one 100,000-slot bar,
-  which `alignChart` pays before it can refuse; that is barmark's, not
-  listen's.
+  label at all, and a beat can vote for that.
+- **What is left.** Every refusal here comes before any pad is built, not
+  before any slot is read: `alignChart` parses the whole chart first, and
+  neither limit bounds the parse. One bar of 500,000 slots (a 1 MB chart)
+  took 4.5 s and 826 MB, nearly all of it `parseChart`, before
+  `chart-too-dense` refused it; 2.5 million slots (5 MB) took 24 s and
+  3.7 GB. The fix belongs to barmark's parser, not to listen; the README's
+  limits section says so.
 
 ### Each part of an export read the chart again, and two table lookups were most of a read (2026-12-10, barmark and `@barmark/musicxml`)
 

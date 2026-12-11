@@ -274,7 +274,7 @@ seconds and bar numbers; `detail` has the numbers behind it.
 | `too-short` | align | The recording or the chart's render has no chroma frame. |
 | `too-long` | align | The warping's step table, `(n + 1)(m + 1)` cells for `n` chart and `m` recording frames, exceeds `DTW_MAX_CELLS`. Checked before anything is rendered. |
 | `chart-too-long` | align | The warping found no path: the chart runs more than twice as long as the recording. |
-| `chart-too-dense` | align | The chart plays more than `MAX_CHART_SLOTS` slots (100,000; a bar of holds counts one). The render sums every slot, so this bounds its cost. Checked before anything is built per slot, after the refusals the bars' seconds decide. |
+| `chart-too-dense` | align | The chart plays more than `MAX_CHART_SLOTS` slots (100,000; a bar of holds counts one). The render sums every slot, so this bounds its cost. Checked before any pad is built, after the refusals the bars' seconds decide; the chart is parsed first, at a cost this does not bound (see "Size limits"). |
 | `not-same-piece` | align | The tritone control's cost is under `ALIGNMENT_SAME_PIECE_RATIO` times the chart's, or the median local cost is over `ALIGNMENT_SAME_PIECE_LOCAL_COST`. |
 | `bars-off-middle` | align | The re-phase's trusted span covers less than `REPAIR_MIN_TRUSTED_SHARE` of the bar starts. |
 | `bar-one-far` | align | Bar one is more than one declared bar from where the music starts. |
@@ -432,7 +432,15 @@ The render also does a little work for every slot the chart plays, so
 the longest the default `DTW_MAX_CELLS` warps, in 4/4 at 300 beats a
 minute with 16 slots a bar plays about 32,000. The refusals the bars'
 seconds decide (`too-short`, `too-long`, `chart-too-long`) and this one
-come before any slot is read.
+come before any pad is built.
+
+None of these bounds the chart's parse. `alignChart` reads the whole
+chart with barmark's `parseChart` first, and a very dense bar costs the
+parser time and memory that no limit here bounds: one bar of 500,000
+slots (a 1 MB chart) took 4.5 s and 826 MB, nearly all of it the parse,
+before `chart-too-dense` refused it, and 2.5 million slots (5 MB) 24 s
+and 3.7 GB. A host that takes charts from strangers should bound their
+size before it calls; the fix belongs to barmark's parser.
 
 ## Charts, pickups and groups
 
