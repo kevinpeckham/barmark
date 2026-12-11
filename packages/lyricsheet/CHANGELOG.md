@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Changed
 
 - **A chart whose sheet would be very long is refused.** A sheet writes
@@ -182,7 +184,8 @@ package uses [semantic versioning](https://semver.org/).
   quadratic fails, the large shapes also under Node; and every chart of
   the corpus, with and without diagrams.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.5...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.2.0...HEAD
+[0.2.0]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.5...lyricsheet-v0.2.0
 [0.1.5]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.4...lyricsheet-v0.1.5
 [0.1.4]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.3...lyricsheet-v0.1.4
 [0.1.3]: https://github.com/kevinpeckham/barmark/compare/lyricsheet-v0.1.2...lyricsheet-v0.1.3

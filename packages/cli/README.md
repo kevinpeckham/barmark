@@ -191,8 +191,8 @@ the chart says key: F, as its chords read
 - uses: actions/setup-node@v4
   with:
     node-version: 22
-- run: npx -y @barmark/cli@0.24.2 check --strict --format github songs
-- run: npx -y @barmark/cli@0.24.2 format --check songs
+- run: npx -y @barmark/cli@0.24.3 check --strict --format github songs
+- run: npx -y @barmark/cli@0.24.3 format --check songs
 ```
 
 Pin the version: a new release can read a chart differently, and a pinned
