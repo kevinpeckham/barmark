@@ -69,9 +69,12 @@ package uses [semantic versioning](https://semver.org/).
   `|2 To Coda | E |`, `| F | D.S. al Coda |`, then the coda, exported and
   played, went C D C E F, C **E F**, coda. A mark leading a first ending
   was wrong the other way: the file took it after the jump, where barmark,
-  playing only the last ending then, never does. A file cannot hold
-  either as written, so such a chart is now exported in play order, as a
-  chart with a jump after a repeat's bar line already is.
+  playing only the last ending then, never does. A chart with a To Coda
+  or Fine leading an ending's bar line is now exported in play order, as
+  a chart with a jump after a repeat's bar line already is. That includes
+  some a file could have held as written (a mark play never reaches, or
+  one leading a middle ending): those played right before and still do,
+  without their repeat signs.
 
 ## [0.12.2] - 2026-12-10
 

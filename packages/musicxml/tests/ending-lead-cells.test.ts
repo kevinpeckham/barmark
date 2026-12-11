@@ -1,9 +1,11 @@
 /**
- * A To Coda, Fine or jump that leads an ending's bar line is taken on
- * entering that ending. A file holds such a mark on the measure written
- * before it, and for an ending that is not the measure played before it:
- * a later ending follows the first ending's last measure in the file and
- * the repeat's body in play. The chart then goes in play order.
+ * A To Coda or Fine that leads an ending's bar line is taken on entering
+ * that ending. A file holds such a mark on the measure written before it,
+ * and for an ending that is not the measure played before it: a later
+ * ending follows the first ending's last measure in the file and the
+ * repeat's body in play. The chart then goes in play order. A jump there
+ * was already right: after a `:|` the chart goes in play order for it, and
+ * leading a first ending the file takes it where the chart does.
  */
 import { describe, expect, test } from "bun:test";
 import { importMusicXml } from "../src/index.js";
@@ -17,7 +19,7 @@ const plays = (text: string) => {
 	return xml;
 };
 
-describe("a To Coda, Fine or jump leading an ending's bar line", () => {
+describe("a mark leading an ending's bar line", () => {
 	test("a To Coda leading a second ending is taken on entering it after the jump", () => {
 		const text =
 			"|: Segno | C |\n|1 D :|\n|2 To Coda | E |\n| F | D.S. al Coda |\n\n## Coda\n| Coda | G | A |\n";
