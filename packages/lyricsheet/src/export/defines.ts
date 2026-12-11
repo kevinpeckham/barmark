@@ -6,39 +6,11 @@
  * warnings about it, even for a name its own chord parser rejects (a gap).
  */
 import { type Shape, shapeFor } from "@barmark/fretboard";
-import type { ChordRecord, PlayedBar } from "barmark";
 import { lose } from "./lyrics.js";
 import { directive } from "./meta.js";
-import { isGap, spelled } from "./spell.js";
-import type { Out, Use } from "./types.js";
-
-/** What the body writes for one name: its chord, its voicings and the bars to report losses at. */
-type Entry = {
-	name: string;
-	chord: ChordRecord;
-	/** Each distinct voicing written, by its canonical text (null: none). */
-	voicings: Map<string | null, ChordRecord | null>;
-	/** The bars of the uses with a voicing, and (for a gap) all of them. */
-	voiced: PlayedBar[];
-	bars: PlayedBar[];
-};
-
-/** The uses grouped by the name written, in the order each name is first written. */
-function entriesOf(uses: Use[]): Entry[] {
-	const entries = new Map<string, Entry>();
-	for (const u of uses) {
-		const name = spelled(u.chord);
-		let e = entries.get(name);
-		if (!e) {
-			e = { name, chord: u.chord, voicings: new Map(), voiced: [], bars: [] };
-			entries.set(name, e);
-		}
-		e.voicings.set(u.voicing?.canonical ?? null, u.voicing);
-		e.bars.push(u.bar);
-		if (u.voicing) e.voiced.push(u.bar);
-	}
-	return [...entries.values()];
-}
+import { isGap } from "./spell.js";
+import type { Out } from "./types.js";
+import type { ChordUses, Entry } from "./uses.js";
 
 type Shown = { shape: Shape; voiced: boolean; shell: boolean };
 
@@ -81,8 +53,9 @@ const NOT_DRAWN =
 
 /** What a name's diagram does not carry: the voicing's notes (unless drawn), and a gap's name (unless defined). */
 function report(e: Entry, got: Shown | null, out: Out): void {
-	if (!got?.voiced) for (const bar of e.voiced) out.losses.add("voicing", NOT_DRAWN, bar);
-	if (got === null && isGap(e.chord)) for (const bar of e.bars) lose(out, "chord-names", bar);
+	if (!got?.voiced) for (const bar of e.voiced.values()) out.losses.add("voicing", NOT_DRAWN, bar);
+	if (got === null && isGap(e.chord))
+		for (const bar of e.bars.values()) lose(out, "chord-names", bar);
 }
 
 /**
@@ -90,11 +63,11 @@ function report(e: Entry, got: Shown | null, out: Out): void {
  * order first written, and the losses of those with no (or only a shell)
  * shape. A gap chord that is defined is no longer a `chord-names` loss.
  */
-export function defineLines(uses: Use[], out: Out): string[] {
+export function defineLines(uses: ChordUses, out: Out): string[] {
 	const lines: string[] = [];
 	const bare: string[] = [];
 	const shell: string[] = [];
-	for (const e of entriesOf(uses)) {
+	for (const e of uses.list()) {
 		const got = shapeOf(e);
 		report(e, got, out);
 		if (got === null) {

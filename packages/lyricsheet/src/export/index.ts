@@ -10,6 +10,7 @@ import { layout, type Occurrence, occurrences } from "./plan.js";
 import { sheetOf } from "./sheet.js";
 import { textChanged, unescapable, untagged } from "./text.js";
 import type { LyricsheetOptions, LyricsheetResult, Out } from "./types.js";
+import { ChordUses } from "./uses.js";
 import { writtenOf } from "./written.js";
 
 const refusal = (message: string, token = ""): ChartDiagnostic => ({
@@ -85,8 +86,8 @@ function body(chart: string, p: Parsed & { ok: true }, options: LyricsheetOption
  * The define block after the header (`headed` lines), a blank line on each
  * side, before whatever the body wrote first; none when no chord has a shape.
  */
-function defined(out: Out, headed: number): void {
-	const lines = defineLines(out.uses ?? [], out);
+function defined(uses: ChordUses, out: Out, headed: number): void {
+	const lines = defineLines(uses, out);
 	if (lines.length === 0) return;
 	const block = ["", ...lines, ...(out.lines[headed] === "" ? [] : [""])];
 	out.lines = [...out.lines.slice(0, headed), ...block, ...out.lines.slice(headed)];
@@ -110,16 +111,13 @@ function joined(out: Out): string {
 export function exportLyricsheet(chart: string, options: LyricsheetOptions = {}): LyricsheetResult {
 	const p = parsed(chart, options);
 	if (!p.ok) return p;
-	const out: Out = {
-		lines: [],
-		losses: new Losses(),
-		...(options.diagrams === "guitar" && { uses: [] }),
-	};
+	const uses = options.diagrams === "guitar" ? new ChordUses() : null;
+	const out: Out = { lines: [], losses: new Losses(), ...(uses && { uses }) };
 	pushAll(out.lines, headerLines(p.parse, options.title));
 	const headed = out.lines.length;
 	headerLosses(p.parse, out.losses, options.title);
 	body(chart, p, options, out);
-	if (out.uses) defined(out, headed);
+	if (uses) defined(uses, out, headed);
 	const text = joined(out);
 	return { ok: true, text, diagnostics: p.diagnostics, losses: out.losses.list() };
 }

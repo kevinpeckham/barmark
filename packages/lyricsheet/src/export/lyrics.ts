@@ -79,7 +79,7 @@ function chordText(slot: Extract<SimpleSlot, { kind: "chord" }>, bar: PlayedBar,
 		return `*${noteNames(slot.chord.pitches)}`;
 	}
 	// With diagrams, the shapes decide which of these losses stand (defines.ts).
-	if (out.uses) out.uses.push({ chord: slot.chord, voicing: slot.voicing ?? null, bar });
+	if (out.uses) out.uses.add({ chord: slot.chord, voicing: slot.voicing ?? null, bar });
 	else {
 		if (slot.voicing) lose(out, "voicing", bar);
 		if (isGap(slot.chord)) lose(out, "chord-names", bar);

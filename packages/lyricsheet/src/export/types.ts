@@ -63,6 +63,6 @@ export type Use = { chord: ChordRecord; voicing: ChordRecord | null; bar: Played
 export type Out = {
 	lines: string[];
 	losses: Losses;
-	/** With diagrams: every chord the body writes, in order (set only then). */
-	uses?: Use[];
+	/** With diagrams: where the body adds every chord it writes, in order (set only then; uses.ts). */
+	uses?: { add(use: Use): void };
 };

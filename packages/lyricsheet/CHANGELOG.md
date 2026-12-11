@@ -6,6 +6,17 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`diagrams: "guitar"` no longer keeps a record for every chord the
+  sheet writes.** A short chart whose sung bar of many chords was replayed
+  by many headings (6,000,000 chords written from a 22 KB chart) took
+  900 MB, five times the same export without diagrams, because each chord
+  written was kept until the `{define}` lines were made. Each name is now
+  kept once, with its voicings and the bar numbers its losses name, as
+  the chords arrive: the same chart takes 170 MB, as without diagrams.
+  The `{define}` lines and losses are unchanged.
+
 ## [0.1.5] - 2026-12-02
 
 ### Changed

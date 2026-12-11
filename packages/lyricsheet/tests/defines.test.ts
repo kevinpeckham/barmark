@@ -3,6 +3,7 @@ import { shapeFor } from "@barmark/fretboard";
 import { parseChart, parseChord } from "barmark";
 import { defineLines } from "../src/export/defines.js";
 import { Losses } from "../src/export/losses.js";
+import { ChordUses } from "../src/export/uses.js";
 import { exportLyricsheet, type LyricsheetResult } from "../src/index.js";
 
 const chordOf = (name: string) => {
@@ -178,9 +179,9 @@ describe("defineLines", () => {
 	test("is given the chords as used, and writes each name once", () => {
 		const out = { lines: [], losses: new Losses() };
 		const use = { chord: chordOf("Am"), voicing: null, bar: bar() };
-		expect(defineLines([use, use, use], out)).toEqual([
-			"{define: Am base-fret 1 frets x 0 2 2 1 0}",
-		]);
+		const uses = new ChordUses();
+		for (const u of [use, use, use]) uses.add(u);
+		expect(defineLines(uses, out)).toEqual(["{define: Am base-fret 1 frets x 0 2 2 1 0}"]);
 		expect(out.losses.list()).toEqual([]);
 	});
 });
