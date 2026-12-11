@@ -274,7 +274,7 @@ seconds and bar numbers; `detail` has the numbers behind it.
 | `too-short` | align | The recording or the chart's render has no chroma frame. |
 | `too-long` | align | The warping's step table, `(n + 1)(m + 1)` cells for `n` chart and `m` recording frames, exceeds `DTW_MAX_CELLS`. Checked before anything is rendered. |
 | `chart-too-long` | align | The warping found no path: the chart runs more than twice as long as the recording. |
-| `chart-too-dense` | align | The chart plays more than 100,000 slots (`MAX_CHART_SLOTS`; a bar of holds counts one). The render sums every slot, so this bounds its cost. Checked before anything is built per slot, after the refusals the bars' seconds decide. |
+| `chart-too-dense` | align | The chart plays more than `MAX_CHART_SLOTS` slots (100,000; a bar of holds counts one). The render sums every slot, so this bounds its cost. Checked before anything is built per slot, after the refusals the bars' seconds decide. |
 | `not-same-piece` | align | The tritone control's cost is under `ALIGNMENT_SAME_PIECE_RATIO` times the chart's, or the median local cost is over `ALIGNMENT_SAME_PIECE_LOCAL_COST`. |
 | `bars-off-middle` | align | The re-phase's trusted span covers less than `REPAIR_MIN_TRUSTED_SHARE` of the bar starts. |
 | `bar-one-far` | align | Bar one is more than one declared bar from where the music starts. |
@@ -341,6 +341,7 @@ every other sweep reuses them.
 | `HEDGE_LOCAL_COST_FACTOR` | `2` | ≥ 1 | set in the app, not by a study |
 | `DTW_MAX_CELLS` | `150_000_000` | whole number from 1 to 2^31 | set in the app, not by a study |
 | `MAX_GRID_BARS` | `2000` | whole number ≥ 1 | set in the app, not by a study |
+| `MAX_CHART_SLOTS` | `100_000` | whole number ≥ 1 | set in this package, not by a study |
 | `PICKUP_MAX_BAR_FRACTION` | `0.5` | (0, 1] | set in the design, not by a study |
 | `TRACKER_MIN_BARS` | `4` | whole number ≥ 1 | set in the app, not by a study |
 | `TRACKER_MIN_STEADY_SHARE` | `0.4` | [0, 1]; 0 turns the rule off | Study 44 |
@@ -425,8 +426,9 @@ The harmonic witness reads the chord runs as intervals of frames, so
 its cost is the runs and the beats whatever `chords.frameSec` is.
 
 The render also does a little work for every slot the chart plays, so
-`alignChart` refuses `chart-too-dense` past 100,000 slots
-(`MAX_CHART_SLOTS`, about 0.25 s and 50 MB of pads): a 27-minute chart,
+`alignChart` refuses `chart-too-dense` past `MAX_CHART_SLOTS` slots
+(100,000 by default, about 0.25 s and 50 MB of pads; a caller who raises
+`DTW_MAX_CELLS` for a long recording can raise it too): a 27-minute chart,
 the longest the default `DTW_MAX_CELLS` warps, in 4/4 at 300 beats a
 minute with 16 slots a bar plays about 32,000. The refusals the bars'
 seconds decide (`too-short`, `too-long`, `chart-too-long`) and this one

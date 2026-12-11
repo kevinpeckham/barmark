@@ -213,6 +213,33 @@ describe("alignChart refuses from the bar seconds, before any pad is built", () 
 		expect(slotsPlayed(empty)).toBe(7);
 	});
 
+	test("MAX_CHART_SLOTS raised: the chart refused at the default is not refused as too dense", () => {
+		freshPads();
+		const chart = dense(10_001, 10);
+		const r = alignChart(
+			{ chart, features: featuresOf({ duration: 10.3 }) },
+			{ MAX_CHART_SLOTS: 200_000 },
+		);
+		expect(r.ok ? [] : r.refusals.map((x) => x.reason)).not.toContain("chart-too-dense");
+		expect(pads).toHaveBeenCalledTimes(1);
+	});
+
+	test("MAX_CHART_SLOTS: 5 refuses a chart of 8 slots, the limit in the message and detail", () => {
+		freshPads();
+		const r = alignChart(
+			{ chart: dense(4, 2), features: featuresOf({ duration: 10 }) },
+			{ MAX_CHART_SLOTS: 5 },
+		);
+		expect(r.ok ? [] : r.refusals).toEqual([
+			{
+				reason: "chart-too-dense",
+				message: "The chart plays 8 slots, over the limit of 5; the alignment renders each one.",
+				detail: { slots: 8, limit: 5 },
+			},
+		]);
+		expect(pads).toHaveBeenCalledTimes(0);
+	});
+
 	test("a chart that fits builds its pads", () => {
 		freshPads();
 		alignChart({ chart: dense(4, 4), features: featuresOf({ duration: 10 }) });

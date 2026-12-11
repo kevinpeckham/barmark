@@ -111,22 +111,13 @@ function diagnosticsOf(parse: ChartParse): ListenWarning[] {
 	return [{ code: "chart-diagnostics", message, detail: { count } }];
 }
 
-/**
- * The most slots `alignChart` plays (new in this package, design §11.3):
- * the chart's render sums every slot as a pad of its own, about 2 µs and
- * 0.5 KB each, so 100,000 cost about 0.25 s and 50 MB. A 27-minute chart,
- * the longest the default `DTW_MAX_CELLS` warps (against a 13-minute
- * recording), at 300 beats a minute in 4/4 with 16 slots a bar plays
- * about 32,000.
- */
-const MAX_CHART_SLOTS = 100_000;
-
-/** `chart-too-dense` when the chart plays more than `MAX_CHART_SLOTS` slots; null otherwise. */
-function tooDense(parse: ChartParse): Refused | null {
+/** `chart-too-dense` when the chart plays more than `MAX_CHART_SLOTS` slots (`slotsPlayed`); null otherwise. */
+function tooDense(parse: ChartParse, s: Settings): Refused | null {
 	const slots = slotsPlayed(parse);
-	if (slots <= MAX_CHART_SLOTS) return null;
-	const message = `The chart plays ${slots} slots, over the limit of ${MAX_CHART_SLOTS}; the alignment renders each one.`;
-	return refused([refusal("chart-too-dense", message, { slots, limit: MAX_CHART_SLOTS })]);
+	const limit = s.MAX_CHART_SLOTS;
+	if (slots <= limit) return null;
+	const message = `The chart plays ${slots} slots, over the limit of ${limit}; the alignment renders each one.`;
+	return refused([refusal("chart-too-dense", message, { slots, limit })]);
 }
 
 /**
@@ -142,7 +133,7 @@ function padBarsOf(
 ): PadBar[] | Refused {
 	const times = chartBarTimes(parse, tempo);
 	if (!times.ok) return timesRefusal(times);
-	return pathRefusal(times.bars, features, s) ?? tooDense(parse) ?? padsOrRefusal(parse, tempo);
+	return pathRefusal(times.bars, features, s) ?? tooDense(parse, s) ?? padsOrRefusal(parse, tempo);
 }
 
 /** The pad bars, once their seconds have passed (`chartPadBars` refuses as `chartBarTimes` did). */

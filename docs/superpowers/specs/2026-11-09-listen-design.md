@@ -246,14 +246,16 @@ bar slides the grid past the neighbouring downbeat, which is meaningless,
 so the ceiling is 16 beats: barmark accepts up to 32 beats a bar, and
 16 covers every common meter.
 
-### 5.2 Seven set by the app or the design, not by a study
+### 5.2 Eight set by the app, the design or this package, not by a study
 
 Six are hard-coded in the app's modules, outside the constants file. They
 come over as options too, so that no number is hidden. Their doc comments
 say "set in the app, not by a study" (design call). The seventh,
 `PICKUP_MAX_BAR_FRACTION`, is new with the pickup (§7). Its doc comment
 says "set in the design, not by a study", and Study 34's pickup slot is to
-confirm or move it:
+confirm or move it. The eighth, `MAX_CHART_SLOTS`, is new with the
+2026-12-11 robustness round (`chart-too-dense`, §11.3); its doc comment
+says "set in this package, not by a study":
 
 | Constant | Default | Range | From | Read by |
 | --- | --- | --- | --- | --- |
@@ -263,6 +265,7 @@ confirm or move it:
 | `HEDGE_LOCAL_COST_FACTOR` | `2` | ≥ 1 | `utils/alignedPlacements.ts` (`2 * localMedian`) | align: placements |
 | `DTW_MAX_CELLS` | `150_000_000` | whole number from 1 to 2^31 | `audio/chartAlignment.ts` `MAX_CELLS` | align: `too-long` |
 | `MAX_GRID_BARS` | `2000` | whole number ≥ 1 | `audio/chartlessGrid.ts` `MAX_BARS` (the app's `ChartDraftSchema` limit) | grid: `grid-truncated` |
+| `MAX_CHART_SLOTS` | `100_000` | whole number ≥ 1 | this package, the 2026-12-11 robustness round (none in the app) | align: `chart-too-dense` |
 | `PICKUP_MAX_BAR_FRACTION` | `0.5` | (0, 1] | this design, after the app's review (2026-11-09) | grid: the longest pickup reported, as a share of the bar (§7) |
 
 ### 5.3 How options work
@@ -1022,7 +1025,7 @@ differs is a porting bug, and the goldens make it a failing test.
 | listen clamps the map to [0, duration]; the app does not. A bar the clamp would leave no length is dropped from the map here, with `bars-cut`; the app's map keeps it past the recording | Kevin's decision (0.1.1): a map says where the bars sound in the recording, so it does not run past it (§6.3). Only the map: the alignment and the placements are the app's. The equivalence compares the app's map clamped by the same rule (`timingAsListen`, its own test), so the goldens stand |
 | listen adds `tempo-drift`; the app computes the same ratio itself | Stem Shovel issue #17 (Study 34b): the grid holds both numbers. A warning only, so no value changes and the goldens stand |
 | `too-long` counts the step table's cells, `(n + 1)(m + 1)`, where the app counts `n × m`: a case within `n + m + 1` cells of `DTW_MAX_CELLS` is refused here and warped by the app (added in Task 12, after a security review) | It is what `dtwTable` allocates. The other new check, `chart-too-long` before the render when the chart's seconds exceed twice the recording's, changes no outcome: it implies more than `2m` chart frames, which no warping fits (the app's own `chart-too-long`, checked on 1,677 seeded warpings) |
-| `alignChart` refuses `chart-too-dense` when the chart plays more than 100,000 slots (`MAX_CHART_SLOTS`, a bar of holds counted as one); the app renders any number. Added in the 2026-12-11 robustness round, with the seconds-only refusals (`too-short`, `too-long`, `chart-too-long`) moved before the pads are built, which changes no result | The render sums every slot as a pad of its own: a 200 KB chart of 900,000 slots took 2.7 s and 700 MB to align. 100,000 cost about 0.25 s; a 27-minute chart, the longest the default `DTW_MAX_CELLS` warps (against a 13-minute recording), at 300 beats a minute in 4/4 with 16 slots a bar plays about 32,000. No equivalence chart comes near it, so the goldens stand |
+| `alignChart` refuses `chart-too-dense` when the chart plays more than `MAX_CHART_SLOTS` slots (an option, default 100,000; a bar of holds counted as one); the app renders any number. Added in the 2026-12-11 robustness round, with the seconds-only refusals (`too-short`, `too-long`, `chart-too-long`) moved before the pads are built, which changes no result | The render sums every slot as a pad of its own: a 200 KB chart of 900,000 slots took 2.7 s and 700 MB to align. 100,000 cost about 0.25 s; a 27-minute chart, the longest the default `DTW_MAX_CELLS` warps (against a 13-minute recording), at 300 beats a minute in 4/4 with 16 slots a bar plays about 32,000. No equivalence chart comes near it, so the goldens stand |
 
 ## 12. Adoption and release
 

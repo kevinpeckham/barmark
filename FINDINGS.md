@@ -768,7 +768,7 @@ showed the rule needed refining.
   same refusals in the same order, no new limit. A chart within the
   recording's length can still be dense in slots (900,000 slots in 18 s of
   chart: 2.7 s, 700 MB), so `chart-too-dense` refuses past 100,000 slots
-  played (`MAX_CHART_SLOTS`, `align/align.ts`), a row of the listen
+  played (the option `MAX_CHART_SLOTS`, `align/align.ts`), a row of the listen
   design's §11.3. `beatChords` keeps no label per frame: each run is the
   interval of whole frames the dense loop would have written, the
   overlaps are settled into disjoint pieces (the later run winning, a
