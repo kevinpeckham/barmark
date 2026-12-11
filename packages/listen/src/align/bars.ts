@@ -111,14 +111,30 @@ function readSlot(slot: Slot): Read {
 	return first ? readSimple(first) : HOLD;
 }
 
+/** Every slot of the bar holds (a bar of no slots too): the bar reads nothing and is one pad, the chord held. */
+function holdsOnly(bar: PlayedBar): boolean {
+	return bar.slots.every((slot) => readSlot(slot) === HOLD);
+}
+
+/**
+ * The most pads `chartPadBars` builds, counted without building one: a bar
+ * of nothing but holds (or of no slots) one, any other bar its slots (its
+ * pads, or more when a leading hold has nothing to repeat).
+ */
+export function slotsPlayed(parse: ChartParse): number {
+	let slots = 0;
+	for (const bar of parse.bars) slots += holdsOnly(bar) ? 1 : bar.slots.length;
+	return slots;
+}
+
 /**
  * The app's `barChords`: [] when every read holds; otherwise a hold
  * repeats the read before it, a leading hold the one carried in, and with
  * nothing carried it is dropped.
  */
 function barReads(bar: PlayedBar, carried: Carried): (ChordRecord | null)[] {
+	if (holdsOnly(bar)) return [];
 	const reads = bar.slots.map(readSlot);
-	if (reads.every((r) => r === HOLD)) return [];
 	const out: (ChordRecord | null)[] = [];
 	let current = carried;
 	for (const read of reads) {

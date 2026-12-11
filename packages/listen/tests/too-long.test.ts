@@ -4,10 +4,10 @@
  * table allocated, so a long song refuses at once.
  */
 import { afterAll, describe, expect, spyOn, test } from "bun:test";
-import { parseChart } from "barmark";
+import { type ChartParse, parseChart } from "barmark";
 import { alignChart } from "../src/align/align.js";
 import * as barsModule from "../src/align/bars.js";
-import { chartPadBars, type PadBar } from "../src/align/bars.js";
+import { chartPadBars, type PadBar, slotsPlayed } from "../src/align/bars.js";
 import { alignPath } from "../src/align/path.js";
 import * as render from "../src/align/render.js";
 import { chromaFrameCount } from "../src/features/chroma.js";
@@ -190,6 +190,27 @@ describe("alignChart refuses from the bar seconds, before any pad is built", () 
 		const h = alignChart({ chart: held, features: featuresOf({ duration: 10.3 }) });
 		expect(h.ok ? [] : h.refusals.map((x) => x.reason)).not.toContain("chart-too-dense");
 		expect(pads).toHaveBeenCalledTimes(1);
+	});
+
+	test("a bar of nothing but holds counts the one pad it builds, however many slots it has", () => {
+		// The review's case: one chord, then 8 bars of 12,500 holds: 9 pads, 100,001 slots.
+		freshPads();
+		const chart = `time: 4/4, tempo: 120\n| C |\n## A x8\n|${" /".repeat(12_500)} |\n`;
+		const r = alignChart({ chart, features: featuresOf({ duration: 10.3 }) });
+		expect(r.ok ? [] : r.refusals.map((x) => x.reason)).not.toContain("chart-too-dense");
+		expect(pads).toHaveBeenCalledTimes(1);
+	});
+
+	test("the slots counted: a bar of holds, or of no slots, its one pad; any other bar its slots", () => {
+		const parse = parseChart("time: 4/4, tempo: 120\n| C G / / | / / | C |\n");
+		expect(slotsPlayed(parse)).toBe(4 + 1 + 1);
+		// No chart the parser reads plays a bar of no slots (a part's tacet bar has none); its pad is one.
+		const [first] = parse.bars;
+		const empty = { ...parse, bars: [...parse.bars, { ...first, slots: [] }] } as ChartParse;
+		expect(chartPadBars(empty, undefined)).toMatchObject({ ok: true });
+		const built = chartPadBars(empty, undefined);
+		expect(built.ok && built.bars.map((b) => b.pads.length)).toEqual([4, 1, 1, 1]);
+		expect(slotsPlayed(empty)).toBe(7);
 	});
 
 	test("a chart that fits builds its pads", () => {

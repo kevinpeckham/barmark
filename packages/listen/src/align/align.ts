@@ -12,7 +12,7 @@ import type { Declared } from "../grid/grid.js";
 import { invalid, isRefusal, isTempo, readDeclared, readRecording, readStart } from "../input.js";
 import { type ListenOptions, resolveOptions, type Settings } from "../options.js";
 import { type ListenWarning, type Ok, ok, type Refused, refusal, refused } from "../result.js";
-import { chartBarTimes, chartPadBars, type PadBar } from "./bars.js";
+import { chartBarTimes, chartPadBars, type PadBar, slotsPlayed } from "./bars.js";
 import { alignmentFit, type Fit } from "./fit.js";
 import { type Alignment, alignPath, pathRefusal } from "./path.js";
 import { alignedPlacements, type Placements } from "./placements.js";
@@ -120,13 +120,6 @@ function diagnosticsOf(parse: ChartParse): ListenWarning[] {
  * about 32,000.
  */
 const MAX_CHART_SLOTS = 100_000;
-
-/** The slots the chart plays, a bar of holds counted as its one pad: at least each bar's pads, read without building one. */
-function slotsPlayed(parse: ChartParse): number {
-	let slots = 0;
-	for (const bar of parse.bars) slots += Math.max(1, bar.slots.length);
-	return slots;
-}
 
 /** `chart-too-dense` when the chart plays more than `MAX_CHART_SLOTS` slots; null otherwise. */
 function tooDense(parse: ChartParse): Refused | null {
