@@ -5,14 +5,14 @@ import { cmp, type Frac, frac, minus, pickupMeter, plus, ZERO } from "../rhythm.
 import { writtenPitch } from "../written.js";
 import { moveLeadJumps } from "./lead.js";
 import type { Losses } from "./losses.js";
-import { movedIsNearer, pitchName, type Respell } from "./spell.js";
+import { pitchName, type Respell } from "./spell.js";
 import { child, children, textOf, type XNode } from "./tree.js";
 
 export type Attack = {
 	at: Frac;
 	length: Frac;
 	kind: "notes" | "slash" | "rest";
-	pitches: { name: string; octave: number; root: boolean }[];
+	pitches: Pitch[];
 	tieIn: boolean;
 	tieOut: boolean;
 	fermata: boolean;
@@ -20,6 +20,17 @@ export type Attack = {
 	/** Under a respelled key, the respelling its pitches were named by (`keyOf`); none otherwise. */
 	respell?: Respell;
 };
+
+/** A spelled pitch: a name and its octave as spelled. */
+type Spelled = { name: string; octave: number };
+
+/**
+ * A note's pitch. Under a respelled key it carries both its spellings,
+ * as read and moved twelve fifths by the respelling's step: alone it is
+ * written as `name` (`soundingPitch`), in a chord symbol's voicing with
+ * the chord's choice (`voicedPitches`).
+ */
+export type Pitch = Spelled & { root: boolean; spellings?: { plain: Spelled; moved: Spelled } };
 
 /**
  * A `<lyric>` on a note: its verse, where it falls in its word, its
@@ -236,14 +247,22 @@ const writable = (pitch: { octave: number }) => pitch.octave >= 0 && pitch.octav
 /** The part's diatonic step: as given, or the nearest to its semitones. */
 const diatonicOf = (p: PartState) => p.diatonic ?? Math.round((p.chromatic * 7) / 12);
 
+/** `chosen`, unless a note set can't write its octave and can write `other`'s (C0 and B#-1): the same sound. */
+const inOctaves = (chosen: Spelled, other: Spelled) =>
+	writable(chosen) || !writable(other) ? chosen : other;
+
+/** How many sharps or flats a name needs. */
+const marks = (p: { alter: number }) => Math.abs(p.alter);
+
 /**
  * The spelled name of a pitch at its sounding place, through the part's
- * transposition. Under a respelled key the name is the nearer to that key
- * of two, as read and moved twelve fifths by the respelling's step
- * (`movedIsNearer`), unless that one is past the octaves a chart writes
- * and the other is not (C0 and B#-1): the same sound either way.
+ * transposition. Under a respelled key a note alone keeps the writer's
+ * spelling moved with the key (the written key's function, as a program
+ * spells a transposed part), unless that needs two or more sharps or flats
+ * and the name as read needs fewer (an alto's written E in G♭ major is G,
+ * not F𝄪); both spellings go with it, for a chord's voicing to choose.
  */
-function soundingPitch(note: XNode, p: PartState): { name: string; octave: number } {
+function soundingPitch(note: XNode, p: PartState): Omit<Pitch, "root"> {
 	const alter = Math.round(num(textOf(child(note, "pitch"), "alter")));
 	const pitch = child(note, "pitch");
 	const step = textOf(pitch, "step");
@@ -260,11 +279,25 @@ function soundingPitch(note: XNode, p: PartState): { name: string; octave: numbe
 	const plain = at(0);
 	if (p.respell === null) return pitchName(plain);
 	const moved = at(p.respell.step);
-	const [near, far] = movedIsNearer(plain, moved, p.respell) ? [moved, plain] : [plain, moved];
-	const chosen = pitchName(near);
-	if (writable(chosen)) return chosen;
-	const other = pitchName(far);
-	return writable(other) ? other : chosen;
+	const spellings = { plain: pitchName(plain), moved: pitchName(moved) };
+	const alone = marks(moved) >= 2 && marks(plain) < marks(moved) ? "plain" : "moved";
+	const other = alone === "plain" ? "moved" : "plain";
+	return { ...inOctaves(spellings[alone], spellings[other]), spellings };
+}
+
+/**
+ * An attack's pitches in a chord symbol's voicing: under a respelled key,
+ * each spelled as the chord's root is (`moved`, from `chords.ts`'s
+ * `respelledHarmony`), unless that octave can't be written and the other
+ * can; as read otherwise.
+ */
+export function voicedPitches(a: Attack, moved: boolean | undefined): Pitch[] {
+	if (moved === undefined) return a.pitches;
+	return a.pitches.map((p) => {
+		if (!p.spellings) return p;
+		const { plain, moved: far } = p.spellings;
+		return { ...p, ...(moved ? inOctaves(far, plain) : inOctaves(plain, far)) };
+	});
 }
 
 const LYRIC_SYLLABIC = ["single", "begin", "middle", "end"] as const;

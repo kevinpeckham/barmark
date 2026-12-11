@@ -142,12 +142,17 @@ package uses [semantic versioning](https://semver.org/).
   part's chords as B𝄫, E𝄫 and F♭ (B𝄫 and E𝄫 as `?`, which barmark can't
   read). It now reads the key as the enharmonic one twelve fifths away
   (`key: A`; in any mode: B𝄫 minor is A minor, F𝄪 dorian is G dorian),
-  up to the part's next `<key>`, and the chords and notes under it as a
-  musician would spell them in that key: the key's own notes as A major's
-  (G♭ C♭ D♭ as A D E), and every other note as the key's nearest
-  chromatic note, from its flat second to its sharp fourth (the alto's
-  written C, a raised fourth, as D♯; its written E, B and A as G, D and
-  C). No sound changes. A chord barmark can't read so spelled takes its
+  up to the part's next `<key>`, and spells what it reads under it as a
+  musician would in that key. A chord symbol takes the key's nearest
+  chromatic root, from its flat second to its sharp fourth (the alto's
+  G♭, C♭ and D♭ as A, D and E; its written E7 and A7, conveniences for
+  F♭7 and B𝄫7, as G7 and C7; its written C, the raised fourth, as D♯),
+  and the chord's bass and voiced notes are spelled with it (written E
+  voiced E G♯ B as `G{G3 B3 D4}`). A single note, in a note set or a
+  melody, keeps the writer's spelling moved with the key (written G, D
+  and A, G♭ major's raised first, fifth and second, as A♯, E♯ and B♯),
+  unless that needs a double sharp or flat (written E as G, not F𝄪).
+  No sound changes. A chord barmark can't read so spelled takes its
   other spelling. Some notes the import left out before are now written:
   a note whose name, as the file spells it, falls outside octaves 0 to 8
   while its other spelling is inside (C♭0 rather than B-1) is written in

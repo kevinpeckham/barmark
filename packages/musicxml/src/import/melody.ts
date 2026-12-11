@@ -26,19 +26,20 @@ const soundsOf = (a: Attack) =>
 		.sort((x, y) => x - y)
 		.join(" ");
 
-/** The respelling an attack's names were read by (`read.ts`'s `keyOf`), as one key; "" for none. */
-const spellingOf = (a: Attack) => (a.respell ? `${a.respell.step} ${a.respell.signature}` : "");
-
-/** What is sounding: its names, its sounds, and the respelling its names were read by. */
+/** What is sounding: its names, its sounds, and whether they were read under a respelled key (`read.ts`'s `keyOf`). */
 const soundingOf = (a: Attack): Voicing => ({
 	names: keyOf(a),
 	sounds: soundsOf(a),
-	spelling: spellingOf(a),
+	respelled: a.respell !== undefined,
 });
 
-/** Whether an attack moves from the voicing: by name, or by sound where the two were spelled under different respellings. */
+/**
+ * Whether an attack moves from the voicing: by name, as always, where
+ * neither was read under a respelled key; by sound where either was, since
+ * a respelled name may be spelled either way.
+ */
 const movesFrom = (v: Voicing, a: Attack) =>
-	v.spelling === spellingOf(a) ? v.names !== keyOf(a) : v.sounds !== soundsOf(a);
+	v.respelled || a.respell ? v.sounds !== soundsOf(a) : v.names !== keyOf(a);
 
 const PUSHES = [frac(1, 2), frac(1, 4)];
 
@@ -92,7 +93,7 @@ function melodyBar(line: Attack[], bar: Bar, next: Bar | undefined, sounding: So
 	return melody;
 }
 
-type Voicing = { names: string; sounds: string; spelling: string };
+type Voicing = { names: string; sounds: string; respelled: boolean };
 type Sounding = { key: Voicing | null };
 
 /** The indices of the bars where a line's notes are a melody's. */

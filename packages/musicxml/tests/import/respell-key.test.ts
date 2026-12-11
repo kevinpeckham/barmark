@@ -67,20 +67,20 @@ describe("a key respelled as the enharmonic key a chart can write", () => {
 		const r = run(chords(key(-9), ["B", -2], ["E", -2]));
 		expect(r).toEqual({ text: "key: A\n| A | D |\n", messages: [] });
 		const notes = note("B", -2, 3) + note("C", 0, 4) + note("F", -1, 4) + note("A", -2, 4);
-		// C4 is A major's minor third, inside its harmonic chromatic scale (Bb to D#): it keeps its name, not B#3.
+		// A note alone keeps the writer's spelling moved with the key: Bbb major's C (its raised second) is A major's B#.
 		expect(run(measure(1, first(key(-9)), notes), "P1").text).toBe(
-			"key: A\n| {A3} {C4} {E4} {G4} |\n",
+			"key: A\n| {A3} {B#3} {E4} {G4} |\n",
 		);
 	});
 
-	test("a note whose nearer name is past the octaves a chart writes takes the other", () => {
-		// Under A major, Cb0 is nearer as B-1, which no note set writes: it stays Cb0, the same sound.
+	test("a note whose name is past the octaves a chart writes takes the other", () => {
+		// Under A major, Cb0 moved is B-1, which no note set writes: it stays Cb0, the same sound.
 		const flat = run(measure(1, first(key(-9)), note("C", -1, 0, 2) + note("B", -2, 3, 2)), "P1");
 		expect(flat).toEqual({ text: "key: A\n| {Cb0} {A3} |\n", messages: [] });
-		// Under G major, B#8 is nearer as C9: it stays B#8.
+		// Under G major, B#8 moved is C9: it stays B#8.
 		const sharp = run(measure(1, first(key(13)), note("B", 1, 8, 2) + note("F", 2, 4, 2)), "P1");
 		expect(sharp).toEqual({ text: "key: G\n| {B#8} {G4} |\n", messages: [] });
-		// C0 needs no fallback: C is inside A major's harmonic chromatic scale.
+		// C0 moved is B#-1: it stays C0.
 		expect(run(measure(1, first(key(-9)), note("C", 0, 0, 4)), "P1").text).toBe(
 			"key: A\n| {C0} |\n",
 		);
@@ -107,13 +107,92 @@ describe("a key respelled as the enharmonic key a chart can write", () => {
 		expect(run(chords(key(-6) + ALTO, ["C", 0])).text).toBe("key: A\n| D# |\n");
 	});
 
-	test("a voicing is spelled by the same rule as its chord", () => {
+	test("a voicing is spelled as its chord's root is", () => {
 		const chord = (step: string, alter: number, octave: number) =>
 			note(step, alter, octave, 4).replace("<note>", "<note><chord/>");
-		const voiced = note("E", 0, 4, 4) + chord("G", 1, 4) + chord("B", 0, 4);
-		// A comping part (a slash bar after): written E G# B sound G B D, not F##3 A##3 C##4.
-		const r = run(measure(1, first(key(-6) + ALTO), harmony("E") + voiced) + measure(2, "", SLASH));
-		expect(r).toEqual({ text: "key: A\n| G{G3 B3 D4} | / |\n", messages: [] });
+		const comp = (attrs: string, h: string, voiced: string) =>
+			run(measure(1, first(attrs), h + voiced) + measure(2, "", SLASH));
+		// The alto's written E (the writer's Fb) is G, plain: E G# B as G B D, not F##3 A##3 C##4.
+		const e = note("E", 0, 4, 4) + chord("G", 1, 4) + chord("B", 0, 4);
+		expect(comp(key(-6) + ALTO, harmony("E"), e)).toEqual({
+			text: "key: A\n| G{G3 B3 D4} | / |\n",
+			messages: [],
+		});
+		// Concert Gb in Bbb major is F# in A major, moved: Gb Bb Db as F# A# C#, not F# Bb C#.
+		const gb = note("G", -1, 4, 4) + chord("B", -1, 4) + chord("D", -1, 5);
+		expect(comp(key(-9), harmony("G", -1), gb).text).toBe("key: A\n| F#{F#4 A#4 C#5} | / |\n");
+		// The alto's written Bb (Gb major's III, V of vi) is C#, moved: Bb D F as C# E# G#.
+		const bb = note("B", -1, 4, 4) + chord("D", 0, 5) + chord("F", 0, 5);
+		expect(comp(key(-6) + ALTO, harmony("B", -1), bb).text).toBe(
+			"key: A\n| C#{C#4 E#4 G#4} | / |\n",
+		);
+	});
+
+	test("a voicing's note follows its chord even where alone it would be spelled otherwise", () => {
+		const chord = (step: string, alter: number, octave: number) =>
+			note(step, alter, octave, 4).replace("<note>", "<note><chord/>");
+		const comp = (h: string, voiced: string) =>
+			run(measure(1, first(key(-6) + ALTO), h + voiced) + measure(2, "", SLASH)).text;
+		// Written E7 is G7 (plain): its written D is F, where alone it would be E# (moved).
+		const e7 = note("E", 0, 4, 4) + chord("G", 1, 4) + chord("B", 0, 4) + chord("D", 0, 5);
+		const dom = "<harmony><root><root-step>E</root-step></root><kind>dominant</kind></harmony>";
+		expect(comp(dom, e7)).toBe("key: A\n| G7{G3 B3 D4 F4} | / |\n");
+		// Written Bb+ is C#+ (moved): its written F# is G##, where alone it would be A (plain).
+		const aug = note("B", -1, 4, 4) + chord("D", 0, 5) + chord("F", 1, 5);
+		const plus =
+			"<harmony><root><root-step>B</root-step><root-alter>-1</root-alter></root><kind>augmented</kind></harmony>";
+		expect(comp(plus, aug)).toBe("key: A\n| C#aug{C#4 E#4 G##4} | / |\n");
+	});
+
+	test("a voicing's note whose chord's spelling is past the octaves a chart writes takes the other", () => {
+		const chord = (step: string, alter: number, octave: number) =>
+			note(step, alter, octave, 4).replace("<note>", "<note><chord/>");
+		// Under G major the C chord is C, plain: its B#-1 as read can't be written, moved it is C0.
+		const voiced = note("B", 1, -1, 4) + chord("E", 0, 4) + chord("G", 0, 4);
+		const r = run(measure(1, first(key(13)), harmony("C") + voiced) + measure(2, "", SLASH));
+		expect(r.text).toBe("key: G\n| C{C0 E4 G4} | / |\n");
+	});
+
+	test("a slash chord's bass is spelled as its root is", () => {
+		const slash = (root: string, rootAlter: number, bass: string, bassAlter: number) =>
+			`<harmony><root><root-step>${root}</root-step><root-alter>${rootAlter}</root-alter></root><kind>major</kind><bass><bass-step>${bass}</bass-step><bass-alter>${bassAlter}</bass-alter></bass></harmony>${SLASH}`;
+		// Written E/C: G, plain, so its bass Eb, though alone the nearer name would be D#.
+		expect(run(measure(1, first(key(-6) + ALTO), slash("E", 0, "C", 0))).text).toBe(
+			"key: A\n| G/Eb |\n",
+		);
+		// Written Bb/D: C#, moved, so its bass E#, though alone the nearer name would be F.
+		expect(run(measure(1, first(key(-6) + ALTO), slash("B", -1, "D", 0))).text).toBe(
+			"key: A\n| C#/E# |\n",
+		);
+	});
+
+	test("a melody over the chords keeps the writer's spelling: A#, E# and B#", () => {
+		const sung = (step: string, octave: number, word: string) =>
+			`<note><pitch><step>${step}</step><octave>${octave}</octave></pitch><duration>1</duration><voice>1</voice><lyric><text>${word}</text></lyric></note>`;
+		// Written G, D and A in Gb major are its raised first, fifth and second: A#, E# and B# in A major.
+		const r = run(
+			measure(
+				1,
+				first(key(-6) + ALTO),
+				harmony("G", -1) +
+					sung("G", 4, "a") +
+					sung("D", 5, "b") +
+					sung("A", 4, "c") +
+					sung("G", 4, "d"),
+			),
+		);
+		expect(r).toEqual({
+			text: "part: AS = Alto Sax\nkey: A\nAS     | A                               |\nAS.Mel | {A#3}:a {E#4}:b {B#3}:c {A#3}:d |\n",
+			messages: [],
+		});
+	});
+
+	test("a note alone whose moved name needs a double sharp takes the name as read", () => {
+		// Written E in Gb major sounds G: moved it is F##, so G. Written Eb (moved D) and Bb (moved C#) as moved.
+		const notes = note("E", 0, 4, 1) + note("E", -1, 4, 1) + note("B", -1, 4, 2);
+		expect(run(measure(1, first(key(-6) + ALTO), notes), "P1").text).toBe(
+			"key: A\n| {G3} {F#3} {C#4} / |\n",
+		);
 	});
 
 	test("a chord whose nearer name barmark can't read takes the other", () => {
@@ -180,9 +259,10 @@ describe("a key respelled as the enharmonic key a chart can write", () => {
 			measure(1, `<divisions>2</divisions>${key(-9)}`, harmony("G", -1) + voicing(8)) +
 			measure(2, key(-6), `<note><rest/><duration>1</duration></note>${voicing(7)}`) +
 			measure(3, "", SLASH.replace("<duration>4</duration>", "<duration>8</duration>"));
-		// Bar 1 is read in A major (Gb4 Bb4 Db5 as F#4 Bb4 C#5), bar 2 in Gb major: the same sounds, struck again.
+		// Bar 1 is read in A major (the Gb chord as F#, its voicing with it: F#4 A#4 C#5), bar 2 in Gb major:
+		// the same sounds, struck again.
 		expect(run(measures)).toEqual({
-			text: "key: A\n| F#{F#4 Bb4 C#5} |\nkey: Gb\n| --_{Gb4 Bb4 Db5} / / / | / |\n",
+			text: "key: A\n| F#{F#4 A#4 C#5} |\nkey: Gb\n| --_{Gb4 Bb4 Db5} / / / | / |\n",
 			messages: [],
 		});
 	});
@@ -215,12 +295,12 @@ describe("a key respelled as the enharmonic key a chart can write", () => {
 		});
 	});
 
-	test("a note with both names past the octaves a chart writes keeps the nearer, left out", () => {
-		// B#9 sounds C10: under G major C is the nearer name, and neither octave is written.
+	test("a note with both names past the octaves a chart writes keeps the moved one, left out", () => {
+		// B#9 sounds C10: under G major its moved name is C10, and neither octave is written.
 		const doc = score([
 			{ id: "P1", name: "Alto Sax", measures: measure(1, first(key(13)), note("B", 1, 9, 4)) },
 		]);
-		expect(partOf(doc).measures[0]?.lines[0]?.[0]?.pitches).toEqual([
+		expect(partOf(doc).measures[0]?.lines[0]?.[0]?.pitches).toMatchObject([
 			{ name: "C", octave: 10, root: false },
 		]);
 	});
