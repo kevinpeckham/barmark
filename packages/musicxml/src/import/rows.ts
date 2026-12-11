@@ -223,10 +223,11 @@ function cellText(src: Source, key: string | null, i: number, first: boolean, la
 	return meter + placeWords(own.slots, words, own.unread, beats);
 }
 
-/** A bar's cells: its direction cells and rehearsal mark before it, its own cell, then `...` and directions after it. */
+/** A bar's cells: the directions it is entered with, its direction cells and rehearsal mark before it, its own cell, then `...` and directions after it. */
 function cellsOf(src: Source, key: string | null, i: number, first: boolean, last: Last): string[] {
 	const bar = src.bars[i] as BarInfo;
 	return [
+		...bar.enter,
 		...bar.before,
 		...(bar.rehearsal ? [`@${bar.rehearsal}`] : []),
 		cellText(src, key, i, first, last),

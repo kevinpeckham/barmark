@@ -44,6 +44,8 @@ export type Mark = {
 	node: XNode;
 	/** Written at offset 0 before any note, rest, harmony or forward of its measure, as Dorico writes a jump (`lead.ts`). */
 	lead?: boolean;
+	/** A lead jump, To Coda or Fine that acts on entering its measure, before it plays: the measure before closes a repeat (`lead.ts`). */
+	enter?: boolean;
 };
 
 export type ReadMeasure = {
