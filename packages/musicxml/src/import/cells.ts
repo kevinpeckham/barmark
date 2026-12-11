@@ -2,7 +2,7 @@
 import { type Meter, parseBarLine } from "barmark";
 import { cmp, type Frac, ZERO } from "../rhythm.js";
 import { type Event, placeBar } from "./grid.js";
-import type { Attack } from "./read.js";
+import { type Attack, writtenPitches } from "./read.js";
 
 /** A chord symbol read from a `<harmony>`: its slot symbol, and the program's text when that is `?`. */
 export type Chord = { at: Frac; slot: string; original: string | null };
@@ -73,20 +73,24 @@ function voicing(slot: string, pitches: Pitch[]): string | null {
 	return diagnostics.some((d) => d.severity === "error") ? null : text;
 }
 
-/** Whether an attack starts new notes (not a tie's continuation). */
-const attacked = (a: Attack) => a.kind === "notes" && !a.tieIn && a.pitches.length > 0;
+/** Whether an attack starts new notes a note set can write (not a tie's continuation). */
+const attacked = (a: Attack) => a.kind === "notes" && !a.tieIn && writtenPitches(a).length > 0;
+
+/** New notes none of which a note set can write: left out, a rest where they were. */
+export const leftOut = (a: Attack) =>
+	a.kind === "notes" && !a.tieIn && a.pitches.length > 0 && writtenPitches(a).length === 0;
 
 /** An attack without a chord: a note set, `--`, or nothing (a hold). */
 function attackSymbol(a: Attack): string | null {
-	if (a.kind === "rest") return "--";
-	return attacked(a) ? noteSet(a.pitches) : null;
+	if (a.kind === "rest" || leftOut(a)) return "--";
+	return attacked(a) ? noteSet(writtenPitches(a)) : null;
 }
 
 /** An attack's symbol: with a chord at its onset, the chord voiced by the notes it attacks (alone when they aren't all in it); else a note set, `--`, or a hold. */
 function symbolOf(a: Attack, chord: Chord | undefined, stray: () => void): string | null {
 	if (!chord) return attackSymbol(a);
 	if (!attacked(a)) return chord.slot;
-	const voiced = voicing(chord.slot, a.pitches);
+	const voiced = voicing(chord.slot, writtenPitches(a));
 	if (voiced === null) stray();
 	return voiced ?? chord.slot;
 }
