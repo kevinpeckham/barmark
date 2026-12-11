@@ -42,6 +42,15 @@ package uses [semantic versioning](https://semver.org/).
   the import now makes only the lines that have notes; the chart is the
   same as before.
 
+### Changed
+
+- **An ending numbered past 999 loses those numbers, with a warning.**
+  `<ending number="1-10000000">` took 2 seconds and 1.5 GB and ended in
+  an "importer bug" (a call stack overflow); 100,000,000 ran out of
+  memory. A chart numbers a pass with at most three digits, so an ending
+  now keeps its numbers up to 999, each once, and the import warns
+  "ending numbers past 999 left out". Endings up to 999 read as before.
+
 ## [0.12.2] - 2026-12-10
 
 ### Changed

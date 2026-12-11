@@ -166,6 +166,7 @@ export const LEFT_OUT = {
 	accents: "accents and articulations left out",
 	slurs: "slurs and ornaments left out",
 	grace: "grace notes left out",
+	passes: "ending numbers past 999 left out",
 } as const;
 
 export type LeftOut = keyof typeof LEFT_OUT;
@@ -476,35 +477,47 @@ function readDirection(d: XNode, p: PartState, cur: Cursor, measure: string): Ma
 	return marks;
 }
 
-/** `"1, 2"` and `"1-3"` as the numbers they name. */
-function endingNumbers(text: string): number[] {
-	return text.split(/[,\s]+/).flatMap((part) => {
+/**
+ * The highest ending number read: a chart numbers a pass with at most three
+ * digits (grammar 5.1), and no repeat plays more passes than the play
+ * order's bars (`MAX_EXPANDED_BARS`, 10,000) would allow anyway.
+ */
+const MOST_PASS = 999;
+
+/** `"1, 2"` and `"1-3"` as the numbers they name, each once, up to `MOST_PASS`; `past` when some were higher. */
+function endingNumbers(text: string): { numbers: number[]; past: boolean } {
+	const seen = new Set<number>();
+	let past = false;
+	for (const part of text.split(/[,\s]+/)) {
 		const [from, to] = part.split("-").map((x) => Number.parseInt(x, 10));
-		if (from === undefined || Number.isNaN(from)) return [];
+		if (from === undefined || Number.isNaN(from)) continue;
 		const last = to === undefined || Number.isNaN(to) ? from : to;
-		return Array.from({ length: Math.max(0, last - from) + 1 }, (_, i) => from + i);
-	});
+		past ||= Math.max(from, last) > MOST_PASS;
+		for (let n = from; n <= Math.min(Math.max(from, last), MOST_PASS); n++) seen.add(n);
+	}
+	return { numbers: [...seen], past };
 }
 
 /** A barline's ending; a one-bar ending starts on the left barline and stops on the right, so the flags merge across the measure's barlines. */
-function readEnding(b: XNode, raw: RawMeasure): void {
+function readEnding(b: XNode, p: PartState, raw: RawMeasure): void {
 	const ending = child(b, "ending");
 	const type = ending?.attrs.type;
 	if (!ending || (type !== "start" && type !== "stop" && type !== "discontinue")) return;
-	const numbers = endingNumbers(ending.attrs.number ?? "");
+	const { numbers, past } = endingNumbers(ending.attrs.number ?? "");
+	if (past) lose(p, "passes", raw.number);
 	const merged = raw.ending ?? { numbers, start: false, stop: false, discontinue: false };
 	if (merged.numbers.length === 0) merged.numbers = numbers;
 	merged[type] = true;
 	raw.ending = merged;
 }
 
-function readBarline(b: XNode, raw: RawMeasure): void {
+function readBarline(b: XNode, p: PartState, raw: RawMeasure): void {
 	const repeat = child(b, "repeat");
 	if (repeat?.attrs.direction === "forward") raw.repeatStart = true;
 	if (repeat?.attrs.direction === "backward")
 		raw.repeatEnd = { times: Math.max(1, intOf(repeat.attrs.times ?? "2")) };
 	if (b.attrs.location !== "left" && child(b, "fermata")) raw.fermataEnd = true;
-	readEnding(b, raw);
+	readEnding(b, p, raw);
 }
 
 /** The longest measure number and part name kept: the file's text, shown in messages and charts. */
@@ -552,7 +565,7 @@ const READERS: Record<string, Reader> = {
 		if (child(c, "frame")) lose(p, "frames", raw.number);
 		raw.harmonies.push({ at: plus(cur.at, offsetOf(c, p)), node: c });
 	},
-	barline: (c, _p, raw) => readBarline(c, raw),
+	barline: (c, p, raw) => readBarline(c, p, raw),
 };
 
 /** What a measure plays: once one is read, a mark is no longer its `lead`. */

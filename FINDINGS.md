@@ -770,6 +770,13 @@ showed the rule needed refining.
   closes up the empty lines there, keeping their order and a count past
   `MAX_LINES`; at four lines or fewer the layout is as before (the empty
   line in a part on staves 1 and 3 still names the other one `3`).
+  (3) `endingNumbers` expanded `1-100000000` into an array, which
+  `order.ts` then spread into `Math.max`. It now keeps each number once,
+  up to 999 (`MOST_PASS`, the chart grammar's three digits), and reports
+  the rest as a loss (`LEFT_OUT.passes`). Still open, in `order.ts`
+  (another change was in it): a row of a thousand endings each `1-999`
+  spreads a million numbers into `Math.max`, a stack overflow reported as
+  an importer bug, 1.4 s at 400 KB.
 - **What surprised us.** The review named `<root-alter>`; the same
   `repeat` was in five more places, one reached only through a
   transposition. Grep for `.repeat(` over anything a file sizes.

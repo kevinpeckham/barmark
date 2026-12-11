@@ -4,7 +4,7 @@ import { MAX_LINES } from "barmark";
 import { readHarmony } from "../../src/import/chords.js";
 import { parseXml } from "../../src/import/tree.js";
 import { importMusicXml } from "../../src/index.js";
-import { attributes, measure, measuresOf, note, xml } from "./helpers.js";
+import { attributes, measure, measuresOf, note, read, xml } from "./helpers.js";
 
 const CONCERT = { chromatic: 0, octave: 0, diatonic: null };
 const harmonyNode = (inner: string) => {
@@ -104,5 +104,31 @@ describe("a staff number of any size", () => {
 			expect(many.text).toBe(few.text);
 			expect(many.diagnostics).toEqual(few.diagnostics);
 		}
+	});
+});
+
+describe("an ending's numbers", () => {
+	const ended = (numbers: string) =>
+		xml`${measure(1, attributes("<divisions>1</divisions>") + `<harmony>${root("0")}<kind>major</kind></harmony>` + note("C", 4, 4) + `<barline location="right"><ending number="${numbers}" type="start"/></barline>`)}`;
+	const PAST = "ending numbers past 999 left out in measure 1";
+	const numbersOf = (text: string) => read(text).score?.parts[0]?.measures[0]?.ending?.numbers;
+	const messages = (text: string) => importMusicXml(text).diagnostics.map((d) => d.message);
+
+	test("stop at 999, the most a chart's ending can number, and say so", () => {
+		const range = ended("1-1000000");
+		expect(numbersOf(range)).toEqual(Array.from({ length: 999 }, (_, i) => i + 1));
+		expect(messages(range)).toContain(PAST);
+		expect(numbersOf(ended("2, 1000, 3"))).toEqual([2, 3]);
+		expect(messages(ended("2, 1000, 3"))).toContain(PAST);
+	});
+	test("are each read once", () => {
+		expect(numbersOf(ended("1-999, 1-999, 1-999"))).toHaveLength(999);
+		expect(numbersOf(ended("3, 1-3"))).toEqual([3, 1, 2]);
+	});
+	test("as before up to 999", () => {
+		expect(numbersOf(ended("1, 2"))).toEqual([1, 2]);
+		expect(numbersOf(ended("1-3"))).toEqual([1, 2, 3]);
+		expect(numbersOf(ended("998-999"))).toEqual([998, 999]);
+		expect(messages(ended("1-999")).some((m) => m.includes("ending numbers"))).toBe(false);
 	});
 });
