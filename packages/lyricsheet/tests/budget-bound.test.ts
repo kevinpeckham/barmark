@@ -55,24 +55,31 @@ test("no sheet is longer than its count", () => {
  * Found by Vercel's review of the pull request: counted without the `~`,
  * a bar of many one-letter chords wrote nearly twice its count.
  */
+/** A bar of `n` slots drawn from `kinds` in turn, in `meter`, its section played three times. */
+function denseChart(meter: string, n: number, kinds: readonly string[]): string {
+	const bar = Array.from({ length: n }, (_, i) => kinds[i % kinds.length]).join(" ");
+	return `time: ${meter}\n\n## A\n| ${bar} |\n\n## A\n\n## A\n`;
+}
+
+/** How far a chart's sheet is over its count: nothing when it is within it or refused. */
+function over(chart: string, options: LyricsheetOptions): string[] {
+	const r = exportLyricsheet(chart, options);
+	const count = chargeOf(chart, options);
+	return r.ok && r.text.length > count ? [`${r.text.length} > ${count}`] : [];
+}
+
 test("a dense bar with no words is no longer than its count, in a grid of any meter", () => {
-	const names = ["C", "D", "E", "F", "G", "A", "B"];
-	const dense = (n: number, kinds: readonly string[]) =>
-		Array.from({ length: n }, (_, i) => kinds[i % kinds.length]).join(" ");
-	const over: string[] = [];
-	for (const meter of ["4/4", "1/4", "6/8", "7/8"])
-		for (const n of [8, 64, 400, 2000])
-			for (const [what, bar] of [
-				["chords", dense(n, names)],
-				["note sets", dense(n, ["{C}", "{D4}", "C"])],
-				["others", dense(n, ["N.C.", "C", "--", "?", "/", "D"])],
-			] as const) {
-				const chart = `time: ${meter}\n\n## A\n| ${bar} |\n\n## A\n\n## A\n`;
-				for (const options of [{}, { diagrams: "guitar" as const }]) {
-					const r = exportLyricsheet(chart, options);
-					if (r.ok && r.text.length > chargeOf(chart, options))
-						over.push(`${what} x${n} in ${meter}: ${r.text.length} > ${chargeOf(chart, options)}`);
-				}
-			}
-	expect(over).toEqual([]);
+	const kinds = [
+		["C", "D", "E", "F", "G", "A", "B"],
+		["{C}", "{D4}", "C"],
+		["N.C.", "C", "--", "?", "/", "D"],
+	];
+	const charts = ["4/4", "1/4", "6/8", "7/8"].flatMap((meter) =>
+		[8, 64, 400, 2000].flatMap((n) => kinds.map((k) => denseChart(meter, n, k))),
+	);
+	const found = charts.flatMap((chart) => [
+		...over(chart, {}),
+		...over(chart, { diagrams: "guitar" }),
+	]);
+	expect(found).toEqual([]);
 });
