@@ -754,29 +754,41 @@ showed the rule needed refining.
 
 - **The symptom.** Two denial-of-service findings. `findGrid` and
   `chartFromRecording` with `chords.frameSec: 1e-9` over 10 seconds of
-  features took 1.6 s and 830 MB, and a run ending at frame 1e9 ran out
-  of 4 GB. `alignChart` with one bar of 1,000 chords played 10,000 times
+  features took 1.6 s and 830 MB, a run ending at frame 1e9 ran out of
+  4 GB, and 30,000 overlapping runs over 10 minutes at 1 ms frames took
+  7 s. `alignChart` with one bar of 1,000 chords played 10,000 times
   took 2.4 s and 1.4 GB only to refuse `chart-too-long`; 50,000 chords a
   bar ran out of memory.
-- **The causes.** `beatChords` keeps a label for every chord frame the
-  beats read, about `duration / frameSec` of them, and `readFrames`
-  checked only `frameSec > 0`. `alignChart` built every pad (an object per
+- **The causes.** `beatChords` kept a label for every chord frame the
+  beats read, about `duration / frameSec` of them, and wrote each run's
+  frames one by one (runs × frames when they overlap). `alignChart` built every pad (an object per
   slot of every played bar) before `alignPath` checked the bars' seconds.
 - **The fix.** `alignChart` asks `pathRefusal` (`align/path.ts`) from each
   bar's seconds (`chartBarTimes`, `align/bars.ts`) before any pad: the
   same refusals in the same order, no new limit. A chart within the
   recording's length can still be dense in slots (900,000 slots in 18 s of
   chart: 2.7 s, 700 MB), so `chart-too-dense` refuses past 100,000 slots
-  played (`MAX_CHART_SLOTS`, `align/align.ts`). The grid refuses a
-  `frameSec` that puts more than 100 chord frames in a feature frame
-  (`tooFine`, `grid/grid.ts`). Both limits are rows of the listen design's
-  §11.3.
-- **What surprised us.** A sparse vote over the runs' intervals, the
-  preferred fix for the frames, cannot be shown bit-identical: in frame
-  mode a run's start need not be whole, and the dense loop's `f++` from a
-  fractional start writes non-index keys that no beat reads, until float
-  rounding makes `f` whole (from `1e-17` the first increment gives exactly
-  1). Matching that would mean replaying the float walk. And `parseChart`
+  played (`MAX_CHART_SLOTS`, `align/align.ts`), a row of the listen
+  design's §11.3. `beatChords` keeps no label per frame: each run is the
+  interval of whole frames the dense loop would have written, the
+  overlaps are settled into disjoint pieces (the later run winning, a
+  disjoint-set walk over the runs' ends, `grid/labels.ts`), and each beat
+  counts its vote from the pieces in its frames: the same results at
+  about runs × log(runs) + beats + pieces, whatever `frameSec` is. A first
+  round refused a `frameSec` finer than a hundredth of a feature frame
+  instead; review showed it refused real input (a recording shorter than
+  one chroma window has no feature frame, and 1 ms runs at 8 kHz), so it
+  is gone. The dense function is kept as the tests' oracle
+  (`tests/helpers/dense-beat-chords.ts`, 4,000 seeded inputs in
+  `beats-intervals.test.ts`).
+- **What surprised us.** The dense function's odd corners are part of
+  what it returns, so the intervals have to reproduce them: in frame mode
+  a run's start need not be whole, and the loop's `f++` from a fractional
+  start writes keys no beat reads until float rounding makes `f` whole
+  (from `1e-20` the first step gives exactly 1; from `2 + 2⁻⁵¹`, the step
+  to 4), which `firstWhole` replays in at most about 55 steps; a frame
+  below 0, or past a fractional last frame, that no run wrote held no
+  label at all, and a beat can vote for that. And `parseChart`
   itself takes about a second on a 200 KB chart of one 100,000-slot bar,
   which `alignChart` pays before it can refuse; that is barmark's, not
   listen's.

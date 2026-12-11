@@ -352,36 +352,6 @@ describe("findGrid never throws", () => {
 		}
 	});
 
-	test("a frameSec finer than a hundredth of a feature frame: invalid input, before any frame is kept", () => {
-		const { duration, frames } = input.features;
-		const chords = { frameSec: 1e-9, runs: [{ start: 0, end: 1e6, label: "C" }] };
-		const r = findGrid({ ...input, chords });
-		const chordFrames = Math.ceil(duration / 1e-9);
-		expect(r).toEqual({
-			ok: false,
-			refusals: [
-				{
-					reason: "invalid-input",
-					message: `The chords' frameSec is too fine for the recording: ${chordFrames} chord frames over it, more than 100 for each of its ${frames} feature frames.`,
-					detail: { field: "chords.frameSec", chordFrames, limit: 100 * frames },
-				},
-			],
-			warnings: [],
-			reading: null,
-		});
-	});
-
-	test("a frameSec of a hundredth of a feature frame is read", () => {
-		const { duration, frames } = input.features;
-		const frameSec = duration / (100 * frames);
-		const chords = { frameSec, runs: [{ start: 0, end: 100 * frames, label: "C" }] };
-		expect(findGrid({ ...input, chords }).ok).toBe(true);
-		const finer = { ...chords, frameSec: duration / (100 * frames + 1) };
-		expect(refusedAs(findGrid({ ...input, chords: finer }))).toEqual([
-			["invalid-input", "chords.frameSec"],
-		]);
-	});
-
 	test("a bad run's index is in its detail", () => {
 		const r = findGrid({
 			...input,

@@ -15,16 +15,19 @@ package uses [semantic versioning](https://semver.org/).
   It is now refused before any slot is read. A 27-minute chart in 4/4 at
   300 beats a minute with 16 slots a bar plays about 32,000, so no real
   chart meets the limit.
-- **`findGrid` and `chartFromRecording` refuse a `chords.frameSec` finer
-  than a hundredth of a feature frame** (`invalid-input`, `detail.field:
-  "chords.frameSec"`, with `detail.chordFrames` and `detail.limit`). The
-  harmonic witness keeps a label for every chord frame the beats read, so
-  `frameSec: 1e-9` over 10 seconds took 1.6 s and 830 MB, and a run ending
-  at frame 1e9 ran out of memory. The finest `frameSec` read is now about
-  0.93 ms (0.85 ms at 48 kHz); ChordMini's frame is 93 ms.
 
 ### Fixed
 
+- **`findGrid` and `chartFromRecording` read any `chords.frameSec` above 0
+  at a cost that no longer grows with it.** The harmonic witness kept a
+  label for every chord frame the beats read, so `frameSec: 1e-9` over 10
+  seconds of features took 1.6 s and 950 MB with a run ending at frame
+  1e8, a run ending at frame 1e9 ran out of memory, and 30,000
+  overlapping runs over 10 minutes at 1 ms frames took 7 s. It now reads
+  the runs as intervals of frames, the later run winning where they
+  overlap, and counts each beat's vote from the pieces in its frames:
+  each of those takes about 0.1 to 0.3 s and 100 MB, whatever the run's
+  end. Every result is the same as before, chord, confidence and merging.
 - **`alignChart` refuses a chart too long for the recording before it
   builds anything per slot.** It used to read every slot of every played
   bar into pads first, then refuse `chart-too-long` or `too-long` from the
