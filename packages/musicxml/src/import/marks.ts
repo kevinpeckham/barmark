@@ -10,8 +10,17 @@ import type { Losses } from "./losses.js";
 import type { Mark, ReadMeasure } from "./read.js";
 import { child, children, textOf } from "./tree.js";
 
-/** A direction cell (grammar 5.2) or `...`: before the bar's first slot, or after its last. */
-export type Cell = { kind: Direction["kind"] | "fermata"; text: string; before: boolean };
+/**
+ * A direction cell (grammar 5.2) or `...`: before the bar's first slot, or
+ * after its last. `enter`: a jump, To Coda or Fine taken on entering the
+ * bar, once the repeat the bar before closes has played (`lead.ts`).
+ */
+export type Cell = {
+	kind: Direction["kind"] | "fermata";
+	text: string;
+	before: boolean;
+	enter?: true;
+};
 
 export type TempoMarks = {
 	/** A `<metronome>`, in quarter notes a minute. */
@@ -36,6 +45,8 @@ export type MeasureMarks = {
 	cells: Cell[];
 	/** The jump a `<sound>` makes with no words to name it, its `al` still to settle. */
 	soundJump: "D.C." | "D.S." | null;
+	/** Whether that jump is taken on entering the bar (`Cell.enter`). */
+	soundJumpEnters: boolean;
 	question: boolean;
 	tempo: TempoMarks;
 	feel: string | null;
@@ -78,6 +89,8 @@ const isBoldHeading = (mark: Mark) => aboveAtStart(mark) && mark.bold;
  * trailing `:` or `.` left out. Null when they aren't one.
  */
 function headingOf(mark: Mark, text: string, c: Context): string | null {
+	// Dorico writes a jump's words bold: they are the jump, not a heading.
+	if (mark.enter) return null;
 	if (isBoldHeading(mark)) return text;
 	if (!c.sections || !aboveAtStart(mark) || mark.node.attrs["font-style"] === "italic") return null;
 	return SECTION.exec(text)?.[1] ?? null;
@@ -103,6 +116,7 @@ const blank = (): MeasureMarks => ({
 	words: [],
 	cells: [],
 	soundJump: null,
+	soundJumpEnters: false,
 	question: false,
 	tempo: { metronome: null, sound: null, change: null, aTempo: false },
 	feel: null,
@@ -116,10 +130,16 @@ export function directionOf(text: string): Direction | null {
 	return cell?.length === 1 && only?.kind === "direction" ? only.direction : null;
 }
 
-/** A direction cell; only a sign (Segno, Coda) goes before the bar: a jump, To Coda and Fine act at its end, where play takes them. */
-function addCell(out: MeasureMarks, kind: Cell["kind"], text: string, start: boolean): void {
-	const before = start && (kind === "segno" || kind === "coda");
-	if (!out.cells.some((c) => c.kind === kind)) out.cells.push({ kind, text, before });
+/**
+ * A direction cell; only a sign (Segno, Coda) goes before the bar: a jump,
+ * To Coda and Fine act at its end, where play takes them, unless the mark
+ * is one taken on entering the bar (`Mark.enter`).
+ */
+function addCell(out: MeasureMarks, kind: Cell["kind"], text: string, mark: Mark): void {
+	if (out.cells.some((c) => c.kind === kind)) return;
+	if (mark.enter) out.cells.push({ kind, text, before: true, enter: true });
+	else
+		out.cells.push({ kind, text, before: atStart(mark) && (kind === "segno" || kind === "coda") });
 }
 
 /** "×3" beside a repeat played three times, or "repeat as needed" beside an open one. */
@@ -160,7 +180,7 @@ function feelWords(text: string, c: Context, out: MeasureMarks): boolean {
 function meaningful(mark: Mark, text: string, c: Context, out: MeasureMarks): boolean {
 	if (repeatWords(text, c.m) || tempoWords(text, out) || feelWords(text, c, out)) return true;
 	const direction = directionOf(text);
-	if (direction) addCell(out, direction.kind, printDirection(direction), atStart(mark));
+	if (direction) addCell(out, direction.kind, printDirection(direction), mark);
 	return direction !== null;
 }
 
@@ -219,9 +239,11 @@ function readSound(mark: Mark, out: MeasureMarks): void {
 	const tempo = Number(a.tempo);
 	if (a.tempo !== undefined && tempo > 0) out.tempo.sound = tempo;
 	for (const [attr, kind, text] of SOUND_CELLS)
-		if (a[attr] !== undefined) addCell(out, kind, text, atStart(mark));
-	if (a.dacapo === "yes" || a.dalsegno !== undefined)
+		if (a[attr] !== undefined) addCell(out, kind, text, mark);
+	if (a.dacapo === "yes" || a.dalsegno !== undefined) {
 		out.soundJump = a.dacapo === "yes" ? "D.C." : "D.S.";
+		out.soundJumpEnters = mark.enter === true;
+	}
 }
 
 /** A `<swing>` as a feel: straight, or a kind with an amount when it isn't the triplet feel. */
@@ -268,8 +290,8 @@ function readSwing(mark: Mark, out: MeasureMarks, c: Context): void {
 const READERS: Record<Mark["kind"], (mark: Mark, out: MeasureMarks, c: Context) => void> = {
 	words: readWords,
 	rehearsal: readRehearsal,
-	segno: (mark, out) => addCell(out, "segno", "Segno", atStart(mark)),
-	coda: (mark, out) => addCell(out, "coda", "Coda", atStart(mark)),
+	segno: (mark, out) => addCell(out, "segno", "Segno", mark),
+	coda: (mark, out) => addCell(out, "coda", "Coda", mark),
 	metronome: readMetronome,
 	sound: (mark, out) => readSound(mark, out),
 	swing: readSwing,
