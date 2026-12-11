@@ -750,6 +750,23 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### Numbers in a MusicXML file sized the import's work (2026-12-11, `@barmark/musicxml`)
+
+- **The symptom.** Files of a few hundred bytes took seconds and
+  gigabytes to import: `<root-alter>100000000</root-alter>` 9 s and
+  3.8 GB.
+- **The causes and fixes.** A number read from the file became a
+  repeat count. (1) Every alteration was spelled with `"#".repeat(alter)`:
+  a chord's root, bass and degrees, a note's pitch, a key's tonic, and a
+  root moved by a `<transpose>` whose `<diatonic>` disagrees with its
+  `<chromatic>` (that one was not in the review). `import/spell.ts` now
+  spells at most three sharps or flats and says when it can't; the
+  callers read such a chord as `?`, drop such a key and spell such a
+  note by its sound.
+- **What surprised us.** The review named `<root-alter>`; the same
+  `repeat` was in five more places, one reached only through a
+  transposition. Grep for `.repeat(` over anything a file sizes.
+
 ### Each part of an export read the chart again, and two table lookups were most of a read (2026-12-10, barmark and `@barmark/musicxml`)
 
 - **The symptom.** A 15-part, 500-bar big-band chart (100 KB) took 8 to 9

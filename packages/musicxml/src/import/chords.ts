@@ -2,7 +2,8 @@
 import { harteToBarmark, type Interval, parseChord } from "barmark";
 import { type Degree, intervalsOf } from "../harmony.js";
 import { KINDS } from "../kinds.js";
-import { writtenName } from "../written.js";
+import { writtenPitch } from "../written.js";
+import { accidentals } from "./spell.js";
 import { child, children, textOf, type XNode } from "./tree.js";
 
 export type Transpose = { chromatic: number; octave: number; diatonic?: number | null };
@@ -12,9 +13,10 @@ export type ReadChord = { slot: string; original: string | null };
 
 const UNKNOWN = (original: string | null): ReadChord => ({ slot: "?", original });
 
-const accidentals = (alter: number) => (alter > 0 ? "#".repeat(alter) : "b".repeat(-alter));
+/** What `nameOf` gives for an alteration no name can spell: never a note name. */
+const UNSPELLABLE = "?";
 
-/** A <root> or <bass>'s note name at concert pitch, or null when it has no step. */
+/** A <root> or <bass>'s note name at concert pitch, null when it has no step, `UNSPELLABLE` past any name. */
 function nameOf(node: XNode | undefined, prefix: "root" | "bass", by: Transpose): string | null {
 	const step = textOf(node, `${prefix}-step`);
 	if (!/^[A-G]$/.test(step)) return null;
@@ -24,7 +26,8 @@ function nameOf(node: XNode | undefined, prefix: "root" | "bass", by: Transpose)
 	const whole = Math.trunc(by.chromatic / 12);
 	const chromatic = by.chromatic - 12 * whole;
 	const diatonic = (by.diatonic ?? Math.round((by.chromatic * 7) / 12)) - 7 * whole;
-	return writtenName(`${step}${accidentals(alter)}`, { diatonic, chromatic });
+	const p = writtenPitch({ step, alter, octave: 4 }, { diatonic, chromatic });
+	return p.step + (accidentals(p.alter) ?? UNSPELLABLE);
 }
 
 function degreesOf(harmony: XNode): Degree[] {
@@ -37,13 +40,17 @@ function degreesOf(harmony: XNode): Degree[] {
 	});
 }
 
-const spelled = (i: Interval) => `${accidentals(i.alter)}${i.degree}`;
+const spelled = (i: Interval) => `${accidentals(i.alter) ?? UNSPELLABLE}${i.degree}`;
+
+/** Whether the intervals are some, each with an alteration a name can spell. */
+const spellable = (intervals: Interval[]) =>
+	intervals.length > 0 && intervals.every((i) => accidentals(i.alter) !== null);
 
 /** The chord symbol a kind and its degrees mean, or null when no named chord fits. */
 function byMeaning(root: string, kind: string, harmony: XNode): string | null {
 	const degrees = degreesOf(harmony);
 	const intervals = intervalsOf(kind, degrees);
-	if (intervals.length === 0) return null;
+	if (!spellable(intervals)) return null;
 	// A kind with its own shorthand and no degrees is named as barmark names that shorthand.
 	const shorthand = degrees.length === 0 ? KINDS.find((k) => k.kind === kind)?.harte : undefined;
 	const named = harteToBarmark(
@@ -86,9 +93,10 @@ export function readHarmony(node: XNode, transpose: Transpose): ReadChord {
 	const display = kindNode?.attrs.text ?? "";
 	if (kind === "none") return { slot: "N.C.", original: null };
 	const root = nameOf(child(node, "root"), "root", transpose);
-	if (root === null) return UNKNOWN(textOf(node, "function") || display || null);
 	const bassNode = child(node, "bass");
 	const bass = bassNode ? nameOf(bassNode, "bass", transpose) : null;
+	if (root === null || root.endsWith(UNSPELLABLE) || bass?.endsWith(UNSPELLABLE))
+		return UNKNOWN(textOf(node, "function") || display || null);
 	const slash = bass ? `/${bass}` : "";
 
 	const shown = `${root}${display}${slash}`;

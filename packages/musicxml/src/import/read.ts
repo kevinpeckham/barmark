@@ -5,6 +5,7 @@ import { cmp, type Frac, frac, minus, pickupMeter, plus, ZERO } from "../rhythm.
 import { writtenPitch } from "../written.js";
 import { moveLeadJumps } from "./lead.js";
 import type { Losses } from "./losses.js";
+import { accidentals, pitchName } from "./spell.js";
 import { child, children, textOf, type XNode } from "./tree.js";
 
 export type Attack = {
@@ -209,8 +210,7 @@ function soundingPitch(note: XNode, p: PartState): { name: string; octave: numbe
 		diatonic: by.diatonic + 7 * p.octave,
 		chromatic: by.chromatic + 12 * p.octave,
 	});
-	const mark = out.alter > 0 ? "#".repeat(out.alter) : "b".repeat(-out.alter);
-	return { name: out.step + mark, octave: out.octave };
+	return pitchName(out);
 }
 
 const LYRIC_SYLLABIC = ["single", "begin", "middle", "end"] as const;
@@ -339,12 +339,12 @@ function readNote(n: XNode, p: PartState, raw: RawMeasure, cur: Cursor): void {
 
 const intOf = (s: string | undefined) => Math.round(num(s ?? ""));
 
-/** Fifths of the key a major tonic names (F is -1, B is 5), as a note name. */
-function tonicName(fifths: number): string {
+/** Fifths of the key a major tonic names (F is -1, B is 5), as a note name; null past what a name can spell. */
+function tonicName(fifths: number): string | null {
 	const i = fifths + 1;
 	const letter = "FCGDAEB"[((i % 7) + 7) % 7] ?? "C";
-	const acc = Math.floor(i / 7);
-	return letter + (acc > 0 ? "#".repeat(acc) : "b".repeat(-acc));
+	const mark = accidentals(Math.floor(i / 7));
+	return mark === null ? null : letter + mark;
 }
 
 /** A `<key>` at sounding pitch: a transposing part's written key moves by the interval's fifths. */
@@ -355,7 +355,8 @@ function keyOf(k: XNode, p: PartState): Key | null {
 	const name = (mode in MODE_FIFTHS ? mode : "major") as Key["mode"];
 	const diatonic = p.diatonic ?? Math.round((p.chromatic * 7) / 12);
 	const sounding = num(fifthsText) + 7 * p.chromatic - 12 * diatonic;
-	return { tonic: tonicName(sounding - MODE_FIFTHS[name]), mode: name };
+	const tonic = tonicName(sounding - MODE_FIFTHS[name]);
+	return tonic === null ? null : { tonic, mode: name };
 }
 
 /** A `<time>`'s meter, as text `n/d`; null when it has none. */

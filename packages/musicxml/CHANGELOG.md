@@ -25,6 +25,16 @@ package uses [semantic versioning](https://semver.org/).
   ending (after the jump only the last ending is played, so a mark moved
   into an earlier one would never be reached); and a To Coda or Fine on
   the bar that carries the segno.
+- **A huge alteration no longer writes millions of sharps.** A 614-byte
+  file with `<root-alter>100000000</root-alter>` took 9 seconds and
+  3.8 GB to import, its chart 100 MB of `#`; a `<bass-alter>`,
+  `<degree-alter>`, a note's `<alter>`, a `<key>`'s `<fifths>` or a
+  `<transpose>` whose `<diatonic>` disagrees with its `<chromatic>` did
+  the same. A name is now spelled with at most three sharps or flats
+  (MusicXML's own accidentals stop at the triple sharp). Past that a
+  chord symbol is read as one barmark can't read (`?`, with the file's
+  own text, if any, as words), a key is not read, and a note is spelled
+  by its sound (`C#`). Alterations up to three read exactly as before.
 
 ## [0.12.2] - 2026-12-10
 
