@@ -274,6 +274,7 @@ seconds and bar numbers; `detail` has the numbers behind it.
 | `too-short` | align | The recording or the chart's render has no chroma frame. |
 | `too-long` | align | The warping's step table, `(n + 1)(m + 1)` cells for `n` chart and `m` recording frames, exceeds `DTW_MAX_CELLS`. Checked before anything is rendered. |
 | `chart-too-long` | align | The warping found no path: the chart runs more than twice as long as the recording. |
+| `chart-too-dense` | align | The chart plays more than 100,000 slots (`MAX_CHART_SLOTS`; a bar of holds counts one). The render sums every slot, so this bounds its cost. Checked before anything is built per slot, after the refusals the bars' seconds decide. |
 | `not-same-piece` | align | The tritone control's cost is under `ALIGNMENT_SAME_PIECE_RATIO` times the chart's, or the median local cost is over `ALIGNMENT_SAME_PIECE_LOCAL_COST`. |
 | `bars-off-middle` | align | The re-phase's trusted span covers less than `REPAIR_MIN_TRUSTED_SHARE` of the bar starts. |
 | `bar-one-far` | align | Bar one is more than one declared bar from where the music starts. |
@@ -419,6 +420,13 @@ from the chart's bar seconds and checked before anything is rendered or
 allocated; `too-long` names the limit and the counts. A browser host should lower `DTW_MAX_CELLS` to about 40 M
 (around 9 minutes). The grid has no quadratic stage; `MAX_GRID_BARS`
 (2,000 bars) bounds it.
+
+The render also does a little work for every slot the chart plays, so
+`alignChart` refuses `chart-too-dense` past 100,000 slots
+(`MAX_CHART_SLOTS`, about 0.25 s and 50 MB of pads): a 27-minute chart,
+the longest the default `DTW_MAX_CELLS` warps, in 4/4 at 300 beats a minute with 16 slots a bar plays about 32,000. The
+refusals the bars' seconds decide (`too-short`, `too-long`,
+`chart-too-long`) and this one come before any slot is read.
 
 ## Charts, pickups and groups
 

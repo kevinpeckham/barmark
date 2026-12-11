@@ -6,6 +6,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **`alignChart` refuses `chart-too-dense` when a chart plays more than
+  100,000 slots** (a bar of holds counts as one). The render draws every
+  slot, so a 200 KB chart of 900,000 slots within the recording's length
+  took 2.7 s and 700 MB to align, and longer charts ran out of memory.
+  It is now refused before any slot is read. A 27-minute chart in 4/4 at
+  300 beats a minute with 16 slots a bar plays about 32,000, so no real
+  chart meets the limit.
+
 ### Fixed
 
 - **`alignChart` refuses a chart too long for the recording before it

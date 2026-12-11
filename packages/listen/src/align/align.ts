@@ -112,8 +112,34 @@ function diagnosticsOf(parse: ChartParse): ListenWarning[] {
 }
 
 /**
+ * The most slots `alignChart` plays (new in this package, design §11.3):
+ * the chart's render sums every slot as a pad of its own, about 2 µs and
+ * 0.5 KB each, so 100,000 cost about 0.25 s and 50 MB. A 27-minute chart,
+ * the longest the default `DTW_MAX_CELLS` warps (against a 13-minute
+ * recording), at 300 beats a minute in 4/4 with 16 slots a bar plays
+ * about 32,000.
+ */
+const MAX_CHART_SLOTS = 100_000;
+
+/** The slots the chart plays, a bar of holds counted as its one pad: at least each bar's pads, read without building one. */
+function slotsPlayed(parse: ChartParse): number {
+	let slots = 0;
+	for (const bar of parse.bars) slots += Math.max(1, bar.slots.length);
+	return slots;
+}
+
+/** `chart-too-dense` when the chart plays more than `MAX_CHART_SLOTS` slots; null otherwise. */
+function tooDense(parse: ChartParse): Refused | null {
+	const slots = slotsPlayed(parse);
+	if (slots <= MAX_CHART_SLOTS) return null;
+	const message = `The chart plays ${slots} slots, over the limit of ${MAX_CHART_SLOTS}; the alignment renders each one.`;
+	return refused([refusal("chart-too-dense", message, { slots, limit: MAX_CHART_SLOTS })]);
+}
+
+/**
  * The chart's pad bars, or `no-bars` / `no-tempo`, or the path's refusals
- * the bar seconds decide (`pathRefusal`), all before any pad is built.
+ * the bar seconds decide (`pathRefusal`), or `chart-too-dense`, all before
+ * any pad is built.
  */
 function padBarsOf(
 	parse: ChartParse,
@@ -122,8 +148,8 @@ function padBarsOf(
 	s: Settings,
 ): PadBar[] | Refused {
 	const times = chartBarTimes(parse, tempo);
-	if (times.ok) return pathRefusal(times.bars, features, s) ?? padsOrRefusal(parse, tempo);
-	return timesRefusal(times);
+	if (!times.ok) return timesRefusal(times);
+	return pathRefusal(times.bars, features, s) ?? tooDense(parse) ?? padsOrRefusal(parse, tempo);
 }
 
 /** The pad bars, once their seconds have passed (`chartPadBars` refuses as `chartBarTimes` did). */
@@ -199,8 +225,10 @@ function alignChecked(c: Checked, s: Settings): AlignResult {
  * to 999, `declared` as `findGrid` reads it, `startAt` absent or a finite
  * number ≥ 0, `recording.id` a string); the chart read by barmark
  * (`chart-diagnostics` warned when it has any diagnostic) into its played
- * bars (`no-bars`, `no-tempo`); the warping (`alignPath`: `too-short`,
- * `too-long`, `chart-too-long`); the re-phase; the fit against the
+ * bars (`no-bars`, `no-tempo`); the warping's checks on the bars' seconds
+ * (`too-short`, `too-long`, `chart-too-long`), then `chart-too-dense` when
+ * it plays more than `MAX_CHART_SLOTS` slots, all before any pad is built;
+ * the warping (`alignPath`); the re-phase; the fit against the
  * declared bar, `beatsOf(meter) × 60 / tempo` when `declared` is given,
  * else the chart's median bar, with the same-piece gate (every reason that
  * holds, listed); the placements; then the timing map, checked by

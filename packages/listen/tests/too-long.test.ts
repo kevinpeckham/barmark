@@ -163,6 +163,35 @@ describe("alignChart refuses from the bar seconds, before any pad is built", () 
 		expect(r.ok ? [] : r.refusals).toMatchObject([{ reason: "no-tempo", detail: { bar: 1 } }]);
 	});
 
+	test("more than 100,000 slots played: chart-too-dense, no pads", () => {
+		// 10 bars of 10,001 slots: 20 s against a 10.3 s recording, so no seconds check refuses it.
+		freshPads();
+		const r = alignChart({ chart: dense(10_001, 10), features: featuresOf({ duration: 10.3 }) });
+		expect(r.ok ? [] : r.refusals).toEqual([
+			{
+				reason: "chart-too-dense",
+				message:
+					"The chart plays 100010 slots, over the limit of 100000; the alignment renders each one.",
+				detail: { slots: 100_010, limit: 100_000 },
+			},
+		]);
+		expect(r.ok ? null : r.alignment).toBeNull();
+		expect(pads).toHaveBeenCalledTimes(0);
+	});
+
+	test("exactly 100,000 slots played is aligned, every all-hold bar counted as one", () => {
+		freshPads();
+		const chart = `time: 4/4, tempo: 120\n## A x10\n|${" C".repeat(10_000)} |\n`;
+		const r = alignChart({ chart, features: featuresOf({ duration: 10.3 }) });
+		expect(r.ok ? [] : r.refusals.map((x) => x.reason)).not.toContain("chart-too-dense");
+		expect(pads).toHaveBeenCalledTimes(1);
+		const held = `time: 4/4, tempo: 120\n## A x2\n|${" C".repeat(49_999)} |\n| / |\n`;
+		freshPads();
+		const h = alignChart({ chart: held, features: featuresOf({ duration: 10.3 }) });
+		expect(h.ok ? [] : h.refusals.map((x) => x.reason)).not.toContain("chart-too-dense");
+		expect(pads).toHaveBeenCalledTimes(1);
+	});
+
 	test("a chart that fits builds its pads", () => {
 		freshPads();
 		alignChart({ chart: dense(4, 4), features: featuresOf({ duration: 10 }) });
