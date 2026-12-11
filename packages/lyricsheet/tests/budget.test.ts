@@ -66,6 +66,15 @@ describe("the work budget", () => {
 		expect(exportWithin(chart, {}, 139).ok).toBe(false);
 	});
 
+	test("a change is charged against the bar played before, across sections, as the writer writes it", () => {
+		// B's first bar is in D, as A's last was: no change line before it. Header 23; each grid 72;
+		// three bars of 12 and rows of 20; {comment: Key: D} and {key: D} once, before A's second bar.
+		const chart = "# T\n## A\n| C |\nkey: D\n| D |\n\n## B\n| E |\n";
+		const r = exportLyricsheet(chart);
+		expect(r.ok && r.text.split("{key: D}").length).toBe(2);
+		exact(chart, 23 + 2 * 72 + 3 * 32 + 18 + 9);
+	});
+
 	test("a refusal keeps the chart's warnings after its own", () => {
 		const r = exportLyricsheet(`${replayed(2000, 1000)}| C\n`);
 		refused(r);
