@@ -19,9 +19,12 @@ package uses [semantic versioning](https://semver.org/).
   E F, C D, then the coda. Its bold words are no longer read as a section
   heading (`## To Coda`).
   Still a bar late, as before: a D.C. or D.S. written there (moved onto
-  the repeat's last bar it would be taken on the first pass), and a To
-  Coda or Fine at the start of a second ending (after the jump the first
-  ending is not played, so a mark moved into it would never be reached).
+  the repeat's last bar it would be taken on the first pass), which
+  includes Dorico's own D.S. al Coda when the section before the coda
+  ends in a `:|`; a To Coda or Fine after a `:|` bar that is inside an
+  ending (after the jump only the last ending is played, so a mark moved
+  into an earlier one would never be reached); and a To Coda or Fine on
+  the bar that carries the segno.
 
 ## [0.12.2] - 2026-12-10
 

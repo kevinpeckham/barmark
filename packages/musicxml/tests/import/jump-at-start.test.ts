@@ -271,6 +271,83 @@ describe("where a jump at a measure's start acts, in play order", () => {
 		).toEqual([0, 1, 0, 2, 3, 0, 2, 4]);
 	});
 
+	// An ending runs over every measure under its bracket, not only the one that opens it.
+	test("a To Coda after a two-bar first ending stays on its bar", () => {
+		const coda = `${signs("coda")}<sound coda="c1"/>`;
+		expect(
+			orderOf(
+				segno + forward + bar,
+				ending(1, "start") + bar,
+				bar + ending(1, "stop", "right") + backward,
+				`${ending(2, "start")}<sound tocoda="c1"/>${bar}${ending(2, "discontinue", "right")}`,
+				`${bar}<sound dalsegno="s1"/>`,
+				coda + bar,
+			),
+		).toEqual([0, 1, 2, 0, 3, 4, 0, 3, 5]);
+	});
+
+	test("a To Coda after a :| that follows a finished pair of endings moves, however the last ending was closed", () => {
+		const coda = `${signs("coda")}<sound coda="c1"/>`;
+		for (const close of ["discontinue", "stop"])
+			expect([
+				close,
+				orderOf(
+					segno + forward + bar,
+					ending(1, "start") + bar + ending(1, "stop", "right") + backward,
+					ending(2, "start") + bar + ending(2, close, "right"),
+					forward + bar + backward,
+					`<sound tocoda="c1"/>${bar}`,
+					`${bar}<sound dalsegno="s1"/>`,
+					coda + bar,
+				),
+			]).toEqual([close, [0, 1, 0, 2, 3, 3, 4, 5, 0, 2, 3, 6]]);
+	});
+
+	test("a To Coda after a plain :|, on a bar that opens a first ending, moves", () => {
+		const coda = `${signs("coda")}<sound coda="c1"/>`;
+		expect(
+			orderOf(
+				segno + bar,
+				forward + bar + backward,
+				`${forward}${ending(1, "start")}<sound tocoda="c1"/>${bar}${ending(1, "stop", "right")}${backward}`,
+				ending(2, "start") + bar + ending(2, "discontinue", "right"),
+				`${bar}<sound dalsegno="s1"/>`,
+				coda + bar,
+			),
+		).toEqual([0, 1, 1, 2, 3, 4, 0, 1, 5]);
+	});
+
+	// On the segno's own bar the return from the D.S. never passes the bar
+	// before, so a mark moved there would never be taken: it stays.
+	test("a To Coda after a :|, on the bar that carries the segno, stays on its bar", () => {
+		const coda = `${signs("coda")}<sound coda="c1"/>`;
+		expect(
+			orderOf(
+				bar,
+				forward + bar + backward,
+				`${segno}<sound tocoda="c1"/>${bar}`,
+				`${bar}<sound dalsegno="s1"/>`,
+				coda + bar,
+			),
+		).toEqual([0, 1, 1, 2, 3, 2, 4]);
+	});
+
+	test("there, To Coda words beside a D.S. <sound> alone stay: no To Coda <sound> moves", () => {
+		const ms = measuresOf(
+			byDorico(
+				xml`${[
+					first(segno + bar),
+					forward + bar + backward,
+					`<sound dalsegno="s1"/>${words("To Coda")}${bar}`,
+				]
+					.map((b, i) => measure(i + 1, b))
+					.join("")}`,
+			),
+		);
+		expect(ms[1]?.marks.filter((k) => k.kind === "words")).toEqual([]);
+		expect(ms[2]?.marks.filter((k) => k.kind === "words").map((k) => k.text)).toEqual(["To Coda"]);
+	});
+
 	test("after the last ending, with no :|, it acts at that ending's end", () => {
 		expect(
 			orderOf(

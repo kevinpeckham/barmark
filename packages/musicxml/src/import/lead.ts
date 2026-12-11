@@ -16,9 +16,11 @@
  * D.C. or D.S. stays (moved there it would be taken on the repeat's first
  * pass), acting a bar late. A To Coda or Fine does move there: it does
  * nothing until the jump, and after the jump the repeat plays once
- * (`order.ts`). Unless that measure is in an ending: after the jump only
+ * (`order.ts`). Unless that measure is in an ending (after the jump only
  * the last ending is played, and a mark moved into an earlier one would
- * never be reached, so it stays too, a bar late. A `<sound>` or direction
+ * never be reached) or the mark's own measure carries the segno (the
+ * return from a D.S. never passes the measure before): then it stays too,
+ * a bar late. A `<sound>` or direction
  * whose `<offset>` is not 0 is not at the start.
  */
 import { directionOf, tidy } from "./marks.js";
@@ -64,7 +66,19 @@ const movesSound = (m: ReadMeasure, moving: Moving) =>
 	m.marks.some((k) => k.lead && k.kind === "sound" && splitSound(k, moving).moves !== null);
 
 /** What one part says of each measure, added to what the parts before said. */
-type Seen = { closes: Set<number>; inEnding: Set<number>; all: Set<number>; after: Set<number> };
+type Seen = {
+	closes: Set<number>;
+	inEnding: Set<number>;
+	segno: Set<number>;
+	all: Set<number>;
+	after: Set<number>;
+};
+
+/** Whether the measure carries the segno, drawn or named by a `<sound>`, as play looks for it (`order.ts`). */
+const hasSegno = (m: ReadMeasure) =>
+	m.marks.some(
+		(k) => k.kind === "segno" || (k.kind === "sound" && k.node.attrs.segno !== undefined),
+	);
 
 const startsEnding = (m: ReadMeasure) => m.ending?.start === true;
 const endsEnding = (m: ReadMeasure) => m.ending?.stop === true || m.ending?.discontinue === true;
@@ -73,6 +87,7 @@ const endsEnding = (m: ReadMeasure) => m.ending?.stop === true || m.ending?.disc
 function seeJumps(m: ReadMeasure, i: number, seen: Seen): void {
 	if (movesSound(m, ALL)) seen.all.add(i);
 	if (movesSound(m, AFTER_THE_JUMP)) seen.after.add(i);
+	if (hasSegno(m)) seen.segno.add(i);
 }
 
 function see(part: ReadMeasure[], seen: Seen): void {
@@ -89,7 +104,8 @@ function see(part: ReadMeasure[], seen: Seen): void {
 /** What moves from measure `i`'s start to the end of the measure before, null for nothing. */
 function movingAt(i: number, seen: Seen): Moving | null {
 	if (!seen.closes.has(i - 1)) return seen.all.has(i) ? ALL : null;
-	return seen.after.has(i) && !seen.inEnding.has(i - 1) ? AFTER_THE_JUMP : null;
+	const reached = !seen.inEnding.has(i - 1) && !seen.segno.has(i);
+	return seen.after.has(i) && reached ? AFTER_THE_JUMP : null;
 }
 
 /**
@@ -101,7 +117,13 @@ function movingAt(i: number, seen: Seen): Moving | null {
  * keeps the D.C. or D.S. of them all where it is.
  */
 export function moveLeadJumps(parts: ReadMeasure[][]): void {
-	const seen: Seen = { closes: new Set(), inEnding: new Set(), all: new Set(), after: new Set() };
+	const seen: Seen = {
+		closes: new Set(),
+		inEnding: new Set(),
+		segno: new Set(),
+		all: new Set(),
+		after: new Set(),
+	};
 	for (const part of parts) see(part, seen);
 	// Each part's own measures, so the work is the file's measures, never measures times parts.
 	for (const part of parts)
