@@ -1,4 +1,5 @@
 import { type ChartDiagnostic, type ChartParse, extractPart, parseChart } from "barmark";
+import { MAX_WRITTEN, workOf } from "./budget.js";
 import { comment } from "./changes.js";
 import { defineLines } from "./defines.js";
 import { gridSection } from "./grid.js";
@@ -53,16 +54,37 @@ function parsed(chart: string, options: LyricsheetOptions): Parsed {
 		: { ok: true, parse, whole, diagnostics };
 }
 
+/** Work past `MAX_WRITTEN`: refused, before any of the body is written. */
+const tooMuchWork = (limit: number, diagnostics: ChartDiagnostic[]): LyricsheetResult => ({
+	ok: false,
+	tooLarge: true,
+	diagnostics: [
+		refusal(
+			`the sheet would write more than ${limit.toLocaleString("en-US")} bars, beats, chords, words and syllables: it writes a section in full each time it is played, and each verse stacked on a section over the whole section, so play the longest sections fewer times or stack fewer verses on them`,
+		),
+		...diagnostics,
+	],
+});
+
 /**
  * The sheet after its header: text lines written before any bar, then
  * each section occurrence in play order. A sung one is a lyric
- * environment; one with no words a grid.
+ * environment; one with no words a grid. False, writing nothing, when
+ * that would pass the work budget.
  */
-function body(chart: string, p: Parsed & { ok: true }, options: LyricsheetOptions, out: Out): void {
+function body(
+	chart: string,
+	p: Parsed & { ok: true },
+	options: LyricsheetOptions,
+	out: Out,
+	limit: number,
+): boolean {
 	const sheet = sheetOf(chart, p.parse, options, out, p.whole);
 	const first = sheet.bars[0];
-	if (!first) return;
+	if (!first) return true;
 	const lay = layout(sheet);
+	const plan = occurrences(sheet);
+	if (workOf(plan, lay, limit) > limit) return false;
 	pushAll(
 		out.lines,
 		lay.header.map((text) => comment(text, undefined, out)),
@@ -75,11 +97,12 @@ function body(chart: string, p: Parsed & { ok: true }, options: LyricsheetOption
 		chorus: { last: null },
 		written: writtenOf(sheet),
 	};
-	for (const o of occurrences(sheet)) {
+	for (const o of plan) {
 		if (o.sung) lyricSection(o, out, context);
 		else gridSection(o, out, context);
 		previous.push(o);
 	}
+	return true;
 }
 
 /**
@@ -107,8 +130,20 @@ function joined(out: Out): string {
 	return `${lines.join("\n")}\n`;
 }
 
-/** A chart as a ChordPro lyric sheet, and what it could not carry. Never throws. */
+/**
+ * A chart as a ChordPro lyric sheet, and what it could not carry; refused
+ * (`tooLarge`) when it would write more than `MAX_WRITTEN`. Never throws.
+ */
 export function exportLyricsheet(chart: string, options: LyricsheetOptions = {}): LyricsheetResult {
+	return exportWithin(chart, options, MAX_WRITTEN);
+}
+
+/** `exportLyricsheet` with its work limit given: the tests' way to reach it with a small chart. */
+export function exportWithin(
+	chart: string,
+	options: LyricsheetOptions,
+	limit: number,
+): LyricsheetResult {
 	const p = parsed(chart, options);
 	if (!p.ok) return p;
 	const uses = options.diagrams === "guitar" ? new ChordUses() : null;
@@ -116,7 +151,7 @@ export function exportLyricsheet(chart: string, options: LyricsheetOptions = {})
 	pushAll(out.lines, headerLines(p.parse, options.title));
 	const headed = out.lines.length;
 	headerLosses(p.parse, out.losses, options.title);
-	body(chart, p, options, out);
+	if (!body(chart, p, options, out, limit)) return tooMuchWork(limit, p.diagnostics);
 	if (uses) defined(uses, out, headed);
 	const text = joined(out);
 	return { ok: true, text, diagnostics: p.diagnostics, losses: out.losses.list() };

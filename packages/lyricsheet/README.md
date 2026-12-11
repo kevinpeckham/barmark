@@ -35,7 +35,7 @@ type LyricsheetOptions = {
 
 type LyricsheetResult =
 	| { ok: true; text: string; diagnostics: ChartDiagnostic[]; losses: LyricsheetLoss[] }
-	| { ok: false; diagnostics: ChartDiagnostic[] };
+	| { ok: false; diagnostics: ChartDiagnostic[]; tooLarge?: true };
 
 type LyricsheetLoss = {
 	code: LyricsheetLossCode; // the table below
@@ -45,7 +45,7 @@ type LyricsheetLoss = {
 };
 ```
 
-`exportLyricsheet` never throws, on any chart or under Node or Bun. A chart with an error, an unknown `part` or no bars returns `{ ok: false, diagnostics }` and no text; with `part`, an error anywhere in the chart refuses too, since the words come from the whole chart (the singer's line), and the diagnostics are the whole chart's. Otherwise `text` is the sheet (one final newline, no tab, no control character, no trailing space), `diagnostics` the whole chart's warnings, each once, in line order, and `losses` what the sheet could not carry. With no `part`, the part written is the first declared one that writes a chord symbol, with the words the singer sings.
+`exportLyricsheet` never throws, on any chart or under Node or Bun. A chart with an error, an unknown `part` or no bars returns `{ ok: false, diagnostics }` and no text, as does one whose sheet would be too long (then with `tooLarge: true`; see "Known limits"); with `part`, an error anywhere in the chart refuses too, since the words come from the whole chart (the singer's line), and the diagnostics are the whole chart's. Otherwise `text` is the sheet (one final newline, no tab, no control character, no trailing space), `diagnostics` the whole chart's warnings, each once, in line order, and `losses` what the sheet could not carry. With no `part`, the part written is the first declared one that writes a chord symbol, with the words the singer sings.
 
 The [`barmark` command](https://www.npmjs.com/package/@barmark/cli) does the same from a terminal: `barmark export --lyricsheet chart.md --out chart.cho` (with `--part` and `--diagrams guitar`; `-` reads the chart from stdin).
 
@@ -157,6 +157,7 @@ ChordPro's own chord parser rejects some chord names `barmark` reads. The export
 - Verses stacked on the same bars are written one pass per verse, each with its chords (the `stacked-verses` loss): ChordPro has no stacking.
 - A section repeated by its heading's count is written pass by pass, not as a repeat.
 - A sheet writes one part's chords; the others are left out (`other-parts`).
+- A sheet that would write more than 2,000,000 bars, beats, chords, words and syllables (words and syllables counted with their length) is refused with `tooLarge: true` before any of it is written. Since every pass and every stacked verse is written in full, a short chart can ask for that much: one sung bar of 2,000 chords replayed by 1,000 headings, or 2,000 verses stacked on a 1,000-bar section. A chart that plays each of its bars once passes at up to 200 a bar (10,000 bars play at most); a 1,000-bar sung chart counts about 21,000.
 
 ## How it is checked
 

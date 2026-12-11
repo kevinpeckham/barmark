@@ -54,7 +54,12 @@ export type LyricsheetLoss = {
 
 export type LyricsheetResult =
 	| { ok: true; text: string; diagnostics: ChartDiagnostic[]; losses: LyricsheetLoss[] }
-	| { ok: false; diagnostics: ChartDiagnostic[] };
+	| {
+			ok: false;
+			diagnostics: ChartDiagnostic[];
+			/** Refused because the sheet would write more than the export's work budget (`MAX_WRITTEN`): the first diagnostic says so. */
+			tooLarge?: true;
+	  };
 
 /** One chord the body writes, with the voicing written after it and the bar it is in. */
 export type Use = { chord: ChordRecord; voicing: ChordRecord | null; bar: PlayedBar };

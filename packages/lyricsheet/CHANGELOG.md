@@ -6,6 +6,21 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **A chart whose sheet would be very long is refused.** A sheet writes
+  each section in full every time it is played and each stacked verse
+  over its whole section, so a short chart could ask for gigabytes: one
+  sung bar of 2,000 chords replayed 9,999 times (a 60 KB chart), or
+  32,000 verses stacked on a 10,000-bar section, ran for minutes or ran
+  out of memory. The export now counts what the sheet would write before
+  writing it (each bar, beat, chord, word and syllable, words by their
+  length) and past 2,000,000 returns `{ ok: false, tooLarge: true,
+  diagnostics }`, the first diagnostic saying why, in under a second.
+  `tooLarge` is a new optional field of the refusal; no chart in the
+  examples or the fixtures comes near the limit (the largest charges
+  1,027, a 1,000-bar sung chart 21,256).
+
 ### Fixed
 
 - **`diagrams: "guitar"` no longer keeps a record for every chord the

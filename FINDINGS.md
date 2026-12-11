@@ -750,6 +750,45 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### A lyric sheet writes every replay and every stacked verse in full, so its length had no bound (2026-12-11, `@barmark/lyricsheet`)
+
+- **The symptom.** Two denial-of-service findings. With `diagrams:
+  "guitar"`, one sung bar of 2,000 chords replayed by 3,000 headings (a
+  22 KB chart) took 5 s and 906 MB; at 20,000,000 chords written, 25 to
+  43 s and 3.4 GB. 32,000 verses stacked on one bar of a 1,000-bar section
+  (633 KB) took 28 s and 1.1 GB, writing 129 MB; at 10,000 bars it ran
+  past 120 s.
+- **The cause.** Three things. The define block kept a record for every
+  chord written and grouped them at the end (`out.uses`). The planner
+  gave every stacked verse its own copy of the section's bars and searched
+  all of it, words or not. And underneath both, the sheet itself: ChordPro
+  has no repeat and no stacking, so a section is written in full each time
+  it is played and each stacked verse over its whole section. That output
+  is what the chart says, and nothing bounded it: the parser's 10,000
+  played bars bound neither the chords in a bar nor the verses stacked on
+  it, and past a gigabyte the joined text would pass what a JavaScript
+  string holds (a `RangeError`, from a call documented never to throw).
+- **The fix.** `ChordUses` (`src/export/uses.ts`) keeps each name once
+  as chords arrive, with its voicings and, per bar number, the lowest
+  played bar, which is all `Losses` reports: memory no longer grows with
+  replays (906 to 172 MB). Stacked verses share one array of the bars
+  without their words, each verse's words found once by position
+  (`versesOf`, `versed` in `plan.ts`): planning 32,000 verses on 1,000
+  bars went from 464 ms and 372 MB to 48 ms and 167 MB. Then a work budget
+  (`src/export/budget.ts`, `MAX_WRITTEN` = 2,000,000), counted from the
+  plan before any of the body is written, refuses with `tooLarge: true`,
+  as the MusicXML and MIDI exports do. At the limit the costliest shape
+  measured takes 1.07 s and 111 MB; both findings' charts at their
+  claimed sizes are refused in under a second.
+- **What surprised us.** Only the memory of the define block was a
+  defect of the code; the time was the output's. A sparse planner alone
+  would have fixed nothing a user could measure (the writer then pays
+  the verses times the bars), and deduplicating uses alone left the
+  20,000,000-chord chart at 12 s. Both needed the budget, and the budget
+  needed the planner sparse first, or counting would have cost what
+  writing did. Counting stops as soon as it passes the limit, so a
+  refusal never costs more than the limit's count.
+
 ### Each part of an export read the chart again, and two table lookups were most of a read (2026-12-10, barmark and `@barmark/musicxml`)
 
 - **The symptom.** A 15-part, 500-bar big-band chart (100 KB) took 8 to 9
