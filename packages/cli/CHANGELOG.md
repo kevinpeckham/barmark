@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.24.3] - 2026-12-11
+
 ### Changed
 
 - **`barmark export` says why nothing was written when the export is too
@@ -14,6 +16,16 @@ package uses [semantic versioning](https://semver.org/).
   "`<out>` not written: the chart has errors", though the chart had
   none; it now prints "`<out>` not written: the export is too large".
   The exit status is 1, as before.
+- **`barmark import` reads more of what Dorico writes, and files with
+  very large numbers.** A D.S., D.C., To Coda or Fine that Dorico puts at
+  the start of the bar after a repeat is taken where Dorico plays it, and
+  `barmark export --musicxml` writes a To Coda or Fine leading an
+  ending's bar line so it plays as the chart does (@barmark/musicxml
+  0.12.3 has the details).
+- **`barmark export --lyricsheet` refuses a chart whose sheet would be
+  very long** (2,000,000 characters and the chart's own length), where
+  it ran for minutes or ran out of memory.
+- Uses @barmark/musicxml 0.12.3 and @barmark/lyricsheet 0.2.0.
 
 ## [0.24.2] - 2026-12-10
 
@@ -738,7 +750,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.2...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.3...HEAD
+[0.24.3]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.2...cli-v0.24.3
 [0.24.2]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.1...cli-v0.24.2
 [0.24.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.0...cli-v0.24.1
 [0.24.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.23.0...cli-v0.24.0
