@@ -2211,7 +2211,13 @@ choosing a fix, and ask where the retry would run.
     forward, now acts at the end of the measure before, with the words
     there that spell it, unless the mark is in the first measure or the
     measure before ends in a backward repeat
-    (`packages/musicxml/src/import/lead.ts`). Other writers are read as
+    (`packages/musicxml/src/import/lead.ts`). Since 2026-12-11 a To Coda
+    or Fine moves after a backward repeat too, unless that measure is in
+    an ending: it acts only after the jump, when the repeat plays once. A
+    D.C. or D.S. there, and a To Coda or Fine at the start of a second
+    ending, still act a bar late; the whole fix is a jump that acts on
+    entering its measure, in `order.ts` and in where `marks.ts` puts the
+    cell. Other writers are read as
     before: ireal-musicxml writes a jump at the start of the measure it
     ends. Read
     from the saved files, `rt-ds-al-coda` plays 10 bars and When the

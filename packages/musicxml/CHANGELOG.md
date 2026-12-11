@@ -6,6 +6,26 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **In a file Dorico wrote, a To Coda or Fine at the start of the bar
+  after a `:|` no longer plays one bar late.** 0.12.0 moved a jump
+  written at a measure's start to the end of the measure before, except
+  after a measure that closes a repeat, where it stayed on its own bar
+  and acted after it: `| C |`, `|: D :|`, a To Coda on `E`, `F`,
+  D.S. al Coda came back playing C D D E F, C D **E**, then the coda. A
+  To Coda or Fine does nothing until the jump, and after the jump a
+  repeat plays once, so it now moves there too and the chart plays C D D
+  E F, C D, then the coda. Its bold words are no longer read as a section
+  heading (`## To Coda`).
+  Still a bar late, as before: a D.C. or D.S. written there (moved onto
+  the repeat's last bar it would be taken on the first pass), which
+  includes Dorico's own D.S. al Coda when the section before the coda
+  ends in a `:|`; a To Coda or Fine after a `:|` bar that is inside an
+  ending (after the jump only the last ending is played, so a mark moved
+  into an earlier one would never be reached); and a To Coda or Fine on
+  the bar that carries the segno.
+
 ## [0.12.2] - 2026-12-10
 
 ### Changed
