@@ -80,7 +80,8 @@ export function chartDiagrams(blocks: SectionBlock[], parse: ChartParse): Diagra
 	const roles = rolesOf(parse);
 	const seen = new Set<string>();
 	const entries: DiagramEntry[] = [];
-	// A replay or a `%` draws the parser's same slots again: read them again only on a line that sings where they didn't, or the reverse.
+	// A replay or a repeat draws the parser's same slots array again, so it is read once (again only on a line that sings where it didn't, or the reverse).
+	// A written `%` has an array of its own, and is read each time.
 	const read = new Map<Slot[], boolean>();
 	for (const row of blocks.flatMap((b) => b.items.flatMap(rowsOf))) {
 		const role = roles.get(row.line);
