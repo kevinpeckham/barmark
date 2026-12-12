@@ -750,42 +750,45 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
-### MusicXML: text over unplayed bars, replays' verses and a stack-deep `Math.max` (2026-12-12, `@barmark/musicxml`)
+### MusicXML: text over unplayed bars, verses times bars, and spreads (2026-12-12, `@barmark/musicxml`)
 
 - **The symptoms.** Export: a chart whose jump puts it in play order,
   with 100,000 text lines over bars no pass plays (1.5 MB), took 14 s
-  in `exportMusicXml` and 1.5 GB. Import: a section sung again with
-  2,000 verses each sung once in a 2,000-bar replay (1 MB) ran past
-  120 s; 1,000 by 1,000, 9 s and 1.6 GB. A row of 700 endings each
-  numbered `1-999` gave "importer bug: Maximum call stack size
-  exceeded".
+  in `exportMusicXml` and 1.5 GB. Import: 2,000 verses each sung once
+  in a 2,000-bar replay (1 MB) ran past 120 s; the same in a 1,200-bar
+  first ending (330 KB), 15 s and 3.3 GB. A row of 700 endings each
+  `1-999`, one syllable of 700,000 elided parts (1.4 MB) and a note with
+  700,000 lyrics (20 MB) each gave "importer bug: Maximum call stack
+  size exceeded".
 - **The causes and fixes.** (1) `hangUnplayed` (`src/measures.ts`)
-  copied everything hung on an anchor for each unplayed bar; `hang` now
-  adds to one array per anchor: 2.5 s and 760 MB, writing the text
-  once. The budget never counted text lines (written once), so no count
-  changed. (2) `replayRows` (`import/verses.ts`) gives every verse a
-  cell in every bar of the replay: the output itself is verses times
-  bars, so it can't be made sparse without changing ordinary charts.
-  The parser charges a replay's verses per bar against one part's work
-  (`workFor(1)`, 100,000), so past that the chart could not be read
-  back anyway; `MOST_SUNG_AGAIN` (`import/write.ts`) leaves a replay's
-  words out past 100,000 cells over all replays, with a warning: the
-  two files above now take 0.9 s and 0.5 s; at the bound, 1.4 s and
-  325 MB. (3) `highest` (`import/order.ts`) and four more maxima spread
-  a file-sized array into `Math.max`; loops now.
-- **Still open.** An ending is one system however long, so the same
-  verses-times-bars rows come from a long first ending under many
-  verses on the ordinary path (1,200 by 1,200, 330 KB: 14 s and
-  3.3 GB, already an importer bug on main); the reviewers' `withLines`
-  memory (voices times measures) and the parser's expansion cap
-  reported as "importer bug: expansion stopped" were not reached.
-- **What surprised us.** The first timing test for (1), one text line
-  per unplayed bar, passed on the old code: a spread copies references
-  at memory speed, so the quadratic share only shows when the text is
-  many lines on few bars or the sizes are large. A differential checks
-  a path only if a mutant of it shows up: the first export generator
-  never hung two lines on one anchor, and reordering them changed
-  nothing until it did.
+  copied everything hung on an anchor for each unplayed bar; `hang` adds
+  to one array: 2.8 s and 790 MB, writing the text once. (2) A system's
+  or replay's rows give every verse a cell in every bar, so the chart
+  itself is verses times bars: it can't be sparse without changing
+  ordinary charts. The rows now share one budget, `lyricCellsFor` in
+  `import/write.ts`, charged before a row is built (`fitting` in
+  `import/verses.ts`); past it the lowest verses that fit are kept and
+  the self-check is told which were left out (one number a bar,
+  `keptTo`). The shapes above now take at most 1.6 s and 290 MB, a file
+  at the bound 1.3 s and 250 MB. (3) `Math.max(...)` and `push(...)`
+  of file-sized lists: `pushAll` and `most` (`src/arrays.ts`).
+- **A bound above the parser's is not one.** The first bound was the
+  parser's work for one part, 100,000. But the parser gives each stream
+  (a part, or each line of one) `workFor(streams)`, and a singer with
+  chords and a melody is two; bars and passes are charged from the same
+  budget. A file under that bound (250 verses over 400 bars) still ended
+  in "expansion stopped". The bound is now six of each bar's ten units
+  for the streams the chart writes, four left for the bar and its
+  passes, and a test holds it to the parser's own `workFor`. The
+  at-bound test had hidden this: `expect(x).not.toContain(
+  expect.stringContaining(…))` passes in Bun even when the string is
+  there. Assert the whole `diagnostics` instead.
+- **Our own fix was quadratic.** The first `fitting` marked each left-out
+  verse in each bar, verses times bars again (2.5 of 4 s in the
+  profile); a bar now keeps the highest verse kept.
+- **Still open.** The export's `rewrite` slices `w.out` per written-out
+  section; `withLines` memory is voices times measures; the parser's
+  expansion cap surfaces as "importer bug: expansion stopped".
 
 ### A lyric sheet writes every replay and every stacked verse in full, so its length had no bound (2026-12-11, `@barmark/lyricsheet`)
 

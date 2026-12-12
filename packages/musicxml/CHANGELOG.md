@@ -8,17 +8,22 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
-- **A replay's words past 100,000 verse-bars are left out, with a
-  warning.** A section sung again with new words gets a row for each
-  verse it sings on each of its lines, every verse a cell in every bar,
-  so a few syllables in a file could ask for verses times bars: 2,000
-  verses each sung once in a 2,000-bar replay (a 1 MB file) ran past
-  120 s, and 1,000 by 1,000 took 9 s and 1.6 GB, for a chart barmark
-  then refused to read ("expansion stopped"). Past 100,000 cells over
-  all replays, the parser's work for one part, a replay now sings its
-  section's first words and the import warns "a replay's words left
-  out: its section sung again past 100,000 verse-bars": those two files
-  import in 0.9 s and 0.5 s. A chart under the bound is unchanged.
+- **Lyric rows hold at most what barmark reads back, with a warning
+  past it.** Every verse a system or a replay sings gets a row with a
+  cell in each of its bars, so a few syllables in a file could ask for
+  verses times bars: 2,000 verses each sung once in a 2,000-bar replay
+  (a 1 MB file) ran past 120 s, and 1,200 by 1,200 in a long first
+  ending (330 KB) took 15 s and 3.3 GB. The rows now write at most
+  `lyricCellsFor(streams)` cells in all: six of the parser's ten work
+  units for each bar a stream may play, 30,000 for a singer with chords
+  and a melody, 19,998 with a guitar beside it, so a chart at the bound
+  reads back. Past it, each system or replay keeps its lowest verses
+  that fit and leaves the rest unsung, with the warning "verses past
+  30,000 lyric cells left out, not sung" (for a replay, "a replay's
+  verses past 30,000 lyric cells left out: with none, it sings its
+  section's first words"), naming the measure. Those files now import
+  in 1.6 s and 0.9 s, at most 290 MB; a file at the bound in 1.3 s and
+  250 MB. A 12-verse hymn of 40 bars writes 440 cells.
 
 ### Fixed
 

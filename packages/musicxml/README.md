@@ -133,10 +133,12 @@ and one still past after that is left out, with a warning when it is the
 key the chart would write; a note
 outside octaves 0 to 8 (as spelled) is left out with a warning. A part with more than four lines is read as its first line or the
 line that sings, so the empty lines between high staff numbers make no
-lines of their own. The rows of sections sung again with new words hold
-at most 100,000 cells in all (each verse a cell in each bar, what the
-parser lets a chart sing again); past that a replay sings its section's
-first words, with a warning.
+lines of their own. Lyric rows give every verse a cell in each bar of
+its system or replay, and write at most what barmark reads back: six of
+the parser's ten work units for each bar a stream may play (30,000 cells
+for a singer with chords and a melody, fewer with more parts). Past it a
+system or replay keeps its lowest verses that fit and leaves the rest
+unsung, with a warning naming the bound and the measure.
 
 ## What it writes
 
