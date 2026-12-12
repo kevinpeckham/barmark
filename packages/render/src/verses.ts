@@ -202,7 +202,9 @@ function onBeats(landing: Landing, key: string, verse: number, bare: boolean): S
 	if (!landing) return [];
 	const heard = verseIn(landing, key, verse);
 	const length = barLength(landing.bar.meter);
-	return placedOnce(heard, heard, `${length} ${bare}`, () => beats(heard, length, bare));
+	// Not keyed on `bare`: a verse's syllables are one singer's on one written bar, and whether that
+	// singer's melody is left out is the same for every replay of it in one layout.
+	return placedOnce(heard, heard, `${length}`, () => beats(heard, length, bare));
 }
 
 function beats(heard: PlayedSyllable[], length: number, bare: boolean): Syllable[][] {

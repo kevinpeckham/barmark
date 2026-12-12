@@ -775,9 +775,10 @@ showed the rule needed refining.
   (`weightOf`: items, cells, slots, a cell's verse lines and the
   characters of text they hold, no constant per kind) and stops past
   `MAX_LAID`, 4,000,000, with `tooLarge: true` and no blocks or diagrams.
-  The renderer counts each section's and each line's markup as it draws
-  it (`drawn` in `html.ts`: a line's length is counted, then replaced by
-  its section's whole; a sentinel thrown and caught in `drawnWithin`), and
+  The renderer counts each section's, line's, bar's, slot's and chord
+  notes' markup as it draws it (`drawn` in `html.ts`: a piece's length is
+  counted, then replaced by the whole it is part of; a sentinel thrown and
+  caught in `drawnWithin`), and
   stops past `MAX_DRAWN`, 60,000,000; the whole string is checked once
   more, so the header, diagram strip and diagnostics count too. Past
   either, the title and one message are drawn. The spreads are `most`
@@ -798,16 +799,40 @@ showed the rule needed refining.
   110 MB, the same at 40,000. The other counts the chart sets are bounded:
   an accidental's `.repeat` by the chord's written flats, the beat steps
   by 96, every `join` by items the weight counts.
+- **A third review, and Vercel's review of the pull request, found a line
+  built whole before it was counted.** Counted per line, one line of a
+  note set of 1,000 notes then 5,000 `%` (23 KB) was refused after 4.0 s
+  and 839 MB, 3,000 and 9,000 (45 KB) after 17.5 s and 4.0 GB. Each bar,
+  each slot and each chord's notes is now counted as it is made: 0.8 s and
+  160 MB, 0.95 s and 170 MB. What is still built before it is counted is
+  one slot (a note set's notes, as long as the token written) and one
+  bar's spoken text (its label and its chord notes said, about ten
+  characters a slot). One bar of 450,000 slots (879 KB) is refused in
+  8.4 s and 1.05 GB, 9,999 bars of 45 slots (918 KB) in 6.5 s and 905 MB,
+  most of it the parse and layout of the input (3.9 s, 740 MB).
+- **Two key parts of the shared placing were found untested.** The bar's
+  length must be in it: a section replayed in 6/8 and then 2/4 places its
+  syllables apart (the reviewer's generator, 114 differences without it);
+  now pinned by a test. Whether a singer's melody is left out was in it
+  and could not matter: a verse's syllables are one singer's on one written
+  bar, left out the same way on every replay in one layout. It is gone.
 - **The values, measured.** The parser's bar limit comes before the
   model's: at it 15 parts weigh 1.0 million, 25 parts 1.2 million, a part
   with words and two verses 72,000. Each kind of line replayed to about
   95 KB (rows, systems, lyric rows and syllables, sung rows, words, text,
   errors, directives, tempo changes, headings, repeats, endings, `%`) lays
   out in at most 0.34 s and 260 MB. With every option on, the costliest
-  found under 100 KB: 1,000 text lines replayed 1,600 times (10 KB), drawn
-  just under `MAX_DRAWN` in 0.6 s and 410 MB (Node 22: 0.9 s, 300 MB);
-  5,000 `key:` lines replayed 9,999 times (83 KB), refused in 0.7 s and
-  360 MB. Larger, as on main: 8,400 written rows of four bars (599 KB) in
+  found under 100 KB, each as on main: 1,000 lines of `中` replayed 1,600
+  times (12 KB), drawn just under `MAX_DRAWN` in 0.7 s and 630 MB, since
+  text outside Latin-1 makes the whole string two bytes a character
+  (120 MB for 60 million characters, before the pieces it was joined
+  from); `key: C`, `x`, `key: D`, `x` 300 times replayed 600 times
+  (8 KB), 0.6 s and 530 MB; 1,000 lines of `x` replayed 1,600 times
+  (10 KB), 0.6 s and 470 MB (Node 22: 0.9 s, 300 MB); 5,000 `key:` lines
+  replayed 9,999 times (83 KB), refused in 0.7 s and 360 MB. A
+  `MAX_DRAWN` of 50,000,000 would bring the first to about 530 MB
+  (estimated in proportion); it would refuse 15 parts past about 1,870
+  bars with every option on (2,240 now, scaled). Proposed, not made. Larger, as on main: 8,400 written rows of four bars (599 KB) in
   3.6 s and 630 MB (Node 22: 2.9 s, 460 MB). The largest
   ordinary charts that draw: 10,000 bars of four chords with words and
   two verses (26 million characters with every option); 15 parts of about
@@ -820,8 +845,9 @@ showed the rule needed refining.
 - **What surprised us.** That a budget counted "before anything is
   drawn" still let the model be built: the costly part of lines times
   replays was the layout, not the markup. And that the exact count is
-  smaller in the bundle than the prediction (607 bytes gzipped over
-  60,841 with the filler check and shared syllables, against 892) and
+  smaller in the bundle than the prediction (657 bytes gzipped over
+  60,841 with every count, the filler check and shared syllables,
+  against 892) and
   needs no proof that it bounds anything.
 - **The message was invisible.** Drawn as an error line with an empty
   source, it showed an empty box, with the text only in a tooltip and

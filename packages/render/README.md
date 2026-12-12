@@ -377,8 +377,8 @@ title and the line "This chart is too large to draw…" show instead. Two
 budgets decide it. `layoutChart` weighs each section as it is laid out
 (items, cells, slots, verse lines and the characters of text they hold)
 and stops past 4,000,000, returning the model with `tooLarge: true` and
-no blocks; the renderer counts its markup as it draws each section and
-line and stops past 60,000,000 characters. Ordinary charts are far below
+no blocks; the renderer counts its markup as it draws each section, line,
+bar and slot and stops past 60,000,000 characters. Ordinary charts are far below
 both: the parser's bar limit comes first, and 10,000 bars of four chords
 with words and two verses draw 26 million characters with every option. `layoutChart(text)` returns all of this as data, if
 you want to draw it yourself, and `typesetChord(parts)` with `glyphs`

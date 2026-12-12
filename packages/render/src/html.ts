@@ -229,8 +229,8 @@ const messageHtml = (message: string, options: RenderOptions, head = "") =>
 	`<div class="bm-chart" data-theme="${themeOf(options)}">${head}<div class="bm-error"><span class="bm-sr">Error: </span><code>${escapeHtml(message)}</code></div></div>`;
 
 /**
- * The most characters a chart's markup may take: each section and line is
- * counted as it is drawn, and past it the chart is refused. Measured
+ * The most characters a chart's markup may take: each section, line, bar,
+ * slot and chord's notes is counted as it is drawn, and past it the chart is refused. Measured
  * 2026-12-12 (FINDINGS, "The renderer drew every replay in full").
  */
 export const MAX_DRAWN = 60_000_000;
@@ -910,9 +910,12 @@ function rowCells(row: Row, settings: Settings, ending: string, part?: PartRow):
 			beats: beatLinesHtml(row.lyrics, i, i === firstBar),
 		};
 		const name = names[i] ?? null;
-		return isTacetCell(cell)
-			? tacetHtml(cell, name, marks, i === firstTacet)
-			: cellHtml(cell, name, marks, settings, sung);
+		// Each bar counted as it is made: a line of many bars stops at the first past the budget.
+		return drawn(settings, () =>
+			isTacetCell(cell)
+				? tacetHtml(cell, name, marks, i === firstTacet)
+				: cellHtml(cell, name, marks, settings, sung),
+		);
 	});
 }
 
@@ -1010,17 +1013,18 @@ function cellHtml(
 	cell: CellModel,
 	barNumber: BarName,
 	marks: string,
-	{ numerals, notes: ids }: Settings,
+	settings: Settings,
 	sung: Sung,
 ): string {
+	const { numerals, notes: ids } = settings;
 	const numeral =
 		numerals && cell.kind === "slots" && cell.key ? { style: numerals, key: cell.key } : null;
 	const said = [speakBar(barNumber, cell, numeral !== null), ...spokenErrors(cell), sung.words];
 	const spoken = `<span class="bm-sr">${escapeHtml(said.filter(Boolean).join(", "))}</span>`;
 	if (cell.kind !== "slots") return betweenBarsHtml(cell, spoken, marks);
 	const change = cell.tempoChange ? ` data-tempo-change="${cell.tempoChange}"` : "";
-	const notes = notesOf(cell, { numeral, pitches: sung.pitches, sung: sung.bar }, ids);
-	const [body, end] = barBody(cell, notes.view);
+	const notes = notesOf(cell, { numeral, pitches: sung.pitches, sung: sung.bar }, ids, settings);
+	const [body, end] = barBody(cell, notes.view, settings);
 	const numbers = sung.first ? verseNumbersHtml(sung.bar) : "";
 	const drawn = `<span class="bm-bar-body" aria-hidden="true">${body}</span>`;
 	// A lyric row's lines go under the bar body, in a stack that wraps with the bar.
@@ -1033,15 +1037,19 @@ function cellHtml(
  * attributes and what follows the body. Nothing changes without
  * `chordNotes`, or in a bar with no chord symbol.
  */
-function notesOf(cell: CellModel, view: View, ids: NoteIds | null) {
+function notesOf(cell: CellModel, view: View, ids: NoteIds | null, settings: Settings) {
 	const noted = ids ? notedChords(cell) : [];
 	if (!ids || noted.length === 0) return { view, stop: "", shown: "" };
-	const [stop, shown] = barNotes(noted, view, ids);
+	const [stop, shown] = barNotes(noted, view, ids, settings);
 	return { view: { ...view, notes: true as const }, stop, shown };
 }
 
 /** What a bar shows: its meter, its slots (or `%`), and "cut"; then the words after its last slot. */
-function barBody(cell: Extract<CellModel, { kind: "slots" }>, given: View): [string, string] {
+function barBody(
+	cell: Extract<CellModel, { kind: "slots" }>,
+	given: View,
+	settings: Settings,
+): [string, string] {
 	// Each unreadable slot takes its message in turn (barmark's grammar 2.3).
 	const view = {
 		...given,
@@ -1052,7 +1060,7 @@ function barBody(cell: Extract<CellModel, { kind: "slots" }>, given: View): [str
 		? `<span class="bm-meter"><span>${cell.meter.n}</span><span>${cell.meter.d}</span></span>`
 		: "";
 	const cut = cell.cut ? `<span class="bm-cut">cut</span>` : "";
-	const [written, end] = slotsWithWords(cell, view);
+	const [written, end] = slotsWithWords(cell, view, settings);
 	const slots = cell.simile ? `<span class="bm-simile">%</span>` : written.join("");
 	return [`${meter}${slots}${cut}`, end];
 }
@@ -1068,19 +1076,25 @@ function tacetHtml(cell: CellModel, n: BarName, marks: string, first: boolean): 
 function slotsWithWords(
 	cell: Extract<CellModel, { kind: "slots" }>,
 	view: View,
+	settings: Settings,
 ): [string[], string] {
 	const words = (at: number) =>
 		(cell.words ?? [])
 			.filter((w) => w.at === at)
 			.map((w) => escapeHtml(w.text))
 			.join(" ");
-	const slots = cell.slots.map((s, i) => {
-		const said = words(i);
-		const html = slotHtml(s, view);
-		return said
-			? `<span class="bm-worded"><span class="bm-words" part="words">${said}</span>${html}</span>`
-			: html;
-	});
+	// Each slot counted as it is made: a bar of many slots stops at the first past the budget.
+	// A `%` drawn as itself draws none of them, so none is counted.
+	const made = (f: () => string) => (cell.simile ? f() : drawn(settings, f));
+	const slots = cell.slots.map((s, i) =>
+		made(() => {
+			const said = words(i);
+			const html = slotHtml(s, view);
+			return said
+				? `<span class="bm-worded"><span class="bm-words" part="words">${said}</span>${html}</span>`
+				: html;
+		}),
+	);
 	const after = words(cell.slots.length);
 	return [
 		slots,
@@ -1248,12 +1262,23 @@ const notedChords = (cell: CellModel): ChordRecord[] =>
  * aria-hidden body. While the bar has focus, the box over it shows each chord
  * as drawn with its notes; it is aria-hidden, said by the description instead.
  */
-function barNotes(noted: ChordRecord[], view: View, ids: NoteIds): [string, string] {
+function barNotes(
+	noted: ChordRecord[],
+	view: View,
+	ids: NoteIds,
+	settings: Settings,
+): [string, string] {
 	const id = `${ids.prefix}-${ids.next++}`;
-	const said = speakChordNotes(noted, view.numeral?.key);
+	// Each chord's notes counted as they are made, before what is said of them all.
 	const items = noted
-		.map((r) => `<span class="bm-bar-note">${chordHtml(r, view)} ${notesLabel(r)}</span>`)
+		.map((r) =>
+			drawn(
+				settings,
+				() => `<span class="bm-bar-note">${chordHtml(r, view)} ${notesLabel(r)}</span>`,
+			),
+		)
 		.join("");
+	const said = speakChordNotes(noted, view.numeral?.key);
 	return [
 		` tabindex="0" role="group" aria-describedby="${id}"`,
 		`<span class="bm-bar-notes" part="chord-notes" aria-hidden="true">${items}</span><span id="${id}" hidden>${escapeHtml(said)}</span>`,

@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { parseHTML } from "linkedom";
-import { drawnWithin, loadErrorContent, MAX_DRAWN, shadowContent } from "../src/html.js";
+import {
+	drawnWithin,
+	loadErrorContent,
+	MAX_DRAWN,
+	type RenderOptions,
+	shadowContent,
+} from "../src/html.js";
 import { layoutChart, renderChart, renderChartUnwrapped } from "../src/index.js";
 import { layoutWithin, MAX_LAID, weightOf } from "../src/model.js";
 import type { RowItem, SectionBlock } from "../src/types.js";
@@ -23,6 +29,15 @@ const refused = (title = "# Amazing Grace\n") =>
 /** A line of 1,000 chords and `replays` replays of its section: each draws 47,504 characters. */
 const replayed = (replays: number, title = "# Amazing Grace\n") =>
 	`${title}## A\n| ${"C ".repeat(1000)}|\n${"## A\n".repeat(replays)}`;
+
+/** Syllables a slot holds, by section, row and verse: the 2/4 replay places verse 2 apart (pinned from main). */
+const SUNG_PLACING = [
+	[[[0, 1, 1, 0]], [[1, 1, 1, 0]]],
+	[[[0, 1, 1, 0]], [[1, 1, 1, 0]]],
+	[[[0, 1, 1, 0]], [[1, 1, 0, 1]]],
+];
+/** Syllables a beat holds in a lyric row on no melody, by section: the 2/4 replay is in eighths. */
+const BEATS_PLACING = [[[[1, 1, 1, 0]]], [[[1, 1, 1, 0]]], [[[1, 0, 0, 1, 0, 0, 1, 0]]]];
 
 describe("the model's budget", () => {
 	// 3,000 text lines replayed 3,000 times (21 KB) laid out 9 million items: 879 MB.
@@ -69,6 +84,25 @@ describe("the model's budget", () => {
 		);
 		const sungOf = (b: number) => sung.blocks[b]?.items[0] as RowItem;
 		expect(sungOf(1).verses?.[0]?.cells[0]).toBe(sungOf(0).verses?.[0]?.cells[0] as never);
+	});
+
+	test("a replay in another meter places its syllables for that meter", () => {
+		// The placing is shared only within one bar length: each replay here is in a new meter.
+		const sung =
+			"part: V = Voice, instrument: voice, lines: Mel Low, sings: Mel\n## C\nV.Mel | {A3} {D4}:Shen- {D4}:la {F4} |\nlyrics 2: | I_got Shen- |\ntime: 6/8\n## C\ntime: 2/4\n## C x2\n";
+		const beats =
+			"part: G = Guitar\n## C\nG | F G |\nlyrics 2: | I_got Shen- |\ntime: 6/8\n## C\ntime: 2/4\n## C x2\n";
+		const placing = (text: string, field: "verses" | "lyrics", options = {}) =>
+			layoutChart(text, options).blocks.map((b) =>
+				b.items.flatMap((i) => {
+					const row = i.kind === "system" ? i.rows.at(-1)?.row : i;
+					return row?.kind === "row"
+						? (row[field] ?? []).map((v) => v.cells.map((c) => c.map((x) => x.length)))
+						: [];
+				}),
+			);
+		expect(placing(sung, "verses")).toEqual(SUNG_PLACING);
+		expect(placing(beats, "lyrics", { melody: false })).toEqual(BEATS_PLACING);
 	});
 
 	test("refuses lines times replays at its real limit", () => {
@@ -151,12 +185,132 @@ describe("the markup's budget", () => {
 		expect(drawnWithin(model, text, options, whole.length - 1)).toBe("");
 	});
 
+	test("stops inside a bar of many slots", () => {
+		// One bar of 450,000 slots (900 KB) drew all its slots before it was counted.
+		const text = `| ${"C ".repeat(10000)}|\n`;
+		const model = layoutChart(text);
+		const block = model.blocks[0] as SectionBlock;
+		const row = block.items[0] as RowItem;
+		let read = 0;
+		const cells = row.cells.map((c) =>
+			c.kind === "slots"
+				? {
+						...c,
+						slots: c.slots.map((s) =>
+							s.kind === "chord"
+								? {
+										...s,
+										chord: new Proxy(s.chord, {
+											get: (t, k) => {
+												if (k === "parts") read++;
+												return t[k as keyof typeof t];
+											},
+										}),
+									}
+								: s,
+						),
+					}
+				: c,
+		);
+		const draw = (options: RenderOptions, limit?: number) =>
+			drawnWithin(
+				{ ...model, blocks: [{ ...block, items: [{ ...row, cells }] }] },
+				text,
+				options,
+				limit,
+			);
+		// With chord notes, each chord's notes too, made before the slots.
+		for (const options of [{}, { chordNotes: true }]) {
+			read = 0;
+			draw(options);
+			const whole = read;
+			read = 0;
+			expect(draw(options, 5_000)).toBe("");
+			// What came before the drawing reads each chord as often as the drawing does.
+			expect(read).toBeLessThan(whole * 0.6);
+		}
+	});
+
+	test("stops at the first bar past it in a line of many bars", () => {
+		// A line of fermatas: each a bar with no slots, counted as a whole.
+		const text = `| C | ${"... | ".repeat(2000)}\n`;
+		const model = layoutChart(text);
+		const block = model.blocks[0] as SectionBlock;
+		const row = block.items[0] as RowItem;
+		let read = 0;
+		const cells = row.cells.map((c) =>
+			c.kind === "fermata"
+				? new Proxy(c, {
+						get: (t, k) => {
+							if (k === "kind") read++;
+							return t[k as keyof typeof t];
+						},
+					})
+				: c,
+		);
+		const draw = (limit?: number) =>
+			drawnWithin(
+				{ ...model, blocks: [{ ...block, items: [{ ...row, cells }] }] },
+				text,
+				{},
+				limit,
+			);
+		draw();
+		const whole = read;
+		read = 0;
+		expect(draw(5_000)).toBe("");
+		expect(read).toBeLessThan(whole * 0.5);
+	});
+
+	test("a note set and many `%` after it stop at the first bar past it", () => {
+		// A note set of 1,000 notes then 5,000 `%` (23 KB) drew the whole line first: 4.0 s and 839 MB.
+		const text = `| {${"C4 ".repeat(200)}} | ${Array.from({ length: 500 }, () => "%").join(" | ")} |\n`;
+		const model = layoutChart(text);
+		const block = model.blocks[0] as SectionBlock;
+		const row = block.items[0] as RowItem;
+		let read = 0;
+		const proxied = new Map<object, object>();
+		const counted = (s: object & { kind: string; chord?: object }) => {
+			if (s.kind !== "chord" || !s.chord) return s;
+			const chord = s.chord;
+			if (!proxied.has(s))
+				proxied.set(s, {
+					...s,
+					chord: new Proxy(chord, {
+						get: (t, k) => {
+							if (k === "canonical") read++;
+							return t[k as keyof typeof t];
+						},
+					}),
+				});
+			return proxied.get(s);
+		};
+		const cells = row.cells.map((c) =>
+			c.kind === "slots" ? { ...c, slots: c.slots.map(counted) } : c,
+		);
+		const draw = (limit?: number) =>
+			drawnWithin(
+				{ ...model, blocks: [{ ...block, items: [{ ...row, cells } as never] }] },
+				text,
+				{},
+				limit,
+			);
+		draw();
+		const whole = read;
+		read = 0;
+		expect(draw(50_000)).toBe("");
+		expect(read).toBeLessThan(whole * 0.6);
+	});
+
 	test("a row beside a far wider one is refused before its filler is made", () => {
 		// 8,400 bars on one line, then 5,600 lines of one bar (67 KB): the filler ran out of memory.
 		const text = "## A\n| C | D |\n| C |\n";
 		const model = layoutChart(text);
 		const block = { ...(model.blocks[0] as SectionBlock), columns: 1e9 };
 		expect(drawnWithin({ ...model, blocks: [block] }, text, {})).toBe("");
+		// Fewer gaps than characters left, but more than fit once each is drawn: 2.45 billion characters.
+		const gaps = { ...(model.blocks[0] as SectionBlock), columns: 50_000_001 };
+		expect(drawnWithin({ ...model, blocks: [gaps] }, text, {})).toBe("");
 		const wide = `## A\n| ${"C | ".repeat(4000)}\n${"| C |\n".repeat(8000)}`;
 		expect(renderChartUnwrapped(wide)).toContain(MESSAGE);
 	});
