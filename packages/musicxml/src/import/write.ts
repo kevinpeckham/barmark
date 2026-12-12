@@ -6,7 +6,7 @@
  * when its words are new). The importer parses what it wrote:
  * an error there is an importer bug, reported as one.
  */
-import { type ChartParse, parseChart, printParsed } from "barmark";
+import { type ChartParse, MAX_EXPANDED_BARS, parseChart, printParsed } from "barmark";
 import { metersOf, settleEndings } from "./endings.js";
 import type { Losses } from "./losses.js";
 import type { Words } from "./lyrics.js";
@@ -46,7 +46,20 @@ type Writer = {
 	written: number[];
 	/** Each written bar (its index in `src.bars`) and what it sings, every pass and replay of it: a measure, under the rows of a written bar. What it means is read once the rows are written. */
 	sung: [number, RowBar][];
+	/** The cells replays' rows may still hold (`MOST_SUNG_AGAIN`). */
+	again: number;
+	losses: Losses;
 };
+
+/**
+ * The most cells the rows of replays hold, all replays together: a
+ * replay's rows give every verse it sings a cell in every bar, so a few
+ * syllables could ask for verses times bars. The parser's work for one
+ * part (`workFor(1)`, ten times `MAX_EXPANDED_BARS`) is what a chart may
+ * sing again, so a chart with more could not be read back; past it a
+ * replay sings its section's first words, with a warning.
+ */
+export const MOST_SUNG_AGAIN = MAX_EXPANDED_BARS * 10;
 
 /** The measures of bars `s` (indices in `src.bars`). */
 const measuresIn = (w: Writer, s: Span) => w.src.bars.slice(s.from, s.to).map((b) => b.index);
@@ -229,7 +242,21 @@ function replayed(w: Writer, section: Section, root: Section, systems: System[])
 	const lines = systems
 		.filter((x) => x.from >= root.from && x.to <= root.to)
 		.map((x) => Array.from({ length: x.to - x.from }, (_, k) => x.from - root.from + k));
-	const rows = replayRows(w.verses, rowBars(w, section), measuresIn(w, root), lines);
+	const { rows, cells } = replayRows(
+		w.verses,
+		rowBars(w, section),
+		measuresIn(w, root),
+		lines,
+		w.again,
+	);
+	if (cells > w.again)
+		w.losses.add(
+			"sungAgain",
+			"a replay's words left out: its section sung again past 100,000 verse-bars",
+			undefined,
+			w.src.bars[section.from]?.measure,
+		);
+	else w.again -= cells;
 	// With no rows of its own, a replay sings the root's rows as the root does.
 	const from = rows.length > 0 ? section.from : root.from;
 	for (let k = 0; k < section.to - section.from; k++) mean(w, root.from + k, from + k);
@@ -341,6 +368,8 @@ export function writeChart(
 		last: allLines(src),
 		written: [],
 		sung: [],
+		again: MOST_SUNG_AGAIN,
+		losses,
 	};
 	const lines = [
 		...titleLine(score.title),

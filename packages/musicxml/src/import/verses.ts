@@ -329,20 +329,26 @@ const barWords = (events: SungEvent[] | undefined) =>
  * section is written in (`lines`, positions in the section by written
  * line), each verse's rows starting again at its first line; a replay
  * that sings nothing breathes through. None when the words are the same.
+ * Every verse has a cell in every bar, so the rows hold the verses times
+ * the bars: past `most` cells, none are built and the answer is how many
+ * there would be.
  */
 export function replayRows(
 	v: Verses | null,
 	replay: RowBar[],
 	root: number[],
 	lines: number[][],
-): string[] {
+	most = Number.POSITIVE_INFINITY,
+): { rows: string[]; cells: number } {
 	const same = (b: RowBar, k: number) =>
 		barWords(v?.words.bars[b.measure]) === barWords(v?.words.bars[root[k] ?? -1]);
-	if (!v || replay.every(same)) return [];
+	if (!v || replay.every(same)) return { rows: [], cells: 0 };
 	const sung = versesOver(v, replay);
 	const verses = sung.length > 0 ? sung : [1];
+	const cells = verses.length * replay.length;
+	if (cells > most) return { rows: [], cells };
 	const numbered = verses.some((verse) => verse !== 1);
-	return verses.flatMap((verse) =>
+	const rows = verses.flatMap((verse) =>
 		lines.map((line) =>
 			row(
 				v,
@@ -352,6 +358,7 @@ export function replayRows(
 			),
 		),
 	);
+	return { rows, cells };
 }
 
 /** A syllable as the self-check compares it: who sings it, its verse, its onset as a share of its bar, what it says and whether it lands on a note. */

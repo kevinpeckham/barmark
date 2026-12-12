@@ -6,6 +6,20 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **A replay's words past 100,000 verse-bars are left out, with a
+  warning.** A section sung again with new words gets a row for each
+  verse it sings on each of its lines, every verse a cell in every bar,
+  so a few syllables in a file could ask for verses times bars: 2,000
+  verses each sung once in a 2,000-bar replay (a 1 MB file) ran past
+  120 s, and 1,000 by 1,000 took 9 s and 1.6 GB, for a chart barmark
+  then refused to read ("expansion stopped"). Past 100,000 cells over
+  all replays, the parser's work for one part, a replay now sings its
+  section's first words and the import warns "a replay's words left
+  out: its section sung again past 100,000 verse-bars": those two files
+  import in 0.9 s and 0.5 s. A chart under the bound is unchanged.
+
 ### Fixed
 
 - **Text over bars that never play no longer makes the export
