@@ -6,6 +6,70 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Lyric rows are bounded by what barmark charges to sing them, with a
+  warning past it.** Every verse a system or a replay sings gets a row
+  with a cell in each of its bars, so a few syllables in a file could
+  ask for verses times bars: 2,000 verses each sung once in a 2,000-bar
+  replay (a 1 MB file) ran past 120 s, and 1,200 by 1,200 in a long
+  first ending (330 KB) took 15 s and 3.3 GB. barmark charges a bar a
+  unit for each verse it sings each time it is played again (a replay,
+  a repeat's later pass, the return of a D.C. or D.S.), the singer's
+  notes included, from each stream's `workFor(streams)`. The import now
+  charges each system's rows for every later play of its bars and each
+  replay's for every play, from the file's own play order, and keeps
+  the total within `lyricCellsFor(streams)`: six of the parser's ten
+  units for each bar a stream may play (30,000 for a singer with chords
+  and a melody, 19,998 with a guitar beside it), the other four left for
+  the bars and their passes. Before any row is written, a replay that
+  sings its section's words adds its plays to the section's bars, so
+  the section's rows are charged for it, and a replay that sings other
+  words sets aside its lowest verse, which it always keeps (at most two
+  units a bar it plays, the singer's notes included, so the set-asides
+  always fit). What is guaranteed: the rows the import keeps never make
+  barmark stop for the verses it sings again, as long as the chart's
+  bars and passes take at most three units a bar played. They can take
+  four, and a system's own notes are charged as it is written, not set
+  aside, so one shape still stops barmark: a section of 30,000 verses,
+  then a one-bar section with a fermata replayed 4,000 times (6.4 MB;
+  an importer bug, as on main).
+  Past the bound, each system or replay keeps its lowest verses that
+  fit and leaves the rest unsung, with the warning "verses past 30,000
+  lyric cells left out, not sung" (for a replay, "a replay's verses past
+  30,000 lyric cells left out, not sung"), each measure named once.
+  Those files now import in 1.2 s and 0.7 s, at most 290 MB; a section
+  singing 20,000 verses replayed 100 times with other words imports in
+  0.9 s (1.5 MB, 250 MB), its section cut to fit, and 50,000 verses
+  replayed 2,000 times in 2.1 s (4.8 MB, 410 MB); a file at the bound costs in step with its
+  size (1.1 s and 260 MB at 1 MB, 3.0 s and 532 MB at 3.5 MB). Known:
+  when the import leaves a jump out (a D.S. barmark can't place), the
+  plays are still counted along that jump, so a later counted repeat is
+  charged for fewer passes than barmark plays; the four units kept back
+  absorbed it in every file tried. Real scores sit far below the bound,
+  D.C. or D.S. al Coda included: 20 verses over 64 bars
+  charge 1,280 of 30,000; four singers with 2 verses over 300 bars, 600
+  of 7,500; 3 verses over 400 bars with five streams, 1,200 of 12,000.
+
+### Fixed
+
+- **A row of many wide endings no longer ends in an importer bug.** A
+  row of 700 endings each numbered `1-999` had its highest number found
+  by spreading 699,300 numbers into `Math.max`, which overflowed the
+  stack ("importer bug: Maximum call stack size exceeded"); it is now
+  written once each, as a row of 500 was. The other maxima over a
+  file's measures, parts and staves are loops too, and so is every
+  push of a list a file sizes: one syllable of 700,000 elided parts
+  (1.4 MB) or a note with 700,000 lyrics gave the same importer bug.
+
+- **Text over bars that never play no longer makes the export
+  quadratic.** When a jump puts a chart in play order, the text lines of
+  bars no pass plays go after the played bar before them, and the text
+  gathered so far was copied again for each such bar. A 1.5 MB chart of
+  100,000 text lines over unplayed bars took 14 s in `exportMusicXml`
+  and 1.5 GB; it now takes 2.5 s and 760 MB, the cost of writing that
+  text once. The output is unchanged.
+
 ## [0.13.0] - 2026-12-11
 
 ### Changed

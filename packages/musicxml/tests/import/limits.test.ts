@@ -375,3 +375,34 @@ describe("a text line in a score of parts", () => {
 		expect(line("part:")).toBe("\\part:");
 	});
 });
+
+test("a row of 700 endings each numbered 1-999 is written once each, with no importer bug", () => {
+	// Their highest number was found by spreading 699,300 numbers into `Math.max`: a stack overflow.
+	const harmony = "<harmony><root><root-step>C</root-step></root><kind>major</kind></harmony>";
+	const whole =
+		"<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>whole</type></note>";
+	const endings = Array.from(
+		{ length: 700 },
+		(_, i) =>
+			`<barline location="left"><ending number="1-999" type="start"/></barline>${harmony}${whole}<barline location="right"><ending number="1-999" type="stop"/>${i < 699 ? '<repeat direction="backward"/>' : ""}</barline>`,
+	);
+	const first = `${attributes("<divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>")}<barline location="left"><repeat direction="forward"/></barline>${harmony}${whole}`;
+	const body = [first, ...endings].map((m, k) => measure(k + 1, m)).join("");
+	const r = importMusicXml(
+		`<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>A</part-name></score-part></part-list><part id="P1">${body}</part></score-partwise>`,
+	);
+	// As at 500 endings, before the stack overflowed: too long to play, so written once each.
+	expect(r.diagnostics.map((d) => d.message)).toEqual([
+		"notes read as a melody and left out in 701 measures: 1, 2, 3, …",
+		"play order runs past 2804 bars; bars written once each, in written order",
+	]);
+});
+
+test("a syllable of 700,000 elided parts imports with no importer bug", () => {
+	// Its parts were pushed with a spread of 700,001 arguments: a stack overflow.
+	const text = `${"a".repeat(700_000)}a`;
+	const r = importMusicXml(
+		`<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Voice</part-name></score-part></part-list><part id="P1">${measure(1, `${attributes("<divisions>1</divisions>")}${note("C", 4, 4, `<voice>1</voice><lyric number="1"><text>${text}</text></lyric>`)}`)}</part></score-partwise>`,
+	);
+	expect(r.diagnostics).toEqual([]);
+});

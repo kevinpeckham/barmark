@@ -169,9 +169,13 @@ function chain(spans: Map<number, number>, i: number): [number, number][] {
 	return out;
 }
 
-/** The highest number among the endings in a row from `i`. */
-const highest = (ms: ReadMeasure[], row: [number, number][]) =>
-	Math.max(0, ...row.flatMap(([first]) => ms[first]?.ending?.numbers ?? []));
+/** The highest number among the endings in a row from `i`; a loop, since a row's numbers spread into `Math.max` can overflow the stack. */
+function highest(ms: ReadMeasure[], row: [number, number][]): number {
+	let most = 0;
+	for (const [first] of row)
+		for (const n of ms[first]?.ending?.numbers ?? []) most = Math.max(most, n);
+	return most;
+}
 
 /** Each ending bar's highest ending number among the endings in its row: the passes its repeat plays. */
 function endingPasses(ms: ReadMeasure[], spans: Map<number, number>): Map<number, number> {
@@ -222,6 +226,16 @@ export function playedOrder(measures: ReadMeasure[], losses?: Losses): number[] 
 export function reachedBars(measures: ReadMeasure[]): Set<number> | null {
 	const out = new Set<number>();
 	return walk(measures, MAX_EXPANDED_BARS, (i) => out.add(i)) ? out : null;
+}
+
+/**
+ * How many times play reaches each measure, walked as far as barmark
+ * plays a chart (`MAX_EXPANDED_BARS`): what a chart written with the
+ * file's repeats and jumps plays each bar; null past that.
+ */
+export function playCounts(measures: ReadMeasure[]): Map<number, number> | null {
+	const out = new Map<number, number>();
+	return walk(measures, MAX_EXPANDED_BARS, (i) => out.set(i, (out.get(i) ?? 0) + 1)) ? out : null;
 }
 
 /** Plays the measures, `visit`ing each in order; false when play runs past `cap` measures. */

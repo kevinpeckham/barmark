@@ -20,6 +20,7 @@ import type {
 	Slot,
 	Words,
 } from "barmark";
+import { most } from "./arrays.js";
 import { MAX_WRITTEN_OUT, type Work } from "./budget.js";
 import { chargeMeasures, type Extra } from "./charge.js";
 import { type Sung, withLyrics } from "./lyrics.js";
@@ -204,8 +205,20 @@ function hangUnplayed(w: Walk, ms: Measure[], before: Measure[]): void {
 	let anchor = before.findLast((m) => m.played !== null)?.played ?? 0;
 	for (const m of ms) {
 		if (m.played !== null) anchor = m.played;
-		else w.orphans.set(anchor, [...(w.orphans.get(anchor) ?? []), ...m.text, ...m.foot]);
+		else hang(w.orphans, anchor, m);
 	}
+}
+
+/**
+ * Adds `m`'s text lines to those hung on `anchor`, in place: one array per
+ * anchor, since copying it for each unplayed bar made the export quadratic.
+ */
+function hang(orphans: Walk["orphans"], anchor: number, m: Measure): void {
+	if (m.text.length === 0 && m.foot.length === 0) return;
+	const hung = orphans.get(anchor) ?? [];
+	orphans.set(anchor, hung);
+	for (const t of m.text) hung.push(t);
+	for (const t of m.foot) hung.push(t);
 }
 
 /**
@@ -254,7 +267,7 @@ function replayRepeats(w: Walk, o: SectionOccurrence): boolean {
 function needsPlayOrder(w: Walk, o: SectionOccurrence, bars: PlayedBar[]): boolean {
 	if (replayRepeats(w, o)) return true;
 	const written = new Set(bars.map((b) => b.written));
-	if (o.elided) written.add(Math.max(...written) + 1);
+	if (o.elided) written.add(most(written) + 1);
 	return w.out.some((m) => written.has(m.written) && m.marks.end.some(stops));
 }
 

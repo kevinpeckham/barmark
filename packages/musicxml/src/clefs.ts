@@ -4,6 +4,8 @@
  * changes clef for the run: two bars or more, or one that would need more
  * than three ledger lines. A bar of rests inside a run keeps its clef.
  */
+
+import { pushAll } from "./arrays.js";
 import type { MeasureEvents } from "./events.js";
 import { belowMiddleC, type Pitch, soundOf } from "./notes.js";
 
@@ -53,7 +55,7 @@ export function clefPlan(bars: MeasureEvents[]): Clef[] {
 	votes.forEach((v, i) => {
 		if (v.clef === null && run.length > 0) rests.push(i);
 		else if (v.notes.length > 0 && v.clef === other) {
-			run.push(...rests, i);
+			pushAll(run, rests, [i]);
 			rests = [];
 		} else {
 			change(run);

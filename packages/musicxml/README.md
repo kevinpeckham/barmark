@@ -133,7 +133,19 @@ and one still past after that is left out, with a warning when it is the
 key the chart would write; a note
 outside octaves 0 to 8 (as spelled) is left out with a warning. A part with more than four lines is read as its first line or the
 line that sings, so the empty lines between high staff numbers make no
-lines of their own.
+lines of their own. Lyric rows give every verse a cell in each bar of
+its system or replay, and each verse is charged as barmark charges it, a
+unit a bar each time the bar is played again (every play, for a replay),
+from the file's play order. The rows keep within six of the parser's ten
+work units for each bar a stream may play (30,000 for a singer with
+chords and a melody, fewer with more parts), so barmark never stops for
+the verses the import keeps while the chart's bars and passes take at
+most three units a bar (they can take four; one unit short, a chart of
+thousands of one-bar sections each replayed can still stop). Past it a system or replay keeps its lowest
+verses that fit and leaves the rest unsung, with a warning naming the
+bound and each measure once. A replay that sings its section's words is
+charged to the section's rows before they are written; one that sings
+other words always keeps its lowest verse, set aside first.
 
 ## What it writes
 

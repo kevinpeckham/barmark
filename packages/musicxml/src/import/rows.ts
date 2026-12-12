@@ -5,6 +5,7 @@
  * for a bar the line just played (grammar 2.3).
  */
 import { beatsOf, type Meter } from "barmark";
+import { pushAll } from "../arrays.js";
 import type { ImportedPart } from "./parts.js";
 import { closing, opening } from "./repeats.js";
 import type { BarInfo } from "./structure.js";
@@ -301,7 +302,10 @@ export function rowsOf(
 	const cells = keys.map(() => [] as string[]);
 	for (let i = system.from; i < system.to; i++) {
 		if (startsLaterEnding(src.bars, i)) forget(last);
-		for (const [r, key] of keys.entries()) cells[r]?.push(...cellsOf(src, key, i, r === 0, last));
+		for (const [r, key] of keys.entries()) {
+			const into = cells[r];
+			if (into) pushAll(into, cellsOf(src, key, i, r === 0, last));
+		}
 		played(src, keys, i, last);
 	}
 	const first = src.bars[system.from] as BarInfo;

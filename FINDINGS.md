@@ -750,6 +750,88 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### MusicXML: text over unplayed bars, verses times bars, and spreads (2026-12-12, `@barmark/musicxml`)
+
+- **The symptoms.** Export: a chart whose jump puts it in play order,
+  with 100,000 text lines over bars no pass plays (1.5 MB), took 14 s
+  in `exportMusicXml` and 1.5 GB. Import: 2,000 verses each sung once
+  in a 2,000-bar replay (1 MB) ran past 120 s; the same in a 1,200-bar
+  first ending (330 KB), 15 s and 3.3 GB. A row of 700 endings each
+  `1-999`, one syllable of 700,000 elided parts (1.4 MB) and a note with
+  700,000 lyrics (20 MB) each gave "importer bug: Maximum call stack
+  size exceeded".
+- **The causes and fixes.** (1) `hangUnplayed` (`src/measures.ts`)
+  copied everything hung on an anchor for each unplayed bar; `hang` adds
+  to one array: 2.8 s and 790 MB, writing the text once. (2) A system's
+  or replay's rows give every verse a cell in every bar, so the chart
+  itself is verses times bars: it can't be sparse without changing
+  ordinary charts. The rows now share one budget, `lyricCellsFor` in
+  `import/write.ts`, charged before a row is built (`fitting` in
+  `import/verses.ts`); past it the lowest verses that fit are kept and
+  the self-check is told which were left out (one number a bar,
+  `keptTo`). The shapes above now take at most 1.2 s and 290 MB, the
+  costliest file found under the bound 1.1 s and 260 MB at 1 MB, 3.0 s
+  and 532 MB at 3.5 MB (in step with its size). (3) `Math.max(...)` and
+  `push(...)` of file-sized lists: `pushAll` and `most` (`src/arrays.ts`).
+- **A bound above the parser's is not one.** The first bound was the
+  parser's work for one part, 100,000. But the parser gives each stream
+  (a part, or each line of one) `workFor(streams)`, and a singer with
+  chords and a melody is two; bars and passes are charged from the same
+  budget. A file under that bound (250 verses over 400 bars) still ended
+  in "expansion stopped". The bound is now six of each bar's ten units
+  for the streams the chart writes, four left for the bar and its
+  passes, and a test holds it to the parser's own `workFor`. The
+  at-bound test had hidden this: `expect(x).not.toContain(
+  expect.stringContaining(…))` passes in Bun even when the string is
+  there. Assert the whole `diagnostics` instead.
+- **The parser charges plays, not cells.** The second bound still let a
+  replay followed by a D.C. through: the return sings the replay again,
+  and the singer's notes once more, so barmark charged twice what the
+  import had. Each system's rows are now charged for every later play of
+  their bars and each replay's for every play, read from the file's own
+  play order (`playCounts`, `import/order.ts`): exact for the shapes
+  tried, but for the four units a bar the bound keeps for bars and
+  passes. One undercount is known and queued: `playCounts` follows a
+  jump the import then leaves out (a D.S. before its segno), so the
+  counted repeats after it are charged one pass where barmark plays
+  them all (charged 48, barmark 72, in 1 of the reviewer's 6,600
+  files); the reserve absorbed it at scale. Count the plays from the
+  measures without the dropped marks. The counts first rode on each `BarInfo`, which made a
+  section's bars differ from its replay's, so a chart with a D.C. wrote
+  the replay out in full: the reviewer's differential caught it, ours
+  never generated a lyric staff with a D.C. and a replay. They now live
+  beside the bars (`Structure.plays`). And a measure written twice (bars
+  written out in played order) needs its rows' cut keyed by the written
+  bar, not the measure.
+- **A fallback that cost more than what it replaced.** A replay that sings
+  other words and found the budget spent fell back to its section's rows,
+  and was charged the section's verses for it: reread from the section
+  for every such replay (a 6 MB file, 50,000 verses replayed 4,000 times,
+  went from 3.9 s to 11.1 s), and charged after the section's rows were
+  written, so it could only overdraw: 20,000 verses replayed 100 times
+  (1.5 MB), which main imported clean, ended in "expansion stopped". The
+  fallback was meant to cost nothing and cost the most of anything on
+  the page. Now a first pass over the sections settles every replay
+  before a row is written (`settleReplays`, `import/write.ts`): one that
+  sings its section's words adds its plays to the section's bars, so
+  the section is cut to pay for it; one that sings other words sets
+  aside its lowest verse and always keeps it. That file now takes 0.9 s,
+  its 100 replays keep their rows and the section is cut with a warning.
+  A test counts the members of every Set and Map an import iterates, so
+  a per-replay reread of a Set or Map fails it whatever its speed; a
+  second counts the characters `JSON.stringify` writes, which holds the
+  kept words key (`singsOther`'s `known`: without it, 2.1 s became 10 s).
+  The guarantee is three units a bar for bars and passes, not four: a
+  system's notes are charged as written, not set aside, so 30,000
+  verses then a fermata bar replayed 4,000 times still ends in an
+  importer bug (as on main; the fourth review's finding).
+- **Our own fix was quadratic.** The first `fitting` marked each left-out
+  verse in each bar, verses times bars again (2.5 of 4 s in the
+  profile); a bar now keeps the highest verse kept.
+- **Still open.** The export's `rewrite` slices `w.out` per written-out
+  section; `withLines` memory is voices times measures; the parser's
+  expansion cap surfaces as "importer bug: expansion stopped".
+
 ### A rehearsal mark's suggestion searched its words per token, and an unsung verse was kept per meter (2026-12-12, `barmark`)
 
 - **The symptom.** Two denial-of-service findings. A cell of a mark,

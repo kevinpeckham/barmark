@@ -6,11 +6,12 @@
  * barmark can't hold the repeats as written, the bars come in played order.
  */
 import { beatsOf, type Meter, parseChord } from "barmark";
+import { pushAll } from "../arrays.js";
 import { beatLength, div, type Frac } from "../rhythm.js";
 import { directiveLines, type Settings, statesOf } from "./directives.js";
 import { type Losses, measuresText } from "./losses.js";
 import { type MeasureMarks, readMarks } from "./marks.js";
-import { playedOrder, reachedBars } from "./order.js";
+import { playCounts, playedOrder, reachedBars } from "./order.js";
 import type { ReadMeasure, ReadPart, ReadScore } from "./read.js";
 import { type DirectionCell, placeStructure, type Repeats, repeatsOf } from "./repeats.js";
 
@@ -68,6 +69,13 @@ export type BarInfo = {
 export type Structure = {
 	bars: BarInfo[];
 	writtenOut: boolean;
+	/**
+	 * How many times play reaches each measure, by its index, when the chart
+	 * keeps the file's repeats and jumps and play stays within barmark's cap
+	 * (`playCounts`): what its rows are charged for each verse
+	 * (`lyricCellsFor`). Unset, each bar once.
+	 */
+	plays?: Map<number, number> | undefined;
 	/** The measures whose words look like chord symbols (another program's files only). */
 	chordWords: string[];
 };
@@ -305,7 +313,7 @@ const wordless = (m: MeasureMarks, score: boolean): MeasureMarks => ({
  */
 export function readStructure(score: ReadScore, losses: Losses, words?: Set<ReadPart>): Structure {
 	const parts = score.parts.map((p) => p.measures);
-	const count = Math.max(0, ...parts.map((p) => p.length));
+	const count = parts.reduce((n, p) => Math.max(n, p.length), 0);
 	const at = (i: number) => parts.map((p) => p[i]);
 	const own = score.software?.startsWith("@barmark/musicxml") ?? false;
 	const marks = Array.from({ length: count }, (_, i) =>
@@ -344,6 +352,7 @@ export function readStructure(score: ReadScore, losses: Losses, words?: Set<Read
 		return {
 			bars: markUnplayed(withoutCells(bars, placed.dropped, losses), measures),
 			writtenOut: false,
+			plays: playCounts(measures) ?? undefined,
 			chordWords: chordy,
 		};
 	// A play order too long to write out falls back to each bar once, as written.
@@ -411,7 +420,7 @@ function hangUnplayed(bars: BarInfo[], order: number[], out: BarInfo[]): void {
 	for (const b of bars) {
 		const k = firstPlay.get(b.index);
 		if (k !== undefined) anchor = out[k];
-		else (anchor?.footLines ?? lead).push(...b.leadLines, ...b.textLines, ...b.footLines);
+		else pushAll(anchor?.footLines ?? lead, b.leadLines, b.textLines, b.footLines);
 	}
 	const first = out[0];
 	if (first) first.textLines = [...lead, ...first.textLines];
