@@ -5,6 +5,7 @@ import { exportMusicXml } from "@barmark/musicxml";
 import { parseChart } from "barmark";
 import type { VerovioToolkit } from "verovio/esm";
 import { growth, TIMING_TIMEOUT } from "../../../test-support/growth.js";
+import { costUpTo } from "../src/engrave.js";
 import { engraveChart, MAX_SCORE_COST, MAX_XML_LENGTH, scoreCost } from "../src/index.js";
 import { loadToolkit } from "./helpers/toolkit.js";
 
@@ -258,6 +259,45 @@ describe("scoreCost", () => {
 		expect(heading("x".repeat(1001)) - heading("x")).toBe(200 * 1000);
 		const sung = (t: string) => cost(`## A x100\n|: C :| x2\nlyrics: | ${t} |\n`);
 		expect(sung("x".repeat(1001)) - sung("x")).toBe(200 * 1000);
+	});
+
+	test(
+		"reads a heading or words shared by every bar once, not once a bar",
+		() => {
+			// 2,000 played bars share one heading, or one bar's words: ten times the text costs ten
+			// times as much, but reading it once a bar took ten times as long too (findings 32, 30).
+			// The small side runs ten times a run, so a fast small run is not lost under the timer's floor.
+			const heading = (n: number) => parseChart(`## ${"&".repeat(n)} x1000\n|: C :| x2\n`);
+			const words = (n: number) => parseChart(`## A x1000\n|: "${"&".repeat(n)}" C :| x2\n`);
+			// A syllable of two parts (`~`) was joined into a new string each bar.
+			const sung = (n: number) => {
+				const half = "&".repeat(n / 2);
+				return parseChart(`## A x1000\n|: C :| x2\nlyrics: | ${half}~${half} |\n`);
+			};
+			for (const shape of [heading, words, sung]) {
+				const [small, large] = [shape(500), shape(5_000)];
+				expect(scoreCost(large) - scoreCost(small)).toBe(2_000 * 6 * 4_500);
+				expect(
+					growth(
+						() => scoreCost(small),
+						() => scoreCost(large),
+						{ balance: 10, under: 3 },
+					),
+				).toBeLessThan(3);
+			}
+		},
+		TIMING_TIMEOUT,
+	);
+
+	test("stops counting once past the limit, with a count past it", () => {
+		const parse = parseChart(`## A x1000\n|: "${"x".repeat(1000)}" C :| x2\n`);
+		const whole = scoreCost(parse);
+		const limit = Math.floor(whole / 10);
+		const counted = costUpTo(parse, limit);
+		expect(counted).toBeGreaterThan(limit);
+		expect(counted).toBeLessThan(whole / 5);
+		expect(costUpTo(parse, whole)).toBe(whole);
+		expect(costUpTo(parse, whole - 1)).toBe(whole);
 	});
 
 	test("the examples, the site's home chart and Try It's are far under the budget", () => {

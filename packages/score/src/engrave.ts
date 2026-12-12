@@ -52,50 +52,87 @@ const COST = {
 	heading: 300,
 } as const;
 
-/** Text as the export escapes it: `&<>"'` take up to six bytes each. */
-const escaped = (text: string) => text.length + 5 * (text.match(/[&<>"']/g)?.length ?? 0);
+/** How text costs: its length as the export escapes it. */
+type Escaped = (text: string) => number;
 
-function chordCost(c: ChordRecord | undefined): number {
+/** `text`'s length as the export escapes it: `&<>"'` take up to six bytes each. */
+function escapedLength(text: string): number {
+	let n = text.length;
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i);
+		// & < > " '
+		if (c === 38 || c === 60 || c === 62 || c === 34 || c === 39) n += 5;
+	}
+	return n;
+}
+
+/** Text shorter than this is counted each time; longer, once a count (it may be every bar's heading). */
+const REMEMBERED = 64;
+
+/**
+ * `escapedLength`, each long text read once: a heading or words shared by
+ * every played bar would otherwise be read again for each (findings 29, 30
+ * and 32: a 100 KB heading over 10,000 bars took 21 s).
+ */
+function escapedOnce(): Escaped {
+	const known = new Map<string, number>();
+	return (text) => {
+		if (text.length < REMEMBERED) return escapedLength(text);
+		let n = known.get(text);
+		if (n === undefined) {
+			n = escapedLength(text);
+			known.set(text, n);
+		}
+		return n;
+	};
+}
+
+function chordCost(c: ChordRecord | undefined, esc: Escaped): number {
 	if (!c) return 0;
-	return escaped(c.source) + c.pitches.length * COST.pitch + c.intervals.length * COST.degree;
+	return esc(c.source) + c.pitches.length * COST.pitch + c.intervals.length * COST.degree;
 }
 
 /** A note or slash, and its chord or notes; its syllable is the bar's (`lyricsCost`). */
-const memberCost = (m: SimpleSlot) =>
-	m.kind === "chord" ? COST.slot + chordCost(m.chord) + chordCost(m.voicing) : COST.slot;
+const memberCost = (m: SimpleSlot, esc: Escaped) =>
+	m.kind === "chord" ? COST.slot + chordCost(m.chord, esc) + chordCost(m.voicing, esc) : COST.slot;
 
-const slotCost = (s: Slot) =>
-	s.kind === "group" ? s.members.reduce((n, m) => n + memberCost(m), 0) : memberCost(s);
+const slotCost = (s: Slot, esc: Escaped) =>
+	s.kind === "group" ? s.members.reduce((n, m) => n + memberCost(m, esc), 0) : memberCost(s, esc);
 
-const wordsCost = (words: Words[] | undefined) =>
-	(words ?? []).reduce((n, w) => n + COST.words + escaped(w.text), 0);
+const wordsCost = (words: Words[] | undefined, esc: Escaped) =>
+	(words ?? []).reduce((n, w) => n + COST.words + esc(w.text), 0);
 
 type Written = { slots: Slot[]; words?: Words[] };
 
-const lineCost = (l: Written) =>
-	COST.line + l.slots.reduce((n, s) => n + slotCost(s), 0) + wordsCost(l.words);
+const lineCost = (l: Written, esc: Escaped) =>
+	COST.line + l.slots.reduce((n, s) => n + slotCost(s, esc), 0) + wordsCost(l.words, esc);
 
 /** A part's share of a bar: its measure, then each line's notes, or its own. */
-const partCost = (p: (Written & { lines?: Written[] }) | null) =>
+const partCost = (p: (Written & { lines?: Written[] }) | null, esc: Escaped) =>
 	COST.measure +
-	(p === null ? 0 : p.lines ? p.lines.reduce((n, l) => n + lineCost(l), 0) : lineCost(p));
+	(p === null ? 0 : p.lines ? p.lines.reduce((n, l) => n + lineCost(l, esc), 0) : lineCost(p, esc));
 
 /** A syllable and its text; one on no note of the singing line is a lyric staff's slash too. */
-const syllableCost = ({ syllable, note }: PlayedSyllable) =>
+const syllableCost = ({ syllable, note }: PlayedSyllable, esc: Escaped) =>
 	COST.syllable +
-	(syllable.kind === "sung" ? escaped(syllable.parts.join("")) : 0) +
+	// Each part on its own: joined, a long syllable would be a new string each bar, read again.
+	(syllable.kind === "sung" ? syllable.parts.reduce((n, t) => n + esc(t), 0) : 0) +
 	(note ? 0 : COST.slot);
 
-const lyricsCost = (bar: PlayedBar) =>
-	(bar.lyrics ?? []).reduce((n, l) => n + l.syllables.reduce((m, s) => m + syllableCost(s), 0), 0);
+const lyricsCost = (bar: PlayedBar, esc: Escaped) =>
+	(bar.lyrics ?? []).reduce(
+		(n, l) => n + l.syllables.reduce((m, s) => m + syllableCost(s, esc), 0),
+		0,
+	);
 
 /** One played bar: every declared part's measure (a tacet one's rest too), its notes and words, the sung syllables (a lyric staff's measure with them), and its heading. */
-function barCost(bar: PlayedBar, parts: number): number {
+function barCost(bar: PlayedBar, parts: number, esc: Escaped): number {
 	const played = bar.parts
-		? bar.parts.reduce((n, p) => n + partCost(p), 0) + (parts - bar.parts.length) * COST.measure
-		: partCost(bar);
-	const sung = bar.lyrics?.length ? COST.measure + lyricsCost(bar) : 0;
-	const heading = COST.heading + escaped(bar.section ?? "") + escaped(bar.rehearsal ?? "");
+		? bar.parts.reduce((n, p) => n + partCost(p, esc), 0) +
+			(parts - bar.parts.length) * COST.measure
+		: partCost(bar, esc);
+	const sung = bar.lyrics?.length ? COST.measure + lyricsCost(bar, esc) : 0;
+	const heading = COST.heading + esc(bar.section ?? "") + esc(bar.rehearsal ?? "");
 	return played + sung + heading;
 }
 
@@ -110,8 +147,24 @@ function barCost(bar: PlayedBar, parts: number): number {
  * keeps the MusicXML within `MAX_XML_LENGTH`.
  */
 export function scoreCost(parse: ChartParse): number {
+	return costUpTo(parse, Number.POSITIVE_INFINITY);
+}
+
+/**
+ * `scoreCost`, but it stops at the first bar that takes the count past
+ * `limit` and returns the count so far: the same number for a chart within
+ * the limit, a number past it for one that is not. Each bar adds at least
+ * the text it reads, so a refusal reads about `limit` characters at most.
+ */
+export function costUpTo(parse: ChartParse, limit: number): number {
 	const parts = Math.max(1, parse.parts.length);
-	return parse.bars.reduce((n, bar) => n + barCost(bar, parts), 0);
+	const esc = escapedOnce();
+	let n = 0;
+	for (const bar of parse.bars) {
+		n += barCost(bar, parts, esc);
+		if (n > limit) break;
+	}
+	return n;
 }
 
 export type Engraved =
@@ -263,7 +316,8 @@ function refusal(diagnostics: ChartDiagnostic[]): string {
  * export stops writing MusicXML longer than `maxXmlLength`.
  */
 export function engraveChart(vrv: VerovioToolkit, text: string, options: EngraveOptions): Engraved {
-	if (scoreCost(parseChart(text)) > (options.maxCost ?? MAX_SCORE_COST))
+	const maxCost = options.maxCost ?? MAX_SCORE_COST;
+	if (costUpTo(parseChart(text), maxCost) > maxCost)
 		return { ok: false, reason: TOO_LARGE, diagnostics: [] };
 	// The export's own budget is the bound: it stops writing at the limit.
 	const exported = exportMusicXml(text, { maxLength: options.maxXmlLength ?? MAX_XML_LENGTH });
