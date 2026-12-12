@@ -41,14 +41,16 @@ const MAX_VERSES = 100;
 const MAX_ROWS = 20_000;
 
 /**
- * The most characters the lyric rows and the bar lines over them print
- * in, padding counted (findings 23 and 24, 2026-12-12). The printer pads
- * each row to its bars' widest cells, so 20,000 syllables elided on one
- * bar's slots (a cell of 4,000,000 characters) beside 99 short verses
- * printed 406,000,000 characters in 1.4 GB, and 75,000 (a 15 MiB file)
- * ran past two minutes. A real row is a few hundred characters: this
- * still holds `MAX_ROWS` rows of 400 under 5,000 bar lines, and printing
- * and checking 10,000,000 takes about a quarter of a second.
+ * The most characters the lyric rows and the bar lines over them may
+ * print in, padding counted (findings 23 and 24, 2026-12-12). The
+ * printer pads each row, and its bar line, to the wider of the bar
+ * line's cells and the rows' cells, so a wide cell or a wide bar line
+ * costs its width once per row: 20,000 syllables elided on one bar's
+ * slots beside 99 short verses printed 406,000,000 characters, and 100
+ * one-letter verses under 200 bar lines of busy 32/2 bars 110,000,000.
+ * A real row is a few hundred characters, so this holds `MAX_ROWS` rows
+ * of 400 under 5,000 bar lines. Bar lines with no row under them are
+ * not counted: the note and event limits bound those.
  */
 const MAX_ROW_CHARS = 10_000_000;
 
@@ -255,10 +257,10 @@ function slotsFor(offsets: number[], length: number, beats: number): number {
 	let best = 1;
 	let bestMiss = Number.POSITIVE_INFINITY;
 	for (const k of gridsOf(beats)) {
-		const miss = Math.max(
-			0,
-			...offsets.map((o) => Math.abs(o - (Math.round((o * k) / length) * length) / k)),
-		);
+		// A loop, not a spread into Math.max: a bar can hold hundreds of thousands of onsets.
+		let miss = 0;
+		for (const o of offsets)
+			miss = Math.max(miss, Math.abs(o - (Math.round((o * k) / length) * length) / k));
 		if (miss < bestMiss) {
 			best = k;
 			bestMiss = miss;
@@ -391,25 +393,36 @@ export function withinRows(
 	});
 }
 
-/**
- * What a bar line and its `rows` lyric rows print in, about: each row and
- * the bar line padded to each bar's widest cell and its ` | ` (the bar
- * line's own chords left out, as they are no lyric's doing).
- */
-const blockChars = (rows: number, bars: number[], widest: (bar: number) => number) =>
-	rows === 0 ? 0 : (rows + 1) * bars.reduce((sum, i) => sum + widest(i) + 3, 0);
+/** A bar line as `withinChars` reads it: its bars, and its printed width with no rows under it. */
+type LineWidth = { bars: number[]; width: number };
 
 /**
- * The verses, in order, whose rows fit in `MAX_ROW_CHARS` as printed:
- * the printer pads every row under a bar line, and the bar line, to each
- * bar's widest cell, so one wide cell costs its width once per row beside
- * it. A verse that would pass the bound is left out (`drop`), and the
- * verses after it are tried in turn.
+ * The most a row's label, the space after it and its newline take:
+ * `lyrics 100:` (verses stop at `MAX_VERSES`), one space, one newline.
+ */
+const LABEL = `lyrics ${MAX_VERSES}:`.length + 2;
+
+/**
+ * At least what a bar line and its `rows` lyric rows print in. The
+ * printer pads them all to one label and one set of columns, widening a
+ * bar's columns only as far as a row's cell needs, so each line is at
+ * most the label, the bar line as printed alone (`width`), and each
+ * bar's widest cell; a row, opening and closing with `|`, is never
+ * longer than its bar line.
+ */
+const blockChars = (rows: number, l: LineWidth, widest: (bar: number) => number) =>
+	rows === 0 ? 0 : (rows + 1) * l.bars.reduce((sum, i) => sum + widest(i), LABEL + l.width);
+
+/**
+ * The verses, in order, whose rows fit in `MAX_ROW_CHARS` as printed,
+ * with the bar lines over them: a verse that would take the total past
+ * the bound is left out (`drop`), and the verses after it are tried in
+ * turn.
  */
 export function withinChars(
 	verses: number[],
 	cells: Map<number, Map<number, Cell>>,
-	lines: { bars: number[] }[],
+	lines: LineWidth[],
 	drop: (verse: number) => void,
 ): number[] {
 	const kept: Printed = { widest: new Map(), rows: new Map(), total: 0 };
@@ -437,11 +450,9 @@ type Printed = { widest: Map<number, number>; rows: Map<object, number>; total: 
 const sumOf = <T>(items: T[], f: (item: T) => number) => items.reduce((sum, x) => sum + f(x), 0);
 
 /** What one more row under bar line `l`, its cells widening its bars to `wider`, adds to the print. */
-function grownBy(kept: Printed, l: { bars: number[] }, wider: (bar: number) => number): number {
+function grownBy(kept: Printed, l: LineWidth, wider: (bar: number) => number): number {
 	const count = kept.rows.get(l) ?? 0;
-	return (
-		blockChars(count + 1, l.bars, wider) - blockChars(count, l.bars, (i) => kept.widest.get(i) ?? 0)
-	);
+	return blockChars(count + 1, l, wider) - blockChars(count, l, (i) => kept.widest.get(i) ?? 0);
 }
 
 /** The chart with each kept verse's rows under the bar lines it sings on, printed. */
@@ -559,7 +570,8 @@ export function withLyrics(
 		for (const verse of [...verses.keys()].sort((a, b) => a - b)) dropped(verse);
 		return chart;
 	}
-	const lines = barLinesOf(bars);
+	const chartLines = chart.split("\n");
+	const lines = barLinesOf(bars).map((l) => ({ ...l, width: chartLines[l.line - 1]?.length ?? 0 }));
 	const sounding = soundingOf(notes.filter((n) => n.track === lyrics.track));
 	const cells = placeAll(verses, spans, lines, sounding);
 	const past = (message: string) => () =>
@@ -574,7 +586,7 @@ export function withLyrics(
 		cells,
 		lines,
 		past(
-			`verses whose lyric rows would print past ${MAX_ROW_CHARS.toLocaleString("en-US")} characters are left out`,
+			`verses are left out whose lyric rows would take the chart's lyric rows and their bar lines past ${MAX_ROW_CHARS.toLocaleString("en-US")} characters in all`,
 		),
 	);
 	while (kept.length > 0) {
