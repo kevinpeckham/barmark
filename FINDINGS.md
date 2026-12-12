@@ -795,7 +795,7 @@ showed the rule needed refining.
   The same 200,000 syllables sung as verse 1 in 128 meters take 3.3 s
   and 2.5 GB; `lyrics: | / a_a_… |` replayed after a `--` row and after
   itself in each meter gives 25.7 million syllables from 205 KB (2.5 GB,
-  3.4 s), and 405 KB passes a 4 GB cap, on main as here. Nothing bounds
+  3.4 s), and 405 KB takes 10 s and peaks at 4.1 GB, on main as here. Nothing bounds
   it; a budget on played syllables would be a new refusal, Kevin's to
   decide. And one bar of 500,000 `C`
   slots (1 MB) parses in 4.6 s, peak 773 MB: linear (8.5 to 10.5 µs a

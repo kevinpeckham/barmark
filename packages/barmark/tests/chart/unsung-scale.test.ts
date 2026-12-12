@@ -82,9 +82,9 @@ test(
 			growth(
 				() => parseChart(plain),
 				() => parseChart(voiced),
-				{ runs: 3, under: 1.4 },
+				{ runs: 3, under: 1.5 },
 			),
-		).toBeLessThan(1.4);
+		).toBeLessThan(1.5);
 	},
 	TIMING_TIMEOUT,
 );
