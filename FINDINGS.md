@@ -750,6 +750,49 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### A rehearsal mark's suggestion searched its words per token, and an unsung verse was kept per meter (2026-12-12, `barmark`)
+
+- **The symptom.** Two denial-of-service findings. A cell of a mark,
+  100,000 chords and their words (`| @A C "w" C "w" … |`, 600 KB) took
+  15.6 s to report that words don't go on a mark. A repeated bar with a
+  200,000-syllable verse 3 no pass sings, its section replayed in 128
+  meters (402 KB), took 3.4 s and 2.4 GB.
+- **The cause.** `withWords` (`src/chart/barLine.ts`), which writes the
+  error's suggestion, filtered all the cell's words for each token. And
+  `checkRows` (`src/chart/verses.ts`) read every row over a bar the
+  first time it played in a meter, for its warnings, and kept each read
+  in the bar's per-meter cache, sung or not: the unsung verse's
+  syllables were kept once per meter, 25.6 million of them.
+- **The fix.** The words are grouped by place once (0.15 s for the same
+  cell). `checkRows` now keeps nothing: a row a pass sings is kept when
+  it is sung, and the check reads rows at all only when a voice's notes
+  can make one warn (a syllable where no note starts), throwing each
+  read away: 0.05 s and 87 MB. With a voice part singing that bar the
+  check still runs in each meter, as the warnings need: 3.2 s and 261 MB.
+  Tests: `rehearsal-scale.test.ts` and `unsung-scale.test.ts`; a
+  differential of the whole parse and the printed text over the
+  repository's 61 charts and 800 generated ones (words, marks, several
+  verses, replays in other meters, `%`, voice parts) was identical to
+  main.
+- **The size budget.** `@barmark/render`'s element bundles the parser
+  and was exactly at its gzipped budget (60,632 bytes) on main. The
+  first version of these fixes added 128 bytes and failed
+  `packages/render/tests/size.test.ts`; written more tightly (a row only
+  checked never kept, words and tokens pushed into one array per place)
+  they add none. A parser fix can fail the renderer's size test: run it.
+- **What is left, and was not a defect.** The meter is the only thing
+  multiplying, and only 128 meters exist (n 1 to 32 over 2, 4, 8, 16),
+  so a verse that is sung, or checked against a voice, costs at most 128
+  times its length: the same 200,000 syllables sung as verse 1 in 128
+  meters take 3.3 s and 2.5 GB, and that is the parse's output (each
+  meter times the syllables differently). And one bar of 500,000 `C`
+  slots (1 MB) parses in 4.6 s, peak 773 MB: linear (8.5 to 10.5 µs a
+  slot from 50,000 to 500,000), about 670 bytes a slot kept in the
+  result. A profile puts 72% of the time in parsing each slot's chord
+  afresh (`parseChord`: symbol, intervals, Harte label, canonical text),
+  5% in playing it; what is kept is each slot's `ChordRecord`, which the
+  result returns. Bounding slots in a bar would be a grammar question.
+
 ### A lyric sheet writes every replay and every stacked verse in full, so its length had no bound (2026-12-11, `@barmark/lyricsheet`)
 
 - **The symptom.** Two denial-of-service findings. With `diagrams:
