@@ -76,7 +76,7 @@ export function barsOf(part: ReadPart): Bar[] {
  * voice is slashes in the first's gaps (Dorico's comping), is that one line.
  */
 export function linesOf(part: ReadPart): Line[] {
-	const count = Math.max(1, ...part.measures.map((m) => m.lines.length));
+	const count = part.measures.reduce((n, m) => Math.max(n, m.lines.length), 1);
 	const lines = Array.from({ length: count }, (_, i) => part.measures.map((m) => m.lines[i] ?? []));
 	const [upper = [], lower = []] = lines;
 	const own = part.marks?.includes("lines") === true;

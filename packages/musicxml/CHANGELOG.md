@@ -22,6 +22,13 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Fixed
 
+- **A row of many wide endings no longer ends in an importer bug.** A
+  row of 700 endings each numbered `1-999` had its highest number found
+  by spreading 699,300 numbers into `Math.max`, which overflowed the
+  stack ("importer bug: Maximum call stack size exceeded"); it is now
+  written once each, as a row of 500 was. The other maxima over a
+  file's measures, parts and staves are loops too.
+
 - **Text over bars that never play no longer makes the export
   quadratic.** When a jump puts a chart in play order, the text lines of
   bars no pass plays go after the played bar before them, and the text

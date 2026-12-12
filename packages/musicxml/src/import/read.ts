@@ -124,7 +124,7 @@ const KEY_LOST = "keys whose tonic a chart can't write left out";
  * measure, and only in a part the chart imports.
  */
 export function reportKeys(parts: ReadPart[], imported: Set<ReadPart>, losses: Losses): void {
-	const count = Math.max(0, ...parts.map((p) => p.measures.length));
+	const count = parts.reduce((n, p) => Math.max(n, p.measures.length), 0);
 	for (let i = 0; i < count; i++) {
 		const decides = parts.find((p) => p.measures[i]?.key || p.measures[i]?.keyLost);
 		const m = decides?.measures[i];
@@ -783,7 +783,8 @@ function lineIndexes(places: string[], staves: number): Map<string, number> {
  * stays first, the others close up, and the count stays past what is kept.
  */
 function lineLayout(index: Map<string, number>): { index: Map<string, number>; count: number } {
-	const count = Math.max(1, ...[...index.values()].map((i) => i + 1));
+	let count = 1;
+	for (const i of index.values()) count = Math.max(count, i + 1);
 	if (count <= MAX_LINES + 1) return { index, count };
 	const used = [...new Set(index.values())].filter((i) => i > 0).sort((a, b) => a - b);
 	const closed = new Map(used.map((i, k) => [i, k + 1]));
@@ -868,7 +869,7 @@ function readPart(node: XNode, meta: Meta): ReadPart {
 		return readMeasure(m, p);
 	});
 	settleMeters(raws, p);
-	const staves = Math.max(p.declaredStaves, ...p.places.map((x) => Number.parseInt(x, 10)));
+	const staves = p.places.reduce((n, x) => Math.max(n, Number.parseInt(x, 10)), p.declaredStaves);
 	const measures = withLines(raws, lineIndexes(p.places, staves));
 	return {
 		id,

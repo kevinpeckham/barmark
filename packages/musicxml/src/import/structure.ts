@@ -305,7 +305,7 @@ const wordless = (m: MeasureMarks, score: boolean): MeasureMarks => ({
  */
 export function readStructure(score: ReadScore, losses: Losses, words?: Set<ReadPart>): Structure {
 	const parts = score.parts.map((p) => p.measures);
-	const count = Math.max(0, ...parts.map((p) => p.length));
+	const count = parts.reduce((n, p) => Math.max(n, p.length), 0);
 	const at = (i: number) => parts.map((p) => p[i]);
 	const own = score.software?.startsWith("@barmark/musicxml") ?? false;
 	const marks = Array.from({ length: count }, (_, i) =>
