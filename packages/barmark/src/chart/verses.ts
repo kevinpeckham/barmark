@@ -541,8 +541,8 @@ function singing(
 		w.cells.set(row, made);
 		return made;
 	};
-	/** A row's verse in a bar, its syllables on the beats: read once for each thing it can begin holding. */
-	const fromRow = (row: LyricsLine, w: Written, at: number): Candidate => {
+	/** A row's verse in a bar, its syllables on the beats: read once for each thing it can begin holding, and kept unless it is only `checked`. */
+	const fromRow = (row: LyricsLine, w: Written, at: number, checked?: boolean): Candidate => {
 		const own = heldAt(row, at);
 		const begins = own === "start" ? (ends.get(row.verse ?? 1) ?? "start") : own;
 		const key = at * 4 + (opensFresh(row.cells[at] ?? []) ? 3 : HELD_INDEX[begins]);
@@ -550,16 +550,24 @@ function singing(
 		const found = read.get(key);
 		if (found) return found;
 		const made = readRow(row, w, at, begins);
-		read.set(key, made);
+		if (!checked) read.set(key, made);
 		return made;
 	};
-	/** The first time a bar line's bar plays over these slots, every row's cell is read, sung or not, for its warnings. */
+	/**
+	 * The first time a bar line's bar plays over these slots, every row's
+	 * cell is read, sung or not, for its warnings (only with a melody,
+	 * whose notes alone make a row warn). Asked after the pass has read the
+	 * rows it sings, it reads only the others, and keeps none of them:
+	 * keeping every row kept one no pass sings once for every meter its
+	 * bar plays in. Diagnostics are sorted by line, and a row's warnings
+	 * keep their order.
+	 */
 	const checkRows = (own: LyricsLine[], w: Written, at: number) => {
 		const seen = w.checked.get(own) ?? new Set<number>();
 		w.checked.set(own, seen);
-		if (seen.has(at)) return;
+		if (seen.has(at) || !melody) return;
 		seen.add(at);
-		for (const row of own) fromRow(row, w, at);
+		for (const row of own) fromRow(row, w, at, true);
 	};
 	/** A `:/` holds the syllable sung before it, in play order. */
 	const hold = (bar: PlayedBar, notes: Candidate | null) => {
@@ -638,10 +646,10 @@ function singing(
 		const { own, replayed } = rowsOver(from);
 		reached.set(own, Math.max(reached.get(own) ?? 0, from.passes ?? 1));
 		const w = writtenBar(bar.slots, bar.meter);
-		checkRows(own, w, from.bar);
 		const mine = replayed || !who ? null : w.notes;
 		const over = versesOver(own);
 		const chosen = choose(forPass(over, mine !== null, from.pass), mine, w, from.bar);
+		checkRows(own, w, from.bar);
 		if ((mine || own.length) && !chosen.length) silent(over, mine !== null, from);
 		played(bar, from, mine, chosen);
 		return chosen.length ? chosen.map((c) => c.lyrics) : undefined;
