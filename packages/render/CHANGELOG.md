@@ -6,6 +6,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **An unreadable slot's text is drawn shortened past 64 characters**: its
+  first 64 and "…", in the bar, in each `%` or replay that copies it, in
+  its error's tooltip and in what a screen reader says. Each copy drew the
+  whole text again, so a chart of 130 KB (a token of 100,000 characters,
+  then 5,000 `| % |` bars) asked for a billion characters of HTML, 1.1 s
+  and 2.5 GB; it now writes 2.7 MB in 0.2 s. A real chord or note set is
+  far shorter and draws as before; `layoutChart` keeps the text whole.
+
 ## [0.27.1] - 2026-12-09
 
 ### Changed

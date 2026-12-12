@@ -93,3 +93,53 @@ describe("an unreadable slot is spoken as unreadable, with its text", () => {
 		);
 	});
 });
+
+// A long unreadable token is drawn shortened (2026-12-12): each `%` and each
+// replay draws its slot again, so a token of 100,000 characters copied 5,000
+// times asked for a billion characters of HTML. The model keeps the text whole.
+describe("a long unreadable token is drawn shortened", () => {
+	const z = (n: number) => `Q${"z".repeat(n - 1)}`;
+	const shown = `${z(64)}…`;
+	const root = "a chord starts with a root A–G";
+	test("its text, a copy's, its title and what is said: the first 64 characters and …", () => {
+		const d = doc(renderChartUnwrapped(`| ${z(1000)} |\n| % |\n`));
+		expect([...d.querySelectorAll(".bm-unknown")].map((e) => e.textContent)).toEqual([
+			shown,
+			shown,
+		]);
+		expect(d.querySelector(".bm-unread")?.getAttribute("title")).toBe(`${shown}: ${root}`);
+		const said = [...d.querySelectorAll(".bm-bar .bm-sr")].map((e) => e.textContent);
+		expect(said).toEqual([
+			`bar 1: unreadable: ${shown}, error: ${shown}: ${root}`,
+			`bar 2: unreadable: ${shown}`,
+		]);
+	});
+	test("a token of 64 characters is drawn whole", () => {
+		const d = doc(renderChartUnwrapped(`| ${z(64)} |\n| % |\n`));
+		expect([...d.querySelectorAll(".bm-unknown")].map((e) => e.textContent)).toEqual([
+			z(64),
+			z(64),
+		]);
+		expect(d.querySelector(".bm-unread")?.getAttribute("title")).toBe(`${z(64)}: ${root}`);
+	});
+	test("the piece of it a message quotes is shortened too", () => {
+		const d = doc(renderChartUnwrapped(`| C/${z(1000)} |\n`));
+		expect(d.querySelector(".bm-unread")?.getAttribute("title")).toBe(
+			`C/${z(62)}…: cannot read "/${z(63)}…"`,
+		);
+	});
+	test("a note set with spaces in it is shortened whole", () => {
+		const set = `{${"C4 ".repeat(100)}Qq}`;
+		const d = doc(renderChartUnwrapped(`| ${set} |\n`));
+		expect(d.querySelector(".bm-unread")?.textContent).toBe(`${set.slice(0, 64)}…`);
+		expect(d.querySelector(".bm-unread")?.getAttribute("title")).toBe(
+			`${set.slice(0, 64)}…: "Qq" is not a note name`,
+		);
+	});
+	test("the HTML doesn't grow with the token, copies and replays included", () => {
+		const html = (n: number) =>
+			renderChartUnwrapped(`## A\n| ${z(n)} |\n${"| % |\n".repeat(50)}\n${"## A\n".repeat(50)}`)
+				.length;
+		expect(html(100_000)).toBe(html(1_000));
+	});
+});

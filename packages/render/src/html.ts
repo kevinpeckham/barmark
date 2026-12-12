@@ -32,6 +32,8 @@ import { isTacet as isTacetCell, layoutChart, meloffChanged } from "./model.js";
 import {
 	type BarName,
 	barLabel,
+	shortUnread,
+	shortUnreadMessage,
 	speakBar,
 	speakChordNotes,
 	speakDiagram,
@@ -913,8 +915,14 @@ type Sung = {
 };
 
 /** A bar's unreadable slots' errors, spoken after the bar (barmark's grammar 2.3). */
-const spokenErrors = (cell: CellModel) =>
-	cell.kind === "slots" ? (cell.unread ?? []).map((m) => `error: ${m}`) : [];
+function spokenErrors(cell: CellModel): string[] {
+	if (cell.kind !== "slots" || !cell.unread) return [];
+	// The messages go with the unreadable slots in the order they draw (`unknownHtml`).
+	const texts = cell.slots
+		.flatMap(membersOf)
+		.flatMap((s) => (s.kind === "unknown" ? [s.text] : []));
+	return cell.unread.map((m, i) => `error: ${shortUnreadMessage(m, texts[i])}`);
+}
 
 function cellHtml(
 	cell: CellModel,
@@ -1109,9 +1117,10 @@ function slotBodyHtml(slot: Slot, view: View): string {
  */
 function unknownHtml(text: string | undefined, view: View): string {
 	if (text === undefined) return `<span class="bm-unknown">?</span>`;
+	const shown = escapeHtml(shortUnread(text));
 	const message = view.unread?.shift();
-	if (message === undefined) return `<span class="bm-unknown">${escapeHtml(text)}</span>`;
-	return `<span class="bm-unknown bm-unread" part="unread" title="${escapeHtml(message)}">${escapeHtml(text)}</span>`;
+	if (message === undefined) return `<span class="bm-unknown">${shown}</span>`;
+	return `<span class="bm-unknown bm-unread" part="unread" title="${escapeHtml(shortUnreadMessage(message, text))}">${shown}</span>`;
 }
 
 function chordHtml(record: ChordRecord, view: View): string {
