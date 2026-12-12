@@ -6,6 +6,42 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The lyric rows `importMidi` writes, and the bar lines over them,
+  now print in at most 10,000,000 characters.** The printer pads every
+  lyric row, and its bar line, to the wider of the bar line's cells and
+  the rows' cells, and syllables landing on one slot are joined into one
+  cell. A 4.1 MB file with 100 verses at the start of one bar and then
+  20,000 syllables in verse 1 imported as a chart of 404,000,000
+  characters (1.3 s, 1.4 GB); a 15 MB file of the same shape ran past
+  two minutes; and 100 one-letter verses under 200 bar lines of busy
+  32/2 bars (1.8 MB) printed 111,000,000 characters (12 s, 1.5 GB). The
+  import now counts, before printing, at least what the rows and their
+  bar lines will print, labels and padding included, and leaves out any
+  verse that would take that total past 10,000,000 characters, with a
+  `lyrics-dropped` warning ("verses are left out whose lyric rows would
+  take the chart's lyric rows and their bar lines past 10,000,000
+  characters in all"); the verses after it are still tried. Those files
+  now return 8,000,000, 2,100 and 9,900,000 characters (0.3 s and
+  166 MB, 0.3 s and 246 MB, 9.6 s and 1.2 GB: the last is the busy note
+  line's own reading, 5 s without lyrics). Bar lines with no rows under
+  them are bounded by the 16 MiB, 2,000,000-event and 500,000-note
+  limits, not by this one. A 300-bar song with 100 verses and a
+  200-character line of words in every bar counts 6,300,000 and keeps
+  every verse; every file that imported before within the bound imports
+  the same.
+
+### Fixed
+
+- **Hundreds of thousands of syllables in one bar no longer lose the
+  whole chart.** Their onsets were spread into one `Math.max` call,
+  which overflowed the stack between 400,000 and 700,000 lyric events:
+  the import returned an empty chart with `not-midi: internal error`.
+  It is a loop now, as are the other spreads of a list into
+  `Math.max`, `Math.min` or `push` in the chord reading and the line
+  reading's rounding.
+
 ## [0.5.0] - 2026-12-09
 
 ### Fixed
