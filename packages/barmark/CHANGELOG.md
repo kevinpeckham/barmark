@@ -9,6 +9,15 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A rehearsal mark sharing its cell with many words no longer takes
+  seconds to report.** The error's suggestion put each word back in its
+  place by searching all the cell's words for every token, so a 600 KB
+  cell (`| @A C "w" C "w" … |`, 100,000 chords each with its words) took
+  about 16 s; it now takes about 0.15 s, with the same error and the same
+  suggestion.
+
 ## [0.30.0] - 2026-12-10
 
 ### Added
