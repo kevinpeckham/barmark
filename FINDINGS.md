@@ -750,6 +750,55 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### Lyric rows padded to a wide cell or a wide bar line printed a hundred times the file's text (2026-12-12, `@barmark/midi`)
+
+- **The symptom.** Findings 23 and 24. A 4.1 MB MIDI file, 100 verses
+  at tick 0 of one bar and then 20,000 lyric events of 200 characters in
+  verse 1, imported as a chart of 404,000,000 characters in 1.3 s and
+  1.4 GB; 75,000 events (15 MB) ran past 120 s. The review of the first
+  fix found the same padding from the other side: 100 one-letter verses
+  under 200 bar lines of busy 32/2 bars (1.8 MB) printed 111,000,000
+  characters (12 s, 1.5 GB), and with chords on every slot (4.1 MB)
+  197,000,000. And 400,000 to 700,000 syllables in one bar overflowed
+  the stack (`not-midi: internal error`).
+- **The cause.** Two factors multiplied. Syllables of one verse on one
+  slot are joined as an elision, with no bound on how many (an event's
+  text is cut at 200, so a cell is wide by count, not length); and
+  `printChart` pads every row under a bar line, and the bar line, to the
+  wider of the bar line's cells and the rows' cells. The existing bounds
+  (100 verses at a tick, 20,000 rows) count rows, not their width. The
+  first fix's estimate counted the lyric cells only, so wide bar lines
+  under one-letter rows went past it untouched: an estimate that is not
+  an upper bound is no bound. On a plain chart, `printChart` of one
+  4,000,000-character cell beside 99 short rows writes 404,000,000
+  characters (0.38 s, 980 MB), parsing that again takes 1.0 s (1.3 GB),
+  and `parseChart` of the input alone 0.01 s. The stack overflow was
+  `Math.max(0, ...offsets)` in `slotsFor`.
+- **The fix.** `withinChars` in `packages/midi/src/import/lyrics.ts`
+  counts an upper bound on what the kept rows and their bar lines will
+  print: per line, the widest label (`lyrics 100:`), a space and a
+  newline, the bar line as printed alone, and each bar's widest kept
+  cell (the printer widens a column only as far as a row's cell needs,
+  and a row is never longer than its bar line). Any verse that would
+  take the total past 10,000,000 is left out (`lyrics-dropped`). Over
+  400 generated files (143 line reading, 257 chord reading, wide and
+  narrow bars, verses skipping lines) the printed length never passed
+  the estimate: estimate over actual 1.002 to 1.84, median 1.25. A
+  300-bar song of 100 verses with 200 characters a bar counts 6,270,000
+  against 6,230,000 printed and keeps everything. The spreads became
+  loops (`src/import/extremes.ts` for `Math.max`/`Math.min` in the chord
+  reading, plain loops for `push`).
+- **What it does not bound.** Bar lines with no rows under them: the
+  note and event limits do (the busiest measured, 1,950,000 characters
+  in 7 s and 1.3 GB, on main too). Nor the time to read a busy note
+  line: with lyrics such a file still takes 9.6 to 14.7 s, about twice
+  its time without, because the lyric pass parses the chart again.
+- **The surprise.** The first fix's tests all used narrow bar lines,
+  so they could not see the factor it left out. Also, when the chart
+  under the rows has an error of its own, the self-check drops a verse
+  and prints again, up to 100 times: a test chart with an invalid chord
+  took 63 s that way.
+
 ### The score's size check read shared text once a bar (2026-12-12, `@barmark/score`)
 
 - **The symptom.** Three denial-of-service findings (Vercel's 29, 30 and
