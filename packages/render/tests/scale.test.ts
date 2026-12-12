@@ -115,3 +115,15 @@ test(
 	},
 	TIMING_TIMEOUT,
 );
+
+/** A bar of `n` chords, replayed `n` times: one diagram, its chords read once. */
+const chordsReplayed = (n: number) => `## A\n| ${"C ".repeat(n)}|\n\n${"## A\n\n".repeat(n)}`;
+
+test(
+	"guitar diagrams: a long bar replayed many times reads its chords once, not once a replay",
+	() => {
+		const guitar = (text: string) => () => layoutChart(text, { chordDiagrams: "guitar" });
+		expect(tenfold(guitar(chordsReplayed(100)), guitar(chordsReplayed(1000)))).toBeLessThan(LINEAR);
+	},
+	TIMING_TIMEOUT,
+);

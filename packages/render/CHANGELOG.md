@@ -24,6 +24,10 @@ package uses [semantic versioning](https://semver.org/).
   4.7 s in `layoutChart` with `barNumbers: "played"`, now 2.1 s, most of
   it reading the chart; a section with words replayed 4,000 times took
   1.4 s, now 0.1 s.
+- **Guitar diagrams read a bar's chords once**, however often a replay or
+  a `%` draws the bar again. A bar of 100,000 chords replayed 2,000 times
+  took 118 s and 625 MB in `layoutChart` with `chordDiagrams: "guitar"`; it
+  now takes 1.1 s, most of it reading the chart.
 
 ## [0.27.1] - 2026-12-09
 

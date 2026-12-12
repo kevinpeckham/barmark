@@ -750,6 +750,46 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### The renderer redrew an unreadable token in full and reread a replay's line once a replay (2026-12-12, `@barmark/render`)
+
+- **The symptom.** Three denial-of-service findings. An unreadable token of
+  100,000 characters followed by 5,000 `| % |` bars (130 KB) rendered a
+  billion characters of HTML in 1.1 s and 2.5 GB. With guitar diagrams, a
+  bar of 100,000 chords replayed 2,000 times took 118 s. With played
+  numbers, 10,000 sections over 80,000 rows took 4.7 s in `layoutChart`,
+  and any section replayed laid out in time that grew with the square of
+  its replays (4,000 replays with words: 1.4 s).
+- **The cause.** A `%` or a replay draws its slots again, and the slot of
+  an unreadable token carries the author's whole text: the bar, its
+  tooltip and its spoken name each wrote it out once a copy. The diagram
+  strip built a candidate for every chord of every replayed bar before
+  it looked at the chords it had seen. `heardOn` filtered every section
+  for every row, and `playedOn`, `cellBars` and `layoutGroup` read every
+  bar of a line (or every section) once a replay.
+- **The fix.** `shortUnread` and `shortUnreadMessage` (`src/speech.ts`)
+  draw an unreadable text past 64 characters as its first 64 and "…", in
+  the bar, the tooltip and what is said, and the message quoting it with
+  its text and any long run in it shortened the same way; the last
+  message shortened is kept, since a replay asks for the same one twice.
+  The model keeps the text whole. `chartDiagrams` (`src/diagrams.ts`)
+  skips a bar whose slots array it has read on a line of the same kind:
+  the parser hands a replay the same array, so the skip is exact. In
+  `src/model.ts` sections are indexed by heading line once, a line's bars
+  (in play order, so sorted by index) are found by binary search, and a
+  line's first bar per written number is worked out once. The 130 KB
+  chart now writes 2.7 MB in 0.2 s; the diagram chart takes 1.1 s, the
+  sections chart 2.1 s, the replays 0.1 s, most of each the parse
+  (`layoutChart` reads the chart itself). HTML is byte-identical with
+  main over the repository's charts and 1,200 generated ones (replays,
+  `%`, endings, jumps, lyrics, parts), but for tokens past 64 characters.
+- **What surprised us.** The other things a replay copies amplify the
+  same way and are left as they are, being text a reader wants whole: a
+  replay draws its written section's words on bars, text lines, notes,
+  lyrics and error boxes again, and every system draws its parts' names,
+  each about 1,000 times its input at 10 KB over 1,000 copies. The
+  element's bundle had no headroom, so every byte of a repair re-anchors
+  `BEFORE_DIAGRAMS` (281 bytes in all).
+
 ### A lyric sheet writes every replay and every stacked verse in full, so its length had no bound (2026-12-11, `@barmark/lyricsheet`)
 
 - **The symptom.** Two denial-of-service findings. With `diagrams:
