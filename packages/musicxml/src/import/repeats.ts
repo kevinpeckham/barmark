@@ -4,6 +4,7 @@
  * lines are built and parsed, so the parser's own rules decide.
  */
 import { parseChart } from "barmark";
+import { pushAll } from "../arrays.js";
 import type { ReadMeasure } from "./read.js";
 
 export type Repeats = { opens: boolean; closes: number | "open" | null; ending: number[] | null };
@@ -103,7 +104,7 @@ function candidate(bars: CandidateBar[]): string {
 		if (breaksBefore(bar, bars[i - 1])) flush("|");
 		if (bar.heading) lines.push(`## Section ${i + 1}`);
 		if (cells.length === 0) open = opening(bar);
-		cells.push(...bar.enter, ...bar.before, "C", ...bar.after);
+		pushAll(cells, bar.enter, bar.before, ["C"], bar.after);
 		if (bar.closes !== null) flush(closing(bar));
 		if (bar.trail.length > 0) lines.push(`| ${bar.trail.join(" | ")} |`);
 	});

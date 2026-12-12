@@ -397,3 +397,12 @@ test("a row of 700 endings each numbered 1-999 is written once each, with no imp
 		"play order runs past 2804 bars; bars written once each, in written order",
 	]);
 });
+
+test("a syllable of 700,000 elided parts imports with no importer bug", () => {
+	// Its parts were pushed with a spread of 700,001 arguments: a stack overflow.
+	const text = `${"a".repeat(700_000)}a`;
+	const r = importMusicXml(
+		`<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Voice</part-name></score-part></part-list><part id="P1">${measure(1, `${attributes("<divisions>1</divisions>")}${note("C", 4, 4, `<voice>1</voice><lyric number="1"><text>${text}</text></lyric>`)}`)}</part></score-partwise>`,
+	);
+	expect(r.diagnostics).toEqual([]);
+});

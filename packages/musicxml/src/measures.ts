@@ -20,6 +20,7 @@ import type {
 	Slot,
 	Words,
 } from "barmark";
+import { most } from "./arrays.js";
 import { MAX_WRITTEN_OUT, type Work } from "./budget.js";
 import { chargeMeasures, type Extra } from "./charge.js";
 import { type Sung, withLyrics } from "./lyrics.js";
@@ -266,7 +267,7 @@ function replayRepeats(w: Walk, o: SectionOccurrence): boolean {
 function needsPlayOrder(w: Walk, o: SectionOccurrence, bars: PlayedBar[]): boolean {
 	if (replayRepeats(w, o)) return true;
 	const written = new Set(bars.map((b) => b.written));
-	if (o.elided) written.add(Math.max(...written) + 1);
+	if (o.elided) written.add(most(written) + 1);
 	return w.out.some((m) => written.has(m.written) && m.marks.end.some(stops));
 }
 

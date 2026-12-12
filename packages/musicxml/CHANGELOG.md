@@ -27,7 +27,9 @@ package uses [semantic versioning](https://semver.org/).
   by spreading 699,300 numbers into `Math.max`, which overflowed the
   stack ("importer bug: Maximum call stack size exceeded"); it is now
   written once each, as a row of 500 was. The other maxima over a
-  file's measures, parts and staves are loops too.
+  file's measures, parts and staves are loops too, and so is every
+  push of a list a file sizes: one syllable of 700,000 elided parts
+  (1.4 MB) or a note with 700,000 lyrics gave the same importer bug.
 
 - **Text over bars that never play no longer makes the export
   quadratic.** When a jump puts a chart in play order, the text lines of

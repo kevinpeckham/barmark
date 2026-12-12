@@ -6,6 +6,7 @@
  * barmark can't hold the repeats as written, the bars come in played order.
  */
 import { beatsOf, type Meter, parseChord } from "barmark";
+import { pushAll } from "../arrays.js";
 import { beatLength, div, type Frac } from "../rhythm.js";
 import { directiveLines, type Settings, statesOf } from "./directives.js";
 import { type Losses, measuresText } from "./losses.js";
@@ -411,7 +412,7 @@ function hangUnplayed(bars: BarInfo[], order: number[], out: BarInfo[]): void {
 	for (const b of bars) {
 		const k = firstPlay.get(b.index);
 		if (k !== undefined) anchor = out[k];
-		else (anchor?.footLines ?? lead).push(...b.leadLines, ...b.textLines, ...b.footLines);
+		else pushAll(anchor?.footLines ?? lead, b.leadLines, b.textLines, b.footLines);
 	}
 	const first = out[0];
 	if (first) first.textLines = [...lead, ...first.textLines];

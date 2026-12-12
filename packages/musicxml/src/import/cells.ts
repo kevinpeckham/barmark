@@ -1,5 +1,6 @@
 /** A line's bars as cells: chords, voicings, note sets, rests and holds on barmark's grid. */
 import { type Meter, parseBarLine } from "barmark";
+import { pushAll } from "../arrays.js";
 import { cmp, type Frac, ZERO } from "../rhythm.js";
 import { type Event, placeBar } from "./grid.js";
 import { type Attack, voicedPitches, writtenPitches } from "./read.js";
@@ -218,7 +219,7 @@ export function readLine(bars: Attack[][], shared: Bar[], reading: Reading): Lin
 			? { chords: reading.chords, notes: false, melody: true }
 			: reading;
 		const cell = cellOf(bar, attacks, run, here, out);
-		if (cell !== null && reading.chords) out.unread.push(...unreadIn(cell, bar.chords, i));
+		if (cell !== null && reading.chords) pushAll(out.unread, unreadIn(cell, bar.chords, i));
 		out.cells.push(cell);
 		run = after(run, bar, attacks, cell, here.melody);
 	});

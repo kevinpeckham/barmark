@@ -1,5 +1,6 @@
 /** Reads a MusicXML score-partwise into parts, lines and marks at exact positions. */
 import { type Credits, type Key, MAX_LINES, type Meter, parseMeter } from "barmark";
+import { pushAll } from "../arrays.js";
 import { MODE_FIFTHS } from "../measure-xml.js";
 import { cmp, type Frac, frac, minus, pickupMeter, plus, ZERO } from "../rhythm.js";
 import { writtenPitch } from "../written.js";
@@ -313,7 +314,7 @@ function lyricParts(l: XNode): string[] {
 		if (c.name !== "text") continue;
 		const [first = "", ...rest] = c.text.split(ELISION_GLYPH);
 		parts[parts.length - 1] += first;
-		parts.push(...rest);
+		pushAll(parts, rest);
 	}
 	return parts.map((p) => p.replace(/\s+/g, " ").trim()).filter((p) => p !== "");
 }
@@ -377,7 +378,7 @@ function addNote(attack: Attack, n: XNode, p: PartState, measure: string): void 
 	attack.tieIn ||= hasTie(n, "stop");
 	attack.tieOut ||= hasTie(n, "start");
 	attack.fermata ||= fermataOn(n);
-	attack.lyrics.push(...lyricsOf(n, p));
+	pushAll(attack.lyrics, lyricsOf(n, p));
 }
 
 /** The voice's attack list for a note's place, registering the place on first sight. */
@@ -596,7 +597,7 @@ function readDirection(d: XNode, p: PartState, cur: Cursor, measure: string): Ma
 			});
 		}
 	for (const s of children(d, "sound"))
-		marks.push(...soundMarks(s, where, placement, leads(cur, soundAt(s, p, cur.at, where))));
+		pushAll(marks, soundMarks(s, where, placement, leads(cur, soundAt(s, p, cur.at, where))));
 	return marks;
 }
 
@@ -681,9 +682,9 @@ const READERS: Record<string, Reader> = {
 		cur.at = minus(cur.at, divisionsOf(c, p));
 	},
 	forward: (c, p, _raw, cur) => advance(cur, divisionsOf(c, p)),
-	direction: (c, p, raw, cur) => raw.marks.push(...readDirection(c, p, cur, raw.number)),
+	direction: (c, p, raw, cur) => pushAll(raw.marks, readDirection(c, p, cur, raw.number)),
 	sound: (c, p, raw, cur) =>
-		raw.marks.push(...soundMarks(c, cur.at, null, leads(cur, soundAt(c, p, cur.at, cur.at)))),
+		pushAll(raw.marks, soundMarks(c, cur.at, null, leads(cur, soundAt(c, p, cur.at, cur.at)))),
 	harmony: (c, p, raw, cur) => {
 		if (child(c, "frame")) lose(p, "frames", raw.number);
 		const at = plus(cur.at, offsetOf(c, p));
