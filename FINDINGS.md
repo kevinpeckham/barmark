@@ -750,6 +750,43 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### MusicXML: text over unplayed bars, replays' verses and a stack-deep `Math.max` (2026-12-12, `@barmark/musicxml`)
+
+- **The symptoms.** Export: a chart whose jump puts it in play order,
+  with 100,000 text lines over bars no pass plays (1.5 MB), took 14 s
+  in `exportMusicXml` and 1.5 GB. Import: a section sung again with
+  2,000 verses each sung once in a 2,000-bar replay (1 MB) ran past
+  120 s; 1,000 by 1,000, 9 s and 1.6 GB. A row of 700 endings each
+  numbered `1-999` gave "importer bug: Maximum call stack size
+  exceeded".
+- **The causes and fixes.** (1) `hangUnplayed` (`src/measures.ts`)
+  copied everything hung on an anchor for each unplayed bar; `hang` now
+  adds to one array per anchor: 2.5 s and 760 MB, writing the text
+  once. The budget never counted text lines (written once), so no count
+  changed. (2) `replayRows` (`import/verses.ts`) gives every verse a
+  cell in every bar of the replay: the output itself is verses times
+  bars, so it can't be made sparse without changing ordinary charts.
+  The parser charges a replay's verses per bar against one part's work
+  (`workFor(1)`, 100,000), so past that the chart could not be read
+  back anyway; `MOST_SUNG_AGAIN` (`import/write.ts`) leaves a replay's
+  words out past 100,000 cells over all replays, with a warning: the
+  two files above now take 0.9 s and 0.5 s; at the bound, 1.4 s and
+  325 MB. (3) `highest` (`import/order.ts`) and four more maxima spread
+  a file-sized array into `Math.max`; loops now.
+- **Still open.** An ending is one system however long, so the same
+  verses-times-bars rows come from a long first ending under many
+  verses on the ordinary path (1,200 by 1,200, 330 KB: 14 s and
+  3.3 GB, already an importer bug on main); the reviewers' `withLines`
+  memory (voices times measures) and the parser's expansion cap
+  reported as "importer bug: expansion stopped" were not reached.
+- **What surprised us.** The first timing test for (1), one text line
+  per unplayed bar, passed on the old code: a spread copies references
+  at memory speed, so the quadratic share only shows when the text is
+  many lines on few bars or the sizes are large. A differential checks
+  a path only if a mutant of it shows up: the first export generator
+  never hung two lines on one anchor, and reordering them changed
+  nothing until it did.
+
 ### A lyric sheet writes every replay and every stacked verse in full, so its length had no bound (2026-12-11, `@barmark/lyricsheet`)
 
 - **The symptom.** Two denial-of-service findings. With `diagrams:
