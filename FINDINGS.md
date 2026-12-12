@@ -764,28 +764,40 @@ showed the rule needed refining.
   in the bar's per-meter cache, sung or not: the unsung verse's
   syllables were kept once per meter, 25.6 million of them.
 - **The fix.** The words are grouped by place once (0.15 s for the same
-  cell). `checkRows` now keeps nothing: a row a pass sings is kept when
-  it is sung, and the check reads rows at all only when a voice's notes
-  can make one warn (a syllable where no note starts), throwing each
-  read away: 0.05 s and 87 MB. With a voice part singing that bar the
-  check still runs in each meter, as the warnings need: 3.2 s and 261 MB.
-  Tests: `rehearsal-scale.test.ts` and `unsung-scale.test.ts`; a
-  differential of the whole parse and the printed text over the
-  repository's 61 charts and 800 generated ones (words, marks, several
-  verses, replays in other meters, `%`, voice parts) was identical to
-  main.
+  cell). `checkRows` now runs after the pass has read the verses it
+  sings, which are kept; it reads the other rows only when a voice's
+  notes can make one warn (a syllable where no note starts), and keeps
+  none of them: 0.05 s and 87 MB. With a voice part singing that bar the
+  check still runs in each meter, as the warnings need: 2.9 s and 265 MB.
+  Diagnostics are sorted by line, so moving the check after the reads
+  moves no warning. Tests: `rehearsal-scale.test.ts` and
+  `unsung-scale.test.ts`; a differential of the whole parse and the
+  printed text over the repository's 61 charts and 800 generated ones
+  (words, marks, several verses, replays in other meters, `%`, voice
+  parts) was identical to main, and so was the reviewer's over 49,119.
+- **A regression the review caught.** The first version checked before
+  the pass sang and kept nothing it checked, so a verse a voice sings
+  was read twice in each meter: verse 1 of 200,000 syllables under
+  `V | {C4} |` in 128 meters went from 3.4 s on main to 6.6 s. Checking
+  after the pass reads its verses brings it to 3.2 s (main 3.3 s in the same run). A test
+  holds the voiced read to the plain one's time.
 - **The size budget.** `@barmark/render`'s element bundles the parser
   and was exactly at its gzipped budget (60,632 bytes) on main. The
   first version of these fixes added 128 bytes and failed
-  `packages/render/tests/size.test.ts`; written more tightly (a row only
-  checked never kept, words and tokens pushed into one array per place)
-  they add none. A parser fix can fail the renderer's size test: run it.
-- **What is left, and was not a defect.** The meter is the only thing
-  multiplying, and only 128 meters exist (n 1 to 32 over 2, 4, 8, 16),
-  so a verse that is sung, or checked against a voice, costs at most 128
-  times its length: the same 200,000 syllables sung as verse 1 in 128
-  meters take 3.3 s and 2.5 GB, and that is the parse's output (each
-  meter times the syllables differently). And one bar of 500,000 `C`
+  `packages/render/tests/size.test.ts`; written more tightly (the check
+  after the pass's reads, words and tokens pushed into one array per
+  place) the element is 60,628 bytes. A parser fix can fail the renderer's size test: run it.
+- **What is left, and was not a defect.** A verse that passes do sing
+  is the parse's output, and it costs its syllables once for every meter
+  it is played in and, for a row that opens with `/`, once more for each
+  thing it can begin holding (a syllable, a breath): up to 128 meters (n
+  1 to 32 over 2, 4, 8, 16) times two, 256 times its length, not 128.
+  The same 200,000 syllables sung as verse 1 in 128 meters take 3.3 s
+  and 2.5 GB; `lyrics: | / a_a_… |` replayed after a `--` row and after
+  itself in each meter gives 25.7 million syllables from 205 KB (2.5 GB,
+  3.4 s), and 405 KB passes a 4 GB cap, on main as here. Nothing bounds
+  it; a budget on played syllables would be a new refusal, Kevin's to
+  decide. And one bar of 500,000 `C`
   slots (1 MB) parses in 4.6 s, peak 773 MB: linear (8.5 to 10.5 µs a
   slot from 50,000 to 500,000), about 670 bytes a slot kept in the
   result. A profile puts 72% of the time in parsing each slot's chord
