@@ -17,13 +17,18 @@ package uses [semantic versioning](https://semver.org/).
   `layoutChart` weighs each section as it lays it out (its items, cells,
   slots and verse lines, and the characters of text they hold) and stops
   past 4,000,000 (`MAX_LAID`), returning a model with `tooLarge: true` and
-  no blocks or diagrams; the renderer counts its markup as it writes each
-  bar and line, and stops past 60,000,000 characters. Past either,
+  no blocks or diagrams; the renderer counts its markup as it draws each
+  section and line, checks a row's filler beside a wider row before making
+  it, and stops past 60,000,000 characters. A replay now shares its
+  section's syllables, placed once, as it shares its slots: 16,000
+  syllables replayed 9,999 times (96 KB) took 4.0 s and 2.4 GB in
+  `layoutChart`, now 0.2 s and 110 MB. Past either budget,
   `renderChart`, `renderChartUnwrapped`, `<barmark-chart>` and
   `<barmark-score>`'s grid draw the chart's title (shortened past 64
   characters) and one line in the error style: "This chart is too large
   to draw: with every replay, repeat and % written out, it is too long to
-  show." Both refusals take under half a second on the charts above.
+  show." Both refusals take under a second on the charts above, and no
+  chart under 100 KB found costs more than about 410 MB to draw or refuse.
   Ordinary charts draw as before, byte for byte: the parser's own bar
   limit stops a written chart long before the model's budget (15 parts
   at that limit weigh 1.0 million, a part with words and two verses

@@ -144,7 +144,7 @@ type Settings = {
 	wrap: boolean;
 	/** With `chordNotes`: the ids its bars' descriptions take, a prefix from the chart and a count; else null. */
 	notes: NoteIds | null;
-	/** What is left of MAX_DRAWN once the bars and lines drawn so far are counted (`spend`). */
+	/** What is left of the budget once the sections and lines drawn so far are counted (`drawn`). */
 	room: number;
 };
 /** Description ids: unique in a chart, and between charts of different text on one page. */
@@ -229,8 +229,8 @@ const messageHtml = (message: string, options: RenderOptions, head = "") =>
 	`<div class="bm-chart" data-theme="${themeOf(options)}">${head}<div class="bm-error"><span class="bm-sr">Error: </span><code>${escapeHtml(message)}</code></div></div>`;
 
 /**
- * The most characters a chart's markup may take: each bar and line is
- * counted as it is written, and past it the chart is refused. Measured
+ * The most characters a chart's markup may take: each section and line is
+ * counted as it is drawn, and past it the chart is refused. Measured
  * 2026-12-12 (FINDINGS, "The renderer drew every replay in full").
  */
 export const MAX_DRAWN = 60_000_000;
@@ -242,9 +242,16 @@ const TOO_LARGE =
 /** Thrown inside the drawing once it passes MAX_DRAWN, and caught in `chartHtml`. */
 const PAST = {};
 
-/** Markup written: counted against the budget. */
-function spend(settings: Settings, html: string): string {
-	settings.room -= html.length;
+/** Room for `length` more characters, or the drawing stops. */
+function room(settings: Settings, length: number): void {
+	if (length > settings.room) throw PAST;
+}
+
+/** Markup drawn by `draw`, counted at its length: what it counted inside, to stop early, is replaced by the whole. */
+function drawn(settings: Settings, draw: () => string): string {
+	const left = settings.room;
+	const html = draw();
+	settings.room = left - html.length;
 	if (settings.room < 0) throw PAST;
 	return html;
 }
@@ -539,7 +546,11 @@ function metaHtml(d: Directives, beat: TempoBeat, labelled = false): string {
 function blockHtml(block: SectionBlock, settings: Settings): string {
 	const label = block.heading === null ? "" : ` aria-label="${escapeHtml(block.heading)}"`;
 	const fit = sectionFit(block, settings);
-	return `<section class="bm-section"${label}>${headingHtml(block)}<div class="bm-grid" style="--bm-cols:${Math.max(1, block.columns)}" data-fit="${fitWidth(block, settings)}">${block.items.map((i) => itemHtml(i, block.columns, settings, fit)).join("")}</div></section>`;
+	return drawn(
+		settings,
+		() =>
+			`<section class="bm-section"${label}>${headingHtml(block)}<div class="bm-grid" style="--bm-cols:${Math.max(1, block.columns)}" data-fit="${fitWidth(block, settings)}">${block.items.map((i) => drawn(settings, () => itemHtml(i, block.columns, settings, fit))).join("")}</div></section>`,
+	);
 }
 
 /**
@@ -645,15 +656,12 @@ function itemHtml(
 		case "system":
 			return systemHtml(item, columns, settings, section);
 		case "text":
-			return spend(
-				settings,
-				`<p class="bm-text${item.note ? " bm-note" : ""}" part="text">${escapeHtml(item.text)}</p>`,
-			);
+			return `<p class="bm-text${item.note ? " bm-note" : ""}" part="text">${escapeHtml(item.text)}</p>`;
 		case "directive":
 			// Mid-chart, a change names itself: "→ Time 3/4", never a lone "3/4".
 			return `<p class="bm-directive" part="meta"><span class="bm-change" aria-hidden="true">→</span><span>${metaHtml(item.set, item.tempoBeat, true)}</span></p>`;
 		case "error":
-			return spend(settings, errorHtml(item.source, item.messages));
+			return errorHtml(item.source, item.messages);
 	}
 }
 
@@ -902,12 +910,9 @@ function rowCells(row: Row, settings: Settings, ending: string, part?: PartRow):
 			beats: beatLinesHtml(row.lyrics, i, i === firstBar),
 		};
 		const name = names[i] ?? null;
-		return spend(
-			settings,
-			isTacetCell(cell)
-				? tacetHtml(cell, name, marks, i === firstTacet)
-				: cellHtml(cell, name, marks, settings, sung),
-		);
+		return isTacetCell(cell)
+			? tacetHtml(cell, name, marks, i === firstTacet)
+			: cellHtml(cell, name, marks, settings, sung);
 	});
 }
 
@@ -941,14 +946,17 @@ function rowOpening(row: Row, part: PartRow | undefined, ending: string): string
 /** Whether a row says what its system shares: a row on its own, or a system's first drawn row. */
 const leads = (part: PartRow | undefined) => !part || part.first;
 
+const EMPTY = `<span class="bm-empty" aria-hidden="true"></span>`;
+
 function rowHtml(row: Row, columns: number, settings: Settings, part?: PartRow): string {
 	const label = row.ending && leads(part) ? endingLabel(row.ending) : null;
 	const cells = rowCells(row, settings, label ? ` data-ending="${label.shown}"` : "", part);
 	const goesOn =
 		row.continues && leads(part) ? `${endingLabel(row.continues).spoken}, continued` : "";
-	const empty = `<span class="bm-empty" aria-hidden="true"></span>`.repeat(
-		Math.max(0, columns - row.cells.length),
-	);
+	const gaps = Math.max(0, columns - row.cells.length);
+	// The count is the chart's: a row beside a wide one. Checked before the copies are made.
+	room(settings, gaps * EMPTY.length);
+	const empty = EMPTY.repeat(gaps);
 	const said = rowOpening(row, part, label?.spoken ?? goesOn);
 	return `<div class="${rowClasses(row, part)}"${partStyle(row, settings, part)}>${said}${gutterHtml(row, settings, part)}${cells.join("")}${empty}<span class="bm-repeat">${leads(part) ? rowRepeatHtml(row) : ""}</span></div>`;
 }

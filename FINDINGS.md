@@ -775,18 +775,40 @@ showed the rule needed refining.
   (`weightOf`: items, cells, slots, a cell's verse lines and the
   characters of text they hold, no constant per kind) and stops past
   `MAX_LAID`, 4,000,000, with `tooLarge: true` and no blocks or diagrams.
-  The renderer counts each bar's, text line's and error line's markup as
-  it writes it (`spend` in `html.ts`, a sentinel thrown and caught in
-  `chartHtml`) and stops past `MAX_DRAWN`, 60,000,000; the whole string
-  is checked once more, so the header, diagram strip and diagnostics
-  count too. Past either, the title and one message are drawn. The
-  spreads are `most` (a `reduce`).
+  The renderer counts each section's and each line's markup as it draws
+  it (`drawn` in `html.ts`: a line's length is counted, then replaced by
+  its section's whole; a sentinel thrown and caught in `drawnWithin`), and
+  stops past `MAX_DRAWN`, 60,000,000; the whole string is checked once
+  more, so the header, diagram strip and diagnostics count too. Past
+  either, the title and one message are drawn. The spreads are `most`
+  (a `reduce`).
+- **Review found two more, both a count the chart sets that nothing
+  counted.** A row's filler beside a wider row (`<span class="bm-empty">`,
+  `.repeat(columns - cells)`): 8,400 bars on one line then 5,600 lines of
+  one bar (67 KB) threw "Out of memory" out of `renderChart`, as on main;
+  4,000 × 8,000 was refused only by the final check, after 1.2 s and
+  1.7 GB. The room is now checked before the copies are made: 0.7 s and
+  190 MB, refused. And syllables: a replay placed its section's syllables
+  again (`onBeats` and `underSlots` in `verses.ts`: a step array per beat
+  holding every syllable, about 100 arrays and N references a replay, by
+  `heapStats`), which the weight, counting verse lines, did not see:
+  16,000 syllables replayed 9,999 times (96 KB) took 4.0 s and 2.4 GB in
+  `layoutChart`. A replay now shares the placing (`placedOnce`, keyed on
+  the slots and the parser's syllables, as replays share slots): 0.2 s and
+  110 MB, the same at 40,000. The other counts the chart sets are bounded:
+  an accidental's `.repeat` by the chord's written flats, the beat steps
+  by 96, every `join` by items the weight counts.
 - **The values, measured.** The parser's bar limit comes before the
   model's: at it 15 parts weigh 1.0 million, 25 parts 1.2 million, a part
-  with words and two verses 72,000. Just under `MAX_LAID` the costliest
-  replayed shapes found lay out in 0.4 s and 330 MB and draw in 1.4 s
-  and 380 MB; just under `MAX_DRAWN` with every option on, at most 1.4 s
-  and 390 MB under Bun and 1.1 s and 310 MB under Node 22. The largest
+  with words and two verses 72,000. Each kind of line replayed to about
+  95 KB (rows, systems, lyric rows and syllables, sung rows, words, text,
+  errors, directives, tempo changes, headings, repeats, endings, `%`) lays
+  out in at most 0.34 s and 260 MB. With every option on, the costliest
+  found under 100 KB: 1,000 text lines replayed 1,600 times (10 KB), drawn
+  just under `MAX_DRAWN` in 0.6 s and 410 MB (Node 22: 0.9 s, 300 MB);
+  5,000 `key:` lines replayed 9,999 times (83 KB), refused in 0.7 s and
+  360 MB. Larger, as on main: 8,400 written rows of four bars (599 KB) in
+  3.6 s and 630 MB (Node 22: 2.9 s, 460 MB). The largest
   ordinary charts that draw: 10,000 bars of four chords with words and
   two verses (26 million characters with every option); 15 parts of about
   7,500 bars (2,200 with every option on). That 15-part chart takes
@@ -798,8 +820,9 @@ showed the rule needed refining.
 - **What surprised us.** That a budget counted "before anything is
   drawn" still let the model be built: the costly part of lines times
   replays was the layout, not the markup. And that the exact count is
-  smaller in the bundle than the prediction (491 bytes gzipped over
-  60,841, against 892) and needs no proof that it bounds anything.
+  smaller in the bundle than the prediction (607 bytes gzipped over
+  60,841 with the filler check and shared syllables, against 892) and
+  needs no proof that it bounds anything.
 - **The message was invisible.** Drawn as an error line with an empty
   source, it showed an empty box, with the text only in a tooltip and
   spoken; `<barmark-chart>`'s "Could not load" message had the same box.

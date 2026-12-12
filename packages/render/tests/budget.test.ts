@@ -3,6 +3,7 @@ import { parseHTML } from "linkedom";
 import { drawnWithin, loadErrorContent, MAX_DRAWN, shadowContent } from "../src/html.js";
 import { layoutChart, renderChart, renderChartUnwrapped } from "../src/index.js";
 import { layoutWithin, MAX_LAID, weightOf } from "../src/model.js";
+import type { RowItem, SectionBlock } from "../src/types.js";
 
 // The renderer lays out and draws every replay, repeat and `%` in full. Two
 // budgets bound it: the model's weight, charged as each section is laid out
@@ -39,6 +40,37 @@ describe("the model's budget", () => {
 		expect(weight).toBeLessThanOrEqual(10_000 + one);
 	});
 
+	test("weighs each kind of line by what it holds", () => {
+		const weights = (text: string) => layoutChart(text).blocks.map(weightOf);
+		// A section and its heading's characters; a line of text and its characters.
+		expect(weights("## Verse\n")).toEqual([10]);
+		expect(weights("## A\nsoftly\n")).toEqual([13]);
+		// A row, its cells and their slots; each verse line again under each cell.
+		expect(weights("## A\n| C D | E |\n")).toEqual([8]);
+		expect(weights("## A\n| C D | E |\nlyrics 1: | a b | c |\nlyrics 2: | d e | f |\n")).toEqual([
+			12,
+		]);
+		// A line with an error, and its source's characters.
+		expect(weights("## A\n| C | | D |\n")).toEqual([14]);
+		// A system: each part's label and name, and its row.
+		expect(weights("part: G = Guitar\npart: P = Piano\n## A\nG | C | D |\nP | E |\n")).toEqual([
+			28,
+		]);
+		expect(weights("## A\nkey: D\n| C |\n")).toEqual([6]);
+	});
+
+	test("a replay holds its section's syllables once, shared with the section it plays again", () => {
+		// 16,000 syllables replayed 9,999 times (98 KB) were 3.6 s and 2.3 GB, each replay placing them again.
+		const lyric = layoutChart(`## A\n| C |\nlyrics: | ${"la ".repeat(50)}|\n## A\n`);
+		const rowOf = (b: number) => lyric.blocks[b]?.items[0] as RowItem;
+		expect(rowOf(1).lyrics?.[0]?.cells[0]).toBe(rowOf(0).lyrics?.[0]?.cells[0] as never);
+		const sung = layoutChart(
+			"part: V = Voice, instrument: voice\n## A\nV | {C4}:la {D4}:lo |\n## A\n",
+		);
+		const sungOf = (b: number) => sung.blocks[b]?.items[0] as RowItem;
+		expect(sungOf(1).verses?.[0]?.cells[0]).toBe(sungOf(0).verses?.[0]?.cells[0] as never);
+	});
+
 	test("refuses lines times replays at its real limit", () => {
 		const model = layoutChart(lines(3000, 3000), { chordDiagrams: "guitar" });
 		expect(model.tooLarge).toBe(true);
@@ -70,6 +102,73 @@ describe("the markup's budget", () => {
 		}));
 		expect(drawnWithin({ ...model, blocks }, text, {}, 100_000)).toBe("");
 		expect(read.size).toBeLessThanOrEqual(3);
+	});
+
+	test("stops at the first line past it inside a section", () => {
+		// One section of 1,000 text lines: past a 1,000-character stand-in, the rest are never read.
+		const text = `## A\n${"x\n".repeat(1000)}`;
+		const model = layoutChart(text);
+		const block = model.blocks[0] as SectionBlock;
+		let read = 0;
+		const items = block.items.map((i) => ({
+			...i,
+			get text() {
+				read++;
+				return (i as { text: string }).text;
+			},
+		}));
+		expect(drawnWithin({ ...model, blocks: [{ ...block, items } as never] }, text, {}, 1_000)).toBe(
+			"",
+		);
+		expect(read).toBeLessThan(100);
+	});
+
+	test("counts a section with no lines by its heading and frame", () => {
+		// Built by hand: a section the parser lays out always has a line.
+		const text = "## A\n| C |\n";
+		const model = layoutChart(text);
+		const one = model.blocks[0] as SectionBlock;
+		const read = new Set<number>();
+		const blocks = Array.from({ length: 1000 }, (_, i) => ({
+			...one,
+			heading: `Section ${i}`,
+			get items() {
+				read.add(i);
+				return [];
+			},
+		}));
+		expect(drawnWithin({ ...model, blocks }, text, {}, 1_000)).toBe("");
+		expect(read.size).toBeLessThan(20);
+	});
+
+	test("counts the header, the diagram strip and the diagnostics too", () => {
+		const text = `# ${"t".repeat(500)}\ncomposer: ${"c".repeat(500)}\n| C | G | ? |\n`;
+		const options = { chordDiagrams: "guitar", diagnostics: true } as const;
+		const model = layoutChart(text, options);
+		const whole = drawnWithin(model, text, options);
+		expect(whole).toContain("bm-diagrams");
+		expect(drawnWithin(model, text, options, whole.length)).toBe(whole);
+		expect(drawnWithin(model, text, options, whole.length - 1)).toBe("");
+	});
+
+	test("a row beside a far wider one is refused before its filler is made", () => {
+		// 8,400 bars on one line, then 5,600 lines of one bar (67 KB): the filler ran out of memory.
+		const text = "## A\n| C | D |\n| C |\n";
+		const model = layoutChart(text);
+		const block = { ...(model.blocks[0] as SectionBlock), columns: 1e9 };
+		expect(drawnWithin({ ...model, blocks: [block] }, text, {})).toBe("");
+		const wide = `## A\n| ${"C | ".repeat(4000)}\n${"| C |\n".repeat(8000)}`;
+		expect(renderChartUnwrapped(wide)).toContain(MESSAGE);
+	});
+
+	test("an error inside the drawing that is not the budget's still reaches the caller", () => {
+		const model = layoutChart("| C | D |\n");
+		const row = model.blocks[0]?.items[0] as RowItem;
+		const broken = {
+			...model,
+			blocks: [{ ...(model.blocks[0] as SectionBlock), items: [{ ...row, cells: [null] }] }],
+		};
+		expect(() => drawnWithin(broken as never, "| C | D |\n", {})).toThrow(TypeError);
 	});
 
 	test("a chart just under it draws whole", () => {
