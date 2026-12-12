@@ -1084,10 +1084,9 @@ function slotsWithWords(
 			.map((w) => escapeHtml(w.text))
 			.join(" ");
 	// Each slot counted as it is made: a bar of many slots stops at the first past the budget.
-	// A `%` drawn as itself draws none of them, so none is counted.
-	const made = (f: () => string) => (cell.simile ? f() : drawn(settings, f));
+	// (A `%` drawn as itself has no slots here.)
 	const slots = cell.slots.map((s, i) =>
-		made(() => {
+		drawn(settings, () => {
 			const said = words(i);
 			const html = slotHtml(s, view);
 			return said

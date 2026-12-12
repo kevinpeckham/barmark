@@ -845,7 +845,7 @@ showed the rule needed refining.
 - **What surprised us.** That a budget counted "before anything is
   drawn" still let the model be built: the costly part of lines times
   replays was the layout, not the markup. And that the exact count is
-  smaller in the bundle than the prediction (657 bytes gzipped over
+  smaller in the bundle than the prediction (645 bytes gzipped over
   60,841 with every count, the filler check and shared syllables,
   against 892) and
   needs no proof that it bounds anything.

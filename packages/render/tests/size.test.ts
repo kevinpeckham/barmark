@@ -139,7 +139,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * written shortened past a fixed length (`shorten`), a row finding its
  * section and its bars by search, and the diagram strip reading a
  * replayed or repeated bar once (a few bytes of diagrams code, re-anchored
- * here as a repair, not charged to their BUDGET). Then 61,498 (657 more)
+ * here as a repair, not charged to their BUDGET). Then 61,486 (645 more)
  * for the render round's budgets (2026-12-12): the model's weight charged
  * as each section is laid out (`weightOf`, `layoutWithin`), the markup's
  * length counted as each section, line, bar, slot and chord's notes is
@@ -147,7 +147,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * once and shared (`placedOnce`), the message and title drawn in a refused
  * chart's place, and loops in place of spreads that overflowed the stack.
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (54,748) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (54,736) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -170,7 +170,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 54_748;
+const BEFORE_DIAGRAMS = 54_736;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -237,7 +237,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 61,498 bytes gzipped (a limit re-anchored at 54,748 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 61,486 bytes gzipped (a limit re-anchored at 54,736 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);
