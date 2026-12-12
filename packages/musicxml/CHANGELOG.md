@@ -8,22 +8,32 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
-- **Lyric rows hold at most what barmark reads back, with a warning
-  past it.** Every verse a system or a replay sings gets a row with a
-  cell in each of its bars, so a few syllables in a file could ask for
-  verses times bars: 2,000 verses each sung once in a 2,000-bar replay
-  (a 1 MB file) ran past 120 s, and 1,200 by 1,200 in a long first
-  ending (330 KB) took 15 s and 3.3 GB. The rows now write at most
-  `lyricCellsFor(streams)` cells in all: six of the parser's ten work
-  units for each bar a stream may play, 30,000 for a singer with chords
-  and a melody, 19,998 with a guitar beside it, so a chart at the bound
-  reads back. Past it, each system or replay keeps its lowest verses
-  that fit and leaves the rest unsung, with the warning "verses past
-  30,000 lyric cells left out, not sung" (for a replay, "a replay's
-  verses past 30,000 lyric cells left out: with none, it sings its
-  section's first words"), naming the measure. Those files now import
-  in 1.6 s and 0.9 s, at most 290 MB; a file at the bound in 1.3 s and
-  250 MB. A 12-verse hymn of 40 bars writes 440 cells.
+- **Lyric rows are bounded by what barmark charges to sing them, with a
+  warning past it.** Every verse a system or a replay sings gets a row
+  with a cell in each of its bars, so a few syllables in a file could
+  ask for verses times bars: 2,000 verses each sung once in a 2,000-bar
+  replay (a 1 MB file) ran past 120 s, and 1,200 by 1,200 in a long
+  first ending (330 KB) took 15 s and 3.3 GB. barmark charges a bar a
+  unit for each verse it sings each time it is played again (a replay,
+  a repeat's later pass, the return of a D.C. or D.S.), the singer's
+  notes included, from each stream's `workFor(streams)`. The import now
+  charges each system's rows for every later play of its bars and each
+  replay's for every play, from the file's own play order, and keeps
+  the total within `lyricCellsFor(streams)`: six of the parser's ten
+  units for each bar a stream may play (30,000 for a singer with chords
+  and a melody, 19,998 with a guitar beside it), the other four left for
+  the bars and their passes. What is guaranteed: the rows the import
+  keeps never make barmark stop for the verses it sings again, as long
+  as the chart's bars and passes take at most four units a bar played.
+  Past the bound, each system or replay keeps its lowest verses that
+  fit and leaves the rest unsung, with the warning "verses past 30,000
+  lyric cells left out, not sung" (for a replay, "a replay's verses past
+  30,000 lyric cells left out: with none, it sings its section's first
+  words"), each measure named once. Those files now import in 1.2 s and 0.7 s, at most 290 MB;
+  the costliest file under the bound found, in 1.1 s and 260 MB. Real scores sit
+  far below it, D.C. or D.S. al Coda included: 20 verses over 64 bars
+  charge 1,280 of 30,000; four singers with 2 verses over 300 bars, 600
+  of 7,500; 3 verses over 400 bars with five streams, 1,200 of 12,000.
 
 ### Fixed
 

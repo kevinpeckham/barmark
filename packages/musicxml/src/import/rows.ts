@@ -302,8 +302,10 @@ export function rowsOf(
 	const cells = keys.map(() => [] as string[]);
 	for (let i = system.from; i < system.to; i++) {
 		if (startsLaterEnding(src.bars, i)) forget(last);
-		for (const [r, key] of keys.entries())
-			pushAll(cells[r] ?? [], cellsOf(src, key, i, r === 0, last));
+		for (const [r, key] of keys.entries()) {
+			const into = cells[r];
+			if (into) pushAll(into, cellsOf(src, key, i, r === 0, last));
+		}
 		played(src, keys, i, last);
 	}
 	const first = src.bars[system.from] as BarInfo;

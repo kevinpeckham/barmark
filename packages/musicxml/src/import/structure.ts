@@ -11,7 +11,7 @@ import { beatLength, div, type Frac } from "../rhythm.js";
 import { directiveLines, type Settings, statesOf } from "./directives.js";
 import { type Losses, measuresText } from "./losses.js";
 import { type MeasureMarks, readMarks } from "./marks.js";
-import { playedOrder, reachedBars } from "./order.js";
+import { playCounts, playedOrder, reachedBars } from "./order.js";
 import type { ReadMeasure, ReadPart, ReadScore } from "./read.js";
 import { type DirectionCell, placeStructure, type Repeats, repeatsOf } from "./repeats.js";
 
@@ -69,6 +69,13 @@ export type BarInfo = {
 export type Structure = {
 	bars: BarInfo[];
 	writtenOut: boolean;
+	/**
+	 * How many times play reaches each measure, by its index, when the chart
+	 * keeps the file's repeats and jumps and play stays within barmark's cap
+	 * (`playCounts`): what its rows are charged for each verse
+	 * (`lyricCellsFor`). Unset, each bar once.
+	 */
+	plays?: Map<number, number> | undefined;
 	/** The measures whose words look like chord symbols (another program's files only). */
 	chordWords: string[];
 };
@@ -345,6 +352,7 @@ export function readStructure(score: ReadScore, losses: Losses, words?: Set<Read
 		return {
 			bars: markUnplayed(withoutCells(bars, placed.dropped, losses), measures),
 			writtenOut: false,
+			plays: playCounts(measures) ?? undefined,
 			chordWords: chordy,
 		};
 	// A play order too long to write out falls back to each bar once, as written.

@@ -89,7 +89,7 @@ function partsOf(score: ReadScore, options: ImportOptions, losses: Losses): Read
 	return part ? [part] : null;
 }
 
-function run(xml: string, options: ImportOptions, losses: Losses): string {
+function run(xml: string, options: ImportOptions, losses: Losses, most?: number): string {
 	const root = readXml(xml);
 	if (typeof root === "string") {
 		losses.note({ severity: "error", message: root });
@@ -120,7 +120,7 @@ function run(xml: string, options: ImportOptions, losses: Losses): string {
 	const scoped = forced ? { ...score, parts: chosenParts } : score;
 	const words = forced ? new Set(chosenParts) : undefined;
 	const staff = forced ? null : staffOf(score);
-	return writeChart(scoped, parts, readStructure(score, losses, words), losses, staff);
+	return writeChart(scoped, parts, readStructure(score, losses, words), losses, staff, most);
 }
 
 /**
@@ -130,9 +130,18 @@ function run(xml: string, options: ImportOptions, losses: Losses): string {
  * an error.
  */
 export function importMusicXml(xml: string, options: ImportOptions = {}): ImportResult {
+	return importBounded(xml, options);
+}
+
+/**
+ * `importMusicXml` with the lyric rows' bound set to `most` cells, for the
+ * tests (the package exports only `importMusicXml`): the real bound is
+ * thousands of cells, too many for a small file to reach.
+ */
+export function importBounded(xml: string, options: ImportOptions, most?: number): ImportResult {
 	const losses = new Losses();
 	try {
-		const text = run(xml, options, losses);
+		const text = run(xml, options, losses, most);
 		return { text, diagnostics: losses.list() };
 	} catch (e) {
 		const message = e instanceof Error ? e.message : String(e);

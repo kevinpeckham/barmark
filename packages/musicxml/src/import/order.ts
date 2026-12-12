@@ -228,6 +228,16 @@ export function reachedBars(measures: ReadMeasure[]): Set<number> | null {
 	return walk(measures, MAX_EXPANDED_BARS, (i) => out.add(i)) ? out : null;
 }
 
+/**
+ * How many times play reaches each measure, walked as far as barmark
+ * plays a chart (`MAX_EXPANDED_BARS`): what a chart written with the
+ * file's repeats and jumps plays each bar; null past that.
+ */
+export function playCounts(measures: ReadMeasure[]): Map<number, number> | null {
+	const out = new Map<number, number>();
+	return walk(measures, MAX_EXPANDED_BARS, (i) => out.set(i, (out.get(i) ?? 0) + 1)) ? out : null;
+}
+
 /** Plays the measures, `visit`ing each in order; false when play runs past `cap` measures. */
 function walk(measures: ReadMeasure[], cap: number, visit: (i: number) => void): boolean {
 	const spans = endingSpans(measures);

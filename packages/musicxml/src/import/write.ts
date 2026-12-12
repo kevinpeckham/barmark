@@ -323,6 +323,7 @@ export function writeChart(
 	structure: Structure,
 	losses: Losses,
 	staff: Words | null = null,
+	most?: number,
 ): string {
 	const bars = settleEndings(structure.bars, losses);
 	// Played in order, endings no pass takes can leave nothing at all.
@@ -331,7 +332,13 @@ export function writeChart(
 		return "";
 	}
 	const labels = numbered(parts.map((p) => p.label));
-	const verses = versesOf(parts, staff, losses, lyricCellsFor(streamsOf(parts)));
+	const verses = versesOf(
+		parts,
+		staff,
+		losses,
+		most ?? lyricCellsFor(streamsOf(parts)),
+		(i) => structure.plays?.get(bars[i]?.index ?? -1) ?? 1,
+	);
 	const src: Source = {
 		parts,
 		labels,
