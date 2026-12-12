@@ -17,6 +17,13 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
   cell (`| @A C "w" C "w" … |`, 100,000 chords each with its words) took
   about 16 s; it now takes about 0.15 s, with the same error and the same
   suggestion.
+- **A verse no pass sings is no longer kept once for every meter its bar
+  is replayed in.** A repeated bar with a 200,000-syllable verse 3 that
+  no pass sings, its section replayed in 128 meters (a 402 KB chart),
+  took 3.4 s and 2.4 GB; it now takes 0.05 s and 87 MB. When a voice
+  part sings the bar, its notes are still checked against that verse in
+  each meter, for the same warnings, but nothing is kept (3.2 s, 261 MB
+  for the same shape). The parse, and every warning, are unchanged.
 
 ## [0.30.0] - 2026-12-10
 

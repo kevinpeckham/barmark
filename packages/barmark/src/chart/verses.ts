@@ -541,8 +541,8 @@ function singing(
 		w.cells.set(row, made);
 		return made;
 	};
-	/** A row's verse in a bar, its syllables on the beats: read once for each thing it can begin holding. */
-	const fromRow = (row: LyricsLine, w: Written, at: number): Candidate => {
+	/** A row's verse in a bar, its syllables on the beats: read once for each thing it can begin holding, and kept unless it is only `checked`. */
+	const fromRow = (row: LyricsLine, w: Written, at: number, checked?: boolean): Candidate => {
 		const own = heldAt(row, at);
 		const begins = own === "start" ? (ends.get(row.verse ?? 1) ?? "start") : own;
 		const key = at * 4 + (opensFresh(row.cells[at] ?? []) ? 3 : HELD_INDEX[begins]);
@@ -550,16 +550,23 @@ function singing(
 		const found = read.get(key);
 		if (found) return found;
 		const made = readRow(row, w, at, begins);
-		read.set(key, made);
+		if (!checked) read.set(key, made);
 		return made;
 	};
-	/** The first time a bar line's bar plays over these slots, every row's cell is read, sung or not, for its warnings. */
+	/**
+	 * The first time a bar line's bar plays over these slots, every row's
+	 * cell is read, sung or not, for its warnings (asked only with a
+	 * melody, whose notes alone make a row warn), and none is kept: the
+	 * rows a pass sings are kept as it sings them. Keeping every row kept
+	 * one no pass sings once for every meter its bar plays in.
+	 */
 	const checkRows = (own: LyricsLine[], w: Written, at: number) => {
 		const seen = w.checked.get(own) ?? new Set<number>();
 		w.checked.set(own, seen);
-		if (seen.has(at)) return;
+		if (seen.has(at) || !melody) return;
 		seen.add(at);
-		for (const row of own) fromRow(row, w, at);
+		// Only checked: `melody` is always true here, and passing it keeps the element inside its size budget.
+		for (const row of own) fromRow(row, w, at, melody);
 	};
 	/** A `:/` holds the syllable sung before it, in play order. */
 	const hold = (bar: PlayedBar, notes: Candidate | null) => {
