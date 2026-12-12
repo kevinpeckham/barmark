@@ -769,8 +769,8 @@ showed the rule needed refining.
   `import/write.ts`, charged before a row is built (`fitting` in
   `import/verses.ts`); past it the lowest verses that fit are kept and
   the self-check is told which were left out (one number a bar,
-  `keptTo`). The shapes above now take at most 1.6 s and 290 MB, a file
-  at the bound 1.3 s and 250 MB. (3) `Math.max(...)` and `push(...)`
+  `keptTo`). The shapes above now take at most 1.2 s and 290 MB, the
+  costliest file found under the bound 1.1 s and 260 MB. (3) `Math.max(...)` and `push(...)`
   of file-sized lists: `pushAll` and `most` (`src/arrays.ts`).
 - **A bound above the parser's is not one.** The first bound was the
   parser's work for one part, 100,000. But the parser gives each stream
@@ -783,6 +783,20 @@ showed the rule needed refining.
   at-bound test had hidden this: `expect(x).not.toContain(
   expect.stringContaining(…))` passes in Bun even when the string is
   there. Assert the whole `diagnostics` instead.
+- **The parser charges plays, not cells.** The second bound still let a
+  replay followed by a D.C. through: the return sings the replay again,
+  and the singer's notes once more, so barmark charged twice what the
+  import had. Each system's rows are now charged for every later play of
+  their bars and each replay's for every play, read from the file's own
+  play order (`playCounts`, `import/order.ts`): exact for the shapes
+  tried, but for the four units a bar the bound keeps for bars and
+  passes. The counts first rode on each `BarInfo`, which made a
+  section's bars differ from its replay's, so a chart with a D.C. wrote
+  the replay out in full: the reviewer's differential caught it, ours
+  never generated a lyric staff with a D.C. and a replay. They now live
+  beside the bars (`Structure.plays`). And a measure written twice (bars
+  written out in played order) needs its rows' cut keyed by the written
+  bar, not the measure.
 - **Our own fix was quadratic.** The first `fitting` marked each left-out
   verse in each bar, verses times bars again (2.5 of 4 s in the
   profile); a bar now keeps the highest verse kept.
