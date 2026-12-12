@@ -750,6 +750,40 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### Lyric rows padded to one wide cell printed a hundred times the file's text (2026-12-12, `@barmark/midi`)
+
+- **The symptom.** Findings 23 and 24. A 3.9 MiB MIDI file, 100 verses
+  at tick 0 of one bar and then 20,000 lyric events of 200 characters in
+  verse 1, imported as a chart of 406,000,000 characters in 1.5 s and
+  1.4 GB; 75,000 events (14.7 MiB) ran past 120 s.
+- **The cause.** Two things multiplied. Syllables of one verse landing
+  on one slot of the bar's grid are joined as an elision, with no bound
+  on how many, so 20,000 of them made a cell of 4,000,000 characters
+  (an event's text is cut at 200, so the width came from the count, not
+  the length). And `printChart` pads every lyric row under a bar line,
+  and the bar line, to each bar's widest cell: 99 one-syllable verses
+  each became 4,000,000 characters. The existing bounds (100 verses at a
+  tick, 20,000 rows) count rows, not their width. On a plain chart, with
+  no MIDI, `printChart` of one 4,000,000-character cell beside 99 short
+  rows writes 404,000,000 characters (0.38 s, 980 MB) and parsing that
+  again takes 1.0 s more (1.3 GB peak); `parseChart` of the input alone
+  takes 0.01 s.
+- **The fix.** `withinChars` in `packages/midi/src/import/lyrics.ts`
+  counts what the kept rows and their bar lines would print, each bar
+  padded to its widest kept cell, and leaves out a verse that would take
+  the total past 10,000,000 characters (`lyrics-dropped`, "verses whose
+  lyric rows would print past 10,000,000 characters are left out"),
+  trying the verses after it. The 3.9 MiB file now imports in 0.5 s and
+  214 MB (one row kept), the 14.7 MiB one in 1.2 s and 473 MB (verse 1
+  left out, 99 rows kept). The cost cannot be removed in the import:
+  the padding is the canonical printing, so the bound is on what is
+  printed, not on the cell, since a bound on one cell would still let
+  many wide cells, one per bar, pad every row.
+- **The surprise.** The triage's "200-character lyrics" are the most an
+  event carries (`decodeText` cuts there), so a cell is wide only by
+  count; and the bounds that looked sufficient (verses, rows) were both
+  on the multiplier's other factor.
+
 ### A lyric sheet writes every replay and every stacked verse in full, so its length had no bound (2026-12-11, `@barmark/lyricsheet`)
 
 - **The symptom.** Two denial-of-service findings. With `diagrams:

@@ -219,7 +219,10 @@ is an error, and otherwise parses with no errors.
   while the track's notes sound, else `--` (also before a verse's first
   syllable); a breath shorter than that grid's slot is lost. Characters a
   row can't hold as a syllable (`|`, `"`, braces, `_`) are removed. At
-  most 20,000 rows are written. The chart is checked before it is
+  most 20,000 rows are written, and at most 10,000,000 characters of
+  rows and the bar lines over them, as printed: the printer pads each
+  row to its bars' widest cells, so a verse whose rows would pass that
+  is left out (`lyrics-dropped`). The chart is checked before it is
   returned: a verse whose rows don't read back as placed is left out
   (`lyrics-dropped`), never the chords.
 - **Markers** become `## ` headings, on the bar line nearest them; two
@@ -398,7 +401,7 @@ is reported once, with a count and its first bars.
 | `harmony-from-melody` | warning | every line is a single line; all are read (the chord reading only) |
 | `track-unknown` | warning | a `tracks` entry naming no track |
 | `chord-unnamed` | warning | `?` written for notes with no name |
-| `lyrics-dropped` | warning | a verse that didn't read back as placed, or past 100 verses at a tick or 20,000 rows |
+| `lyrics-dropped` | warning | a verse that didn't read back as placed, or past 100 verses at a tick, 20,000 rows or 10,000,000 printed characters |
 | `lyrics-verses-uncertain` | warning | the number of lyrics at a tick varies, so verses may be mixed |
 | `rhythm-rounded` | warning | a line's attack fit no division of its beat and moved to the nearest point; names up to eight bars and counts attacks joined to another |
 | `pitch-range` | warning | a line's pitches below C0 or above B8 left out, with their count |

@@ -5,7 +5,7 @@ import { type ChartParse, parseChart, printChart, type Syllable } from "barmark"
 import { AMAZING_GRACE } from "../../musicxml/tests/charts.js";
 import { mulberry32 } from "../../sync/tests/helpers/fuzz.js";
 import type { Grid } from "../src/import/grid.js";
-import { withinRows, withLyrics } from "../src/import/lyrics.js";
+import { withinChars, withinRows, withLyrics } from "../src/import/lyrics.js";
 import type { Note } from "../src/import/notes.js";
 import { createReport } from "../src/import/report.js";
 import { exportMidi, importMidi } from "../src/index.js";
@@ -382,6 +382,58 @@ describe("withLyrics", () => {
 		const one = new Map([[0, { text: "a", sings: ["0 a"] }]]);
 		const sparse = new Map(Array.from({ length: 100 }, (_, v) => [v + 1, one]));
 		expect(withinRows([...sparse.keys()], sparse, lines, () => dropped++)).toHaveLength(100);
+	});
+
+	test("at most 10,000,000 characters of lyric rows: a verse that would pass them is left out", () => {
+		// One wide cell pads every row under its bar line, and the bar line: 100 rows of 195,000 would print 19,695,000.
+		const lines = [{ bars: [0] }];
+		const cellOf = (text: string) => new Map([[0, { text, sings: [`0 ${text}`] }]]);
+		const wide = "a".repeat(195_000);
+		const cells = new Map(
+			Array.from({ length: 100 }, (_, v) => [v + 1, cellOf(v === 49 ? wide : "a")]),
+		);
+		const dropped: number[] = [];
+		const kept = withinChars([...cells.keys()], cells, lines, (v) => dropped.push(v));
+		// The wide verse fits alone with 49 before it; with each after, the rows would pass the bound.
+		expect(kept).toEqual(Array.from({ length: 50 }, (_, v) => v + 1));
+		expect(dropped).toEqual(Array.from({ length: 50 }, (_, v) => v + 51));
+		// A cell that passes the bound with its bar line alone is left out, and the verses after it kept.
+		const huge = new Map([
+			[1, cellOf("a".repeat(5_000_000))],
+			[2, cellOf("a")],
+		]);
+		expect(withinChars([1, 2], huge, lines, () => {})).toEqual([2]);
+	});
+
+	test("syllables elided on one slot past the bound leave their verse out, not the rows' printing", () => {
+		// Findings 23 and 24: two verses at tick 0, then 50,000 syllables of 200 letters (an event's
+		// most) in verse 1 of one bar, joined on its slots: a cell of 10,050,000 characters that the
+		// printer would pad verse 2's row to.
+		const bar = 50_008;
+		const syllable = `${"a".repeat(199)} `;
+		const events = [
+			lyric(0, "v1 "),
+			lyric(0, "v2 "),
+			...Array.from({ length: 50_000 }, (_, i) => lyric(1 + i, syllable)),
+		];
+		const report = createReport();
+		const text = withLyrics(
+			chartOf(1),
+			{ format: 1, ppq: bar / 4, tracks: [[], events] },
+			{ ppq: bar / 4, bars: [{ start: 0, meter: { n: 4, d: 4 } }], end: bar, pickup: false },
+			[],
+			report,
+		);
+		expect(text.length).toBeLessThan(1_000);
+		expect(text.split("\n").filter((l) => l.startsWith("lyrics"))).toEqual(["lyrics 2: | v2 |"]);
+		expect(report.list.map((d) => [d.code, d.severity, d.message])).toEqual([
+			["lyrics-verses-uncertain", "warning", expect.any(String)],
+			[
+				"lyrics-dropped",
+				"warning",
+				"verses whose lyric rows would print past 10,000,000 characters are left out",
+			],
+		]);
 	});
 
 	test("a chart whose bars aren't the grid's drops every verse", () => {

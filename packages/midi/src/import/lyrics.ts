@@ -40,6 +40,18 @@ const MAX_VERSES = 100;
  */
 const MAX_ROWS = 20_000;
 
+/**
+ * The most characters the lyric rows and the bar lines over them print
+ * in, padding counted (findings 23 and 24, 2026-12-12). The printer pads
+ * each row to its bars' widest cells, so 20,000 syllables elided on one
+ * bar's slots (a cell of 4,000,000 characters) beside 99 short verses
+ * printed 406,000,000 characters in 1.4 GB, and 75,000 (a 15 MiB file)
+ * ran past two minutes. A real row is a few hundred characters: this
+ * still holds `MAX_ROWS` rows of 400 under 5,000 bar lines, and printing
+ * and checking 10,000,000 takes about a quarter of a second.
+ */
+const MAX_ROW_CHARS = 10_000_000;
+
 /** A lyric event's text at its tick, in its verse. */
 type Raw = { tick: number; verse: number; text: string };
 
@@ -379,6 +391,59 @@ export function withinRows(
 	});
 }
 
+/**
+ * What a bar line and its `rows` lyric rows print in, about: each row and
+ * the bar line padded to each bar's widest cell and its ` | ` (the bar
+ * line's own chords left out, as they are no lyric's doing).
+ */
+const blockChars = (rows: number, bars: number[], widest: (bar: number) => number) =>
+	rows === 0 ? 0 : (rows + 1) * bars.reduce((sum, i) => sum + widest(i) + 3, 0);
+
+/**
+ * The verses, in order, whose rows fit in `MAX_ROW_CHARS` as printed:
+ * the printer pads every row under a bar line, and the bar line, to each
+ * bar's widest cell, so one wide cell costs its width once per row beside
+ * it. A verse that would pass the bound is left out (`drop`), and the
+ * verses after it are tried in turn.
+ */
+export function withinChars(
+	verses: number[],
+	cells: Map<number, Map<number, Cell>>,
+	lines: { bars: number[] }[],
+	drop: (verse: number) => void,
+): number[] {
+	const kept: Printed = { widest: new Map(), rows: new Map(), total: 0 };
+	return verses.filter((verse) => {
+		const own = cells.get(verse) ?? new Map<number, Cell>();
+		const under = lines.filter((l) => l.bars.some((i) => own.has(i)));
+		const wider = (i: number) => Math.max(kept.widest.get(i) ?? 0, own.get(i)?.text.length ?? 0);
+		const next = kept.total + sumOf(under, (l) => grownBy(kept, l, wider));
+		if (next > MAX_ROW_CHARS) {
+			drop(verse);
+			return false;
+		}
+		for (const l of under) {
+			for (const i of l.bars) kept.widest.set(i, wider(i));
+			kept.rows.set(l, (kept.rows.get(l) ?? 0) + 1);
+		}
+		kept.total = next;
+		return true;
+	});
+}
+
+/** The kept rows as printed: each bar's widest cell, the rows under each bar line, and their characters. */
+type Printed = { widest: Map<number, number>; rows: Map<object, number>; total: number };
+
+const sumOf = <T>(items: T[], f: (item: T) => number) => items.reduce((sum, x) => sum + f(x), 0);
+
+/** What one more row under bar line `l`, its cells widening its bars to `wider`, adds to the print. */
+function grownBy(kept: Printed, l: { bars: number[] }, wider: (bar: number) => number): number {
+	const count = kept.rows.get(l) ?? 0;
+	return (
+		blockChars(count + 1, l.bars, wider) - blockChars(count, l.bars, (i) => kept.widest.get(i) ?? 0)
+	);
+}
+
 /** The chart with each kept verse's rows under the bar lines it sings on, printed. */
 function withRows(
 	chart: string,
@@ -497,19 +562,20 @@ export function withLyrics(
 	const lines = barLinesOf(bars);
 	const sounding = soundingOf(notes.filter((n) => n.track === lyrics.track));
 	const cells = placeAll(verses, spans, lines, sounding);
-	let kept = withinRows(
-		[...cells.keys()].sort((a, b) => a - b),
+	const past = (message: string) => () =>
+		report.add("lyrics-dropped", "warning", message, { track: lyrics.track });
+	let kept = withinChars(
+		withinRows(
+			[...cells.keys()].sort((a, b) => a - b),
+			cells,
+			lines,
+			past(`verses past ${MAX_ROWS.toLocaleString("en-US")} lyric rows are left out`),
+		),
 		cells,
 		lines,
-		() =>
-			report.add(
-				"lyrics-dropped",
-				"warning",
-				`verses past ${MAX_ROWS.toLocaleString("en-US")} lyric rows are left out`,
-				{
-					track: lyrics.track,
-				},
-			),
+		past(
+			`verses whose lyric rows would print past ${MAX_ROW_CHARS.toLocaleString("en-US")} characters are left out`,
+		),
 	);
 	while (kept.length > 0) {
 		const text = withRows(chart, lines, cells, kept, seam);

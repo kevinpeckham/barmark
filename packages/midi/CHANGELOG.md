@@ -6,6 +6,24 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **A file's lyrics can no longer make `importMidi` print an enormous
+  chart.** The printer pads every lyric row under a bar line to each
+  bar's widest cell, and syllables landing on one slot are joined into
+  one cell. A 3.9 MiB file with 100 verses at the start of one bar and
+  then 20,000 syllables in verse 1 made a cell of 4,000,000 characters
+  and a chart of 406,000,000, in 1.5 s and 1.4 GB; a 14.7 MiB file of
+  the same shape ran past two minutes. The import now counts what the
+  rows and the bar lines over them would print, padding included, and
+  leaves out a verse that would take them past 10,000,000 characters,
+  with a `lyrics-dropped` warning ("verses whose lyric rows would print
+  past 10,000,000 characters are left out"); the verses after it are
+  still tried. Those files now import in 0.5 s and 214 MB, and in 1.2 s
+  and 473 MB. Real lyrics are far under the bound (20,000 rows of 400
+  characters fit), and every file that imported before within it
+  imports the same.
+
 ## [0.5.0] - 2026-12-09
 
 ### Fixed
