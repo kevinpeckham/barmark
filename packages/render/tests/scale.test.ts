@@ -69,12 +69,9 @@ test(
 	"melody off: a long melody replayed many times is read once, not once a replay",
 	() => {
 		const off = (text: string) => () => layoutChart(text, { melody: false });
-		// 100 and 1,000 since the parser reads a chart two and a half times as fast (2026-12-10):
-		// at 200 and 2,000 the replays' own layout, which grows faster than the replays (queued),
-		// became most of the time and the measure rose from 12 to 15 to 16 to 17, and 21 on a busy
-		// machine. Here it is 11 to 14, and about 800 with the melody read once a replay (measured with
-		// `melodyOnly`'s memory taken out).
-		expect(tenfold(off(replayed(100)), off(replayed(1000)))).toBeLessThan(LINEAR);
+		// Back at 200 and 2,000 since a replay finds its own bars by search (2026-12-12): at
+		// 100 and 1,000 for two days while each replay walked every bar of its line.
+		expect(tenfold(off(replayed(200)), off(replayed(2000)))).toBeLessThan(LINEAR);
 	},
 	TIMING_TIMEOUT,
 );
@@ -88,6 +85,33 @@ test(
 	() => {
 		const off = (text: string) => () => layoutChart(text, { melody: false });
 		expect(tenfold(off(melismas(100)), off(melismas(1000)))).toBeLessThan(LINEAR);
+	},
+	TIMING_TIMEOUT,
+);
+
+/** A section of two bars with words, replayed `n` times: each replay's rows find their own bars. */
+const replays = (n: number) => `## A\n| C | D |\nlyrics: | la | lo |\n\n${"## A\n\n".repeat(n)}`;
+
+test(
+	"a section replayed many times lays out in linear time, played numbers and words included",
+	() => {
+		const numbered = (text: string) => () => layoutChart(text, { barNumbers: "played" });
+		expect(tenfold(numbered(replays(300)), numbered(replays(3000)))).toBeLessThan(LINEAR);
+	},
+	TIMING_TIMEOUT,
+);
+
+/** `n` sections (a bar played `n` times, its replays' headings cheap to read), then `n` rows under one last heading. */
+const sectionsThenRows = (n: number) =>
+	`## A\n| C |\n${"## A\n".repeat(n)}## Last\n${"| C |\n".repeat(n)}`;
+
+test(
+	"played numbers: many sections and many rows lay out in linear time, each row not reading every section",
+	() => {
+		const numbered = (text: string) => () => layoutChart(text, { barNumbers: "played" });
+		expect(tenfold(numbered(sectionsThenRows(400)), numbered(sectionsThenRows(4000)))).toBeLessThan(
+			LINEAR,
+		);
 	},
 	TIMING_TIMEOUT,
 );

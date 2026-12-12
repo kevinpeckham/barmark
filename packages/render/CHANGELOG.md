@@ -16,6 +16,15 @@ package uses [semantic versioning](https://semver.org/).
   and 2.5 GB; it now writes 2.7 MB in 0.2 s. A real chord or note set is
   far shorter and draws as before; `layoutChart` keeps the text whole.
 
+### Fixed
+
+- **A row finds its own bars and its section by search.** Each row read
+  every section of the chart, and each replay of a section read every
+  pass of its lines. A chart of 10,000 sections over 80,000 rows took
+  4.7 s in `layoutChart` with `barNumbers: "played"`, now 2.1 s, most of
+  it reading the chart; a section with words replayed 4,000 times took
+  1.4 s, now 0.1 s.
+
 ## [0.27.1] - 2026-12-09
 
 ### Changed
