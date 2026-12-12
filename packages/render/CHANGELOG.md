@@ -22,11 +22,17 @@ package uses [semantic versioning](https://semver.org/).
   with an empty bar, replayed 5,000 times) ran out of 4 GB; it now writes
   19 MB in 0.3 s. The longest bar line in barmark's own charts is 287
   characters.
-- **Not yet bounded:** words on a bar, lyric syllables, rehearsal marks,
-  text lines, `###` notes and part names are the writer's own text and
-  draw whole wherever they are played, so a chart of 125 KB can still ask
-  for a gigabyte of HTML through them. A limit on the renderer's whole
-  output is planned instead.
+- **Not yet bounded:** what each copy adds is bounded above, not how
+  many copies there are. Many error lines or many unreadable tokens,
+  replayed, still multiply (100 error lines of 1,100 characters replayed
+  5,000 times, 136 KB, runs out of 4 GB; 1,900 unreadable tokens then
+  2,000 `| % |`, 137 KB, ask for 670 million characters), as do plain
+  chords (5,000 replayed 2,000 times, 20 KB: 471 million). Words on a
+  bar, lyric syllables, rehearsal marks, text lines, `###` notes and part
+  names are the writer's own text and draw whole wherever they are
+  played, so a chart of 125 KB can still ask for a gigabyte of HTML
+  through them. A limit on the renderer's whole output is planned
+  instead.
 
 ### Fixed
 

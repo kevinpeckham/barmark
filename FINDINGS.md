@@ -796,7 +796,13 @@ showed the rule needed refining.
   music or the writer's own text, drawn whole on every played bar or
   system, so a 125 KB chart can still ask for a gigabyte of HTML through
   them (4,000 to 8,000 times its size). Shortening them is not the fix; a
-  budget for the renderer's whole output is, in a round of its own.
+  budget for the renderer's whole output is, in a round of its own. The
+  same budget is what bounds the number of copies, which this round does
+  not: 100 error lines of 1,100 characters replayed 5,000 times (136 KB)
+  still run out of 4 GB, 2,000 short error lines replayed 2,000 times
+  (34 KB) write 726 million characters, 1,900 unreadable tokens of 65
+  then 2,000 `| % |` (137 KB) 670 million, and 5,000 plain chords
+  replayed 2,000 times (20 KB) 471 million in 22 s, each as on main.
 - **The bundle.** The element's had no headroom: this round re-anchors it
   once, from 60,632 to 60,841 bytes gzipped (209 more).
 

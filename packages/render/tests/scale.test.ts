@@ -175,7 +175,9 @@ test("a chart of many replays reads no section list and no line's bars once a re
 	const n = 2000;
 	const read = (kind: (x: unknown) => boolean) =>
 		elementsRead(kind, () => layoutChart(replays(n), { barNumbers: "played" }));
-	// Section occurrences have `replayOf`, played bars `written`: a search per replay reads about n * n.
-	expect(read(has("replayOf"))).toBeLessThan(10 * n);
-	expect(read(has("written"))).toBeLessThan(10 * n);
+	// Section occurrences have `replayOf`, played bars `written`: a search per replay reads about
+	// n * n (4,000,000 and 16,000,000 here). The layout reads the bars about eight times over
+	// (16,010), so the limit leaves room for more whole passes and none for a pass per replay.
+	expect(read(has("replayOf"))).toBeLessThan(100 * n);
+	expect(read(has("written"))).toBeLessThan(100 * n);
 });
