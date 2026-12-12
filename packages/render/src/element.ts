@@ -67,7 +67,8 @@ export function chartSource(from: {
 export function inlineChartText(text: string): string {
 	const lines = text.replace(/^\s*\n|\n\s*$/g, "").split("\n");
 	const indents = lines.filter((l) => l.trim()).map((l) => /^[ \t]*/.exec(l)?.[0].length ?? 0);
-	const cut = Math.min(...indents, Number.POSITIVE_INFINITY);
+	// A loop: a spread of every line's indent overflows the stack on a long chart.
+	const cut = indents.reduce((a, b) => Math.min(a, b), Number.POSITIVE_INFINITY);
 	return lines.map((l) => l.slice(Number.isFinite(cut) ? cut : 0).trimEnd()).join("\n");
 }
 

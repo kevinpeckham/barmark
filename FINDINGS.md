@@ -750,6 +750,53 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### The renderer drew every replay in full, with no bound on what it wrote (2026-12-12, `@barmark/render`)
+
+- **The symptom.** The rest of findings 34/33. Text a chart holds once
+  (words, syllables, marks, text lines, part names, error lines, plain
+  chords) was drawn again on every replay, repeat and `%`: 5,000 chords
+  replayed 2,000 times (20 KB) wrote 471 million characters in 22 s.
+  Separately, `layoutChart` threw a stack `RangeError` on a chart of
+  800,000 lines, on main too.
+- **The cause.** What the renderer writes is what the chart plays times
+  what each bar draws; no bound covered the product. The overflow was
+  `Math.max(0, ...items.map(widthOf))` in `blockOf` (`src/model.ts`), a
+  section's every item spread into one call; `fitOf` with `columns:
+  "row"`, `gutterOf`, `systemCells` and the element's `inlineChartText`
+  had the same spread.
+- **The fix.** `src/budget.ts` counts an upper bound on the markup from
+  the model before any is built, in the manner of lyricsheet's
+  `budget.ts`: a fixed charge per section, row, system, cell, slot, chord,
+  group, diagram and verse line above the most markup each writes with
+  every option on, and six characters per character of chart text for
+  each place it is written. It stops counting past the limit, so its work
+  is bounded by the limit's. Past 60,000,000 `layoutChart` returns
+  `tooLarge: true` with no blocks or diagrams, and the renderer draws the
+  title and one error line. The spreads are `most` (a `reduce`).
+- **The count is option-free and loose.** One count bounds every option
+  combination, so it is about three times what an ordinary chart draws
+  with every option on (mean ratio of drawn to counted 0.31 over 463
+  charts, worst 0.60) and about five times with none. Shapes aimed at
+  each kind of text (31 of them, 8 option sets, parts) reached at most
+  0.88: a wide row beside many narrow ones, whose empty cells are charged
+  50 for the 49 each writes. A text drawn shortened is charged at its
+  shortened length: a version that charged it whole (to save bytes)
+  refused the previous round's long-token charts, which its tests caught.
+- **The value, measured.** 10,000 bars of four chords count 28 million
+  (draw 5.4 million plain, 18 million with every option, in 1.3 s); with
+  words and a lyric row 40 million. At the limit the costliest shapes
+  found draw in at most 1.2 s and 343 MB (amplified), or 2.6 s and 490 MB
+  (a large chart drawn once: 15 parts of 1,360 bars, 390 KB). 15 parts of
+  10,000 bars (2.9 MB, 80 million characters, 12 s and 1.5 GB on main) is
+  refused: no limit allows it and keeps the 2 s mark.
+- **What surprised us.** A first count, worst cases added up by hand,
+  charged each chord 1,400 where the costliest real chord writes 600:
+  measuring each piece's marginal markup with every option on halved it.
+  And the bundle: the count is about 670 bytes gzipped of the element's
+  892 more (60,841 to 61,733), past the 300 aimed for; a walk over the model's
+  values with a weight per `kind` would be smaller and count new fields
+  by itself, but looser, and is queued.
+
 ### MusicXML: text over unplayed bars, verses times bars, and spreads (2026-12-12, `@barmark/musicxml`)
 
 - **The symptoms.** Export: a chart whose jump puts it in play order,

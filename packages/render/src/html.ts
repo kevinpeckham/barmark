@@ -15,6 +15,7 @@ import {
 	type Slot,
 	type TempoChange,
 } from "barmark";
+import { MAX_DRAWN } from "./budget.js";
 import {
 	type ChordPieces,
 	glyphs,
@@ -28,7 +29,7 @@ import { creditsText } from "./credits.js";
 import { diagramSvg } from "./diagram.js";
 import { escapeHtml } from "./escape.js";
 import { fontFaceCss } from "./font.js";
-import { isTacet as isTacetCell, layoutChart, meloffChanged } from "./model.js";
+import { isTacet as isTacetCell, layoutChart, meloffChanged, most } from "./model.js";
 import {
 	type BarName,
 	barLabel,
@@ -220,7 +221,14 @@ export const shadowContent = (text: string, options: RenderOptions = {}) =>
 
 /** A chart that could not be loaded: the message, shown where the chart would be. */
 export const loadErrorContent = (message: string, options: RenderOptions = {}) =>
-	`<style>${stylesheet}</style><div class="bm-chart" data-theme="${themeOf(options)}">${errorHtml("", [message])}</div>`;
+	`<style>${stylesheet}</style>${messageHtml(message, options)}`;
+
+/** A message drawn as a line with an error, in place of a chart, after its title if it has one. */
+const messageHtml = (message: string, options: RenderOptions, head = "") =>
+	`<div class="bm-chart" data-theme="${themeOf(options)}">${head}${errorHtml("", [message])}</div>`;
+
+/** What a chart past the budget draws in place of its bars (`budget.ts`). */
+const TOO_LARGE = `This chart is too large to draw: with each replay, repeat and % written out, it passes ${MAX_DRAWN / 1e6} million characters.`;
 
 const fontStyle = (options: RenderOptions) =>
 	options.fontUrl ? `<style>${fontFaceCss(options.fontUrl)}</style>` : "";
@@ -238,8 +246,20 @@ const layoutOptionsOf = (options: RenderOptions): LayoutOptions => ({
 	...(options.barNumbers === "played" && { barNumbers: "played" as const }),
 });
 
+/** A chart past the budget: its title, shortened as an unreadable slot's text is, and the message. */
+const tooLargeHtml = (model: ChartModel, options: RenderOptions) =>
+	messageHtml(
+		TOO_LARGE,
+		options,
+		model.title ? `<header class="bm-header">${titleHtml(shortUnread(model.title))}</header>` : "",
+	);
+
 function chartHtml(text: string, options: RenderOptions): string {
 	const model = layoutChart(text, layoutOptionsOf(options));
+	return model.tooLarge ? tooLargeHtml(model, options) : modelHtml(model, text, options);
+}
+
+function modelHtml(model: ChartModel, text: string, options: RenderOptions): string {
 	const barNumbers = numbersOf(options) !== false;
 	const { parts, widest } = gutterOf(model, options);
 	const played =
@@ -338,7 +358,13 @@ function gutterOf(model: ChartModel, options: RenderOptions) {
 	const drawn = options.melody === false && meloffChanged(model);
 	const labels = drawn ? drawnLabels(model) : model.parts.flatMap(rowLabelsOf);
 	const parts = drawn ? labels.length > 0 : labelled(model);
-	return { parts, widest: Math.max(0, ...labels.map((l) => l.length)) };
+	return {
+		parts,
+		widest: most(
+			labels.map((l) => l.length),
+			0,
+		),
+	};
 }
 
 /** The labels of the system rows the blocks draw. */
@@ -353,10 +379,10 @@ const rowLabelsOf = (p: ChartModel["parts"][number]) => [
 	...(p.lines ?? []).map((n) => `${p.label ?? ""}.${n}`),
 ];
 
+const titleHtml = (title: string) => `<h2 class="bm-title" part="title">${escapeHtml(title)}</h2>`;
+
 function headerHtml(model: ChartModel): string {
-	const title = model.title
-		? `<h2 class="bm-title" part="title">${escapeHtml(model.title)}</h2>`
-		: "";
+	const title = model.title ? titleHtml(model.title) : "";
 	const names =
 		model.parts.length > 1 ? model.parts.map((p) => p.name).join(", ") : model.part?.name;
 	const meta = [names ? escapeHtml(names) : "", metaHtml(model.header, model.tempoBeat)]
@@ -506,7 +532,7 @@ function fitWidth(block: SectionBlock, settings: Settings): number {
 /** The fit step for lines of cell widths: the sum of each column's widest (with `rows`, the widest line), and the gutter's allowance. */
 function fitOf(lines: number[][], { rows, extra }: Settings): number {
 	const sum = (widths: number[]) => widths.reduce((a, b) => a + b, 0);
-	const needed = rows ? Math.max(0, ...lines.map(sum)) : sum(widest(lines));
+	const needed = rows ? most(lines.map(sum), 0) : sum(widest(lines));
 	const total = allowance(extra) + needed;
 	return FIT_STEPS.find((step) => step >= total) ?? FIT_STEPS.at(-1) ?? 0;
 }
@@ -668,8 +694,14 @@ function systemWrap(
 /** A system's cells up to its last bar in any part (`bars`), and in all. */
 function systemCells(item: Extract<BlockItem, { kind: "system" }>) {
 	const drawn = item.rows.flatMap((p) => (p.row.kind === "row" ? [p.row.cells] : []));
-	const cells = Math.max(1, ...drawn.map((c) => c.length));
-	const last = Math.max(-1, ...drawn.map((c) => c.findLastIndex((cell) => cell.kind === "slots")));
+	const cells = most(
+		drawn.map((c) => c.length),
+		1,
+	);
+	const last = most(
+		drawn.map((c) => c.findLastIndex((cell) => cell.kind === "slots")),
+		-1,
+	);
 	return { bars: last < 0 ? cells : last + 1, cells };
 }
 

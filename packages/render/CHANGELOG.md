@@ -8,6 +8,28 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- **A chart that would draw more than 60 million characters of markup is
+  refused.** The renderer draws every replay, repeat and `%` in full, so
+  a short chart could ask for hundreds of millions of characters: 5,000
+  chords replayed 2,000 times (20 KB) wrote 471 million in 22 s and
+  1.3 GB, and 100 error lines replayed 5,000 times (136 KB) ran out of
+  4 GB. `layoutChart` now counts what the chart would draw, with any
+  options, before anything is drawn, and past the limit returns a model
+  with `tooLarge: true` and no blocks or diagrams; `renderChart`,
+  `renderChartUnwrapped`, `<barmark-chart>` and `<barmark-score>`'s grid
+  draw the chart's title (shortened past 64 characters) and one line in
+  the error style: "This chart is too large to draw: with each replay,
+  repeat and % written out, it passes 60 million characters." That chart
+  now takes 0.1 s. The count is an upper bound, about three times what
+  ordinary charts draw: 10,000 bars of four chords count 28 million,
+  with words and a lyric row 40 million, and draw as before. A chart of
+  15 parts is drawn up to about 1,300 bars of four chords (it was 12 s
+  and 1.5 GB at 10,000).
+- **`layoutChart` no longer throws on a chart of 800,000 lines** (a stack
+  overflow: each section's widest row was found with a spread into
+  `Math.max`); nor does `renderChart` with `columns: "row"`, nor
+  `<barmark-chart>` reading such a chart from its script. Such a chart
+  is now refused as too large.
 - **An unreadable slot's text is drawn shortened past 64 characters**: its
   first 64 and "…", in the bar and in each `%` or replay that copies it,
   and in what a screen reader says; its message (the tooltip, and the
@@ -22,18 +44,6 @@ package uses [semantic versioning](https://semver.org/).
   with an empty bar, replayed 5,000 times) ran out of 4 GB; it now writes
   19 MB in 0.3 s. The longest bar line in barmark's own charts is 287
   characters.
-- **Not yet bounded:** what each copy adds is bounded above, not how
-  many copies there are. Many error lines or many unreadable tokens,
-  replayed, still multiply (100 error lines of 1,100 characters replayed
-  5,000 times, 136 KB, runs out of 4 GB; 1,900 unreadable tokens then
-  2,000 `| % |`, 137 KB, ask for 670 million characters), as do plain
-  chords (5,000 replayed 2,000 times, 20 KB: 471 million). Words on a
-  bar, lyric syllables, rehearsal marks, text lines, `###` notes and part
-  names are the writer's own text and draw whole wherever they are
-  played, so a chart of 125 KB can still ask for a gigabyte of HTML
-  through them. A limit on the renderer's whole output is planned
-  instead.
-
 ### Fixed
 
 - **A row finds its own bars and its section by search.** Each row read

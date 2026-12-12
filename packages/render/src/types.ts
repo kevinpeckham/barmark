@@ -60,6 +60,12 @@ export type ChartModel = {
 	diagnostics: ChartDiagnostic[];
 	/** The chart's chords as guitar diagrams show them, in written order; empty unless `chordDiagrams` is set. */
 	diagrams: DiagramEntry[];
+	/**
+	 * Set when drawing the chart, every replay, repeat and `%` written out,
+	 * would pass 60,000,000 characters of markup: `blocks` and `diagrams`
+	 * are then empty, and the renderer draws the title and a message.
+	 */
+	tooLarge?: true;
 };
 
 /** One chord of the chart as a diagram shows it (design 4 and 5.2). */

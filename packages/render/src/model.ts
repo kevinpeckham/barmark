@@ -21,6 +21,7 @@ import {
 	type Slot,
 	unreadSlots,
 } from "barmark";
+import { drawnSize, MAX_DRAWN } from "./budget.js";
 import { chartDiagrams } from "./diagrams.js";
 import { tempoBeatOf, tempoBeats } from "./tempo.js";
 import type {
@@ -220,7 +221,10 @@ export function layoutChart(text: string, options: LayoutOptions = {}): ChartMod
 		diagrams: options.chordDiagrams === "guitar" ? chartDiagrams(blocks, parse) : [],
 	};
 	if (ctx.changed) meloffModels.add(model);
-	return model;
+	// Past the budget nothing of the chart is drawn but its title (`budget.ts`).
+	return drawnSize(model) > MAX_DRAWN
+		? { ...model, blocks: [], diagrams: [], tooLarge: true }
+		: model;
 }
 
 /** The beat the header's tempo counts: its directives' (they share the next bar line), or the default. */
@@ -385,8 +389,8 @@ function substituteText(items: BlockItem[], own: BlockItem[]): BlockItem[] {
 		out.findLastIndex((i) => i.kind === "row" || i.kind === "system"),
 		out.findLastIndex((i) => i.kind === "text"),
 	);
-	out.splice(after + 1, 0, ...queue);
-	return out;
+	// Not `splice(…, ...queue)`: a replay's own text lines are as many as it writes.
+	return [...out.slice(0, after + 1), ...queue, ...out.slice(after + 1)];
 }
 
 /** The row's last bar, marked cut. */
@@ -416,12 +420,19 @@ function markCut(items: BlockItem[]): BlockItem[] {
 	return items.map((it, i) => (i === r ? cut : it));
 }
 
+/** The largest of `values`, or `least`: a loop, as a spread of a chart's rows would overflow the stack. */
+export const most = (values: number[], least: number) =>
+	values.reduce((a, b) => Math.max(a, b), least);
+
 /** How many cells an item's widest row has. */
 const widthOf = (i: BlockItem) =>
 	i.kind === "row"
 		? i.cells.length
 		: i.kind === "system"
-			? Math.max(0, ...i.rows.map((p) => (p.row.kind === "row" ? p.row.cells.length : 0)))
+			? most(
+					i.rows.map((p) => (p.row.kind === "row" ? p.row.cells.length : 0)),
+					0,
+				)
 			: 0;
 
 /** How many bars an item's widest row has: its `slots` cells, not its fermatas, directions or rehearsal marks. */
@@ -430,7 +441,10 @@ const barsOf = (i: BlockItem) =>
 	i.kind === "row"
 		? barsIn(i.cells)
 		: i.kind === "system"
-			? Math.max(0, ...i.rows.map((p) => (p.row.kind === "row" ? barsIn(p.row.cells) : 0)))
+			? most(
+					i.rows.map((p) => (p.row.kind === "row" ? barsIn(p.row.cells) : 0)),
+					0,
+				)
 			: 0;
 
 function blockOf(
@@ -443,8 +457,8 @@ function blockOf(
 		repeat: h?.repeat ?? null,
 		form: occurrence?.form ?? null,
 		rehearsal: null,
-		columns: Math.max(0, ...items.map(widthOf)),
-		bars: Math.max(0, ...items.map(barsOf)),
+		columns: most(items.map(widthOf), 0),
+		bars: most(items.map(barsOf), 0),
 		items,
 	};
 }

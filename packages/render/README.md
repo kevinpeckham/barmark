@@ -371,7 +371,13 @@ with its message, unless its only errors are slots that can't be read
 error colour with its message as a tooltip and in the bar's spoken name
 (a slot's text past 64 characters drawn and said as its first 64 and "…",
 its message past 256, and a line drawn as written, or its messages
-together, past 1,024; the model keeps them whole). `layoutChart(text)` returns all of this as data, if
+together, past 1,024; the model keeps them whole). A chart that would
+draw more than 60 million characters of markup, every replay, repeat and
+`%` written out (counted before anything is drawn, the same for every
+option), is not drawn: its title and the line "This chart is too large to
+draw…" show instead, and `layoutChart` returns it with `tooLarge: true`
+and no blocks. Ordinary charts are far below it: 10,000 bars of four
+chords with words and a lyric row count 40 million. `layoutChart(text)` returns all of this as data, if
 you want to draw it yourself, and `typesetChord(parts)` with `glyphs`
 gives a chord's pieces as the page sets them (root and quality, the
 raised extension, the bass after a slash, ♯ and ♭), and
