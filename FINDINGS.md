@@ -799,6 +799,41 @@ showed the rule needed refining.
   and prints again, up to 100 times: a test chart with an invalid chord
   took 63 s that way.
 
+### The score's size check read shared text once a bar (2026-12-12, `@barmark/score`)
+
+- **The symptom.** Three denial-of-service findings (Vercel's 29, 30 and
+  32). A one-bar chart with a 100 KB heading of `&`, or 100 KB of words,
+  replayed past the parser's 10,000-bar stop took 20 s in `scoreCost`
+  (104 to 131 MB) before `engraveChart` refused it; a 1 MB heading passed 120 s.
+  The check meant to make a refusal cheap was the expensive part, and it
+  runs before the export, so the export's own work budget never came into
+  it. Our own probe found a third shape the findings did not name: a sung
+  syllable of two long parts (`aaa~bbb`), 21.7 s at 100 KB.
+- **The cause.** `escaped` matched a global regular expression over the
+  text each time it was asked, and every played bar of a replay shares its
+  heading, words and syllables with the others, so a text of L characters
+  played to N bars was read L times N (and the match built an array of
+  every `&`). A syllable's parts were joined first, a new string each bar,
+  so even a cache keyed by the string would have read it again to hash it.
+- **The fix** (`packages/score/src/engrave.ts`). The escaped length is
+  counted with a loop (no match array), and text of 64 characters or more
+  is remembered for the rest of the count, keyed by the string; a
+  syllable is the sum of its parts, never joined. `engraveChart` counts
+  with `costUpTo(parse, maxCost)`, which stops at the first bar past the
+  limit: every bar adds at least the characters it reads, so a refusal
+  reads about `maxCost` characters at most. `scoreCost` itself still
+  counts to the end. A differential against main over the repository's 75
+  charts, 30 generator shapes at sizes under and over the limit, and 600
+  generated charts (two seeds; long headings, words, `~` syllables,
+  lyrics, replays, repeats, parts) found every cost, every gate decision
+  at four limits and every `engraveChart` result equal. After: each
+  finding's chart at 100 KB and 1 MB is refused in under 0.2 s and
+  130 MB, parsing included.
+- **What surprised us.** The order the triage suggested (refuse a chart
+  with parser errors first) would have changed the answer: a chart that
+  is both too large and in error is refused as too large today. Making the
+  count cheap kept the answer and removed the need.
+
 ### A lyric sheet writes every replay and every stacked verse in full, so its length had no bound (2026-12-11, `@barmark/lyricsheet`)
 
 - **The symptom.** Two denial-of-service findings. With `diagrams:

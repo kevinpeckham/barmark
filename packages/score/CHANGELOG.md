@@ -6,6 +6,18 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The size check before a score is engraved (`scoreCost`, run first by
+  `engraveChart` and `<barmark-score>`) read a long heading, a bar's long
+  words or a long sung syllable again for every bar that plays it: a
+  100 KB heading or words replayed to 10,000 bars took about 20 s before
+  the chart was refused, and a 1 MB one over two minutes. Each long text
+  is now read once, and `engraveChart` stops counting at the first bar
+  past `maxCost`: the same charts refuse in under 0.2 s, parsing
+  included. The cost of every chart, and which charts are refused, are
+  unchanged.
+
 ## [0.12.1] - 2026-12-09
 
 ### Changed
