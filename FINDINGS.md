@@ -806,6 +806,90 @@ showed the rule needed refining.
 - **The bundle.** The element's had no headroom: this round re-anchors it
   once, from 60,632 to 60,841 bytes gzipped (209 more).
 
+### Lyric rows padded to a wide cell or a wide bar line printed a hundred times the file's text (2026-12-12, `@barmark/midi`)
+
+- **The symptom.** Findings 23 and 24. A 4.1 MB MIDI file, 100 verses
+  at tick 0 of one bar and then 20,000 lyric events of 200 characters in
+  verse 1, imported as a chart of 404,000,000 characters in 1.3 s and
+  1.4 GB; 75,000 events (15 MB) ran past 120 s. The review of the first
+  fix found the same padding from the other side: 100 one-letter verses
+  under 200 bar lines of busy 32/2 bars (1.8 MB) printed 111,000,000
+  characters (12 s, 1.5 GB), and with chords on every slot (4.1 MB)
+  197,000,000. And 400,000 to 700,000 syllables in one bar overflowed
+  the stack (`not-midi: internal error`).
+- **The cause.** Two factors multiplied. Syllables of one verse on one
+  slot are joined as an elision, with no bound on how many (an event's
+  text is cut at 200, so a cell is wide by count, not length); and
+  `printChart` pads every row under a bar line, and the bar line, to the
+  wider of the bar line's cells and the rows' cells. The existing bounds
+  (100 verses at a tick, 20,000 rows) count rows, not their width. The
+  first fix's estimate counted the lyric cells only, so wide bar lines
+  under one-letter rows went past it untouched: an estimate that is not
+  an upper bound is no bound. On a plain chart, `printChart` of one
+  4,000,000-character cell beside 99 short rows writes 404,000,000
+  characters (0.38 s, 980 MB), parsing that again takes 1.0 s (1.3 GB),
+  and `parseChart` of the input alone 0.01 s. The stack overflow was
+  `Math.max(0, ...offsets)` in `slotsFor`.
+- **The fix.** `withinChars` in `packages/midi/src/import/lyrics.ts`
+  counts an upper bound on what the kept rows and their bar lines will
+  print: per line, the widest label (`lyrics 100:`), a space and a
+  newline, the bar line as printed alone, and each bar's widest kept
+  cell (the printer widens a column only as far as a row's cell needs,
+  and a row is never longer than its bar line). Any verse that would
+  take the total past 10,000,000 is left out (`lyrics-dropped`). Over
+  400 generated files (143 line reading, 257 chord reading, wide and
+  narrow bars, verses skipping lines) the printed length never passed
+  the estimate: estimate over actual 1.002 to 1.84, median 1.25. A
+  300-bar song of 100 verses with 200 characters a bar counts 6,270,000
+  against 6,230,000 printed and keeps everything. The spreads became
+  loops (`src/import/extremes.ts` for `Math.max`/`Math.min` in the chord
+  reading, plain loops for `push`).
+- **What it does not bound.** Bar lines with no rows under them: the
+  note and event limits do (the busiest measured, 1,950,000 characters
+  in 7 s and 1.3 GB, on main too). Nor the time to read a busy note
+  line: with lyrics such a file still takes 9.6 to 14.7 s, about twice
+  its time without, because the lyric pass parses the chart again.
+- **The surprise.** The first fix's tests all used narrow bar lines,
+  so they could not see the factor it left out. Also, when the chart
+  under the rows has an error of its own, the self-check drops a verse
+  and prints again, up to 100 times: a test chart with an invalid chord
+  took 63 s that way.
+
+### The score's size check read shared text once a bar (2026-12-12, `@barmark/score`)
+
+- **The symptom.** Three denial-of-service findings (Vercel's 29, 30 and
+  32). A one-bar chart with a 100 KB heading of `&`, or 100 KB of words,
+  replayed past the parser's 10,000-bar stop took 20 s in `scoreCost`
+  (104 to 131 MB) before `engraveChart` refused it; a 1 MB heading passed 120 s.
+  The check meant to make a refusal cheap was the expensive part, and it
+  runs before the export, so the export's own work budget never came into
+  it. Our own probe found a third shape the findings did not name: a sung
+  syllable of two long parts (`aaa~bbb`), 21.7 s at 100 KB.
+- **The cause.** `escaped` matched a global regular expression over the
+  text each time it was asked, and every played bar of a replay shares its
+  heading, words and syllables with the others, so a text of L characters
+  played to N bars was read L times N (and the match built an array of
+  every `&`). A syllable's parts were joined first, a new string each bar,
+  so even a cache keyed by the string would have read it again to hash it.
+- **The fix** (`packages/score/src/engrave.ts`). The escaped length is
+  counted with a loop (no match array), and text of 64 characters or more
+  is remembered for the rest of the count, keyed by the string; a
+  syllable is the sum of its parts, never joined. `engraveChart` counts
+  with `costUpTo(parse, maxCost)`, which stops at the first bar past the
+  limit: every bar adds at least the characters it reads, so a refusal
+  reads about `maxCost` characters at most. `scoreCost` itself still
+  counts to the end. A differential against main over the repository's 75
+  charts, 30 generator shapes at sizes under and over the limit, and 600
+  generated charts (two seeds; long headings, words, `~` syllables,
+  lyrics, replays, repeats, parts) found every cost, every gate decision
+  at four limits and every `engraveChart` result equal. After: each
+  finding's chart at 100 KB and 1 MB is refused in under 0.2 s and
+  130 MB, parsing included.
+- **What surprised us.** The order the triage suggested (refuse a chart
+  with parser errors first) would have changed the answer: a chart that
+  is both too large and in error is refused as too large today. Making the
+  count cheap kept the answer and removed the need.
+
 ### A lyric sheet writes every replay and every stacked verse in full, so its length had no bound (2026-12-11, `@barmark/lyricsheet`)
 
 - **The symptom.** Two denial-of-service findings. With `diagrams:
