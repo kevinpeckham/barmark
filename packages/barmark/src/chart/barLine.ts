@@ -496,9 +496,11 @@ function rehearsalCell(
 
 /** A cell's tokens with its words back in their places, in straight quotes, leaving out token `skip`. */
 function withWords(list: string[], words: Words[], skip: number): string {
-	const quoted = (i: number) => words.filter((w) => w.at === i).map((w) => `"${w.text}"`);
-	const out = list.flatMap((t, i) => [...quoted(i), ...(i === skip ? [] : [t])]);
-	return [...out, ...quoted(list.length)].join(" ");
+	// Grouped once by place, in the order written: a filter per token made a long cell cost its length squared.
+	const at = [...list, ""].map((): string[] => []);
+	for (const { at: i, text } of words) at[i]?.push(`"${text}"`);
+	for (const [i, t] of list.entries()) if (i !== skip) at[i]?.push(t);
+	return at.flat().join(" ");
 }
 
 /**

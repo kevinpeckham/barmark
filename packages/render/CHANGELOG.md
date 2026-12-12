@@ -6,6 +6,49 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **An unreadable slot's text is drawn shortened past 64 characters**: its
+  first 64 and "…", in the bar and in each `%` or replay that copies it,
+  and in what a screen reader says; its message (the tooltip, and the
+  error said after the bar) past 256. Each copy drew the whole text again,
+  so a chart of 130 KB (a token of 100,000 characters, then 5,000 `| % |`
+  bars) asked for a billion characters of HTML, 1.1 s and 2.5 GB; it now
+  writes 2.7 MB in 0.2 s. A real chord or note set is far shorter and
+  draws as before; `layoutChart` keeps the text and the message whole.
+- **A line with an error is drawn shortened past 1,024 characters**, its
+  messages together too, in the box, its tooltip and what is said: each
+  replay drew it whole, and a 150 KB chart (a line of 125,000 characters
+  with an empty bar, replayed 5,000 times) ran out of 4 GB; it now writes
+  19 MB in 0.3 s. The longest bar line in barmark's own charts is 287
+  characters.
+- **Not yet bounded:** what each copy adds is bounded above, not how
+  many copies there are. Many error lines or many unreadable tokens,
+  replayed, still multiply (100 error lines of 1,100 characters replayed
+  5,000 times, 136 KB, runs out of 4 GB; 1,900 unreadable tokens then
+  2,000 `| % |`, 137 KB, ask for 670 million characters), as do plain
+  chords (5,000 replayed 2,000 times, 20 KB: 471 million). Words on a
+  bar, lyric syllables, rehearsal marks, text lines, `###` notes and part
+  names are the writer's own text and draw whole wherever they are
+  played, so a chart of 125 KB can still ask for a gigabyte of HTML
+  through them. A limit on the renderer's whole output is planned
+  instead.
+
+### Fixed
+
+- **A row finds its own bars and its section by search.** Each row read
+  every section of the chart, and each replay of a section read every
+  pass of its lines. A chart of 10,000 sections over 80,000 rows took
+  4.7 s in `layoutChart` with `barNumbers: "played"`, now 2.1 s, most of
+  it reading the chart; a section with words replayed 4,000 times took
+  1.4 s, now 0.1 s.
+- **Guitar diagrams read a replayed or repeated bar's chords once**. A
+  bar of 100,000 chords replayed 2,000 times
+  took 118 s and 625 MB in `layoutChart` with `chordDiagrams: "guitar"`; it
+  now takes 1.1 s, most of it reading the chart. A written `%` is still
+  read each time (the parser gives each its own copy of the bar): 20,000
+  chords then 5,000 `| % |` take over 30 s, as on main.
+
 ## [0.27.1] - 2026-12-09
 
 ### Changed

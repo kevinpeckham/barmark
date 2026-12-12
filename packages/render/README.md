@@ -368,7 +368,10 @@ row shows no number in the gutter (`barNumber` is `0` in the model) and
 is spoken as "pickup", and the bars after it are 1, 2, and so on; drawn again by a replay, the pickup's row is a bar like any other, numbered and spoken with its place in the count. A line with an error shows as written, underlined,
 with its message, unless its only errors are slots that can't be read
 (`CM7`): that line draws as usual, each such slot as written in the
-error colour with its message as a tooltip and in the bar's spoken name. `layoutChart(text)` returns all of this as data, if
+error colour with its message as a tooltip and in the bar's spoken name
+(a slot's text past 64 characters drawn and said as its first 64 and "…",
+its message past 256, and a line drawn as written, or its messages
+together, past 1,024; the model keeps them whole). `layoutChart(text)` returns all of this as data, if
 you want to draw it yourself, and `typesetChord(parts)` with `glyphs`
 gives a chord's pieces as the page sets them (root and quality, the
 raised extension, the bass after a slash, ♯ and ♭), and

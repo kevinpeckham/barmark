@@ -56,19 +56,16 @@ function rolesOf(parse: ChartParse): Map<number, Role> {
 	);
 }
 
-/** The chord slots of a row that may give an entry, each with the key of its bar: a note set on a singing line is melody (7.7). */
-function candidates(row: RowItem, role: Role | undefined) {
-	return row.cells.flatMap((cell) =>
-		cell.kind === "slots"
-			? cell.slots
-					.flatMap(chordsIn)
-					.flatMap((slot) =>
-						slot.kind !== "chord" || (role?.singing && slot.chord.kind === "notes")
-							? []
-							: [{ slot, key: cell.key ?? null }],
-					)
-			: [],
-	);
+/** A bar's entries for the chords `seen` has not had: a note set on a singing line is melody (7.7). */
+function newEntries(slots: Slot[], singing: boolean, key: Key | null, seen: Set<string>) {
+	return slots.flatMap(chordsIn).flatMap((slot) => {
+		if (slot.kind !== "chord" || (singing && slot.chord.kind === "notes")) return [];
+		const voicing = slot.voicing ?? null;
+		const id = `${slot.chord.canonical}\n${voicing?.canonical ?? ""}`;
+		if (seen.has(id)) return [];
+		seen.add(id);
+		return entryFor(slot.chord, voicing, key) ?? [];
+	});
 }
 
 /**
@@ -83,16 +80,18 @@ export function chartDiagrams(blocks: SectionBlock[], parse: ChartParse): Diagra
 	const roles = rolesOf(parse);
 	const seen = new Set<string>();
 	const entries: DiagramEntry[] = [];
+	// A replay or a repeat draws the parser's same slots array again, so it is read once (again only on a line that sings where it didn't, or the reverse).
+	// A written `%` has an array of its own, and is read each time.
+	const read = new Map<Slot[], boolean>();
 	for (const row of blocks.flatMap((b) => b.items.flatMap(rowsOf))) {
 		const role = roles.get(row.line);
 		if (role && !role.first) continue;
-		for (const { slot, key } of candidates(row, role)) {
-			const voicing = slot.voicing ?? null;
-			const id = `${slot.chord.canonical}\n${voicing?.canonical ?? ""}`;
-			if (seen.has(id)) continue;
-			seen.add(id);
-			const entry = entryFor(slot.chord, voicing, key);
-			if (entry) entries.push(entry);
+		const singing = role?.singing === true;
+		for (const cell of row.cells) {
+			if (cell.kind !== "slots" || read.get(cell.slots) === singing) continue;
+			read.set(cell.slots, singing);
+			for (const entry of newEntries(cell.slots, singing, cell.key ?? null, seen))
+				entries.push(entry);
 		}
 	}
 	return entries;

@@ -9,6 +9,25 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A rehearsal mark sharing its cell with many words no longer takes
+  seconds to report.** The error's suggestion put each word back in its
+  place by searching all the cell's words for every token, so a 600 KB
+  cell (`| @A C "w" C "w" … |`, 100,000 chords each with its words) took
+  about 16 s; it now takes about 0.15 s, with the same error and the same
+  suggestion.
+- **A verse no pass sings is no longer kept once for every meter its bar
+  is replayed in.** A repeated bar with a 200,000-syllable verse 3 that
+  no pass sings, its section replayed in 128 meters (a 402 KB chart),
+  took 3.4 s and 2.4 GB; it now takes 0.05 s and 87 MB. When a voice
+  part sings the bar, its notes are still checked against that verse in
+  each meter, for the same warnings, but nothing is kept (2.9 s, 265 MB for
+  the same shape). The parse, and every warning, are unchanged. A verse
+  that is sung is still timed afresh in every meter it plays in (and, if
+  its row opens with `/`, for each thing it can begin holding): that is
+  the parse's result, and no limit is added for it.
+
 ## [0.30.0] - 2026-12-10
 
 ### Added

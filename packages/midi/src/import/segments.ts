@@ -62,6 +62,7 @@
  */
 import { conventionalKey, type Key, keyFromText, nameNotes, spellPitch } from "barmark";
 import type { KeyAt } from "./directives.js";
+import { maxOf, minOf } from "./extremes.js";
 import { barAt, type Grid } from "./grid.js";
 import type { Note } from "./notes.js";
 import type { Report } from "./report.js";
@@ -182,14 +183,14 @@ function lowsOf(pitches: [number, number][]): Map<number, number> {
 
 /** What the voices sound from an attack of `upper`; `latest` and `streams` say what each pitch held before is and where it stops. */
 function attackOf(upper: Note[], latest: number[], streams: number[]): Attack {
-	const firstStop = Math.min(...upper.map((n) => n.end));
+	const firstStop = minOf(upper.map((n) => n.end));
 	const held = heldMask(latest, firstStop);
 	const mask = upper.reduce((m, n) => m | bit(n.pitch), held);
 	const struck = upper.map((n): [number, number] => [streamOf(n), n.pitch]);
 	const holding = latest.flatMap((end, p): [number, number][] =>
 		end >= firstStop ? [[streams[p] as number, p]] : [],
 	);
-	const top = Math.max(...upper.map((n) => n.pitch)) % 12;
+	const top = maxOf(upper.map((n) => n.pitch)) % 12;
 	return {
 		struck: upper.map((n) => n.pitch),
 		mask,
@@ -197,8 +198,8 @@ function attackOf(upper: Note[], latest: number[], streams: number[]): Attack {
 		lows: lowsOf(struck),
 		voicing: lowsOf([...struck, ...holding]),
 		top,
-		topEnd: Math.max(...upper.flatMap((n) => (n.pitch % 12 === top ? [n.end] : []))),
-		end: Math.max(...upper.map((n) => n.end)),
+		topEnd: maxOf(upper.flatMap((n) => (n.pitch % 12 === top ? [n.end] : []))),
+		end: maxOf(upper.map((n) => n.end)),
 	};
 }
 
@@ -211,10 +212,10 @@ function attackOf(upper: Note[], latest: number[], streams: number[]): Attack {
 function bassOf(struck: Note[], line: number | null, latest: number[]) {
 	const candidates = line === null ? struck : struck.filter((n) => streamOf(n) === line);
 	if (candidates.length === 0) return null;
-	const low = Math.min(...candidates.map((n) => n.pitch));
-	const firstStop = Math.min(...struck.map((n) => n.end));
+	const low = minOf(candidates.map((n) => n.pitch));
+	const firstStop = minOf(struck.map((n) => n.end));
 	if (latest.slice(0, low).some((end) => end >= firstStop)) return null;
-	return { pitch: low, end: Math.max(...candidates.map((n) => n.end)) };
+	return { pitch: low, end: maxOf(candidates.map((n) => n.end)) };
 }
 
 /**
@@ -341,7 +342,7 @@ function voiceCuts(stretch: Group[], grid: Grid, window: number, cuts: Cut[]): n
 	}
 	// the lead-in's cuts all fall at or before the first attack, these after it: in order
 	const begin = leadIn(stretch, grid, window, cuts);
-	cuts.push(...own);
+	for (const c of own) cuts.push(c);
 	return begin;
 }
 
@@ -408,7 +409,7 @@ function nextAttacks(stretch: Group[]): number[] {
 
 /** Whether two notes are a bass figure under voices whose lowest is `low`: a double stop below them, or an octave (one pitch class, never a chord). */
 function isFigure(a: Attack, low: number): boolean {
-	const [lo, hi] = [Math.min(...a.struck), Math.max(...a.struck)];
+	const [lo, hi] = [minOf(a.struck), maxOf(a.struck)];
 	return hi < low || hi - lo === 12;
 }
 
@@ -614,7 +615,7 @@ function cutsOf(notes: Note[], window: number, grid: Grid) {
 		const begin = voiced ? voiceCuts(stretch, grid, window, cuts) : null;
 		if (!voiced) lineCuts(stretch, cuts);
 		cuts.push({ at: reach, harmony: false });
-		weighed.push(...weighedIn(notes, stretch, begin, line));
+		for (const w of weighedIn(notes, stretch, begin, line)) weighed.push(w);
 		g += stretch.length;
 	}
 	return { cuts, weighed };
@@ -788,7 +789,7 @@ function findBasses(notes: Note[], segments: Segment[], window: number) {
 
 /** The kept pitch classes: those over `PASSING` of the strongest, the bass's always. */
 function keptOf(s: Segment, bass: number): number[] {
-	const strongest = Math.max(...s.weights);
+	const strongest = maxOf(s.weights);
 	const kept = s.weights.flatMap((w, pc) => (w > PASSING * strongest ? [pc] : []));
 	return kept.includes(bass) ? kept : [...kept, bass];
 }

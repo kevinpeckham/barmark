@@ -93,3 +93,90 @@ describe("an unreadable slot is spoken as unreadable, with its text", () => {
 		);
 	});
 });
+
+// A long unreadable token is drawn shortened (2026-12-12): each `%` and each
+// replay draws its slot again, so a token of 100,000 characters copied 5,000
+// times asked for a billion characters of HTML. The model keeps the text whole.
+describe("a long unreadable token is drawn shortened", () => {
+	const z = (n: number) => `Q${"z".repeat(n - 1)}`;
+	const shown = `${z(64)}…`;
+	const root = "a chord starts with a root A–G";
+	test("its text and a copy's: the first 64 characters and …; its message: the first 256", () => {
+		const d = doc(renderChartUnwrapped(`| ${z(1000)} |\n| % |\n`));
+		expect([...d.querySelectorAll(".bm-unknown")].map((e) => e.textContent)).toEqual([
+			shown,
+			shown,
+		]);
+		expect(d.querySelector(".bm-unread")?.getAttribute("title")).toBe(`${z(256)}…`);
+		const said = [...d.querySelectorAll(".bm-bar .bm-sr")].map((e) => e.textContent);
+		expect(said).toEqual([
+			`bar 1: unreadable: ${shown}, error: ${z(256)}…`,
+			`bar 2: unreadable: ${shown}`,
+		]);
+	});
+	test("a token of 64 characters is drawn whole, and a message of 256", () => {
+		const d = doc(renderChartUnwrapped(`| ${z(64)} |\n| % |\n`));
+		expect([...d.querySelectorAll(".bm-unknown")].map((e) => e.textContent)).toEqual([
+			z(64),
+			z(64),
+		]);
+		expect(d.querySelector(".bm-unread")?.getAttribute("title")).toBe(`${z(64)}: ${root}`);
+		const message = `${z(256 - root.length - 2)}: ${root}`;
+		const whole = doc(renderChartUnwrapped(`| ${z(256 - root.length - 2)} |\n`));
+		expect(whole.querySelector(".bm-unread")?.getAttribute("title")).toBe(message);
+	});
+	test("the cut never leaves half a character or a letter without its accent", () => {
+		const d = (token: string) =>
+			doc(renderChartUnwrapped(`| ${token} |\n`)).querySelector(".bm-unread")?.textContent;
+		expect(d(`${z(63)}😀${"z".repeat(10)}`)).toBe(`${z(63)}…`);
+		expect(d(`${z(63)}e\u0301${"z".repeat(10)}`)).toBe(`${z(63)}…`);
+		expect(d(`${z(64)}\u0301${"z".repeat(10)}`)).toBe(`${z(63)}…`);
+	});
+	/** How long the HTML of a section holding `bar`, copied by 20 `%` and drawn again by 20 replays, is. */
+	const drawn = (bar: (n: number) => string, n: number) =>
+		renderChartUnwrapped(`## A\n| ${bar(n)} |\n${"| % |\n".repeat(20)}\n${"## A\n".repeat(20)}`)
+			.length;
+	const set = (n: number) => `{${"C4 ".repeat(n)}Qq}`;
+	const shapes: Record<string, (n: number) => string> = {
+		"a token": (n) => z(n),
+		"a note set with spaces and a syllable": (n) => `${set(n)}:la`,
+		"a chord with a long voicing": (n) => `C${set(n)}`,
+		"a pushed note set": (n) => `<${set(n)}`,
+		"a note set after a ?": (n) => `? ${set(n)}`,
+		"two long tokens": (n) => `${z(n)} H${"z".repeat(n)}`,
+	};
+	for (const [shape, bar] of Object.entries(shapes))
+		test(`the HTML doesn't grow with ${shape}, copies and replays included`, () => {
+			expect(drawn(bar, 10_000)).toBe(drawn(bar, 1_000));
+		});
+});
+
+// A line with an error is drawn as written, and a replay draws it again: its
+// text past 1,024 characters, and its messages together past 1,024, draw as
+// their first 1,024 and "…" (2026-12-12). The longest bar line in the
+// repository's charts is 287 characters.
+describe("a long line with an error is drawn shortened", () => {
+	const line = (n: number) => `| C | | ${"z".repeat(n - 10)} |`;
+	const box = (text: string) => doc(renderChartUnwrapped(text)).querySelector(".bm-error");
+	test("its text: the first 1,024 characters and …", () => {
+		expect(line(5000)).toHaveLength(5000);
+		expect(box(`${line(5000)}\n`)?.querySelector("code")?.textContent).toBe(
+			`${line(5000).slice(0, 1024)}…`,
+		);
+	});
+	test("a line of 1,024 characters is drawn whole", () => {
+		expect(box(`${line(1024)}\n`)?.querySelector("code")?.textContent).toBe(line(1024));
+	});
+	test("its messages, together, past 1,024 characters, in its title and what is said", () => {
+		// The parser lists 20 problems a line at most, but one can quote a long token.
+		const long = box(`| C | | Q${"z".repeat(5000)} |\n`);
+		const messages = `an empty cell; use / to hold or % to repeat; Q${"z".repeat(5000)}`;
+		expect(long?.getAttribute("title")).toBe(`${messages.slice(0, 1024)}…`);
+		expect(long?.querySelector(".bm-sr")?.textContent).toBe(`Error: ${messages.slice(0, 1024)}…`);
+	});
+	test("the HTML doesn't grow with the line, replays included", () => {
+		const drawn = (n: number) =>
+			renderChartUnwrapped(`## A\n${line(n)}\n| C |\n\n${"## A\n".repeat(20)}`).length;
+		expect(drawn(100_000)).toBe(drawn(10_000));
+	});
+});
