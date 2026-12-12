@@ -770,8 +770,9 @@ showed the rule needed refining.
   `import/verses.ts`); past it the lowest verses that fit are kept and
   the self-check is told which were left out (one number a bar,
   `keptTo`). The shapes above now take at most 1.2 s and 290 MB, the
-  costliest file found under the bound 1.1 s and 260 MB. (3) `Math.max(...)` and `push(...)`
-  of file-sized lists: `pushAll` and `most` (`src/arrays.ts`).
+  costliest file found under the bound 1.1 s and 260 MB at 1 MB, 3.0 s
+  and 532 MB at 3.5 MB (in step with its size). (3) `Math.max(...)` and
+  `push(...)` of file-sized lists: `pushAll` and `most` (`src/arrays.ts`).
 - **A bound above the parser's is not one.** The first bound was the
   parser's work for one part, 100,000. But the parser gives each stream
   (a part, or each line of one) `workFor(streams)`, and a singer with
@@ -790,7 +791,12 @@ showed the rule needed refining.
   their bars and each replay's for every play, read from the file's own
   play order (`playCounts`, `import/order.ts`): exact for the shapes
   tried, but for the four units a bar the bound keeps for bars and
-  passes. The counts first rode on each `BarInfo`, which made a
+  passes. One undercount is known and queued: `playCounts` follows a
+  jump the import then leaves out (a D.S. before its segno), so the
+  counted repeats after it are charged one pass where barmark plays
+  them all (charged 48, barmark 72, in 1 of the reviewer's 6,600
+  files); the reserve absorbed it at scale. Count the plays from the
+  measures without the dropped marks. The counts first rode on each `BarInfo`, which made a
   section's bars differ from its replay's, so a chart with a D.C. wrote
   the replay out in full: the reviewer's differential caught it, ours
   never generated a lyric staff with a D.C. and a replay. They now live

@@ -29,9 +29,14 @@ package uses [semantic versioning](https://semver.org/).
   fit and leaves the rest unsung, with the warning "verses past 30,000
   lyric cells left out, not sung" (for a replay, "a replay's verses past
   30,000 lyric cells left out: with none, it sings its section's first
-  words"), each measure named once. Those files now import in 1.2 s and 0.7 s, at most 290 MB;
-  the costliest file under the bound found, in 1.1 s and 260 MB. Real scores sit
-  far below it, D.C. or D.S. al Coda included: 20 verses over 64 bars
+  words"), each measure named once. Those files now import in 1.2 s and
+  0.7 s, at most 290 MB; a file at the bound costs in step with its
+  size (1.1 s and 260 MB at 1 MB, 3.0 s and 532 MB at 3.5 MB). Known:
+  when the import leaves a jump out (a D.S. barmark can't place), the
+  plays are still counted along that jump, so a later counted repeat is
+  charged for fewer passes than barmark plays; the four units kept back
+  absorbed it in every file tried. Real scores sit far below the bound,
+  D.C. or D.S. al Coda included: 20 verses over 64 bars
   charge 1,280 of 30,000; four singers with 2 verses over 300 bars, 600
   of 7,500; 3 verses over 400 bars with five streams, 1,200 of 12,000.
 
