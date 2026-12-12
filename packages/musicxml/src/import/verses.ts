@@ -32,7 +32,52 @@ export type Verses = {
 	};
 	/** Where a hold the rows can't carry is reported. */
 	losses: Losses | null;
+	/** The lyric cells the rows may still write, and the verses left out; none, no bound. */
+	cells?: Cells;
 };
+
+/**
+ * The import's budget of lyric cells (`lyricCellsFor`): what is left, the
+ * bound, and by measure the highest verse its rows kept where some were
+ * left out (the verses kept are the lowest, so every verse above it is
+ * left out: one number a bar, not one a verse).
+ */
+export type Cells = { left: number; most: number; keptTo: Map<number, number> };
+
+/** Whether `cells` left verse `verse` out of measure `measure`'s rows. */
+const leftOut = (cells: Cells | undefined, measure: number, verse: number) =>
+	verse > (cells?.keptTo.get(measure) ?? Number.POSITIVE_INFINITY);
+
+/**
+ * The verses of `sung` whose rows over `bars` fit the budget: every verse
+ * has a cell in every bar, so the lowest-numbered that fit are kept and
+ * charged, and the rest of these bars' are left out, with a warning at
+ * `at` (`message`, given the bound).
+ */
+function fitting(
+	v: Verses,
+	sung: number[],
+	bars: RowBar[],
+	at: string,
+	message: (most: number) => string,
+): number[] {
+	const cells = v.cells;
+	if (!cells || bars.length === 0) return sung;
+	const kept = Math.min(sung.length, Math.floor(cells.left / bars.length));
+	cells.left -= kept * bars.length;
+	if (kept === sung.length) return sung;
+	const to = sung[kept - 1] ?? v.from - 1;
+	for (const { measure } of bars) cells.keptTo.set(measure, to);
+	v.losses?.add(`cells ${message(0)}`, message(cells.most), undefined, at);
+	return sung.slice(0, kept);
+}
+
+/** A system's rows past the budget. */
+const SYSTEM_LEFT_OUT = (most: number) =>
+	`verses past ${most.toLocaleString("en-US")} lyric cells left out, not sung`;
+/** A replay's rows past the budget. */
+const REPLAY_LEFT_OUT = (most: number) =>
+	`a replay's verses past ${most.toLocaleString("en-US")} lyric cells left out: with none, it sings its section's first words`;
 
 /** Where a verse's row ended: holding a syllable or not, and whether its last bar plays plainly. */
 type RowEnd = { holding: boolean; plain: boolean };
@@ -133,7 +178,9 @@ export function versesOf(
 	parts: ImportedPart[],
 	staff: Words | null,
 	losses: Losses,
+	most = Number.POSITIVE_INFINITY,
 ): Verses | null {
+	const cells = (): Cells => ({ left: most, most, keptTo: new Map() });
 	const owner = ownerOf(parts);
 	const singer = owner === null ? undefined : parts[owner];
 	parts.forEach((p, i) => {
@@ -147,11 +194,12 @@ export function versesOf(
 				owner,
 				holds: newHolds(),
 				losses,
+				cells: cells(),
 			};
 		losses.add("staff", STAFF_LEFT_OUT);
 	}
 	const words = singer?.sings?.words;
-	return words ? { words, from: 2, owner, holds: newHolds(), losses } : null;
+	return words ? { words, from: 2, owner, holds: newHolds(), losses, cells: cells() } : null;
 }
 
 /**
@@ -312,9 +360,10 @@ const labelOf = (verse: number, numbered: boolean) => (numbered ? `lyrics ${vers
  * (`inEnding`) of a chart that numbers its verses; else verse 1 alone is
  * `lyrics:`.
  */
-export function rowsUnder(v: Verses | null, bars: RowBar[], inEnding = false): string[] {
+export function rowsUnder(v: Verses | null, bars: RowBar[], inEnding = false, at = ""): string[] {
 	if (!v) return [];
-	const sung = versesOver(v, bars).filter((verse) => verse >= v.from);
+	const all = versesOver(v, bars).filter((verse) => verse >= v.from);
+	const sung = fitting(v, all, bars, at, SYSTEM_LEFT_OUT);
 	const numbered = sung.some((n) => n !== 1) || (inEnding && v.words.verses.some((n) => n !== 1));
 	return sung.map((verse) => row(v, verse, labelOf(verse, numbered), bars));
 }
@@ -328,27 +377,23 @@ const barWords = (events: SungEvent[] | undefined) =>
  * section it replays (`root`, the one written out): one row per line the
  * section is written in (`lines`, positions in the section by written
  * line), each verse's rows starting again at its first line; a replay
- * that sings nothing breathes through. None when the words are the same.
- * Every verse has a cell in every bar, so the rows hold the verses times
- * the bars: past `most` cells, none are built and the answer is how many
- * there would be.
+ * that sings nothing breathes through. None when the words are the same,
+ * or when no verse fits the budget (`fitting`; `at` names the replay).
  */
 export function replayRows(
 	v: Verses | null,
 	replay: RowBar[],
 	root: number[],
 	lines: number[][],
-	most = Number.POSITIVE_INFINITY,
-): { rows: string[]; cells: number } {
+	at = "",
+): string[] {
 	const same = (b: RowBar, k: number) =>
 		barWords(v?.words.bars[b.measure]) === barWords(v?.words.bars[root[k] ?? -1]);
-	if (!v || replay.every(same)) return { rows: [], cells: 0 };
+	if (!v || replay.every(same)) return [];
 	const sung = versesOver(v, replay);
-	const verses = sung.length > 0 ? sung : [1];
-	const cells = verses.length * replay.length;
-	if (cells > most) return { rows: [], cells };
+	const verses = fitting(v, sung.length > 0 ? sung : [1], replay, at, REPLAY_LEFT_OUT);
 	const numbered = verses.some((verse) => verse !== 1);
-	const rows = verses.flatMap((verse) =>
+	return verses.flatMap((verse) =>
 		lines.map((line) =>
 			row(
 				v,
@@ -358,7 +403,6 @@ export function replayRows(
 			),
 		),
 	);
-	return { rows, cells };
 }
 
 /** A syllable as the self-check compares it: who sings it, its verse, its onset as a share of its bar, what it says and whether it lands on a note. */
@@ -385,6 +429,7 @@ export function meantAt(
 	const keys = (words: Words, who: string, verses: (n: number) => boolean) =>
 		(words.bars[m] ?? []).flatMap((e) =>
 			[...e.tokens]
+				.filter(([verse]) => !leftOut(v?.cells, m, verse))
 				.filter(([verse, token]) => verses(verse) && (words.onNotes || token !== "/"))
 				.filter(([verse, token]) => token !== "/" || verse === 1 || !unheld(verse, share(words, e)))
 				.map(([verse, token]) => sungKey(who, verse, share(words, e), token, words.onNotes)),

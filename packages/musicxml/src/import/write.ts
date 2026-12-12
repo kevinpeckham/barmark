@@ -46,20 +46,28 @@ type Writer = {
 	written: number[];
 	/** Each written bar (its index in `src.bars`) and what it sings, every pass and replay of it: a measure, under the rows of a written bar. What it means is read once the rows are written. */
 	sung: [number, RowBar][];
-	/** The cells replays' rows may still hold (`MOST_SUNG_AGAIN`). */
-	again: number;
-	losses: Losses;
 };
 
 /**
- * The most cells the rows of replays hold, all replays together: a
- * replay's rows give every verse it sings a cell in every bar, so a few
- * syllables could ask for verses times bars. The parser's work for one
- * part (`workFor(1)`, ten times `MAX_EXPANDED_BARS`) is what a chart may
- * sing again, so a chart with more could not be read back; past it a
- * replay sings its section's first words, with a warning.
+ * The lyric cells a chart of `streams` streams may write, all its rows
+ * together, replays and systems: what barmark reads back. The parser plays
+ * each stream (a part, or each line of a part that writes lines) with
+ * `workFor(streams)`, ten units for each of the `MAX_EXPANDED_BARS /
+ * streams` bars it may play; a bar sung again charges a unit for each
+ * verse it sings, and every other unit is a bar or a pass, at most four
+ * for each bar played (the bar, and a pass of its line, its repeat and its
+ * section). So six units a bar are the rows', and a row writes a cell a
+ * bar: verses times bars. Rows sung once cost the parser nothing, but are
+ * charged alike, so no file asks for verses times bars of work.
  */
-export const MOST_SUNG_AGAIN = MAX_EXPANDED_BARS * 10;
+export function lyricCellsFor(streams: number): number {
+	const bars = Math.max(1, Math.floor(MAX_EXPANDED_BARS / Math.max(1, streams)));
+	return bars * 10 - bars * 4;
+}
+
+/** The streams barmark plays the imported chart in: each part, or each line of one. */
+const streamsOf = (parts: ImportedPart[]) =>
+	parts.reduce((n, p) => n + Math.max(1, p.lines.length), 0);
 
 /** The measures of bars `s` (indices in `src.bars`). */
 const measuresIn = (w: Writer, s: Span) => w.src.bars.slice(s.from, s.to).map((b) => b.index);
@@ -219,7 +227,8 @@ function systemLines(
 		mean(w, i, i);
 	}
 	const rows = rowsOf(w.src, s, w.last, plan.times !== null);
-	const lyrics = rowsUnder(w.verses, rowBars(w, s), w.src.bars[s.from]?.ending != null);
+	const at = w.src.bars[s.from];
+	const lyrics = rowsUnder(w.verses, rowBars(w, s), at?.ending != null, at?.measure);
 	const trail = trailOf(w, s);
 	const foot = textOf(w, s, "footLines");
 	const lines = [
@@ -242,21 +251,8 @@ function replayed(w: Writer, section: Section, root: Section, systems: System[])
 	const lines = systems
 		.filter((x) => x.from >= root.from && x.to <= root.to)
 		.map((x) => Array.from({ length: x.to - x.from }, (_, k) => x.from - root.from + k));
-	const { rows, cells } = replayRows(
-		w.verses,
-		rowBars(w, section),
-		measuresIn(w, root),
-		lines,
-		w.again,
-	);
-	if (cells > w.again)
-		w.losses.add(
-			"sungAgain",
-			"a replay's words left out: its section sung again past 100,000 verse-bars",
-			undefined,
-			w.src.bars[section.from]?.measure,
-		);
-	else w.again -= cells;
+	const at = w.src.bars[section.from]?.measure;
+	const rows = replayRows(w.verses, rowBars(w, section), measuresIn(w, root), lines, at);
 	// With no rows of its own, a replay sings the root's rows as the root does.
 	const from = rows.length > 0 ? section.from : root.from;
 	for (let k = 0; k < section.to - section.from; k++) mean(w, root.from + k, from + k);
@@ -335,7 +331,7 @@ export function writeChart(
 		return "";
 	}
 	const labels = numbered(parts.map((p) => p.label));
-	const verses = versesOf(parts, staff, losses);
+	const verses = versesOf(parts, staff, losses, lyricCellsFor(streamsOf(parts)));
 	const src: Source = {
 		parts,
 		labels,
@@ -368,8 +364,6 @@ export function writeChart(
 		last: allLines(src),
 		written: [],
 		sung: [],
-		again: MOST_SUNG_AGAIN,
-		losses,
 	};
 	const lines = [
 		...titleLine(score.title),
