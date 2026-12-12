@@ -754,48 +754,58 @@ showed the rule needed refining.
 
 - **The symptom.** The rest of findings 34/33. Text a chart holds once
   (words, syllables, marks, text lines, part names, error lines, plain
-  chords) was drawn again on every replay, repeat and `%`: 5,000 chords
-  replayed 2,000 times (20 KB) wrote 471 million characters in 22 s.
-  Separately, `layoutChart` threw a stack `RangeError` on a chart of
-  800,000 lines, on main too.
+  chords) was laid out and drawn again on every replay, repeat and `%`:
+  5,000 chords replayed 2,000 times (20 KB) wrote 471 million characters
+  in 22 s; 5,000 text lines replayed 5,000 times (35 KB) took 4 GB, and
+  10,000 × 9,999 (70 KB) had not finished after two minutes. Separately,
+  `layoutChart` threw a stack `RangeError` on a chart of 800,000 lines.
 - **The cause.** What the renderer writes is what the chart plays times
-  what each bar draws; no bound covered the product. The overflow was
-  `Math.max(0, ...items.map(widthOf))` in `blockOf` (`src/model.ts`), a
-  section's every item spread into one call; `fitOf` with `columns:
-  "row"`, `gutterOf`, `systemCells` and the element's `inlineChartText`
-  had the same spread.
-- **The fix.** `src/budget.ts` counts an upper bound on the markup from
-  the model before any is built, in the manner of lyricsheet's
-  `budget.ts`: a fixed charge per section, row, system, cell, slot, chord,
-  group, diagram and verse line above the most markup each writes with
-  every option on, and six characters per character of chart text for
-  each place it is written. It stops counting past the limit, so its work
-  is bounded by the limit's. Past 60,000,000 `layoutChart` returns
-  `tooLarge: true` with no blocks or diagrams, and the renderer draws the
-  title and one error line. The spreads are `most` (a `reduce`).
-- **The count is option-free and loose.** One count bounds every option
-  combination, so it is about three times what an ordinary chart draws
-  with every option on (mean ratio of drawn to counted 0.31 over 463
-  charts, worst 0.60) and about five times with none. Shapes aimed at
-  each kind of text (31 of them, 8 option sets, parts) reached at most
-  0.88: a wide row beside many narrow ones, whose empty cells are charged
-  50 for the 49 each writes. A text drawn shortened is charged at its
-  shortened length: a version that charged it whole (to save bytes)
-  refused the previous round's long-token charts, which its tests caught.
-- **The value, measured.** 10,000 bars of four chords count 28 million
-  (draw 5.4 million plain, 18 million with every option, in 1.3 s); with
-  words and a lyric row 40 million. At the limit the costliest shapes
-  found draw in at most 1.2 s and 343 MB (amplified), or 2.6 s and 490 MB
-  (a large chart drawn once: 15 parts of 1,360 bars, 390 KB). 15 parts of
-  10,000 bars (2.9 MB, 80 million characters, 12 s and 1.5 GB on main) is
-  refused: no limit allows it and keeps the 2 s mark.
-- **What surprised us.** A first count, worst cases added up by hand,
-  charged each chord 1,400 where the costliest real chord writes 600:
-  measuring each piece's marginal markup with every option on halved it.
-  And the bundle: the count is about 670 bytes gzipped of the element's
-  892 more (60,841 to 61,733), past the 300 aimed for; a walk over the model's
-  values with a weight per `kind` would be smaller and count new fields
-  by itself, but looser, and is queued.
+  what each bar draws, and the model is built the same way: a replay lays
+  its section's lines out again (`layoutReplay`), so lines times replays
+  is built before anything could count it. The overflow was a section's
+  every item spread into `Math.max` (`blockOf`; also `fitOf`, `gutterOf`,
+  `systemCells` and the element's `inlineChartText`).
+- **A first fix predicted the markup from the model, and was wrong.** It
+  counted an upper bound per kind of thing before drawing (a charge per
+  row, cell, slot, chord and verse, six per character of text), loose by
+  three times, about 670 bytes of the bundle, and run on a model already
+  built in full: review found the 70 KB chart above still ran out of 4 GB
+  inside `layoutChart`. Two measured budgets replaced it.
+- **The fix.** `layoutChart` weighs each section as it is laid out
+  (`weightOf`: items, cells, slots, a cell's verse lines and the
+  characters of text they hold, no constant per kind) and stops past
+  `MAX_LAID`, 4,000,000, with `tooLarge: true` and no blocks or diagrams.
+  The renderer counts each bar's, text line's and error line's markup as
+  it writes it (`spend` in `html.ts`, a sentinel thrown and caught in
+  `chartHtml`) and stops past `MAX_DRAWN`, 60,000,000; the whole string
+  is checked once more, so the header, diagram strip and diagnostics
+  count too. Past either, the title and one message are drawn. The
+  spreads are `most` (a `reduce`).
+- **The values, measured.** The parser's bar limit comes before the
+  model's: at it 15 parts weigh 1.0 million, 25 parts 1.2 million, a part
+  with words and two verses 72,000. Just under `MAX_LAID` the costliest
+  replayed shapes found lay out in 0.4 s and 330 MB and draw in 1.4 s
+  and 380 MB; just under `MAX_DRAWN` with every option on, at most 1.4 s
+  and 390 MB under Bun and 1.1 s and 310 MB under Node 22. The largest
+  ordinary charts that draw: 10,000 bars of four chords with words and
+  two verses (26 million characters with every option); 15 parts of about
+  7,500 bars (2,200 with every option on). That 15-part chart takes
+  8.6 s and 1.1 GB, as on main, of which the parse of its 2.15 MB is
+  6.3 s and 0.8 GB: lowering `MAX_DRAWN` would refuse it after the same
+  parse, so 60,000,000 stays. So do 665,000 empty replays (3.3 MB, 1.3 GB
+  in the parse and layout, as on main): linear in the input, which these
+  budgets do not bound.
+- **What surprised us.** That a budget counted "before anything is
+  drawn" still let the model be built: the costly part of lines times
+  replays was the layout, not the markup. And that the exact count is
+  smaller in the bundle than the prediction (491 bytes gzipped over
+  60,841, against 892) and needs no proof that it bounds anything.
+- **The message was invisible.** Drawn as an error line with an empty
+  source, it showed an empty box, with the text only in a tooltip and
+  spoken; `<barmark-chart>`'s "Could not load" message had the same box.
+  It is now the line's text, spoken once. `@barmark/score`'s own copy
+  (`gridError` in `shell.ts`, for a chart it could not load) still draws
+  the empty box: queued.
 
 ### MusicXML: text over unplayed bars, verses times bars, and spreads (2026-12-12, `@barmark/musicxml`)
 

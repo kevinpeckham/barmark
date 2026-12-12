@@ -8,28 +8,36 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
-- **A chart that would draw more than 60 million characters of markup is
-  refused.** The renderer draws every replay, repeat and `%` in full, so
-  a short chart could ask for hundreds of millions of characters: 5,000
-  chords replayed 2,000 times (20 KB) wrote 471 million in 22 s and
-  1.3 GB, and 100 error lines replayed 5,000 times (136 KB) ran out of
-  4 GB. `layoutChart` now counts what the chart would draw, with any
-  options, before anything is drawn, and past the limit returns a model
-  with `tooLarge: true` and no blocks or diagrams; `renderChart`,
-  `renderChartUnwrapped`, `<barmark-chart>` and `<barmark-score>`'s grid
-  draw the chart's title (shortened past 64 characters) and one line in
-  the error style: "This chart is too large to draw: with each replay,
-  repeat and % written out, it passes 60 million characters." That chart
-  now takes 0.1 s. The count is an upper bound, about three times what
-  ordinary charts draw: 10,000 bars of four chords count 28 million,
-  with words and a lyric row 40 million, and draw as before. A chart of
-  15 parts is drawn up to about 1,300 bars of four chords (it was 12 s
-  and 1.5 GB at 10,000).
+- **A chart too large to draw is refused.** The renderer lays out and
+  draws every replay, repeat and `%` in full, so a short chart could ask
+  for hundreds of millions of characters: 5,000 chords replayed 2,000
+  times (20 KB) wrote 471 million in 22 s, and 10,000 text lines replayed
+  9,999 times (70 KB) had not finished after two minutes. Two budgets
+  now bound it.
+  `layoutChart` weighs each section as it lays it out (its items, cells,
+  slots and verse lines, and the characters of text they hold) and stops
+  past 4,000,000 (`MAX_LAID`), returning a model with `tooLarge: true` and
+  no blocks or diagrams; the renderer counts its markup as it writes each
+  bar and line, and stops past 60,000,000 characters. Past either,
+  `renderChart`, `renderChartUnwrapped`, `<barmark-chart>` and
+  `<barmark-score>`'s grid draw the chart's title (shortened past 64
+  characters) and one line in the error style: "This chart is too large
+  to draw: with every replay, repeat and % written out, it is too long to
+  show." Both refusals take under half a second on the charts above.
+  Ordinary charts draw as before, byte for byte: the parser's own bar
+  limit stops a written chart long before the model's budget (15 parts
+  at that limit weigh 1.0 million, a part with words and two verses
+  72,000), and 10,000 bars of four chords with words and two verses draw
+  26 million characters with every option on. A chart of 15 parts draws
+  up to about 7,500 bars of four chords (2,200 with every option on).
+- **The message shown in place of a chart is now visible.** It was only
+  the line's tooltip and its spoken text, in an empty box; it is now the
+  line's text, spoken once. This also shows `<barmark-chart>`'s "Could
+  not load …" message, which had the same empty box.
 - **`layoutChart` no longer throws on a chart of 800,000 lines** (a stack
   overflow: each section's widest row was found with a spread into
   `Math.max`); nor does `renderChart` with `columns: "row"`, nor
-  `<barmark-chart>` reading such a chart from its script. Such a chart
-  is now refused as too large.
+  `<barmark-chart>` reading such a chart from its script.
 - **An unreadable slot's text is drawn shortened past 64 characters**: its
   first 64 and "…", in the bar and in each `%` or replay that copies it,
   and in what a screen reader says; its message (the tooltip, and the

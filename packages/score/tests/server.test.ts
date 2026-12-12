@@ -42,7 +42,7 @@ describe("renderScoreHtml", () => {
 		const big = `# Big\n## A\n| ${"C ".repeat(5000)}|\n${"## A\n".repeat(2000)}`;
 		const { inner } = parse(renderScoreHtml(big));
 		expect(inner.querySelector(".bms-grid")?.innerHTML).toBe(renderChartUnwrapped(big));
-		expect(inner.querySelector(".bm-error")?.getAttribute("title")).toStartWith(
+		expect(inner.querySelector(".bm-error code")?.textContent).toStartWith(
 			"This chart is too large to draw",
 		);
 		expect(inner.querySelectorAll(".bm-bar")).toHaveLength(0);

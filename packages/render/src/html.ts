@@ -15,7 +15,6 @@ import {
 	type Slot,
 	type TempoChange,
 } from "barmark";
-import { MAX_DRAWN } from "./budget.js";
 import {
 	type ChordPieces,
 	glyphs,
@@ -145,6 +144,8 @@ type Settings = {
 	wrap: boolean;
 	/** With `chordNotes`: the ids its bars' descriptions take, a prefix from the chart and a count; else null. */
 	notes: NoteIds | null;
+	/** What is left of MAX_DRAWN once the bars and lines drawn so far are counted (`spend`). */
+	room: number;
 };
 /** Description ids: unique in a chart, and between charts of different text on one page. */
 type NoteIds = { prefix: string; next: number };
@@ -223,12 +224,30 @@ export const shadowContent = (text: string, options: RenderOptions = {}) =>
 export const loadErrorContent = (message: string, options: RenderOptions = {}) =>
 	`<style>${stylesheet}</style>${messageHtml(message, options)}`;
 
-/** A message drawn as a line with an error, in place of a chart, after its title if it has one. */
+/** A message in place of a chart, after its title if it has one: in the error line's box, shown, and said once. */
 const messageHtml = (message: string, options: RenderOptions, head = "") =>
-	`<div class="bm-chart" data-theme="${themeOf(options)}">${head}${errorHtml("", [message])}</div>`;
+	`<div class="bm-chart" data-theme="${themeOf(options)}">${head}<div class="bm-error"><span class="bm-sr">Error: </span><code>${escapeHtml(message)}</code></div></div>`;
 
-/** What a chart past the budget draws in place of its bars (`budget.ts`). */
-const TOO_LARGE = `This chart is too large to draw: with each replay, repeat and % written out, it passes ${MAX_DRAWN / 1e6} million characters.`;
+/**
+ * The most characters a chart's markup may take: each bar and line is
+ * counted as it is written, and past it the chart is refused. Measured
+ * 2026-12-12 (FINDINGS, "The renderer drew every replay in full").
+ */
+export const MAX_DRAWN = 60_000_000;
+
+/** What a chart past either budget draws in place of its bars. */
+const TOO_LARGE =
+	"This chart is too large to draw: with every replay, repeat and % written out, it is too long to show.";
+
+/** Thrown inside the drawing once it passes MAX_DRAWN, and caught in `chartHtml`. */
+const PAST = {};
+
+/** Markup written: counted against the budget. */
+function spend(settings: Settings, html: string): string {
+	settings.room -= html.length;
+	if (settings.room < 0) throw PAST;
+	return html;
+}
 
 const fontStyle = (options: RenderOptions) =>
 	options.fontUrl ? `<style>${fontFaceCss(options.fontUrl)}</style>` : "";
@@ -256,10 +275,26 @@ const tooLargeHtml = (model: ChartModel, options: RenderOptions) =>
 
 function chartHtml(text: string, options: RenderOptions): string {
 	const model = layoutChart(text, layoutOptionsOf(options));
-	return model.tooLarge ? tooLargeHtml(model, options) : modelHtml(model, text, options);
+	return (!model.tooLarge && drawnWithin(model, text, options)) || tooLargeHtml(model, options);
 }
 
-function modelHtml(model: ChartModel, text: string, options: RenderOptions): string {
+/** The chart's markup, or "" once it passes `limit`. */
+export function drawnWithin(
+	model: ChartModel,
+	text: string,
+	options: RenderOptions,
+	limit = MAX_DRAWN,
+): string {
+	try {
+		const html = modelHtml(model, text, options, limit);
+		return html.length > limit ? "" : html;
+	} catch (e) {
+		if (e !== PAST) throw e;
+		return "";
+	}
+}
+
+function modelHtml(model: ChartModel, text: string, options: RenderOptions, limit: number): string {
 	const barNumbers = numbersOf(options) !== false;
 	const { parts, widest } = gutterOf(model, options);
 	const played =
@@ -275,6 +310,7 @@ function modelHtml(model: ChartModel, text: string, options: RenderOptions): str
 		rows: byRow(options),
 		wrap: options.wrap !== false,
 		notes: options.chordNotes ? { prefix: notePrefix(text, options), next: 0 } : null,
+		room: limit,
 	};
 	const blocks = model.blocks.map((b) => blockHtml(b, settings)).join("");
 	// Played numbers bring their own rules, so a chart of written numbers is styled as before.
@@ -609,12 +645,15 @@ function itemHtml(
 		case "system":
 			return systemHtml(item, columns, settings, section);
 		case "text":
-			return `<p class="bm-text${item.note ? " bm-note" : ""}" part="text">${escapeHtml(item.text)}</p>`;
+			return spend(
+				settings,
+				`<p class="bm-text${item.note ? " bm-note" : ""}" part="text">${escapeHtml(item.text)}</p>`,
+			);
 		case "directive":
 			// Mid-chart, a change names itself: "→ Time 3/4", never a lone "3/4".
 			return `<p class="bm-directive" part="meta"><span class="bm-change" aria-hidden="true">→</span><span>${metaHtml(item.set, item.tempoBeat, true)}</span></p>`;
 		case "error":
-			return errorHtml(item.source, item.messages);
+			return spend(settings, errorHtml(item.source, item.messages));
 	}
 }
 
@@ -863,9 +902,12 @@ function rowCells(row: Row, settings: Settings, ending: string, part?: PartRow):
 			beats: beatLinesHtml(row.lyrics, i, i === firstBar),
 		};
 		const name = names[i] ?? null;
-		return isTacetCell(cell)
-			? tacetHtml(cell, name, marks, i === firstTacet)
-			: cellHtml(cell, name, marks, settings, sung);
+		return spend(
+			settings,
+			isTacetCell(cell)
+				? tacetHtml(cell, name, marks, i === firstTacet)
+				: cellHtml(cell, name, marks, settings, sung),
+		);
 	});
 }
 

@@ -139,12 +139,14 @@ const ROOT = join(import.meta.dir, "../../..");
  * written shortened past a fixed length (`shorten`), a row finding its
  * section and its bars by search, and the diagram strip reading a
  * replayed or repeated bar once (a few bytes of diagrams code, re-anchored
- * here as a repair, not charged to their BUDGET). Then 61,733 (892 more)
- * for the render round's budget (2026-12-12): the count of what a chart
- * draws (`budget.ts`, about 670, split in small functions for Fallow), the message and title drawn in its place,
- * and loops in place of spreads that overflowed the stack.
+ * here as a repair, not charged to their BUDGET). Then 61,332 (491 more)
+ * for the render round's budgets (2026-12-12): the model's weight charged
+ * as each section is laid out (`weightOf`, `layoutWithin`), the markup's
+ * length counted as each bar and line is written (`spend`, `drawnWithin`),
+ * the message and title drawn in a refused chart's place, and loops in
+ * place of spreads that overflowed the stack.
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (54,983) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (54,582) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -167,7 +169,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 54_983;
+const BEFORE_DIAGRAMS = 54_582;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -234,7 +236,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 61,733 bytes gzipped (a limit re-anchored at 54,983 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 61,332 bytes gzipped (a limit re-anchored at 54,582 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);

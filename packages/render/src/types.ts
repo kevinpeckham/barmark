@@ -61,9 +61,10 @@ export type ChartModel = {
 	/** The chart's chords as guitar diagrams show them, in written order; empty unless `chordDiagrams` is set. */
 	diagrams: DiagramEntry[];
 	/**
-	 * Set when drawing the chart, every replay, repeat and `%` written out,
-	 * would pass 60,000,000 characters of markup: `blocks` and `diagrams`
-	 * are then empty, and the renderer draws the title and a message.
+	 * Set when the chart, every replay, repeat and `%` laid out, is too large
+	 * to lay out (`MAX_LAID`): `blocks` and `diagrams` are then empty, and the
+	 * renderer draws the title and a message. The renderer also refuses a
+	 * chart whose markup would pass 60,000,000 characters.
 	 */
 	tooLarge?: true;
 };

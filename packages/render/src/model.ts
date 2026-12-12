@@ -21,7 +21,6 @@ import {
 	type Slot,
 	unreadSlots,
 } from "barmark";
-import { drawnSize, MAX_DRAWN } from "./budget.js";
 import { chartDiagrams } from "./diagrams.js";
 import { tempoBeatOf, tempoBeats } from "./tempo.js";
 import type {
@@ -184,7 +183,41 @@ function parseFor(text: string, part: string | undefined): ChartParse {
 	return { ...whole, diagnostics: [missing, ...whole.diagnostics] };
 }
 
-export function layoutChart(text: string, options: LayoutOptions = {}): ChartModel {
+/**
+ * The most a chart's model may weigh (`weightOf`): its items, cells and slots
+ * and the characters of text they hold, every replay's laid out. The layout
+ * stops past it, so a short chart that replays many lines many times is not
+ * built in full (see FINDINGS, "The renderer drew every replay in full").
+ */
+export const MAX_LAID = 4_000_000;
+
+export const layoutChart = (text: string, options: LayoutOptions = {}): ChartModel =>
+	layoutWithin(text, options, MAX_LAID)[0];
+
+/** What a row weighs: itself, each cell, slot and verse's line in a cell; a line with an error, its text. */
+function rowWeight(r: RowItem | ErrorItem): number {
+	if (r.kind === "error") return 1 + r.source.length;
+	const verses = (r.verses?.length ?? 0) + (r.lyrics?.length ?? 0);
+	return r.cells.reduce((n, c) => n + 1 + verses + (c.kind === "slots" ? c.slots.length : 0), 1);
+}
+
+/** What a laid-out section weighs: its heading, and each item's weight with the text it holds. */
+export function weightOf(b: SectionBlock): number {
+	let n = 1 + (b.heading?.length ?? 0);
+	for (const i of b.items)
+		if (i.kind === "text") n += 1 + i.text.length;
+		else if (i.kind === "system")
+			for (const p of i.rows) n += p.label.length + p.name.length + rowWeight(p.row);
+		else n += i.kind === "directive" ? 1 : rowWeight(i);
+	return n;
+}
+
+/** `layoutChart`, stopping once the sections laid out weigh more than `limit`; and what they weighed. */
+export function layoutWithin(
+	text: string,
+	options: LayoutOptions,
+	limit: number,
+): [ChartModel, number] {
 	const parse = parseFor(text, options.part);
 	const { header, body } = splitHeader(parse.lines);
 	const groups = groupLines(body);
@@ -205,7 +238,14 @@ export function layoutChart(text: string, options: LayoutOptions = {}): ChartMod
 		numbering: options.barNumbers === "played" ? numberingOf(parse) : null,
 		pageShift: 0,
 	};
-	const blocks = groups.map((g) => layoutGroup(g, ctx));
+	const blocks: SectionBlock[] = [];
+	let weight = 0;
+	for (const g of groups) {
+		const block = layoutGroup(g, ctx);
+		weight += weightOf(block);
+		blocks.push(block);
+		if (weight > limit) break;
+	}
 	// A chart that writes its own rehearsal marks keeps them alone: letters beside them would mark each place twice.
 	if (options.rehearsalLetters && !parse.bars.some((b) => b.rehearsal !== undefined))
 		letterBlocks(blocks);
@@ -218,13 +258,12 @@ export function layoutChart(text: string, options: LayoutOptions = {}): ChartMod
 		tempoBeat: headerBeat(parse.lines, ctx.beats),
 		blocks,
 		diagnostics: parse.diagnostics,
-		diagrams: options.chordDiagrams === "guitar" ? chartDiagrams(blocks, parse) : [],
+		diagrams:
+			options.chordDiagrams === "guitar" && weight <= limit ? chartDiagrams(blocks, parse) : [],
 	};
 	if (ctx.changed) meloffModels.add(model);
-	// Past the budget nothing of the chart is drawn but its title (`budget.ts`).
-	return drawnSize(model) > MAX_DRAWN
-		? { ...model, blocks: [], diagrams: [], tooLarge: true }
-		: model;
+	// Past the budget nothing of the chart is drawn but its title.
+	return [weight > limit ? { ...model, blocks: [], diagrams: [], tooLarge: true } : model, weight];
 }
 
 /** The beat the header's tempo counts: its directives' (they share the next bar line), or the default. */
