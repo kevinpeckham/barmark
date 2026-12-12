@@ -750,6 +750,62 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### The renderer redrew an unreadable token or an error line in full, and reread a replay's line once a replay (2026-12-12, `@barmark/render`)
+
+- **The symptom.** Three denial-of-service findings. An unreadable token of
+  100,000 characters followed by 5,000 `| % |` bars (130 KB) rendered a
+  billion characters of HTML in 1.1 s and 2.5 GB. With guitar diagrams, a
+  bar of 100,000 chords replayed 2,000 times took 118 s. With played
+  numbers, 10,000 sections over 80,000 rows took 4.7 s in `layoutChart`,
+  and any section replayed laid out in time that grew with the square of
+  its replays (4,000 replays with words: 1.4 s).
+- **The cause.** A `%` or a replay draws its slots again, and the slot of
+  an unreadable token carries the author's whole text: the bar, its
+  tooltip and its spoken name each wrote it out once a copy; a line with
+  an error, drawn as written, was written out whole on every replay. The
+  diagram strip built a candidate for every chord of every replayed bar
+  before it looked at the chords it had seen. `heardOn` filtered every
+  section for every row, and `playedOn`, `cellBars` and `layoutGroup`
+  read every bar of a line (or every section) once a replay.
+- **The fix.** `shorten` (`src/speech.ts`) cuts a text past a fixed length
+  and adds "…", never inside a surrogate pair or between a letter and its
+  marks. An unreadable slot's text is cut at 64, its message at 256, a
+  line drawn as written and its messages together at 1,024 (the longest
+  bar line in the repository is 287 characters). Each cut is a slice of
+  the start, so what a copy adds to the output is bounded by construction,
+  whatever the text holds. A first version recognised the token inside
+  the message to keep the message's reason; a note set with a syllable, a
+  voicing or a push mark slipped past it (a billion characters again), and
+  its memo of the last message missed a bar of two tokens (12 s), so it
+  went. The model keeps every text whole. `chartDiagrams` skips a bar
+  whose slots array it has read on a line of the same kind: a replay or a
+  repeat hands it the same array, a written `%` a new one, so a `%` is
+  still read each time (20,000 chords then 5,000 `| % |`: over 30 s, as on
+  main; its root is the parser copying the bar per `%`). In
+  `src/model.ts` sections are indexed by heading line once, a line's bars
+  (in play order, so sorted by index) are found by binary search, and a
+  line's first bar per written number is worked out once. The 130 KB
+  chart now writes 2.7 MB in 0.2 s; an error line of 125,000 characters
+  replayed 5,000 times, which ran out of 4 GB, writes 19 MB in 0.3 s; the
+  diagram chart takes 1.1 s, the sections chart 2.1 s, the replays 0.1 s,
+  most of each the parse (`layoutChart` reads the chart itself). Two of
+  the repairs cost a timing test nothing it could see beside the parse,
+  so a test counts the elements `find` and `filter` read instead.
+- **Not fixed: 34/33 is only partly closed.** Words on a bar, lyric
+  syllables, rehearsal marks, text lines, `###` notes and part names are
+  music or the writer's own text, drawn whole on every played bar or
+  system, so a 125 KB chart can still ask for a gigabyte of HTML through
+  them (4,000 to 8,000 times its size). Shortening them is not the fix; a
+  budget for the renderer's whole output is, in a round of its own. The
+  same budget is what bounds the number of copies, which this round does
+  not: 100 error lines of 1,100 characters replayed 5,000 times (136 KB)
+  still run out of 4 GB, 2,000 short error lines replayed 2,000 times
+  (34 KB) write 726 million characters, 1,900 unreadable tokens of 65
+  then 2,000 `| % |` (137 KB) 670 million, and 5,000 plain chords
+  replayed 2,000 times (20 KB) 471 million in 22 s, each as on main.
+- **The bundle.** The element's had no headroom: this round re-anchors it
+  once, from 60,632 to 60,841 bytes gzipped (209 more).
+
 ### Lyric rows padded to a wide cell or a wide bar line printed a hundred times the file's text (2026-12-12, `@barmark/midi`)
 
 - **The symptom.** Findings 23 and 24. A 4.1 MB MIDI file, 100 verses
