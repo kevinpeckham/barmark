@@ -91,3 +91,32 @@ test(
 	},
 	TIMING_TIMEOUT,
 );
+
+/**
+ * Vercel's findings 14 and 15: a section played twice whose repeat holds a
+ * Fine, then a D.C. al Fine, then `n` text lines over a line of `n` bars no
+ * pass plays. A jump through passes written out puts the chart in play
+ * order, and each unplayed bar's text hangs on the played bar before it:
+ * the text hung so far was copied again for every unplayed bar, so the
+ * export took time `n` squared.
+ */
+const orphans = (n: number) =>
+	[
+		"## A x2",
+		"|: C | Fine :|",
+		"| G | D.C. al Fine |",
+		...Array.from({ length: n }, (_, i) => `"t${i}"`),
+		`|${" C |".repeat(n)}`,
+		"",
+	].join("\n");
+
+test(
+	"text over unplayed bars: eight times as many export in linear time",
+	() => {
+		// Linear, about eight; each unplayed bar copying the text hung before it, about twenty.
+		expect(
+			growth(exported(orphans(2000)), exported(orphans(16000)), { balance: 8, under: 12 }),
+		).toBeLessThan(12);
+	},
+	TIMING_TIMEOUT,
+);

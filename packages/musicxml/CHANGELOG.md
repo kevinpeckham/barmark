@@ -6,6 +6,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Text over bars that never play no longer makes the export
+  quadratic.** When a jump puts a chart in play order, the text lines of
+  bars no pass plays go after the played bar before them, and the text
+  gathered so far was copied again for each such bar. A 1.5 MB chart of
+  100,000 text lines over unplayed bars took 14 s in `exportMusicXml`
+  and 1.5 GB; it now takes 2.5 s and 760 MB, the cost of writing that
+  text once. The output is unchanged.
+
 ## [0.13.0] - 2026-12-11
 
 ### Changed
