@@ -1,7 +1,7 @@
 /** Long charts: nothing in the layout may grow faster than the chart. */
 import { expect, test } from "bun:test";
 import { growth, TIMING_TIMEOUT } from "../../../test-support/growth.js";
-import { layoutChart } from "../src/index.js";
+import { layoutChart, renderChart } from "../src/index.js";
 
 /**
  * The limit of every test here: ten times the input may cost at most 20 times as long. Linear
@@ -127,3 +127,55 @@ test(
 	},
 	TIMING_TIMEOUT,
 );
+
+/** Two unreadable tokens of `50n` characters each in a bar its section's `n` replays draw again. */
+const twoTokens = (n: number) =>
+	`## A\n| Q${"z".repeat(50 * n)} H${"z".repeat(50 * n)} |\n\n${"## A\n".repeat(n)}`;
+
+test(
+	"long unreadable tokens replayed many times render in linear time: no replay reads their messages again",
+	() => {
+		expect(
+			tenfold(
+				() => renderChart(twoTokens(200)),
+				() => renderChart(twoTokens(2000)),
+			),
+		).toBeLessThan(LINEAR);
+	},
+	TIMING_TIMEOUT,
+);
+
+/**
+ * How many elements `Array.prototype.find` and `filter` read, during `run`, in
+ * arrays whose first element `kind` accepts: a count that a search per row or
+ * per replay would multiply, where a timing test can't see it beside the parse.
+ */
+function elementsRead(kind: (x: unknown) => boolean, run: () => unknown): number {
+	const { find, filter } = Array.prototype;
+	let read = 0;
+	const counted = <F extends (...a: never[]) => unknown>(f: F) =>
+		function (this: unknown[], ...args: Parameters<F>) {
+			if (kind(this[0])) read += this.length;
+			return f.apply(this, args);
+		};
+	Array.prototype.find = counted(find) as typeof find;
+	Array.prototype.filter = counted(filter) as typeof filter;
+	try {
+		run();
+	} finally {
+		Array.prototype.find = find;
+		Array.prototype.filter = filter;
+	}
+	return read;
+}
+
+const has = (key: string) => (x: unknown) => typeof x === "object" && x !== null && key in x;
+
+test("a chart of many replays reads no section list and no line's bars once a replay", () => {
+	const n = 2000;
+	const read = (kind: (x: unknown) => boolean) =>
+		elementsRead(kind, () => layoutChart(replays(n), { barNumbers: "played" }));
+	// Section occurrences have `replayOf`, played bars `written`: a search per replay reads about n * n.
+	expect(read(has("replayOf"))).toBeLessThan(10 * n);
+	expect(read(has("written"))).toBeLessThan(10 * n);
+});

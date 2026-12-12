@@ -214,28 +214,26 @@ function speakUnpushed(slot: Slot, key?: Key): string {
  * 5,000 times asked for a billion characters.
  */
 const UNREAD_SHOWN = 64;
+/** How much of an unreadable slot's message is drawn and said: room for 64 characters of the token and the reason, many times over. */
+export const MESSAGE_SHOWN = 256;
+/**
+ * How much of a line drawn as written (it has an error), and of its
+ * messages together, is drawn and said: the longest bar line in the
+ * repository's charts is 287 characters, so a real line, words and marks
+ * and all, stays whole with room to spare.
+ */
+export const LINE_SHOWN = 1024;
 
-/** An unreadable slot's text as drawn and said: whole up to 64 characters, else the first 64 (never half of a surrogate pair) and "…". */
-export const shortUnread = (text: string): string =>
-	text.length > UNREAD_SHOWN
-		? `${text.slice(0, UNREAD_SHOWN).replace(/[\uD800-\uDBFF]$/, "")}…`
-		: text;
-
-/** A run longer than is shown, between spaces, quotes, colons or the mark of a run already shortened. */
-const LONG_RUN = new RegExp(`[^\\s":…]{${UNREAD_SHOWN + 1},}`, "g");
-
-/** The last message shortened, and what it became: a replay asks again for the same one, its title and its spoken error both. */
-let shortened: [string, string | undefined, string] = ["", undefined, ""];
-
-/** An unreadable slot's message with its text, and any long piece of it the message quotes, shortened as the text is. */
-export function shortUnreadMessage(message: string, text: string | undefined): string {
-	const [m, t, short] = shortened;
-	if (m === message && t === text) return short;
-	const whole =
-		text && text.length > UNREAD_SHOWN ? message.split(text).join(shortUnread(text)) : message;
-	shortened = [message, text, whole.replace(LONG_RUN, (run) => shortUnread(run))];
-	return shortened[2];
+/** `text` whole up to `shown` characters, else cut there and "…": never inside a surrogate pair, or between a letter and its marks. */
+export function shorten(text: string, shown: number): string {
+	if (text.length <= shown) return text;
+	let cut = shown;
+	while (cut > 0 && /[\p{M}\uDC00-\uDFFF]/u.test(text[cut] ?? "")) cut--;
+	return `${text.slice(0, cut)}…`;
 }
+
+/** An unreadable slot's text as drawn and said. */
+export const shortUnread = (text: string): string => shorten(text, UNREAD_SHOWN);
 
 /** "segno", "to coda", "dal segno al coda", "da capo al fine". */
 function speakDirection(d: Direction): string {

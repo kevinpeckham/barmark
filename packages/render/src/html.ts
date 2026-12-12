@@ -32,8 +32,10 @@ import { isTacet as isTacetCell, layoutChart, meloffChanged } from "./model.js";
 import {
 	type BarName,
 	barLabel,
+	LINE_SHOWN,
+	MESSAGE_SHOWN,
+	shorten,
 	shortUnread,
-	shortUnreadMessage,
 	speakBar,
 	speakChordNotes,
 	speakDiagram,
@@ -590,9 +592,11 @@ function itemHtml(
 	}
 }
 
+/** A line drawn as written, with its messages: each past 1,024 characters shortened, and then all of them, so a replay draws a bounded copy. */
 function errorHtml(source: string, messages: string[], attributes = ""): string {
-	const message = escapeHtml(messages.join("; "));
-	return `<div class="bm-error" title="${message}"${attributes}><code>${escapeHtml(source)}</code><span class="bm-sr">Error: ${message}</span></div>`;
+	const short = (text: string) => shorten(text, LINE_SHOWN);
+	const message = escapeHtml(short(messages.map(short).join("; ")));
+	return `<div class="bm-error" title="${message}"${attributes}><code>${escapeHtml(short(source))}</code><span class="bm-sr">Error: ${message}</span></div>`;
 }
 
 /** A system: its parts' rows stacked, sharing the section's columns (barmark's grammar 7.4). */
@@ -915,14 +919,10 @@ type Sung = {
 };
 
 /** A bar's unreadable slots' errors, spoken after the bar (barmark's grammar 2.3). */
-function spokenErrors(cell: CellModel): string[] {
-	if (cell.kind !== "slots" || !cell.unread) return [];
-	// The messages go with the unreadable slots in the order they draw (`unknownHtml`).
-	const texts = cell.slots
-		.flatMap(membersOf)
-		.flatMap((s) => (s.kind === "unknown" ? [s.text] : []));
-	return cell.unread.map((m, i) => `error: ${shortUnreadMessage(m, texts[i])}`);
-}
+const spokenErrors = (cell: CellModel) =>
+	cell.kind === "slots"
+		? (cell.unread ?? []).map((m) => `error: ${shorten(m, MESSAGE_SHOWN)}`)
+		: [];
 
 function cellHtml(
 	cell: CellModel,
@@ -1120,7 +1120,7 @@ function unknownHtml(text: string | undefined, view: View): string {
 	const shown = escapeHtml(shortUnread(text));
 	const message = view.unread?.shift();
 	if (message === undefined) return `<span class="bm-unknown">${shown}</span>`;
-	return `<span class="bm-unknown bm-unread" part="unread" title="${escapeHtml(shortUnreadMessage(message, text))}">${shown}</span>`;
+	return `<span class="bm-unknown bm-unread" part="unread" title="${escapeHtml(shorten(message, MESSAGE_SHOWN))}">${shown}</span>`;
 }
 
 function chordHtml(record: ChordRecord, view: View): string {
