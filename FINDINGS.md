@@ -818,7 +818,13 @@ showed the rule needed refining.
   aside its lowest verse and always keeps it. That file now takes 0.9 s,
   its 100 replays keep their rows and the section is cut with a warning.
   A test counts the members of every Set and Map an import iterates, so
-  a per-replay reread fails it whatever its speed.
+  a per-replay reread of a Set or Map fails it whatever its speed; a
+  second counts the characters `JSON.stringify` writes, which holds the
+  kept words key (`singsOther`'s `known`: without it, 2.1 s became 10 s).
+  The guarantee is three units a bar for bars and passes, not four: a
+  system's notes are charged as written, not set aside, so 30,000
+  verses then a fermata bar replayed 4,000 times still ends in an
+  importer bug (as on main; the fourth review's finding).
 - **Our own fix was quadratic.** The first `fitting` marked each left-out
   verse in each bar, verses times bars again (2.5 of 4 s in the
   profile); a bar now keeps the highest verse kept.

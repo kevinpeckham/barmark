@@ -29,7 +29,11 @@ package uses [semantic versioning](https://semver.org/).
   units a bar it plays, the singer's notes included, so the set-asides
   always fit). What is guaranteed: the rows the import keeps never make
   barmark stop for the verses it sings again, as long as the chart's
-  bars and passes take at most four units a bar played.
+  bars and passes take at most three units a bar played. They can take
+  four, and a system's own notes are charged as it is written, not set
+  aside, so one shape still stops barmark: a section of 30,000 verses,
+  then a one-bar section with a fermata replayed 4,000 times (6.4 MB;
+  an importer bug, as on main).
   Past the bound, each system or replay keeps its lowest verses that
   fit and leaves the rest unsung, with the warning "verses past 30,000
   lyric cells left out, not sung" (for a replay, "a replay's verses past

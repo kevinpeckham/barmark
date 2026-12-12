@@ -354,4 +354,33 @@ describe("replays of a root that takes the budget (finding 62)", () => {
 		// 110,000 now; reading the root's 2,000 verses once per replay read a million more.
 		expect(read(1000) - read(500)).toBeLessThan(300_000);
 	});
+
+	test("a root's words are made into a key once, however many replays are compared with it", () => {
+		// Each replay sings the root's first word and nothing in its second bar, so the comparison
+		// reaches the root's second bar and its 4,000 verses: without the kept key that bar's words
+		// were written out again for every replay (about 48,000 characters each).
+		// A replay's own keys take about 2,000 characters, whatever the root holds.
+		const quiet = (replays: number) => {
+			const many = Array.from({ length: 4000 }, (_, k) => lyric(k + 2)).join("");
+			const ms = [heading + chord + note(lyric(1)), chord + note(many)];
+			for (let r = 0; r < replays; r++) ms.push(heading + chord + note(lyric(1)), chord + note(""));
+			return score(ms, false);
+		};
+		const written = (replays: number) => {
+			const { stringify } = JSON;
+			let chars = 0;
+			JSON.stringify = ((...args: Parameters<typeof stringify>) => {
+				const text = stringify(...args);
+				chars += text?.length ?? 0;
+				return text;
+			}) as typeof stringify;
+			try {
+				importMusicXml(quiet(replays));
+			} finally {
+				JSON.stringify = stringify;
+			}
+			return chars;
+		};
+		expect(written(400) - written(200)).toBeLessThan(200 * 5_000);
+	});
 });

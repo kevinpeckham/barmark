@@ -140,7 +140,8 @@ from the file's play order. The rows keep within six of the parser's ten
 work units for each bar a stream may play (30,000 for a singer with
 chords and a melody, fewer with more parts), so barmark never stops for
 the verses the import keeps while the chart's bars and passes take at
-most four units a bar. Past it a system or replay keeps its lowest
+most three units a bar (they can take four; one unit short, a chart of
+thousands of one-bar sections each replayed can still stop). Past it a system or replay keeps its lowest
 verses that fit and leaves the rest unsung, with a warning naming the
 bound and each measure once. A replay that sings its section's words is
 charged to the section's rows before they are written; one that sings
