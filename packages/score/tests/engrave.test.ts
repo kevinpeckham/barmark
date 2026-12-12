@@ -271,8 +271,9 @@ describe("scoreCost", () => {
 			const words = (n: number) => parseChart(`## A x1000\n|: "${"&".repeat(n)}" C :| x2\n`);
 			// A syllable of two parts (`~`) was joined into a new string each bar.
 			const sung = (n: number) => {
-				const half = "&".repeat(n / 2);
-				return parseChart(`## A x1000\n|: C :| x2\nlyrics: | ${half}~${half} |\n`);
+				// Two different halves: equal ones are one Map key, compared in full at each lookup.
+				const [first, second] = ["&".repeat(n / 2), "<".repeat(n / 2)];
+				return parseChart(`## A x1000\n|: C :| x2\nlyrics: | ${first}~${second} |\n`);
 			};
 			for (const shape of [heading, words, sung]) {
 				const [small, large] = [shape(500), shape(5_000)];
