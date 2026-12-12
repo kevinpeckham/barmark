@@ -18,7 +18,17 @@ import { mismatches, NEVER_SUNG, reportBugs, verseMismatches } from "./selfcheck
 import type { Structure } from "./structure.js";
 import { type System, systemsOf } from "./systems.js";
 import { creditLines, headingLine, partLine, textLine, titleLine } from "./text.js";
-import { meantAt, type RowBar, replayRows, rowsUnder, type Verses, versesOf } from "./verses.js";
+import {
+	meantAt,
+	payForReplay,
+	type RowBar,
+	replayRows,
+	reserveReplay,
+	rowsUnder,
+	singsOther,
+	type Verses,
+	versesOf,
+} from "./verses.js";
 
 /** Labels told apart: each label two parts share is numbered (`Gtr1`, `Gtr2`), skipping labels already taken. */
 export function numbered(labels: string[]): string[] {
@@ -243,20 +253,60 @@ function systemLines(
 }
 
 /**
- * A replayed section's rows, when it sings new words: one per line its
- * section (the one written out, `root`) is written in. Its bars sing as
- * the root's bars do, so what they sing is meant there.
+ * A replayed section's rows, when it sings new words (`other`, with what
+ * `settleReplays` reserved for it): one per line its section (the one
+ * written out, `root`) is written in. Its bars sing as the root's bars do,
+ * so what they sing is meant there.
  */
-function replayed(w: Writer, section: Section, root: Section, systems: System[]): string[] {
+function replayed(
+	w: Writer,
+	section: Section,
+	root: Section,
+	systems: System[],
+	other: Other | undefined,
+): string[] {
 	const lines = systems
 		.filter((x) => x.from >= root.from && x.to <= root.to)
 		.map((x) => Array.from({ length: x.to - x.from }, (_, k) => x.from - root.from + k));
-	const at = w.src.bars[section.from]?.measure;
-	const rows = replayRows(w.verses, rowBars(w, section), measuresIn(w, root), lines, at);
+	const at = w.src.bars[section.from]?.measure ?? "";
+	const rows = other ? replayRows(w.verses, rowBars(w, section), lines, at, other.reserved) : [];
 	// With no rows of its own, a replay sings the root's rows as the root does.
 	const from = rows.length > 0 ? section.from : root.from;
 	for (let k = 0; k < section.to - section.from; k++) mean(w, root.from + k, from + k);
 	return rows;
+}
+
+/** A replay that sings other words than its root, and the budget set aside for its least. */
+type Other = { reserved: number };
+
+/**
+ * Before any row is written, each replay's place in the budget: one that
+ * sings other words sets aside its least (`reserveReplay`); one that sings
+ * its root's words adds its plays to the root's bars (`payForReplay`), so
+ * the root's rows are charged for it. By the replay's first bar.
+ */
+function settleReplays(
+	w: Writer,
+	sections: Section[],
+	planned: Map<number, Plan>,
+	rootOf: (s: Section) => Section,
+): Map<number, Other> {
+	const out = new Map<number, Other>();
+	const known = new Map<number, string>();
+	for (const section of sections) {
+		if (!planned.get(section.from)?.replay) continue;
+		const root = rootOf(section);
+		const bars = rowBars(w, section);
+		if (singsOther(w.verses, bars, measuresIn(w, root), known))
+			out.set(section.from, { reserved: reserveReplay(w.verses, bars) });
+		else
+			payForReplay(
+				w.verses,
+				bars,
+				bars.map((_, k) => root.from + k),
+			);
+	}
+	return out;
 }
 
 /** The body: each system; a replayed section as its heading, and its rows when it sings new words. */
@@ -266,6 +316,9 @@ function body(w: Writer, systems: System[], sections: Section[]): string[] {
 	const starts = sectionStarts(sections, w.src.bars.length);
 	const byStart = new Map(sections.map((x) => [x.from, x]));
 	const sectionOf = (i: number) => byStart.get(starts[i] ?? 0) as Section;
+	const rootOf = (section: Section) =>
+		byStart.get(roots.get(section.from) ?? section.from) ?? section;
+	const others = settleReplays(w, sections, planned, rootOf);
 	// The keys of the labelled system just written, while nothing has followed its rows.
 	let previous: string[] | null = null;
 	return systems.flatMap((s) => {
@@ -281,12 +334,12 @@ function body(w: Writer, systems: System[], sections: Section[]): string[] {
 		previous = null;
 		// The bars after a replay follow what it played, not the bar written before it.
 		forget(w.last);
-		const root = byStart.get(roots.get(section.from) ?? section.from) ?? section;
+		const root = rootOf(section);
 		return [
 			...textOf(w, section, "leadLines"),
 			...before(w, s, plan.times),
 			...textOf(w, section),
-			...replayed(w, section, root, systems),
+			...replayed(w, section, root, systems, others.get(section.from)),
 			...textOf(w, section, "footLines"),
 		];
 	});

@@ -142,7 +142,9 @@ chords and a melody, fewer with more parts), so barmark never stops for
 the verses the import keeps while the chart's bars and passes take at
 most four units a bar. Past it a system or replay keeps its lowest
 verses that fit and leaves the rest unsung, with a warning naming the
-bound and each measure once.
+bound and each measure once. A replay that sings its section's words is
+charged to the section's rows before they are written; one that sings
+other words always keeps its lowest verse, set aside first.
 
 ## What it writes
 

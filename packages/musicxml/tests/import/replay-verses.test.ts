@@ -84,7 +84,7 @@ function ending(verses: number, bars: number): string {
 const rows = (text: string) => text.split("\n").filter((l) => l.startsWith("lyrics"));
 const REPLAY = (most: string, measure: string) => ({
 	severity: "warning" as const,
-	message: `a replay's verses past ${most} lyric cells left out: with none, it sings its section's first words in measure ${measure}`,
+	message: `a replay's verses past ${most} lyric cells left out, not sung in measure ${measure}`,
 	measure,
 	measures: [measure],
 });
@@ -271,5 +271,87 @@ describe("a chart written out in played order, under a bound of a few cells", ()
 				measures: ["1", "8"],
 			},
 		]);
+	});
+});
+
+const word = (v: number, text: string) =>
+	`<lyric number="${v}"><syllabic>single</syllabic><text>${text}</text></lyric>`;
+
+/**
+ * Finding 62's shape: a two-bar section whose second bar sings verses 2
+ * to `verses + 1`, then `replays` sections of the same name whose first
+ * bar sings its own verse-1 word (or the same, with `same`) and whose
+ * second sings nothing (or the section's verses again).
+ */
+function heavyRoot(verses: number, replays: number, same = false): string {
+	const many = Array.from({ length: verses }, (_, k) => lyric(k + 2)).join("");
+	const ms = [heading + chord + note(lyric(1)), chord + note(many)];
+	for (let r = 0; r < replays; r++)
+		ms.push(heading + chord + note(word(1, same ? "la" : `w${r}`)), chord + note(same ? many : ""));
+	return score(ms, false);
+}
+
+/** How many members of Sets and Maps an import iterates: a loop over a root's verses once per replay shows here. */
+function membersRead(run: () => unknown): number {
+	let read = 0;
+	const undo = [Set.prototype, Map.prototype].map((proto) => {
+		const p = proto as unknown as {
+			forEach: (...a: unknown[]) => void;
+			[Symbol.iterator]: () => unknown;
+			size: number;
+		};
+		const { forEach } = p;
+		const iterate = p[Symbol.iterator];
+		p[Symbol.iterator] = function (this: { size: number }) {
+			read += this.size;
+			return iterate.call(this);
+		};
+		p.forEach = function (this: { size: number }, ...args: unknown[]) {
+			read += this.size;
+			return forEach.apply(this, args);
+		};
+		return () => {
+			p[Symbol.iterator] = iterate;
+			p.forEach = forEach;
+		};
+	});
+	try {
+		run();
+	} finally {
+		for (const u of undo) u();
+	}
+	return read;
+}
+
+describe("replays of a root that takes the budget (finding 62)", () => {
+	test("each replay with other words keeps its own row: the root is cut to make room", () => {
+		// A bound of 100: ten replays reserve their verse-1 row, two cells each (20); the root's
+		// notes take 2, and its verses 2 a verse: verses 2 to 40 fit. Before, the root took the
+		// budget and each replay fell back to the root's rows, which cost far more.
+		const r = importBounded(heavyRoot(60, 10), {}, 100);
+		const written = rows(r.text);
+		expect(written.filter((l) => l.startsWith("lyrics:"))).toEqual(
+			Array.from({ length: 10 }, (_, k) => `lyrics: | w${k} | -- |`),
+		);
+		const root = written.filter((l) => !l.startsWith("lyrics:"));
+		expect([root.length, root.at(-1)?.slice(0, 10)]).toEqual([39, "lyrics 40:"]);
+		expect(r.diagnostics).toEqual([SYSTEM("100", "1")]);
+	});
+
+	test("replays with the root's words are paid for by the root, before it is written", () => {
+		// Two replays sing the root's rows again: barmark charges each of its two bars twice for
+		// each verse (4 a verse), the notes too: verses 2 to 25 fit a bound of 100 (before, 2 to 50).
+		const r = importBounded(heavyRoot(60, 2, true), {}, 100);
+		const written = rows(r.text);
+		expect([written.length, written.at(-1)?.slice(0, 10)]).toEqual([24, "lyrics 25:"]);
+		expect(r.diagnostics).toEqual([SYSTEM("100", "1")]);
+	});
+
+	test("a root's verses are read once, however many replays follow it", () => {
+		const read = (replays: number) =>
+			membersRead(() => importBounded(heavyRoot(2000, replays), {}, 100));
+		// 500 more replays read about 220 members each (their chords, through barmark's own reading),
+		// 110,000 now; reading the root's 2,000 verses once per replay read a million more.
+		expect(read(1000) - read(500)).toBeLessThan(300_000);
 	});
 });

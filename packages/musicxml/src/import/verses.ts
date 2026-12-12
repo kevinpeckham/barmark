@@ -48,6 +48,8 @@ export type Cells = {
 	left: number;
 	most: number;
 	plays: (bar: number) => number;
+	/** Plays a written bar's rows have beyond its own: the replays that sing them again (`payForReplay`). */
+	again: Map<number, number>;
 	keptTo: Map<number, number>;
 	named: Set<string>;
 };
@@ -65,11 +67,45 @@ const leftOut = (cells: Cells | undefined, bar: number, verse: number) =>
  * are bounded too.
  */
 const weightOf = (cells: Cells, bars: RowBar[], replay: boolean) =>
-	bars.reduce((n, { bar }) => n + Math.max(1, cells.plays(bar) - (replay ? 0 : 1)), 0);
+	bars.reduce(
+		(n, { bar }) =>
+			n +
+			(replay
+				? Math.max(1, cells.plays(bar))
+				: Math.max(1, cells.plays(bar) - 1 + (cells.again.get(bar) ?? 0))),
+		0,
+	);
 
-/** Charges `verses` verses over a replay's `bars` that are sung whatever the budget: they can't be left out. */
-function charge(v: Verses, verses: number, bars: RowBar[]): void {
-	if (v.cells) v.cells.left -= verses * weightOf(v.cells, bars, true);
+/**
+ * A replay that sings its root's words sings the root's rows again: each
+ * of its bars' plays is added to the root bar it replays (bar `k` of
+ * `replay` to `root[k]`, written bars), so the root's rows are charged
+ * for every time they are sung, before they are written.
+ */
+export function payForReplay(v: Verses | null, replay: RowBar[], root: number[]): void {
+	const cells = v?.cells;
+	if (!cells) return;
+	replay.forEach(({ bar }, k) => {
+		const to = root[k];
+		if (to !== undefined)
+			cells.again.set(to, (cells.again.get(to) ?? 0) + Math.max(1, cells.plays(bar)));
+	});
+}
+
+/**
+ * Sets aside one verse of a replay that sings other words (`replay`, its
+ * written bars), and the singer's notes where its rows don't sing verse 1:
+ * its least, which it always keeps (`replayRows` gives it back). Done for
+ * every replay before any row is written, so the least always fits.
+ */
+export function reserveReplay(v: Verses | null, replay: RowBar[]): number {
+	const cells = v?.cells;
+	if (!v || !cells || replay.length === 0) return 0;
+	const sung = versesOver(v, replay);
+	const notes = v.from === 2 && (sung[0] ?? 1) !== 1 ? 1 : 0;
+	const reserved = (1 + notes) * weightOf(cells, replay, true);
+	cells.left -= reserved;
+	return reserved;
 }
 
 /**
@@ -85,7 +121,9 @@ function fitting(v: Verses, sung: number[], bars: RowBar[], at: string, replay: 
 	if (!cells || bars.length === 0) return sung;
 	const weight = weightOf(cells, bars, replay);
 	if (v.from === 2 && sung[0] !== 1) cells.left -= weight;
-	const kept = Math.max(0, Math.min(sung.length, Math.floor(cells.left / weight)));
+	// A replay keeps its lowest verse: set aside for it (`reserveReplay`), and cheaper than its root's rows.
+	const least = replay ? 1 : 0;
+	const kept = Math.max(least, Math.min(sung.length, Math.floor(cells.left / weight)));
 	cells.left -= kept * weight;
 	if (kept === sung.length) return sung;
 	leaveOut(v, cells, bars, sung[kept - 1] ?? v.from - 1, at, replay);
@@ -113,7 +151,7 @@ const SYSTEM_LEFT_OUT = (most: number) =>
 	`verses past ${most.toLocaleString("en-US")} lyric cells left out, not sung`;
 /** A replay's rows past the budget. */
 const REPLAY_LEFT_OUT = (most: number) =>
-	`a replay's verses past ${most.toLocaleString("en-US")} lyric cells left out: with none, it sings its section's first words`;
+	`a replay's verses past ${most.toLocaleString("en-US")} lyric cells left out, not sung`;
 
 /** Where a verse's row ended: holding a syllable or not, and whether its last bar plays plainly. */
 type RowEnd = { holding: boolean; plain: boolean };
@@ -217,7 +255,14 @@ export function versesOf(
 	most = Number.POSITIVE_INFINITY,
 	plays: (bar: number) => number = () => 1,
 ): Verses | null {
-	const cells = (): Cells => ({ left: most, most, plays, keptTo: new Map(), named: new Set() });
+	const cells = (): Cells => ({
+		left: most,
+		most,
+		plays,
+		again: new Map(),
+		keptTo: new Map(),
+		named: new Set(),
+	});
 	const owner = ownerOf(parts);
 	const singer = owner === null ? undefined : parts[owner];
 	parts.forEach((p, i) => {
@@ -410,34 +455,45 @@ const barWords = (events: SungEvent[] | undefined) =>
 	JSON.stringify((events ?? []).map((e) => [e.at, [...e.tokens].sort(([a], [b]) => a - b)]));
 
 /**
- * The rows under a replay heading, when it sings other words than the
- * section it replays (`root`, the one written out): one row per line the
- * section is written in (`lines`, positions in the section by written
- * line), each verse's rows starting again at its first line; a replay
- * that sings nothing breathes through. None when the words are the same,
- * or when no verse fits the budget (`fitting`; `at` names the replay).
+ * Whether a replay (`replay`) sings other words than its root (`root`,
+ * measures), bar by bar; `known` keeps each measure's words as one key,
+ * so a root replayed many times is read once.
+ */
+export function singsOther(
+	v: Verses | null,
+	replay: RowBar[],
+	root: number[],
+	known: Map<number, string>,
+): boolean {
+	if (!v) return false;
+	const key = (m: number) => {
+		const k = known.get(m) ?? barWords(v.words.bars[m]);
+		known.set(m, k);
+		return k;
+	};
+	return replay.some((b, k) => key(b.measure) !== key(root[k] ?? -1));
+}
+
+/**
+ * The rows under a replay heading that sings other words than the
+ * section it replays (`singsOther`): one row per line the section is
+ * written in (`lines`, positions in the section by written line), each
+ * verse's rows starting again at its first line; a replay that sings
+ * nothing breathes through. Its `reserved` least (`reserveReplay`) is
+ * given back first, then its verses fit the budget (`fitting`; `at`
+ * names the replay), never fewer than one.
  */
 export function replayRows(
 	v: Verses | null,
 	replay: RowBar[],
-	root: number[],
 	lines: number[][],
-	at = "",
+	at: string,
+	reserved: number,
 ): string[] {
-	const same = (b: RowBar, k: number) =>
-		barWords(v?.words.bars[b.measure]) === barWords(v?.words.bars[root[k] ?? -1]);
 	if (!v) return [];
-	// With no rows of its own, the replay sings the root's rows (and the singer's notes) again.
-	const rootVerses = () =>
-		new Set(root.flatMap((m) => [...(v.words.versesIn[m] ?? [])]).filter((n) => n >= v.from)).size +
-		(v.from === 2 ? 1 : 0);
-	if (replay.every(same)) {
-		charge(v, rootVerses(), replay);
-		return [];
-	}
+	if (v.cells) v.cells.left += reserved;
 	const sung = versesOver(v, replay);
 	const verses = fitting(v, sung.length > 0 ? sung : [1], replay, at, true);
-	if (verses.length === 0) charge(v, rootVerses(), replay);
 	const numbered = verses.some((verse) => verse !== 1);
 	return verses.flatMap((verse) =>
 		lines.map((line) =>

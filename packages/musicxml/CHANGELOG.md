@@ -22,15 +22,22 @@ package uses [semantic versioning](https://semver.org/).
   the total within `lyricCellsFor(streams)`: six of the parser's ten
   units for each bar a stream may play (30,000 for a singer with chords
   and a melody, 19,998 with a guitar beside it), the other four left for
-  the bars and their passes. What is guaranteed: the rows the import
-  keeps never make barmark stop for the verses it sings again, as long
-  as the chart's bars and passes take at most four units a bar played.
+  the bars and their passes. Before any row is written, a replay that
+  sings its section's words adds its plays to the section's bars, so
+  the section's rows are charged for it, and a replay that sings other
+  words sets aside its lowest verse, which it always keeps (at most two
+  units a bar it plays, the singer's notes included, so the set-asides
+  always fit). What is guaranteed: the rows the import keeps never make
+  barmark stop for the verses it sings again, as long as the chart's
+  bars and passes take at most four units a bar played.
   Past the bound, each system or replay keeps its lowest verses that
   fit and leaves the rest unsung, with the warning "verses past 30,000
   lyric cells left out, not sung" (for a replay, "a replay's verses past
-  30,000 lyric cells left out: with none, it sings its section's first
-  words"), each measure named once. Those files now import in 1.2 s and
-  0.7 s, at most 290 MB; a file at the bound costs in step with its
+  30,000 lyric cells left out, not sung"), each measure named once.
+  Those files now import in 1.2 s and 0.7 s, at most 290 MB; a section
+  singing 20,000 verses replayed 100 times with other words imports in
+  0.9 s (1.5 MB, 250 MB), its section cut to fit, and 50,000 verses
+  replayed 2,000 times in 2.1 s (4.8 MB, 410 MB); a file at the bound costs in step with its
   size (1.1 s and 260 MB at 1 MB, 3.0 s and 532 MB at 3.5 MB). Known:
   when the import leaves a jump out (a D.S. barmark can't place), the
   plays are still counted along that jump, so a later counted repeat is

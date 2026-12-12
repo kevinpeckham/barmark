@@ -803,6 +803,22 @@ showed the rule needed refining.
   beside the bars (`Structure.plays`). And a measure written twice (bars
   written out in played order) needs its rows' cut keyed by the written
   bar, not the measure.
+- **A fallback that cost more than what it replaced.** A replay that sings
+  other words and found the budget spent fell back to its section's rows,
+  and was charged the section's verses for it: reread from the section
+  for every such replay (a 6 MB file, 50,000 verses replayed 4,000 times,
+  went from 3.9 s to 11.1 s), and charged after the section's rows were
+  written, so it could only overdraw: 20,000 verses replayed 100 times
+  (1.5 MB), which main imported clean, ended in "expansion stopped". The
+  fallback was meant to cost nothing and cost the most of anything on
+  the page. Now a first pass over the sections settles every replay
+  before a row is written (`settleReplays`, `import/write.ts`): one that
+  sings its section's words adds its plays to the section's bars, so
+  the section is cut to pay for it; one that sings other words sets
+  aside its lowest verse and always keeps it. That file now takes 0.9 s,
+  its 100 replays keep their rows and the section is cut with a warning.
+  A test counts the members of every Set and Map an import iterates, so
+  a per-replay reread fails it whatever its speed.
 - **Our own fix was quadratic.** The first `fitting` marked each left-out
   verse in each bar, verses times bars again (2.5 of 4 s in the
   profile); a bar now keeps the highest verse kept.
