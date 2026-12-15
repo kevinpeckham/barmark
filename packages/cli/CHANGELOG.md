@@ -6,6 +6,36 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.24.5] - 2026-12-15
+
+### Changed
+
+- **`barmark render` refuses a chart too large to draw.** A short chart
+  could ask for hundreds of millions of characters of HTML through
+  replays, repeats and `%` (20 KB wrote 471 million). Past 60,000,000
+  characters, or a layout of 4,000,000 units, the output is now the
+  chart's title and one line, "This chart is too large to draw: with
+  every replay, repeat and % written out, it is too long to show."
+  Unreadable text is drawn shortened (a slot past 64 characters, a line
+  with an error past 1,024). Ordinary charts draw as before
+  (@barmark/render 0.28.0 has the details).
+- **`barmark import` bounds the lyric rows it writes.** From a MIDI
+  file, rows and their bar lines print at most 10,000,000 characters; a
+  verse past that is left out with a warning (@barmark/midi 0.6.0). From
+  MusicXML, the rows keep within a budget of lyric cells the parser can
+  read back (30,000 for a singer with chords and a melody), a system or
+  replay keeping its lowest verses that fit, with a warning naming each
+  measure (@barmark/musicxml 0.14.0).
+
+### Fixed
+
+- Hostile charts and files that took many seconds or gigabytes in
+  `check`, `render --score`, `export` and `import` are read in linear
+  time (barmark 0.30.1, @barmark/score 0.12.2, @barmark/midi 0.6.0,
+  @barmark/musicxml 0.14.0).
+- Uses barmark 0.30.1, @barmark/render 0.28.0, @barmark/score 0.12.2,
+  @barmark/midi 0.6.0 and @barmark/musicxml 0.14.0.
+
 ## [0.24.4] - 2026-12-11
 
 ### Changed
@@ -763,7 +793,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.4...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.5...HEAD
+[0.24.5]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.4...cli-v0.24.5
 [0.24.4]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.3...cli-v0.24.4
 [0.24.3]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.2...cli-v0.24.3
 [0.24.2]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.1...cli-v0.24.2
