@@ -183,7 +183,41 @@ function parseFor(text: string, part: string | undefined): ChartParse {
 	return { ...whole, diagnostics: [missing, ...whole.diagnostics] };
 }
 
-export function layoutChart(text: string, options: LayoutOptions = {}): ChartModel {
+/**
+ * The most a chart's model may weigh (`weightOf`): its items, cells and slots
+ * and the characters of text they hold, every replay's laid out. The layout
+ * stops past it, so a short chart that replays many lines many times is not
+ * built in full (see FINDINGS, "The renderer drew every replay in full").
+ */
+export const MAX_LAID = 4_000_000;
+
+export const layoutChart = (text: string, options: LayoutOptions = {}): ChartModel =>
+	layoutWithin(text, options, MAX_LAID)[0];
+
+/** What a row weighs: itself, each cell, slot and verse's line in a cell; a line with an error, its text. */
+function rowWeight(r: RowItem | ErrorItem): number {
+	if (r.kind === "error") return 1 + r.source.length;
+	const verses = (r.verses?.length ?? 0) + (r.lyrics?.length ?? 0);
+	return r.cells.reduce((n, c) => n + 1 + verses + (c.kind === "slots" ? c.slots.length : 0), 1);
+}
+
+/** What a laid-out section weighs: its heading, and each item's weight with the text it holds. */
+export function weightOf(b: SectionBlock): number {
+	let n = 1 + (b.heading?.length ?? 0);
+	for (const i of b.items)
+		if (i.kind === "text") n += 1 + i.text.length;
+		else if (i.kind === "system")
+			for (const p of i.rows) n += p.label.length + p.name.length + rowWeight(p.row);
+		else n += i.kind === "directive" ? 1 : rowWeight(i);
+	return n;
+}
+
+/** `layoutChart`, stopping once the sections laid out weigh more than `limit`; and what they weighed. */
+export function layoutWithin(
+	text: string,
+	options: LayoutOptions,
+	limit: number,
+): [ChartModel, number] {
 	const parse = parseFor(text, options.part);
 	const { header, body } = splitHeader(parse.lines);
 	const groups = groupLines(body);
@@ -204,7 +238,14 @@ export function layoutChart(text: string, options: LayoutOptions = {}): ChartMod
 		numbering: options.barNumbers === "played" ? numberingOf(parse) : null,
 		pageShift: 0,
 	};
-	const blocks = groups.map((g) => layoutGroup(g, ctx));
+	const blocks: SectionBlock[] = [];
+	let weight = 0;
+	for (const g of groups) {
+		const block = layoutGroup(g, ctx);
+		weight += weightOf(block);
+		blocks.push(block);
+		if (weight > limit) break;
+	}
 	// A chart that writes its own rehearsal marks keeps them alone: letters beside them would mark each place twice.
 	if (options.rehearsalLetters && !parse.bars.some((b) => b.rehearsal !== undefined))
 		letterBlocks(blocks);
@@ -217,10 +258,12 @@ export function layoutChart(text: string, options: LayoutOptions = {}): ChartMod
 		tempoBeat: headerBeat(parse.lines, ctx.beats),
 		blocks,
 		diagnostics: parse.diagnostics,
-		diagrams: options.chordDiagrams === "guitar" ? chartDiagrams(blocks, parse) : [],
+		diagrams:
+			options.chordDiagrams === "guitar" && weight <= limit ? chartDiagrams(blocks, parse) : [],
 	};
 	if (ctx.changed) meloffModels.add(model);
-	return model;
+	// Past the budget nothing of the chart is drawn but its title.
+	return [weight > limit ? { ...model, blocks: [], diagrams: [], tooLarge: true } : model, weight];
 }
 
 /** The beat the header's tempo counts: its directives' (they share the next bar line), or the default. */
@@ -385,8 +428,8 @@ function substituteText(items: BlockItem[], own: BlockItem[]): BlockItem[] {
 		out.findLastIndex((i) => i.kind === "row" || i.kind === "system"),
 		out.findLastIndex((i) => i.kind === "text"),
 	);
-	out.splice(after + 1, 0, ...queue);
-	return out;
+	// Not `splice(…, ...queue)`: a replay's own text lines are as many as it writes.
+	return [...out.slice(0, after + 1), ...queue, ...out.slice(after + 1)];
 }
 
 /** The row's last bar, marked cut. */
@@ -416,12 +459,19 @@ function markCut(items: BlockItem[]): BlockItem[] {
 	return items.map((it, i) => (i === r ? cut : it));
 }
 
+/** The largest of `values`, or `least`: a loop, as a spread of a chart's rows would overflow the stack. */
+export const most = (values: number[], least: number) =>
+	values.reduce((a, b) => Math.max(a, b), least);
+
 /** How many cells an item's widest row has. */
 const widthOf = (i: BlockItem) =>
 	i.kind === "row"
 		? i.cells.length
 		: i.kind === "system"
-			? Math.max(0, ...i.rows.map((p) => (p.row.kind === "row" ? p.row.cells.length : 0)))
+			? most(
+					i.rows.map((p) => (p.row.kind === "row" ? p.row.cells.length : 0)),
+					0,
+				)
 			: 0;
 
 /** How many bars an item's widest row has: its `slots` cells, not its fermatas, directions or rehearsal marks. */
@@ -430,7 +480,10 @@ const barsOf = (i: BlockItem) =>
 	i.kind === "row"
 		? barsIn(i.cells)
 		: i.kind === "system"
-			? Math.max(0, ...i.rows.map((p) => (p.row.kind === "row" ? barsIn(p.row.cells) : 0)))
+			? most(
+					i.rows.map((p) => (p.row.kind === "row" ? barsIn(p.row.cells) : 0)),
+					0,
+				)
 			: 0;
 
 function blockOf(
@@ -443,8 +496,8 @@ function blockOf(
 		repeat: h?.repeat ?? null,
 		form: occurrence?.form ?? null,
 		rehearsal: null,
-		columns: Math.max(0, ...items.map(widthOf)),
-		bars: Math.max(0, ...items.map(barsOf)),
+		columns: most(items.map(widthOf), 0),
+		bars: most(items.map(barsOf), 0),
 		items,
 	};
 }

@@ -750,6 +750,112 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### The renderer drew every replay in full, with no bound on what it wrote (2026-12-12, `@barmark/render`)
+
+- **The symptom.** The rest of findings 34/33. Text a chart holds once
+  (words, syllables, marks, text lines, part names, error lines, plain
+  chords) was laid out and drawn again on every replay, repeat and `%`:
+  5,000 chords replayed 2,000 times (20 KB) wrote 471 million characters
+  in 22 s; 5,000 text lines replayed 5,000 times (35 KB) took 4 GB, and
+  10,000 × 9,999 (70 KB) had not finished after two minutes. Separately,
+  `layoutChart` threw a stack `RangeError` on a chart of 800,000 lines.
+- **The cause.** What the renderer writes is what the chart plays times
+  what each bar draws, and the model is built the same way: a replay lays
+  its section's lines out again (`layoutReplay`), so lines times replays
+  is built before anything could count it. The overflow was a section's
+  every item spread into `Math.max` (`blockOf`; also `fitOf`, `gutterOf`,
+  `systemCells` and the element's `inlineChartText`).
+- **A first fix predicted the markup from the model, and was wrong.** It
+  counted an upper bound per kind of thing before drawing (a charge per
+  row, cell, slot, chord and verse, six per character of text), loose by
+  three times, about 670 bytes of the bundle, and run on a model already
+  built in full: review found the 70 KB chart above still ran out of 4 GB
+  inside `layoutChart`. Two measured budgets replaced it.
+- **The fix.** `layoutChart` weighs each section as it is laid out
+  (`weightOf`: items, cells, slots, a cell's verse lines and the
+  characters of text they hold, no constant per kind) and stops past
+  `MAX_LAID`, 4,000,000, with `tooLarge: true` and no blocks or diagrams.
+  The renderer counts each section's, line's, bar's, slot's and chord
+  notes' markup as it draws it (`drawn` in `html.ts`: a piece's length is
+  counted, then replaced by the whole it is part of; a sentinel thrown and
+  caught in `drawnWithin`), and
+  stops past `MAX_DRAWN`, 60,000,000; the whole string is checked once
+  more, so the header, diagram strip and diagnostics count too. Past
+  either, the title and one message are drawn. The spreads are `most`
+  (a `reduce`).
+- **Review found two more, both a count the chart sets that nothing
+  counted.** A row's filler beside a wider row (`<span class="bm-empty">`,
+  `.repeat(columns - cells)`): 8,400 bars on one line then 5,600 lines of
+  one bar (67 KB) threw "Out of memory" out of `renderChart`, as on main;
+  4,000 × 8,000 was refused only by the final check, after 1.2 s and
+  1.7 GB. The room is now checked before the copies are made: 0.7 s and
+  190 MB, refused. And syllables: a replay placed its section's syllables
+  again (`onBeats` and `underSlots` in `verses.ts`: a step array per beat
+  holding every syllable, about 100 arrays and N references a replay, by
+  `heapStats`), which the weight, counting verse lines, did not see:
+  16,000 syllables replayed 9,999 times (96 KB) took 4.0 s and 2.4 GB in
+  `layoutChart`. A replay now shares the placing (`placedOnce`, keyed on
+  the slots and the parser's syllables, as replays share slots): 0.2 s and
+  110 MB, the same at 40,000. The other counts the chart sets are bounded:
+  an accidental's `.repeat` by the chord's written flats, the beat steps
+  by 96, every `join` by items the weight counts.
+- **A third review, and Vercel's review of the pull request, found a line
+  built whole before it was counted.** Counted per line, one line of a
+  note set of 1,000 notes then 5,000 `%` (23 KB) was refused after 4.0 s
+  and 839 MB, 3,000 and 9,000 (45 KB) after 17.5 s and 4.0 GB. Each bar,
+  each slot and each chord's notes is now counted as it is made: 0.8 s and
+  160 MB, 0.95 s and 170 MB. What is still built before it is counted is
+  one slot (a note set's notes, as long as the token written) and one
+  bar's spoken text (its label and its chord notes said, about ten
+  characters a slot). One bar of 450,000 slots (879 KB) is refused in
+  8.4 s and 1.05 GB, 9,999 bars of 45 slots (918 KB) in 6.5 s and 905 MB,
+  most of it the parse and layout of the input (3.9 s, 740 MB).
+- **Two key parts of the shared placing were found untested.** The bar's
+  length must be in it: a section replayed in 6/8 and then 2/4 places its
+  syllables apart (the reviewer's generator, 114 differences without it);
+  now pinned by a test. Whether a singer's melody is left out was in it
+  and could not matter: a verse's syllables are one singer's on one written
+  bar, left out the same way on every replay in one layout. It is gone.
+- **The values, measured.** The parser's bar limit comes before the
+  model's: at it 15 parts weigh 1.0 million, 25 parts 1.2 million, a part
+  with words and two verses 72,000. Each kind of line replayed to about
+  95 KB (rows, systems, lyric rows and syllables, sung rows, words, text,
+  errors, directives, tempo changes, headings, repeats, endings, `%`) lays
+  out in at most 0.34 s and 260 MB. With every option on, the costliest
+  found under 100 KB, each as on main: 1,000 lines of `中` replayed 1,600
+  times (12 KB), drawn just under `MAX_DRAWN` in 0.7 s and 630 MB, since
+  text outside Latin-1 makes the whole string two bytes a character
+  (120 MB for 60 million characters, before the pieces it was joined
+  from); `key: C`, `x`, `key: D`, `x` 300 times replayed 600 times
+  (8 KB), 0.6 s and 530 MB; 1,000 lines of `x` replayed 1,600 times
+  (10 KB), 0.6 s and 470 MB (Node 22: 0.9 s, 300 MB); 5,000 `key:` lines
+  replayed 9,999 times (83 KB), refused in 0.7 s and 360 MB. A
+  `MAX_DRAWN` of 50,000,000 would bring the first to about 530 MB
+  (estimated in proportion); it would refuse 15 parts past about 1,870
+  bars with every option on (2,240 now, scaled). Proposed, not made. Larger, as on main: 8,400 written rows of four bars (599 KB) in
+  3.6 s and 630 MB (Node 22: 2.9 s, 460 MB). The largest
+  ordinary charts that draw: 10,000 bars of four chords with words and
+  two verses (26 million characters with every option); 15 parts of about
+  7,500 bars (2,200 with every option on). That 15-part chart takes
+  8.6 s and 1.1 GB, as on main, of which the parse of its 2.15 MB is
+  6.3 s and 0.8 GB: lowering `MAX_DRAWN` would refuse it after the same
+  parse, so 60,000,000 stays. So do 665,000 empty replays (3.3 MB, 1.3 GB
+  in the parse and layout, as on main): linear in the input, which these
+  budgets do not bound.
+- **What surprised us.** That a budget counted "before anything is
+  drawn" still let the model be built: the costly part of lines times
+  replays was the layout, not the markup. And that the exact count is
+  smaller in the bundle than the prediction (645 bytes gzipped over
+  60,841 with every count, the filler check and shared syllables,
+  against 892) and
+  needs no proof that it bounds anything.
+- **The message was invisible.** Drawn as an error line with an empty
+  source, it showed an empty box, with the text only in a tooltip and
+  spoken; `<barmark-chart>`'s "Could not load" message had the same box.
+  It is now the line's text, spoken once. `@barmark/score`'s own copy
+  (`gridError` in `shell.ts`, for a chart it could not load) still draws
+  the empty box: queued.
+
 ### MusicXML: text over unplayed bars, verses times bars, and spreads (2026-12-12, `@barmark/musicxml`)
 
 - **The symptoms.** Export: a chart whose jump puts it in play order,

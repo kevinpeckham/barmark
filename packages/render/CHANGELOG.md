@@ -8,6 +8,46 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- **A chart too large to draw is refused.** The renderer lays out and
+  draws every replay, repeat and `%` in full, so a short chart could ask
+  for hundreds of millions of characters: 5,000 chords replayed 2,000
+  times (20 KB) wrote 471 million in 22 s, and 10,000 text lines replayed
+  9,999 times (70 KB) had not finished after two minutes. Two budgets
+  now bound it.
+  `layoutChart` weighs each section as it lays it out (its items, cells,
+  slots and verse lines, and the characters of text they hold) and stops
+  past 4,000,000 (`MAX_LAID`), returning a model with `tooLarge: true` and
+  no blocks or diagrams; the renderer counts its markup as it draws each
+  section, line, bar, slot and chord's notes, checks a row's filler beside
+  a wider row before making it, and stops past 60,000,000 characters: a
+  note set of 1,000 notes then 5,000 `%` (23 KB) wrote 280 million
+  characters in 3.5 s and 1.1 GB, and is now refused in 0.8 s and 160 MB. A replay now shares its
+  section's syllables, placed once, as it shares its slots: 16,000
+  syllables replayed 9,999 times (96 KB) took 4.0 s and 2.4 GB in
+  `layoutChart`, now 0.2 s and 110 MB. Past either budget,
+  `renderChart`, `renderChartUnwrapped`, `<barmark-chart>` and
+  `<barmark-score>`'s grid draw the chart's title (shortened past 64
+  characters) and one line in the error style: "This chart is too large
+  to draw: with every replay, repeat and % written out, it is too long to
+  show." Both refusals take under a second on the charts above. A chart
+  just under the limit still costs what it costs on main: the most found
+  under 100 KB, with every option on, is 1,000 lines of `中` replayed
+  1,600 times (12 KB), 0.7 s and 630 MB (text outside Latin-1 makes the
+  whole string two bytes a character, 120 MB for 60 million).
+  Ordinary charts draw as before, byte for byte: the parser's own bar
+  limit stops a written chart long before the model's budget (15 parts
+  at that limit weigh 1.0 million, a part with words and two verses
+  72,000), and 10,000 bars of four chords with words and two verses draw
+  26 million characters with every option on. A chart of 15 parts draws
+  up to about 7,500 bars of four chords (2,200 with every option on).
+- **The message shown in place of a chart is now visible.** It was only
+  the line's tooltip and its spoken text, in an empty box; it is now the
+  line's text, spoken once. This also shows `<barmark-chart>`'s "Could
+  not load …" message, which had the same empty box.
+- **`layoutChart` no longer throws on a chart of 800,000 lines** (a stack
+  overflow: each section's widest row was found with a spread into
+  `Math.max`); nor does `renderChart` with `columns: "row"`, nor
+  `<barmark-chart>` reading such a chart from its script.
 - **An unreadable slot's text is drawn shortened past 64 characters**: its
   first 64 and "…", in the bar and in each `%` or replay that copies it,
   and in what a screen reader says; its message (the tooltip, and the
@@ -22,18 +62,6 @@ package uses [semantic versioning](https://semver.org/).
   with an empty bar, replayed 5,000 times) ran out of 4 GB; it now writes
   19 MB in 0.3 s. The longest bar line in barmark's own charts is 287
   characters.
-- **Not yet bounded:** what each copy adds is bounded above, not how
-  many copies there are. Many error lines or many unreadable tokens,
-  replayed, still multiply (100 error lines of 1,100 characters replayed
-  5,000 times, 136 KB, runs out of 4 GB; 1,900 unreadable tokens then
-  2,000 `| % |`, 137 KB, ask for 670 million characters), as do plain
-  chords (5,000 replayed 2,000 times, 20 KB: 471 million). Words on a
-  bar, lyric syllables, rehearsal marks, text lines, `###` notes and part
-  names are the writer's own text and draw whole wherever they are
-  played, so a chart of 125 KB can still ask for a gigabyte of HTML
-  through them. A limit on the renderer's whole output is planned
-  instead.
-
 ### Fixed
 
 - **A row finds its own bars and its section by search.** Each row read

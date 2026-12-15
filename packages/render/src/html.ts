@@ -28,7 +28,7 @@ import { creditsText } from "./credits.js";
 import { diagramSvg } from "./diagram.js";
 import { escapeHtml } from "./escape.js";
 import { fontFaceCss } from "./font.js";
-import { isTacet as isTacetCell, layoutChart, meloffChanged } from "./model.js";
+import { isTacet as isTacetCell, layoutChart, meloffChanged, most } from "./model.js";
 import {
 	type BarName,
 	barLabel,
@@ -144,6 +144,8 @@ type Settings = {
 	wrap: boolean;
 	/** With `chordNotes`: the ids its bars' descriptions take, a prefix from the chart and a count; else null. */
 	notes: NoteIds | null;
+	/** What is left of the budget once the sections and lines drawn so far are counted (`drawn`). */
+	room: number;
 };
 /** Description ids: unique in a chart, and between charts of different text on one page. */
 type NoteIds = { prefix: string; next: number };
@@ -220,7 +222,39 @@ export const shadowContent = (text: string, options: RenderOptions = {}) =>
 
 /** A chart that could not be loaded: the message, shown where the chart would be. */
 export const loadErrorContent = (message: string, options: RenderOptions = {}) =>
-	`<style>${stylesheet}</style><div class="bm-chart" data-theme="${themeOf(options)}">${errorHtml("", [message])}</div>`;
+	`<style>${stylesheet}</style>${messageHtml(message, options)}`;
+
+/** A message in place of a chart, after its title if it has one: in the error line's box, shown, and said once. */
+const messageHtml = (message: string, options: RenderOptions, head = "") =>
+	`<div class="bm-chart" data-theme="${themeOf(options)}">${head}<div class="bm-error"><span class="bm-sr">Error: </span><code>${escapeHtml(message)}</code></div></div>`;
+
+/**
+ * The most characters a chart's markup may take: each section, line, bar,
+ * slot and chord's notes is counted as it is drawn, and past it the chart is refused. Measured
+ * 2026-12-12 (FINDINGS, "The renderer drew every replay in full").
+ */
+export const MAX_DRAWN = 60_000_000;
+
+/** What a chart past either budget draws in place of its bars. */
+const TOO_LARGE =
+	"This chart is too large to draw: with every replay, repeat and % written out, it is too long to show.";
+
+/** Thrown inside the drawing once it passes MAX_DRAWN, and caught in `chartHtml`. */
+const PAST = {};
+
+/** Room for `length` more characters, or the drawing stops. */
+function room(settings: Settings, length: number): void {
+	if (length > settings.room) throw PAST;
+}
+
+/** Markup drawn by `draw`, counted at its length: what it counted inside, to stop early, is replaced by the whole. */
+function drawn(settings: Settings, draw: () => string): string {
+	const left = settings.room;
+	const html = draw();
+	settings.room = left - html.length;
+	if (settings.room < 0) throw PAST;
+	return html;
+}
 
 const fontStyle = (options: RenderOptions) =>
 	options.fontUrl ? `<style>${fontFaceCss(options.fontUrl)}</style>` : "";
@@ -238,8 +272,36 @@ const layoutOptionsOf = (options: RenderOptions): LayoutOptions => ({
 	...(options.barNumbers === "played" && { barNumbers: "played" as const }),
 });
 
+/** A chart past the budget: its title, shortened as an unreadable slot's text is, and the message. */
+const tooLargeHtml = (model: ChartModel, options: RenderOptions) =>
+	messageHtml(
+		TOO_LARGE,
+		options,
+		model.title ? `<header class="bm-header">${titleHtml(shortUnread(model.title))}</header>` : "",
+	);
+
 function chartHtml(text: string, options: RenderOptions): string {
 	const model = layoutChart(text, layoutOptionsOf(options));
+	return (!model.tooLarge && drawnWithin(model, text, options)) || tooLargeHtml(model, options);
+}
+
+/** The chart's markup, or "" once it passes `limit`. */
+export function drawnWithin(
+	model: ChartModel,
+	text: string,
+	options: RenderOptions,
+	limit = MAX_DRAWN,
+): string {
+	try {
+		const html = modelHtml(model, text, options, limit);
+		return html.length > limit ? "" : html;
+	} catch (e) {
+		if (e !== PAST) throw e;
+		return "";
+	}
+}
+
+function modelHtml(model: ChartModel, text: string, options: RenderOptions, limit: number): string {
 	const barNumbers = numbersOf(options) !== false;
 	const { parts, widest } = gutterOf(model, options);
 	const played =
@@ -255,6 +317,7 @@ function chartHtml(text: string, options: RenderOptions): string {
 		rows: byRow(options),
 		wrap: options.wrap !== false,
 		notes: options.chordNotes ? { prefix: notePrefix(text, options), next: 0 } : null,
+		room: limit,
 	};
 	const blocks = model.blocks.map((b) => blockHtml(b, settings)).join("");
 	// Played numbers bring their own rules, so a chart of written numbers is styled as before.
@@ -338,7 +401,13 @@ function gutterOf(model: ChartModel, options: RenderOptions) {
 	const drawn = options.melody === false && meloffChanged(model);
 	const labels = drawn ? drawnLabels(model) : model.parts.flatMap(rowLabelsOf);
 	const parts = drawn ? labels.length > 0 : labelled(model);
-	return { parts, widest: Math.max(0, ...labels.map((l) => l.length)) };
+	return {
+		parts,
+		widest: most(
+			labels.map((l) => l.length),
+			0,
+		),
+	};
 }
 
 /** The labels of the system rows the blocks draw. */
@@ -353,10 +422,10 @@ const rowLabelsOf = (p: ChartModel["parts"][number]) => [
 	...(p.lines ?? []).map((n) => `${p.label ?? ""}.${n}`),
 ];
 
+const titleHtml = (title: string) => `<h2 class="bm-title" part="title">${escapeHtml(title)}</h2>`;
+
 function headerHtml(model: ChartModel): string {
-	const title = model.title
-		? `<h2 class="bm-title" part="title">${escapeHtml(model.title)}</h2>`
-		: "";
+	const title = model.title ? titleHtml(model.title) : "";
 	const names =
 		model.parts.length > 1 ? model.parts.map((p) => p.name).join(", ") : model.part?.name;
 	const meta = [names ? escapeHtml(names) : "", metaHtml(model.header, model.tempoBeat)]
@@ -477,7 +546,11 @@ function metaHtml(d: Directives, beat: TempoBeat, labelled = false): string {
 function blockHtml(block: SectionBlock, settings: Settings): string {
 	const label = block.heading === null ? "" : ` aria-label="${escapeHtml(block.heading)}"`;
 	const fit = sectionFit(block, settings);
-	return `<section class="bm-section"${label}>${headingHtml(block)}<div class="bm-grid" style="--bm-cols:${Math.max(1, block.columns)}" data-fit="${fitWidth(block, settings)}">${block.items.map((i) => itemHtml(i, block.columns, settings, fit)).join("")}</div></section>`;
+	return drawn(
+		settings,
+		() =>
+			`<section class="bm-section"${label}>${headingHtml(block)}<div class="bm-grid" style="--bm-cols:${Math.max(1, block.columns)}" data-fit="${fitWidth(block, settings)}">${block.items.map((i) => drawn(settings, () => itemHtml(i, block.columns, settings, fit))).join("")}</div></section>`,
+	);
 }
 
 /**
@@ -506,7 +579,7 @@ function fitWidth(block: SectionBlock, settings: Settings): number {
 /** The fit step for lines of cell widths: the sum of each column's widest (with `rows`, the widest line), and the gutter's allowance. */
 function fitOf(lines: number[][], { rows, extra }: Settings): number {
 	const sum = (widths: number[]) => widths.reduce((a, b) => a + b, 0);
-	const needed = rows ? Math.max(0, ...lines.map(sum)) : sum(widest(lines));
+	const needed = rows ? most(lines.map(sum), 0) : sum(widest(lines));
 	const total = allowance(extra) + needed;
 	return FIT_STEPS.find((step) => step >= total) ?? FIT_STEPS.at(-1) ?? 0;
 }
@@ -668,8 +741,14 @@ function systemWrap(
 /** A system's cells up to its last bar in any part (`bars`), and in all. */
 function systemCells(item: Extract<BlockItem, { kind: "system" }>) {
 	const drawn = item.rows.flatMap((p) => (p.row.kind === "row" ? [p.row.cells] : []));
-	const cells = Math.max(1, ...drawn.map((c) => c.length));
-	const last = Math.max(-1, ...drawn.map((c) => c.findLastIndex((cell) => cell.kind === "slots")));
+	const cells = most(
+		drawn.map((c) => c.length),
+		1,
+	);
+	const last = most(
+		drawn.map((c) => c.findLastIndex((cell) => cell.kind === "slots")),
+		-1,
+	);
 	return { bars: last < 0 ? cells : last + 1, cells };
 }
 
@@ -831,9 +910,12 @@ function rowCells(row: Row, settings: Settings, ending: string, part?: PartRow):
 			beats: beatLinesHtml(row.lyrics, i, i === firstBar),
 		};
 		const name = names[i] ?? null;
-		return isTacetCell(cell)
-			? tacetHtml(cell, name, marks, i === firstTacet)
-			: cellHtml(cell, name, marks, settings, sung);
+		// Each bar counted as it is made: a line of many bars stops at the first past the budget.
+		return drawn(settings, () =>
+			isTacetCell(cell)
+				? tacetHtml(cell, name, marks, i === firstTacet)
+				: cellHtml(cell, name, marks, settings, sung),
+		);
 	});
 }
 
@@ -867,14 +949,17 @@ function rowOpening(row: Row, part: PartRow | undefined, ending: string): string
 /** Whether a row says what its system shares: a row on its own, or a system's first drawn row. */
 const leads = (part: PartRow | undefined) => !part || part.first;
 
+const EMPTY = `<span class="bm-empty" aria-hidden="true"></span>`;
+
 function rowHtml(row: Row, columns: number, settings: Settings, part?: PartRow): string {
 	const label = row.ending && leads(part) ? endingLabel(row.ending) : null;
 	const cells = rowCells(row, settings, label ? ` data-ending="${label.shown}"` : "", part);
 	const goesOn =
 		row.continues && leads(part) ? `${endingLabel(row.continues).spoken}, continued` : "";
-	const empty = `<span class="bm-empty" aria-hidden="true"></span>`.repeat(
-		Math.max(0, columns - row.cells.length),
-	);
+	const gaps = Math.max(0, columns - row.cells.length);
+	// The count is the chart's: a row beside a wide one. Checked before the copies are made.
+	room(settings, gaps * EMPTY.length);
+	const empty = EMPTY.repeat(gaps);
 	const said = rowOpening(row, part, label?.spoken ?? goesOn);
 	return `<div class="${rowClasses(row, part)}"${partStyle(row, settings, part)}>${said}${gutterHtml(row, settings, part)}${cells.join("")}${empty}<span class="bm-repeat">${leads(part) ? rowRepeatHtml(row) : ""}</span></div>`;
 }
@@ -928,17 +1013,18 @@ function cellHtml(
 	cell: CellModel,
 	barNumber: BarName,
 	marks: string,
-	{ numerals, notes: ids }: Settings,
+	settings: Settings,
 	sung: Sung,
 ): string {
+	const { numerals, notes: ids } = settings;
 	const numeral =
 		numerals && cell.kind === "slots" && cell.key ? { style: numerals, key: cell.key } : null;
 	const said = [speakBar(barNumber, cell, numeral !== null), ...spokenErrors(cell), sung.words];
 	const spoken = `<span class="bm-sr">${escapeHtml(said.filter(Boolean).join(", "))}</span>`;
 	if (cell.kind !== "slots") return betweenBarsHtml(cell, spoken, marks);
 	const change = cell.tempoChange ? ` data-tempo-change="${cell.tempoChange}"` : "";
-	const notes = notesOf(cell, { numeral, pitches: sung.pitches, sung: sung.bar }, ids);
-	const [body, end] = barBody(cell, notes.view);
+	const notes = notesOf(cell, { numeral, pitches: sung.pitches, sung: sung.bar }, ids, settings);
+	const [body, end] = barBody(cell, notes.view, settings);
 	const numbers = sung.first ? verseNumbersHtml(sung.bar) : "";
 	const drawn = `<span class="bm-bar-body" aria-hidden="true">${body}</span>`;
 	// A lyric row's lines go under the bar body, in a stack that wraps with the bar.
@@ -951,15 +1037,19 @@ function cellHtml(
  * attributes and what follows the body. Nothing changes without
  * `chordNotes`, or in a bar with no chord symbol.
  */
-function notesOf(cell: CellModel, view: View, ids: NoteIds | null) {
+function notesOf(cell: CellModel, view: View, ids: NoteIds | null, settings: Settings) {
 	const noted = ids ? notedChords(cell) : [];
 	if (!ids || noted.length === 0) return { view, stop: "", shown: "" };
-	const [stop, shown] = barNotes(noted, view, ids);
+	const [stop, shown] = barNotes(noted, view, ids, settings);
 	return { view: { ...view, notes: true as const }, stop, shown };
 }
 
 /** What a bar shows: its meter, its slots (or `%`), and "cut"; then the words after its last slot. */
-function barBody(cell: Extract<CellModel, { kind: "slots" }>, given: View): [string, string] {
+function barBody(
+	cell: Extract<CellModel, { kind: "slots" }>,
+	given: View,
+	settings: Settings,
+): [string, string] {
 	// Each unreadable slot takes its message in turn (barmark's grammar 2.3).
 	const view = {
 		...given,
@@ -970,7 +1060,7 @@ function barBody(cell: Extract<CellModel, { kind: "slots" }>, given: View): [str
 		? `<span class="bm-meter"><span>${cell.meter.n}</span><span>${cell.meter.d}</span></span>`
 		: "";
 	const cut = cell.cut ? `<span class="bm-cut">cut</span>` : "";
-	const [written, end] = slotsWithWords(cell, view);
+	const [written, end] = slotsWithWords(cell, view, settings);
 	const slots = cell.simile ? `<span class="bm-simile">%</span>` : written.join("");
 	return [`${meter}${slots}${cut}`, end];
 }
@@ -986,19 +1076,24 @@ function tacetHtml(cell: CellModel, n: BarName, marks: string, first: boolean): 
 function slotsWithWords(
 	cell: Extract<CellModel, { kind: "slots" }>,
 	view: View,
+	settings: Settings,
 ): [string[], string] {
 	const words = (at: number) =>
 		(cell.words ?? [])
 			.filter((w) => w.at === at)
 			.map((w) => escapeHtml(w.text))
 			.join(" ");
-	const slots = cell.slots.map((s, i) => {
-		const said = words(i);
-		const html = slotHtml(s, view);
-		return said
-			? `<span class="bm-worded"><span class="bm-words" part="words">${said}</span>${html}</span>`
-			: html;
-	});
+	// Each slot counted as it is made: a bar of many slots stops at the first past the budget.
+	// (A `%` drawn as itself has no slots here.)
+	const slots = cell.slots.map((s, i) =>
+		drawn(settings, () => {
+			const said = words(i);
+			const html = slotHtml(s, view);
+			return said
+				? `<span class="bm-worded"><span class="bm-words" part="words">${said}</span>${html}</span>`
+				: html;
+		}),
+	);
 	const after = words(cell.slots.length);
 	return [
 		slots,
@@ -1166,12 +1261,23 @@ const notedChords = (cell: CellModel): ChordRecord[] =>
  * aria-hidden body. While the bar has focus, the box over it shows each chord
  * as drawn with its notes; it is aria-hidden, said by the description instead.
  */
-function barNotes(noted: ChordRecord[], view: View, ids: NoteIds): [string, string] {
+function barNotes(
+	noted: ChordRecord[],
+	view: View,
+	ids: NoteIds,
+	settings: Settings,
+): [string, string] {
 	const id = `${ids.prefix}-${ids.next++}`;
-	const said = speakChordNotes(noted, view.numeral?.key);
+	// Each chord's notes counted as they are made, before what is said of them all.
 	const items = noted
-		.map((r) => `<span class="bm-bar-note">${chordHtml(r, view)} ${notesLabel(r)}</span>`)
+		.map((r) =>
+			drawn(
+				settings,
+				() => `<span class="bm-bar-note">${chordHtml(r, view)} ${notesLabel(r)}</span>`,
+			),
+		)
 		.join("");
+	const said = speakChordNotes(noted, view.numeral?.key);
 	return [
 		` tabindex="0" role="group" aria-describedby="${id}"`,
 		`<span class="bm-bar-notes" part="chord-notes" aria-hidden="true">${items}</span><span id="${id}" hidden>${escapeHtml(said)}</span>`,
