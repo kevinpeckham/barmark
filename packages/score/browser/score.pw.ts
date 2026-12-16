@@ -138,6 +138,19 @@ test("dark score is light on dark", async ({ page }) => {
 	expect(min).toBeLessThan(128);
 });
 
+test("a src that could not be loaded shows its message where the grid would be", async ({
+	page,
+}) => {
+	await page.goto("/score");
+	const el = page.locator("barmark-score");
+	await el.evaluate((e) => e.setAttribute("src", "/nope/song.chart.md"));
+	const message = el.locator(".bms-grid .bm-error code");
+	await expect(message).toBeVisible();
+	await expect(message).toHaveText(/^Could not load .*\/nope\/song\.chart\.md: /);
+	// Shown text, not a tooltip: the box is as tall as a line of it.
+	expect((await message.boundingBox())?.height).toBeGreaterThan(8);
+});
+
 test("a bad verovio-url keeps the grid with a note", async ({ page }) => {
 	const seen = countEngine(page);
 	await page.goto("/score?engine=missing");

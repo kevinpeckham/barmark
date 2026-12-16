@@ -821,6 +821,25 @@ describe("<barmark-score> scoreerror", () => {
 			expect(seen.map((e) => e.reason)).toEqual(["there is no chart to engrave"]);
 		}));
 
+	test("a src that could not be loaded says so where the grid would be, as <barmark-chart> does", async () => {
+		const offline = () => Promise.reject(new Error("offline"));
+		const fetching = spyOn(globalThis, "fetch").mockImplementation(
+			Object.assign(offline, { preconnect: () => {} }),
+		);
+		try {
+			const el = await make({ src: "https://example.test/song.chart" }, null);
+			await flush();
+			const box = el.shadowRoot?.querySelector(".bms-grid .bm-error");
+			const message = "Could not load https://example.test/song.chart: offline";
+			// The message is the box's visible text, and is said once.
+			expect(box?.querySelector("code")?.textContent).toBe(message);
+			expect(box?.textContent).toBe(`Error: ${message}`);
+			expect(box?.hasAttribute("title")).toBe(false);
+		} finally {
+			fetching.mockRestore();
+		}
+	});
+
 	test("an engraving that is not clean SVG", () =>
 		scoreErrors(async (seen) => {
 			const el = await make({ view: "score" });
