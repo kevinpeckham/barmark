@@ -9,6 +9,8 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-16
+
 ### Changed
 
 - **Expansion stops once a chart's words would place more than a million
@@ -1238,7 +1240,8 @@ The first working release: the reference parser and printer for the
 
 - **A placeholder package that holds the `barmark` name** while the spec and parser are written.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.30.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.31.0...HEAD
+[0.31.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.30.1...barmark-v0.31.0
 [0.30.1]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.30.0...barmark-v0.30.1
 [0.30.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.29.1...barmark-v0.30.0
 [0.29.1]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.29.0...barmark-v0.29.1
