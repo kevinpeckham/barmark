@@ -6,6 +6,17 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A chart of parts whose long bar is played many times draws quickly.**
+  Each played bar compared its parts' slots by writing them out as text,
+  once a play, so 1,500 slots in each of two parts' lines repeated 3,333
+  times (21 KB) took about 10 s in `renderChartUnwrapped`, 4,000 slots
+  repeated 2,500 times (56 KB) about 25 s, and 15,000 (210 KB) more than
+  two minutes in `@barmark/score`'s `renderScoreHtml`. The slots a bar
+  plays again are now compared once: 0.1 s, 0.2 s and 0.7 s. Every
+  drawing is unchanged.
+
 ## [0.28.0] - 2026-12-15
 
 ### Changed

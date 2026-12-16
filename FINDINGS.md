@@ -750,6 +750,42 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### A tutti bar's parts were compared as text on every play (2026-12-16, `@barmark/render`)
+
+- **The symptom.** A chart of two parts whose long bar is repeated many
+  times, `Gtr |: +C×n :| xR` with `Pno.RH` and `Pno.LH` alike, drew
+  slowly with no refusal: n = 1,500, R = 3,333 (21 KB) took 9.7 s in
+  `renderChartUnwrapped` beyond the parse; n = 4,000, R = 2,500 (56 KB)
+  24.6 s; n = 15,000 (210 KB) through `renderScoreHtml` was still running
+  at 120 s. Both budgets (`MAX_LAID`, `MAX_DRAWN`) count what is laid out
+  and drawn, and the cost was before either: the HTML was small.
+- **The cause.** `playedApart` in `model.ts`, run by `barsByLine` for
+  each line of each played bar before the layout, ran `JSON.stringify`
+  over the slots of every part sharing that line, to see whether a tutti
+  bar's parts play it differently (`%` or `/` on a tutti line, grammar
+  7.4). A CPU profile put 96% of the call in it (95% in `stringify`
+  itself): slots × plays × lines, although the parser gives a bar played
+  again the same `slots` array each time, and a part on its own line has
+  nothing to compare.
+- **The fix.** The slots arrays are put in a set first: one array is alike
+  without reading it; two or more are compared by their text as before
+  (different objects with equal content stay alike, so every drawing is
+  byte-identical), each array's text kept in a map for the one
+  `barsByLine` call, so it is written once, not once a play. Now 0.1 s,
+  0.2 s and 0.7 s. `packages/render/tests/played-apart.test.ts` counts
+  the characters `JSON.stringify` writes in the layout: none for parts on
+  their own lines (10.4 million before), and the same for 50 and 100
+  plays of a tutti bar played apart (3.3 and 6.6 million before).
+  Byte-identical to main over the fixtures, `examples/` and 6,000
+  generated charts of parts, part lines, tutti `%` and `/`, repeats and
+  replays, under four to six option sets each (1,135 with a tutti bar played
+  apart). The element grew 36 bytes gzipped.
+- **What remained.** With it gone, the same charts spend about half their
+  time in the parse and the rest drawing the written bar once; nothing
+  else found was slots × plays outside the budgets (one part, three lines
+  a part, tutti `%` and `/`, a heading replay, `%` bars, lyric rows,
+  diagrams, `renderScoreHtml`: each 4,000 slots × 2,500 plays under 0.4 s).
+
 ### Passes written out copied, and replays searched, everything written before them (2026-12-16, `@barmark/musicxml`)
 
 - **The symptom.** A 1.3 MB chart of 6,000 sections `## Bi x2` holding
