@@ -144,7 +144,7 @@ sets only. `+` presses the sustain pedal and `*` lifts it (2.9);
 ```ts
 chart.bars[0].parts[0].lines; // [{ name: "RH", line, slots }, { name: "LH", … }]
 extractPart(text, "Pno", "LH"); // one line alone, resting where it isn't written
-pedalStates(chart.bars); // whether the pedal is down after each slot
+pedalStates(chart.bars); // whether the pedal is down after each slot (bars alike share a row: read-only)
 ```
 
 `printChart` sorts a system into score order and lines up its pipes.
