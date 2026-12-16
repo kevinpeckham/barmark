@@ -301,7 +301,7 @@ type Carried = { shared: Shared<SimpleSlot>; syllables: Syllable[] };
 const NOTHING_CARRIED: Carried = { shared: { slots: 1, members: [] }, syllables: [] };
 const timed = (s: SimpleSlot) => isNote(s) || sings(s);
 
-function carriedBy(slots: Slot[]): Carried {
+export function carriedBy(slots: Slot[]): Carried {
 	if (!slots.some((s) => (s.kind === "group" ? s.members.some(timed) : timed(s))))
 		return NOTHING_CARRIED;
 	const shared = sharesOf<SimpleSlot>(slots);

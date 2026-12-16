@@ -794,9 +794,14 @@ showed the rule needed refining.
   300 MB before the change). The lesson is the one the renderer's kept
   text taught the same day: a cache made to save time is memory held for
   as long as its owner lives, so count the owners. Test:
-  `tests/chart/singers-shared-bar.test.ts` (the heap's live objects with
-  every voice still held: 39,805 more for 2,000 more chords before, under
-  1,000 now).
+  `tests/chart/singers-shared-bar.test.ts`: what a reading keeps, looked
+  at (`carriedBy`, `sharesOf`), and twenty voices' readings of one bar
+  counted through a `Proxy` (once, not twenty times). Its first version
+  counted the heap's live objects after a collection (`bun:jsc`), which
+  showed the fault clearly (39,805 more objects for 2,000 more chords)
+  and then failed 12 runs of 30 in review with nothing wrong: what a
+  collection leaves depends on what ran before it. Measure memory to
+  find a fault; hold the fix with something that counts.
 - **The verses, the same family, refused.** A sung verse is placed again
   for every meter and hold state its bar plays in, and the parse keeps
   every placing: a 100,000-syllable verse replayed in 128 meters (202 KB)
