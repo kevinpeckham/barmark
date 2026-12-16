@@ -3,7 +3,7 @@ import { beatsOf } from "./directives.js";
 import { append } from "./many.js";
 import { pedalWarnings } from "./pedal.js";
 import { type Entry, type Item, pairRepeats } from "./repeats.js";
-import { perWritten, slotTimes } from "./shares.js";
+import { perWritten, sharesOf } from "./shares.js";
 import type {
 	ChartDiagnostic,
 	ChartEvent,
@@ -161,18 +161,46 @@ type Pushes = {
 	last: number | null;
 };
 
-function pushesIn(slots: Slot[], meter: Meter): Pushes {
-	const timed: { slot: SimpleSlot & { push?: Push }; length: number }[] = slotTimes(slots, meter);
+/**
+ * What a bar's pushes need of its slots, read once however many meters it
+ * plays in: its first slot, each later push with the share of its slot
+ * taken by the slot before it, and the last slot's share. A slot's length
+ * in a meter is its share times the meter's length over the slots, as
+ * `slotTimes` reckons it, so a meter costs only the bar's pushes.
+ */
+type PushPlan = {
+	first: { push?: Push } | null;
+	pushed: { push: Push; prior: number }[];
+	last: number | null;
+	slots: number;
+};
+
+function pushPlan(slots: Slot[]): PushPlan {
+	const shared = sharesOf<SimpleSlot & { push?: Push }>(slots);
+	const plan: PushPlan = {
+		first: shared.members[0]?.slot ?? null,
+		pushed: [],
+		last: null,
+		slots: shared.slots,
+	};
+	for (const { slot, share } of shared.members) {
+		if (plan.last !== null && slot.push) plan.pushed.push({ push: slot.push, prior: plan.last });
+		plan.last = share;
+	}
+	return plan;
+}
+
+function pushesIn(plan: PushPlan, meter: Meter): Pushes {
+	const each = meter.n / meter.d / plan.slots;
 	const inner = new Map<string, Push>();
-	timed.forEach(({ slot }, i) => {
-		const prior = timed[i - 1];
-		const problem = prior && slot.push && pushProblem(slot.push, prior.length);
-		if (problem && slot.push && !inner.has(problem)) inner.set(problem, slot.push);
-	});
+	for (const { push, prior } of plan.pushed) {
+		const problem = pushProblem(push, each * prior);
+		if (problem && !inner.has(problem)) inner.set(problem, push);
+	}
 	return {
-		first: timed[0]?.slot ?? null,
+		first: plan.first,
 		inner: [...inner].map(([problem, push]) => [push, problem]),
-		last: timed.at(-1)?.length ?? null,
+		last: plan.last === null ? null : each * plan.last,
 	};
 }
 
@@ -544,7 +572,16 @@ export function expand(
 		pushReported.add(key);
 		error(line, problem, PUSH_MARKS[push ?? "eighth"]);
 	};
-	const pushesOf = perWritten(pushesIn);
+	const plans = new WeakMap<Slot[], PushPlan>();
+	const planOf = (slots: Slot[]) => {
+		let plan = plans.get(slots);
+		if (!plan) {
+			plan = pushPlan(slots);
+			plans.set(slots, plan);
+		}
+		return plan;
+	};
+	const pushesOf = perWritten((slots: Slot[], meter: Meter) => pushesIn(planOf(slots), meter));
 	/** Each push takes its time from the slot played just before it (grammar 2.8). */
 	const checkPushes = (bar: PlayedBar) => {
 		const { first, inner, last } = pushesOf(bar.slots, bar.meter);

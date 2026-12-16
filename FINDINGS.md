@@ -750,6 +750,33 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### A bar in many meters timed all its slots again in each (2026-12-16, `barmark`)
+
+- **The symptom.** One bar of 48,500 chords, then 128 `time:` lines each
+  with a `| % |` (99 KB), took 3.4 to 4.5 s and 210 MB in `parseChart`;
+  the same bar replayed by its heading under each meter took 3.4 s.
+- **The cause.** Measured with `bun --cpu-prof`: about half in the
+  pushes (`pushesIn`) and half in the words on notes (`writtenBar`'s
+  `onNotes`), each calling `slotTimes` once per meter, which built a
+  timed object and a group's shares for every slot. The caches were
+  right to key on the slots and the meter (a slot's length is a different
+  float in each), but nothing in the walk except the final multiply
+  depends on the meter. The pedal's cache keys on the slots alone.
+- **The fix.** `sharesOf` (`shares.ts`) reads a bar's simple slots and
+  their shares once; `slotTimes` is that and `timesIn`, with the same
+  arithmetic in the same order, so every onset and length is the same
+  float. The pushes keep only each pushed slot's neighbour's share and
+  the last slot's (`pushPlan`, `expand.ts`), so a meter costs its pushes;
+  the words keep the shares and the notes' syllables (`carriedBy`,
+  `verses.ts`) and time them in one plain pass (`onsetsIn`). The chart
+  now takes about 0.6 s and 140 MB. Test:
+  `tests/chart/meter-replays-scale.test.ts` counts reads of the bar's
+  slots through a `Proxy` (64 meters: 136,001 reads before, 10,001 after,
+  as many as for one meter).
+- **What is left.** A melody's onsets and the syllables on its notes are
+  still timed once per meter: their values differ in each, and the
+  syllables are kept in the parse.
+
 ### Passes written out copied, and replays searched, everything written before them (2026-12-16, `@barmark/musicxml`)
 
 - **The symptom.** A 1.3 MB chart of 6,000 sections `## Bi x2` holding

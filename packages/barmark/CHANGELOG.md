@@ -23,6 +23,15 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
   the `%` bars after one written bar now have one `slots` array between
   them, and so the same slot objects and the same `members` of a group
   in it: treat them as read-only, as for repeated bars.
+- **A long bar played in many meters no longer takes seconds.** Each
+  meter a bar was played in (by `%` bars after `time:` lines, or by its
+  section replayed under them) timed all its slots again twice, for its
+  pushes and for its words, though only the pushes and the syllables
+  need it: one bar of 48,500 chords then 128 meters each with a `%` bar
+  (99 KB) took 3.4 to 4.5 s and 210 MB. A bar's slots are now read once,
+  and a meter costs its pushes and, for a melody or syllables on its
+  notes, one plain pass: the chart takes about 0.6 s and 140 MB. The
+  parse is the same.
 
 ## [0.30.1] - 2026-12-15
 

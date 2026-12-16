@@ -148,8 +148,11 @@ const ROOT = join(import.meta.dir, "../../..");
  * chart's place, and loops in place of spreads that overflowed the stack.
  * Then 61,497 (11 more) for the parser, 2026-12-16: every `%` after one
  * written bar shares one copy of its slots (`previous.copy` in `expand`).
+ * Then 61,765 (268 more) for the parser, 2026-12-16: a bar's slots and
+ * their shares read once for every meter it plays in (`sharesOf`,
+ * `onsetsIn`, the pushes' `pushPlan`, the words' `carriedBy`).
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (54,747) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (55,015) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -172,7 +175,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 54_747;
+const BEFORE_DIAGRAMS = 55_015;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;

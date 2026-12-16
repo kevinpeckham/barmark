@@ -16,6 +16,51 @@ export function memberShares(members: Member[]): number[] {
 /** A simple slot with its onset from the bar's start and its length, both in whole notes. */
 export type Timed<T> = { slot: T; at: number; length: number };
 
+/** A bar's simple slots in order, each with its share of its slot: what timing them needs that no meter changes. */
+export type Shared<T> = { slots: number; members: { slot: T; share: number }[] };
+
+/** A bar's simple slots and their shares (`Shared`), read once for every meter the bar plays in. */
+export function sharesOf<T extends Member>(
+	slots: (T | { kind: "group"; members: T[] })[],
+): Shared<T> {
+	const members: Shared<T>["members"] = [];
+	for (const s of slots) {
+		const each: T[] = "members" in s ? s.members : [s];
+		const shares = memberShares(each);
+		each.forEach((slot, i) => {
+			members.push({ slot, share: shares[i] ?? 0 });
+		});
+	}
+	return { slots: slots.length, members };
+}
+
+/** The length of one slot of a bar in a meter, in whole notes, before a group divides it. */
+const slotLength = (shared: Shared<unknown>, meter: Meter) => meter.n / meter.d / shared.slots;
+
+/** `slotTimes` of a bar whose shares are read (`sharesOf`). */
+function timesIn<T>(shared: Shared<T>, meter: Meter): Timed<T>[] {
+	const each = slotLength(shared, meter);
+	let at = 0;
+	return shared.members.map(({ slot, share }) => {
+		const length = each * share;
+		const timed = { slot, at, length };
+		at += length;
+		return timed;
+	});
+}
+
+/** The onsets of the simple slots that pass `test`, as `slotTimes` times them, with nothing else made. */
+export function onsetsIn<T>(shared: Shared<T>, meter: Meter, test: (slot: T) => boolean): number[] {
+	const each = slotLength(shared, meter);
+	const out: number[] = [];
+	let at = 0;
+	for (const { slot, share } of shared.members) {
+		if (test(slot)) out.push(at);
+		at += each * share;
+	}
+	return out;
+}
+
 /**
  * Each simple slot of a bar in order, with its onset and length in whole
  * notes: the bar split evenly among its slots (grammar 2.1), and a group's
@@ -26,19 +71,7 @@ export function slotTimes<T extends Member>(
 	slots: (T | { kind: "group"; members: T[] })[],
 	meter: Meter,
 ): Timed<T>[] {
-	const each = meter.n / meter.d / slots.length;
-	const out: Timed<T>[] = [];
-	let at = 0;
-	for (const s of slots) {
-		const members: T[] = "members" in s ? s.members : [s];
-		const shares = memberShares(members);
-		members.forEach((slot, i) => {
-			const length = each * (shares[i] ?? 0);
-			out.push({ slot, at, length });
-			at += length;
-		});
-	}
-	return out;
+	return timesIn(sharesOf(slots), meter);
 }
 
 /**

@@ -1,6 +1,6 @@
 import { isBar, simpleSlots as slotsIn } from "./barLine.js";
 import type { BarSource, Sing } from "./expand.js";
-import { perWritten, slotTimes } from "./shares.js";
+import { onsetsIn, perWritten, type Shared, sharesOf, slotTimes } from "./shares.js";
 import type {
 	ChartDiagnostic,
 	DeclaredPart,
@@ -28,8 +28,10 @@ export type Singer = { part: DeclaredPart | null; label?: string; sings?: string
 
 /** Each simple slot of a bar line's cells. */
 const simpleSlots = (l: BarsLine): SimpleSlot[] => slotsIn(l.cells);
+/** Whether a slot carries a syllable (grammar 4.3). */
+const sings = (s: SimpleSlot) => s.kind === "chord" && !!s.syllable;
 const isNote = (s: SimpleSlot) => s.kind === "chord" && s.chord.kind === "notes";
-const hasSyllables = (l: BarsLine) => simpleSlots(l).some((s) => s.kind === "chord" && s.syllable);
+const hasSyllables = (l: BarsLine) => simpleSlots(l).some(sings);
 const hasNotes = (l: BarsLine) => simpleSlots(l).some(isNote);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -275,16 +277,25 @@ function singingRows(group: Group, notes: boolean, diagnostics: ChartDiagnostic[
 /** Within a rounding error: onsets are sums of fractions of a bar. */
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
-/** The syllables sung on a bar's notes (grammar 4.3), at their notes' onsets. */
-function onNotes(slots: Slot[], meter: Meter): PlayedSyllable[] {
-	return slotTimes(slots, meter).flatMap(({ slot, at }) =>
-		slot.kind === "chord" && slot.syllable ? [{ at, syllable: slot.syllable, note: true }] : [],
+/** A bar's slots as its words read them in any meter: their shares, and the syllables its notes carry, in order. */
+type Carried = { shared: Shared<SimpleSlot>; syllables: Syllable[] };
+
+function carriedBy(slots: Slot[]): Carried {
+	const shared = sharesOf<SimpleSlot>(slots);
+	const syllables = shared.members.flatMap(({ slot }) =>
+		slot.kind === "chord" && slot.syllable ? [slot.syllable] : [],
 	);
+	return { shared, syllables };
 }
 
-/** Where the bar's notes start. */
-const noteOnsets = (slots: Slot[], meter: Meter): number[] =>
-	slotTimes(slots, meter).flatMap(({ slot, at }) => (isNote(slot) ? [at] : []));
+/** The syllables sung on a bar's notes (grammar 4.3), at their notes' onsets. */
+function onNotes({ shared, syllables }: Carried, meter: Meter): PlayedSyllable[] {
+	return onsetsIn(shared, meter, sings).map((at, i) => ({
+		at,
+		syllable: syllables[i] as Syllable,
+		note: true,
+	}));
+}
 
 const HELD: Syllable = { kind: "held" };
 
@@ -479,6 +490,16 @@ function singing(
 	/** What each verse's rows left held, in play order: a row starting with `/` holds on from it. */
 	const ends = new Map<number, Held>();
 	let heard = false;
+	const carried = new WeakMap<Slot[], Carried>();
+	/** A bar's slots as its words read them, once however many meters it plays in. */
+	const carriedOf = (slots: Slot[]) => {
+		let known = carried.get(slots);
+		if (!known) {
+			known = carriedBy(slots);
+			carried.set(slots, known);
+		}
+		return known;
+	};
 	/**
 	 * What a written bar's slots, in one meter, give every play of it: its
 	 * notes' verse (null when they carry no syllables), where its notes
@@ -486,7 +507,8 @@ function singing(
 	 * as it begins), and the rows already read over it.
 	 */
 	const writtenBar = perWritten((slots: Slot[], meter: Meter) => {
-		const syllables = onNotes(slots, meter);
+		const read = carriedOf(slots);
+		const syllables = onNotes(read, meter);
 		const notes: Candidate | null = syllables.length
 			? {
 					verse: 1,
@@ -499,7 +521,7 @@ function singing(
 		return {
 			meter,
 			notes,
-			onsets: melody ? noteOnsets(slots, meter) : [],
+			onsets: melody ? onsetsIn(read.shared, meter, isNote) : [],
 			cells: new Map<LyricsLine, Map<number, Candidate>>(),
 			checked: new Map<LyricsLine[], Set<number>>(),
 		};
