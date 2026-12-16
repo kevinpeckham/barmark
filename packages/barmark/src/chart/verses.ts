@@ -1,6 +1,6 @@
 import { isBar, simpleSlots as slotsIn } from "./barLine.js";
 import type { BarSource, Charge, Sing } from "./expand.js";
-import { onsetsIn, type Shared, sharesOf, slotTimes } from "./shares.js";
+import { onsetsIn, remembered, type Shared, sharesOf, slotTimes } from "./shares.js";
 import type {
 	ChartDiagnostic,
 	DeclaredPart,
@@ -511,16 +511,8 @@ function singing(
 	/** What each verse's rows left held, in play order: a row starting with `/` holds on from it. */
 	const ends = new Map<number, Held>();
 	let heard = false;
-	const carried = new WeakMap<Slot[], Carried>();
 	/** A bar's slots as its words read them, once however many meters it plays in. */
-	const carriedOf = (slots: Slot[]) => {
-		let known = carried.get(slots);
-		if (!known) {
-			known = carriedBy(slots);
-			carried.set(slots, known);
-		}
-		return known;
-	};
+	const carriedOf = remembered(carriedBy);
 	/**
 	 * What a written bar's slots, in one meter, give every play of it: its
 	 * notes' verse (null when they carry no syllables), where its notes
@@ -565,24 +557,9 @@ function singing(
 		byMeter.set(key, made);
 		return made;
 	};
-	const held = new WeakMap<LyricsLine, Held[]>();
-	const heldAt = (row: LyricsLine, i: number): Held => {
-		let each = held.get(row);
-		if (!each) {
-			each = heldBefore(row);
-			held.set(row, each);
-		}
-		return each[i] ?? "start";
-	};
-	const verses = new WeakMap<LyricsLine[], Verses>();
-	const versesOver = (own: LyricsLine[]): Verses => {
-		let v = verses.get(own);
-		if (!v) {
-			v = versesIn(own);
-			verses.set(own, v);
-		}
-		return v;
-	};
+	const heldIn = remembered(heldBefore);
+	const heldAt = (row: LyricsLine, i: number): Held => heldIn(row)[i] ?? "start";
+	const versesOver = remembered(versesIn);
 	/** A row's cell read over a written bar, from what it holds as it begins: a syllable where no note starts warns. */
 	const readRow = (row: LyricsLine, w: Written, at: number, begins: Held): Candidate => {
 		const verse = row.verse ?? 1;
@@ -692,17 +669,12 @@ function singing(
 		return { own: replayed ?? rows.over(null, from.line) ?? NO_ROWS, replayed: !!replayed };
 	};
 	/** The lyric slots of each row's cells, counted once for each row: at most a syllable each. */
-	const sizes = new WeakMap<LyricsLine, number[]>();
-	const sizeOf = (row: LyricsLine, at: number) => {
-		let each = sizes.get(row);
-		if (!each) {
-			each = row.cells.map((cell) =>
-				cell.reduce((n, s) => n + (s.kind === "group" ? s.members.length : 1), 0),
-			);
-			sizes.set(row, each);
-		}
-		return each[at] ?? 0;
-	};
+	const sizes = remembered((row: LyricsLine) =>
+		row.cells.map((cell) =>
+			cell.reduce((n, s) => n + (s.kind === "group" ? s.members.length : 1), 0),
+		),
+	);
+	const sizeOf = (row: LyricsLine, at: number) => sizes(row)[at] ?? 0;
 	/**
 	 * The verses a pass sings: the notes' first, then the rows'. The rows'
 	 * cells not yet read in this meter and hold are charged together, a

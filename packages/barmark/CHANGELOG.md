@@ -12,7 +12,8 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 ### Changed
 
 - **Expansion stops once a chart's words would place more than a million
-  syllables** (`MAX_PLACED_SYLLABLES`). A verse is placed again in every
+  syllables** (`MAX_PLACED_SYLLABLES`, exported beside
+  `MAX_EXPANDED_BARS`; the README's new "Limits" paragraph states both). A verse is placed again in every
   meter and hold state its bars play in, since its syllables' onsets
   differ in each, and the parse keeps every placing: one bar of a
   100,000-syllable verse replayed in 128 meters (202 KB) took 2.4 s and

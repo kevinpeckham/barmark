@@ -4,7 +4,7 @@ export { degreeOf } from "./degree.js";
 export { printDirection } from "./direction.js";
 export { beatsOf, DIRECTIVE_NAMES, parseDirectiveLine, parseMeter } from "./directives.js";
 export { readDocument } from "./document.js";
-export { expand, flattenBars, MAX_EXPANDED_BARS } from "./expand.js";
+export { expand, flattenBars, MAX_EXPANDED_BARS, MAX_PLACED_SYLLABLES } from "./expand.js";
 export {
 	CLEF_NAMES,
 	type ClefName,

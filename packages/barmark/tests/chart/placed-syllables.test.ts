@@ -9,10 +9,10 @@
  * million syllables.
  */
 import { expect, test } from "bun:test";
-import { MAX_PLACED_SYLLABLES } from "../../src/chart/expand.js";
 import { extractPart, parseChart } from "../../src/chart/parse.js";
 import type { ChartParse } from "../../src/chart/types.js";
 import { PLACED } from "../../src/chart/verses.js";
+import { MAX_PLACED_SYLLABLES } from "../../src/index.js";
 
 const VOICE = "part: V = Voice, instrument: voice";
 

@@ -3,7 +3,7 @@ import { beatsOf } from "./directives.js";
 import { append } from "./many.js";
 import { pedalWarnings } from "./pedal.js";
 import { type Entry, type Item, pairRepeats } from "./repeats.js";
-import { perWritten, sharesOf } from "./shares.js";
+import { perWritten, remembered, sharesOf } from "./shares.js";
 import type {
 	ChartDiagnostic,
 	ChartEvent,
@@ -597,15 +597,7 @@ export function expand(
 		pushReported.add(key);
 		error(line, problem, PUSH_MARKS[push ?? "eighth"]);
 	};
-	const plans = new WeakMap<Slot[], PushPlan>();
-	const planOf = (slots: Slot[]) => {
-		let plan = plans.get(slots);
-		if (!plan) {
-			plan = pushPlan(slots);
-			plans.set(slots, plan);
-		}
-		return plan;
-	};
+	const planOf = remembered(pushPlan);
 	const pushesOf = perWritten((slots: Slot[], meter: Meter) => pushesIn(planOf(slots), meter));
 	/** Each push takes its time from the slot played just before it (grammar 2.8). */
 	const checkPushes = (bar: PlayedBar) => {

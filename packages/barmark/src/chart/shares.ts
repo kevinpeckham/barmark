@@ -74,6 +74,19 @@ export function slotTimes<T extends Member>(
 	return timesIn(sharesOf(slots), meter);
 }
 
+/** `make` remembered by its argument, compared by identity: made once for each. */
+export function remembered<K extends object, T>(make: (key: K) => T): (key: K) => T {
+	const seen = new WeakMap<K, T>();
+	return (key) => {
+		let made = seen.get(key);
+		if (made === undefined) {
+			made = make(key);
+			seen.set(key, made);
+		}
+		return made;
+	};
+}
+
 /**
  * `make` remembered by its written data (compared by identity) and the
  * meter it plays in: a bar played again shares what its first play made,
