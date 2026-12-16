@@ -179,6 +179,16 @@ type Walk = {
 	armed: Armed[];
 	/** The chart's jump is a D.C.: it comes back to the start. */
 	fromStart: boolean;
+	/** The first section occurrence of each heading, by its line: looked up once per heading, not searched. */
+	occurrences: Map<number, SectionOccurrence>;
+	/** By written number, how many measures in `out` have a Fine or To Coda after their notes. */
+	stopsAt: Map<number, number>;
+	/** By section heading's line, whether its replays repeat (`replayRepeats`): each section's lines read once. */
+	replays: Map<number, boolean>;
+	/** The index in `parse.lines` of each section heading, by its line, read when a replay first needs it. */
+	headings: Map<number, number> | undefined;
+	/** The section occurrence that plays each played bar first, by its index, built when a bracket is first written out. */
+	owners: (SectionOccurrence | undefined)[] | undefined;
 };
 
 function add(w: Walk, m: Measure): void {
@@ -194,16 +204,34 @@ function add(w: Walk, m: Measure): void {
 	w.out.push(m);
 }
 
-const occurrenceAt = (w: Walk, line: number) => w.parse.sections.find((o) => o.line === line);
+const occurrenceAt = (w: Walk, line: number) => w.occurrences.get(line);
+
+/** The first occurrence of each section heading, by its line: what `find` by line gave. */
+function firstOccurrences(parse: ChartParse): Map<number, SectionOccurrence> {
+	const out = new Map<number, SectionOccurrence>();
+	for (const o of parse.sections) if (!out.has(o.line)) out.set(o.line, o);
+	return out;
+}
 
 /**
- * Hangs the text lines of the measures in `ms` that no pass plays on the
- * played measure written last before each (in `before`, or in `ms`), in
- * written order.
+ * Hangs the text lines of the measures in `w.out` from `from` on that no
+ * pass plays on the played measure written last before each, in written
+ * order. Walks `w.out` in place: a copy of the measures before `from`, per
+ * section written out, made the export quadratic. The walk back to the
+ * played measure before `from` crosses only bars no pass plays since it,
+ * which the next pass written out (its bars all played) stops.
  */
-function hangUnplayed(w: Walk, ms: Measure[], before: Measure[]): void {
-	let anchor = before.findLast((m) => m.played !== null)?.played ?? 0;
-	for (const m of ms) {
+function hangUnplayed(w: Walk, from: number): void {
+	let anchor = 0;
+	for (let i = from - 1; i >= 0; i--) {
+		const played = (w.out[i] as Measure).played;
+		if (played !== null) {
+			anchor = played;
+			break;
+		}
+	}
+	for (let i = from; i < w.out.length; i++) {
+		const m = w.out[i] as Measure;
 		if (m.played !== null) anchor = m.played;
 		else hang(w.orphans, anchor, m);
 	}
@@ -228,7 +256,8 @@ function hang(orphans: Walk["orphans"], anchor: number, m: Measure): void {
 function rewrite(w: Walk, from: number, bars: PlayedBar[]): void {
 	const first = w.out[from];
 	const pending = w.pending;
-	hangUnplayed(w, w.out.slice(from), w.out.slice(0, from));
+	hangUnplayed(w, from);
+	for (let i = from; i < w.out.length; i++) unmarkStops(w, w.out[i] as Measure);
 	w.out.length = from;
 	w.pending = {
 		...nothing(),
@@ -243,6 +272,20 @@ function rewrite(w: Walk, from: number, bars: PlayedBar[]): void {
 
 const stops = (d: Direction) => d.kind === "fine" || d.kind === "to coda";
 
+/** Puts `d` after `m`'s notes, if there is `m`, counting it among the measures with a Fine or To Coda there when `d` is its first. */
+function endMark(w: Walk, m: Measure | undefined, d: Direction): void {
+	if (!m) return;
+	if (stops(d) && !m.marks.end.some(stops))
+		w.stopsAt.set(m.written, (w.stopsAt.get(m.written) ?? 0) + 1);
+	m.marks.end.push(d);
+}
+
+/** Takes `m`, leaving `out`, from those counted by `endMark`. */
+function unmarkStops(w: Walk, m: Measure): void {
+	if (!m.marks.end.some(stops)) return;
+	w.stopsAt.set(m.written, (w.stopsAt.get(m.written) ?? 0) - 1);
+}
+
 const repeatsLine = (l: Line) =>
 	(l.kind === "bars" && (l.opens || l.closes || l.repeat !== null || l.ending !== null)) ||
 	(l.kind === "section" && l.repeat !== null);
@@ -250,11 +293,35 @@ const repeatsLine = (l: Line) =>
 /** Whether a replay repeats: its heading's `x N`, or a repeat in the section it replays. */
 function replayRepeats(w: Walk, o: SectionOccurrence): boolean {
 	const lines = w.parse.lines;
-	const own = lines.find((l) => l.kind === "section" && l.line === o.line);
-	const from = lines.findIndex((l) => l.kind === "section" && l.line === o.replayOf);
-	const next = lines.findIndex((l, i) => i > from && l.kind === "section");
-	const body = lines.slice(from + 1, next < 0 ? undefined : next);
-	return (own !== undefined && repeatsLine(own)) || body.some(repeatsLine);
+	w.headings ??= headingIndex(lines);
+	const own = lines[w.headings.get(o.line) ?? -1];
+	if (own !== undefined && repeatsLine(own)) return true;
+	const of = o.replayOf ?? -1;
+	let body = w.replays.get(of);
+	if (body === undefined) {
+		body = bodyRepeats(lines, w.headings.get(of) ?? -1);
+		w.replays.set(of, body);
+	}
+	return body;
+}
+
+/** The index in `lines` of the first section heading on each source line. */
+function headingIndex(lines: Line[]): Map<number, number> {
+	const out = new Map<number, number>();
+	lines.forEach((l, i) => {
+		if (l.kind === "section" && !out.has(l.line)) out.set(l.line, i);
+	});
+	return out;
+}
+
+/** Whether a line after the heading at `from` (-1: from the chart's start), up to the next heading, repeats. */
+function bodyRepeats(lines: Line[], from: number): boolean {
+	for (let i = from + 1; i < lines.length; i++) {
+		const l = lines[i] as Line;
+		if (l.kind === "section") return false;
+		if (repeatsLine(l)) return true;
+	}
+	return false;
 }
 
 /**
@@ -268,7 +335,8 @@ function needsPlayOrder(w: Walk, o: SectionOccurrence, bars: PlayedBar[]): boole
 	if (replayRepeats(w, o)) return true;
 	const written = new Set(bars.map((b) => b.written));
 	if (o.elided) written.add(most(written) + 1);
-	return w.out.some((m) => written.has(m.written) && m.marks.end.some(stops));
+	for (const n of written) if ((w.stopsAt.get(n) ?? 0) > 0) return true;
+	return false;
 }
 
 /** An occurrence's bars as played, one measure each. */
@@ -367,7 +435,7 @@ function leadsEnding(w: Walk): boolean {
 function directionCell(w: Walk, d: Direction, last: Measure | undefined): void {
 	if (d.kind === "segno" || d.kind === "coda") w.pending.start.push(d);
 	else {
-		last?.marks.end.push(d);
+		endMark(w, last, d);
 		if (swapsWrongly(w, d, last) || (stops(d) && leadsEnding(w))) w.flattened = true;
 	}
 	// A jump on a bar line after a repeat's is taken after its passes, but
@@ -531,12 +599,25 @@ function lineMarks(w: Walk, line: BarsLine, from: number, lines: Line[], i: numb
 	}
 }
 
-/** The played bars of the section occurrence that plays bar `p` first, from `p` on. */
-function occurrenceFrom(w: Walk, p: number): PlayedBar[] {
-	const o = w.parse.sections.find(
-		(s) => s.firstBar !== null && s.firstBar <= p && p <= (s.lastBar ?? 0),
-	);
-	return w.parse.bars.slice(p - 1, o?.lastBar ?? undefined);
+/**
+ * The played bars of the section occurrence that plays bar `p` first, from
+ * `p` on, `count` at most: sliced to them, not to the occurrence's end,
+ * which a section of many brackets made quadratic.
+ */
+function occurrenceFrom(w: Walk, p: number, count: number): PlayedBar[] {
+	w.owners ??= barOwners(w.parse);
+	const end = w.owners[p]?.lastBar ?? w.parse.bars.length;
+	return w.parse.bars.slice(p - 1, Math.min(end, p - 1 + count));
+}
+
+/** By played bar, the first section occurrence (in `parse.sections`' order) whose bars hold it. */
+function barOwners(parse: ChartParse): (SectionOccurrence | undefined)[] {
+	const out: (SectionOccurrence | undefined)[] = [];
+	for (const s of parse.sections) {
+		if (s.firstBar === null) continue;
+		for (let p = s.firstBar; p <= (s.lastBar ?? 0); p++) out[p] ??= s;
+	}
+	return out;
 }
 
 /**
@@ -549,7 +630,7 @@ function bracketPlays(w: Walk, from: number, count: number): PlayedBar[] {
 	const last = w.out.at(-1);
 	if (!first || first.played === null || !last) return [];
 	const inside = (b: PlayedBar) => b.written >= first.written && b.written <= last.written;
-	const bars = occurrenceFrom(w, first.played).slice(0, count);
+	const bars = occurrenceFrom(w, first.played, count);
 	const out = bars.findIndex((b) => !inside(b));
 	return out < 0 ? bars : bars.slice(0, out);
 }
@@ -707,6 +788,11 @@ export function chargedMeasures(parse: ChartParse, work: Work, extra?: Extra): M
 		lineFrom: 0,
 		armed: armedFrom(parse),
 		fromStart: hasJump(parse, "start"),
+		occurrences: firstOccurrences(parse),
+		stopsAt: new Map(),
+		replays: new Map(),
+		headings: undefined,
+		owners: undefined,
 	};
 	parse.lines.forEach((line, i) => {
 		w.line = i;
@@ -750,7 +836,7 @@ const hasJump = (parse: ChartParse, to?: "start" | "segno") =>
  * plays go after the played bar written before them.
  */
 function inPlayOrder(w: Walk): Measure[] {
-	hangUnplayed(w, w.out, []);
+	hangUnplayed(w, 0);
 	const headings = new Map<number, string>();
 	for (const o of w.parse.sections) if (o.firstBar !== null) headings.set(o.firstBar, o.name);
 	const shifts = playedShifts(w.parse);

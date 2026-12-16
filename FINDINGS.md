@@ -750,6 +750,41 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### Passes written out copied, and replays searched, everything written before them (2026-12-16, `@barmark/musicxml`)
+
+- **The symptom.** A 1.3 MB chart of 6,000 sections `## Bi x2` holding
+  `| C | x2`, after a D.C. al Coda over 300,000 bars no pass plays, spent
+  about 4 s of the export's own time (beside a 4 s parse) on main, now
+  under 1 s; a 405 KB chart replaying one section 9,000 times after
+  60,000 one-bar lines no pass plays took 46 to 69 s, now under 6 s.
+- **The cause.** Measured with `bun --cpu-prof-md`. Written-out passes
+  (`rewrite` in `measures.ts`): `w.out.slice(from)` and
+  `w.out.slice(0, from)` per section or bracket, the second only so
+  `hangUnplayed` could `findLast` in it: about 80% of the export's own
+  time; `occurrenceAt`'s `sections.find` per heading, about 7%. A bracket
+  also sliced its section's played bars to the section's end
+  (`occurrenceFrom`) before taking its own few. Replays: `needsPlayOrder`
+  ran `w.out.some` over every measure written (about 59% of that export's
+  own time), and `replayRepeats` ran `find` and two `findIndex` over
+  every line (about 22%).
+- **The fix.** `hangUnplayed` walks `w.out` by index, back from `from` only
+  to the last played measure (bars no pass plays since it, which the next
+  pass written out stops, so each is crossed at most twice); occurrences
+  are indexed by heading line once; brackets slice only the bars they
+  play; the walk counts, by written number, the measures in `out` with a
+  Fine or To Coda (`endMark`, taken back when `rewrite` cuts them), and a
+  replay asks only about its own bars; each heading's index in the lines
+  and each replayed section's repeats are read once. Test:
+  `tests/written-out-walk-scale.test.ts`. Output byte-identical to main
+  over the corpus, every package's `.chart.md` and 3,000 generated charts.
+- **Not changed.** A chart of 300,000 bars no pass plays with no written-out
+  pass writes all of them: 232 MB of MusicXML in about 22 s and 3 GB. That
+  is linear, and the bars a chart writes once are not counted by
+  `MAX_WRITTEN_OUT` by design; `maxLength` is the bound for it.
+- **What surprised us.** The brief's shape was the milder one: the
+  replay's search, two lines from the one it named, cost ten times as
+  much on a third of the file.
+
 ### The renderer drew every replay in full, with no bound on what it wrote (2026-12-12, `@barmark/render`)
 
 - **The symptom.** The rest of findings 34/33. Text a chart holds once
