@@ -768,7 +768,15 @@ showed the rule needed refining.
   per array and way in, and bars that share both share the row: under
   10 ms on the same chart. Test: `tests/chart/pedal-shared.test.ts`
   counts reads of a shared array through a `Proxy` (7,992 undone, at
-  most 16 fixed) and checks the rows' identities.
+  most 16 fixed) and checks the rows' identities. `costUpTo`
+  (`packages/score/src/engrave.ts`) sums each slots array, each bar's
+  words and each lyric line's syllables once (`summedOnce`, a `WeakMap`
+  per kind): a played bar shares all three with its written bar, and each
+  sum depends only on the array and on `esc`, which is pure. 7 to 18 s
+  became 32 ms; the same bar under a repeated lyric row, 10.6 s to 34 ms.
+  Test: `packages/score/tests/cost-shared.test.ts`, the same counting
+  (8,000 reads undone, 16 fixed; each of the three caches undone alone
+  fails its own case).
 - **What surprised us.** The written bar and the `%` bars after it do
   not share one array (each `%` shares the first `%`'s copy), so a test
   that assumed bar 1's array was everyone's failed for the wrong reason

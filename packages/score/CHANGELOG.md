@@ -13,6 +13,15 @@ package uses [semantic versioning](https://semver.org/).
   a tooltip and screen-reader text. The message is now the box's visible
   text, as `<barmark-chart>` shows it since `@barmark/render` 0.28.0, and
   is still said once.
+- `scoreCost` read a bar's slots, words and lyric syllables again for
+  every time the bar is played: one bar of 30,000 chords then 10,000 `%`
+  (100 KB) took 7 to 18 s after its 0.4 s parse, the same bar under a
+  lyric row of 20,000 syllables repeated 5,000 times 10.6 s, and a bar of
+  20,000 words repeated 5,000 times 4.4 s. Each array is now read once
+  however often it plays, and each of those takes under 50 ms beyond the
+  parse. Every chart costs the same as before, to the unit, and the same
+  charts are refused. `engraveChart` and `<barmark-score>` stop counting
+  at their budget and were not slow.
 
 ## [0.12.2] - 2026-12-15
 
