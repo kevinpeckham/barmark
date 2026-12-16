@@ -292,7 +292,13 @@ export function expand(
 
 	// % copies the bar written before it, one-bar meter included, so a section plays the same wherever it is replayed.
 	const resolved = new Map<BarsLine, Played[]>();
-	let previous: { meter: Meter | null; slots: Slot[]; tacet?: true } | null = null;
+	/**
+	 * The bar a `%` copies, and its copy once one is made: every `%` after one
+	 * written bar shares it, so the plays that read slots (pushes, the pedal,
+	 * the words) read it once, as for a bar played again. Nothing changes
+	 * played slots in place.
+	 */
+	let previous: { meter: Meter | null; slots: Slot[]; tacet?: true; copy?: Slot[] } | null = null;
 	const tacetBefore = (line: number, what: string) =>
 		error(line, `${label ?? "this part"} was tacet in the bar before; ${what}`, what.slice(0, 1));
 	let written = 0;
@@ -316,7 +322,8 @@ export function expand(
 		if (!previous) error(line, "% has no bar before it to repeat", "%");
 		else if (previous.tacet) tacetBefore(line, "% has nothing to copy");
 		const meter = previous?.meter ?? null;
-		const slots: Slot[] = previous?.slots.map(unsung) ?? [{ kind: "hold" }];
+		if (previous) previous.copy ??= previous.slots.map(unsung);
+		const slots: Slot[] = previous?.copy ?? [{ kind: "hold" }];
 		return marked({ kind: "bar", meter, slots, own: false, written: ++written, bar: 0 }, c.words);
 	};
 	/** A bar that opens with `/` holds what was sounding before it. */

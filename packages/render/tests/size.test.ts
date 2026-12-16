@@ -146,8 +146,10 @@ const ROOT = join(import.meta.dir, "../../..");
  * drawn (`drawn`, `drawnWithin`) and a row's filler checked before it is made, a replay's syllables placed
  * once and shared (`placedOnce`), the message and title drawn in a refused
  * chart's place, and loops in place of spreads that overflowed the stack.
+ * Then 61,497 (11 more) for the parser, 2026-12-16: every `%` after one
+ * written bar shares one copy of its slots (`previous.copy` in `expand`).
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (54,736) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (54,747) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -170,7 +172,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 54_736;
+const BEFORE_DIAGRAMS = 54_747;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -237,7 +239,7 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 61,486 bytes gzipped (a limit re-anchored at 54,736 before chord diagrams, plus their 6,750 budget)", async () => {
+test("the element is at most 61,497 bytes gzipped (a limit re-anchored at 54,747 before chord diagrams, plus their 6,750 budget)", async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);

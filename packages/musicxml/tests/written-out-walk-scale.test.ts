@@ -8,7 +8,9 @@
  * as little else as it can, so each part of the fix has a test of its own.
  * A walk over the chart's own lists (its bars, sections and lines) is
  * counted, read by read; a walk over the measures being written can only
- * be timed.
+ * be timed. The count sees a walk of the lists themselves, by any method;
+ * it cannot see one over a plain copy made of a list once and searched
+ * again for each heading.
  */
 import { describe, expect, test } from "bun:test";
 import { type ChartParse, parseChart } from "barmark";

@@ -791,6 +791,35 @@ showed the rule needed refining.
   replay's search, two lines from the one it named, cost ten times as
   much on a third of the file.
 
+### A `%` copied its bar, and every cache keyed on the copy missed (2026-12-16, `barmark`)
+
+- **The symptom.** One bar of 20,000 chords then 5,000 `%` bars (60 KB)
+  parsed in about 20 s with a 2 GB peak; with 2,000 `%` after a bar of
+  20,000 groups or melody notes with syllables, 45 to 53 s and 4 GB.
+- **The cause.** `simile` in `expand.ts` made each `%` its own
+  `slots.map(unsung)`. The copying was the small part (about 3% of the
+  time in a profile). The rest came from three per-written-bar caches,
+  each keyed on the slots array's identity so that a bar a repeat plays
+  again is read once: the pushes (`perWritten(pushesIn)`, 44%), the words
+  (`writtenBar` in `verses.ts`, which times every slot for its
+  syllables, 40%) and the pedal (`effects` in `pedal.ts`, 10%). A new
+  array per `%` missed all three, so each `%` bar read every slot again.
+- **The fix.** The bar a `%` copies keeps its copy (`previous.copy`),
+  made the first time a `%` follows it: every `%` after one written bar
+  shares one array, so the caches hit as they do for repeated bars. The
+  60 KB chart takes 0.3 to 0.5 s and about 110 MB; the parse is
+  deep-equal to before (a differential against main over the examples,
+  the packages' chart fixtures, 2,242 chart strings from the tests and
+  1,800 generated charts). The `%` bars' `slots` are now shared, as
+  repeated bars' already were: no package changes a played bar's slots
+  in place.
+- **What surprised us.** The line the report pointed at was 3% of the
+  cost: an identity-keyed cache is only as good as the identities it is
+  given, and a copy made for correctness silently opted out of three of
+  them. Where it lives: `packages/barmark/src/chart/expand.ts`,
+  `packages/barmark/tests/chart/simile-scale.test.ts`. The render bundle's
+  size limit grew 11 bytes (`packages/render/tests/size.test.ts`).
+
 ### The renderer drew every replay in full, with no bound on what it wrote (2026-12-12, `@barmark/render`)
 
 - **The symptom.** The rest of findings 34/33. Text a chart holds once

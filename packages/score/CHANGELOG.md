@@ -6,6 +6,14 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `<barmark-score>` with a `src` that could not be loaded drew an empty
+  box where the grid would be: the message ("Could not load …") was only
+  a tooltip and screen-reader text. The message is now the box's visible
+  text, as `<barmark-chart>` shows it since `@barmark/render` 0.28.0, and
+  is still said once.
+
 ## [0.12.2] - 2026-12-15
 
 ### Fixed
