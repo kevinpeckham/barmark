@@ -99,18 +99,7 @@ const memberCost = (m: SimpleSlot, esc: Escaped) =>
 const slotCost = (s: Slot, esc: Escaped) =>
 	s.kind === "group" ? s.members.reduce((n, m) => n + memberCost(m, esc), 0) : memberCost(s, esc);
 
-const wordsCost = (words: Words[] | undefined, esc: Escaped) =>
-	(words ?? []).reduce((n, w) => n + COST.words + esc(w.text), 0);
-
 type Written = { slots: Slot[]; words?: Words[] };
-
-const lineCost = (l: Written, esc: Escaped) =>
-	COST.line + l.slots.reduce((n, s) => n + slotCost(s, esc), 0) + wordsCost(l.words, esc);
-
-/** A part's share of a bar: its measure, then each line's notes, or its own. */
-const partCost = (p: (Written & { lines?: Written[] }) | null, esc: Escaped) =>
-	COST.measure +
-	(p === null ? 0 : p.lines ? p.lines.reduce((n, l) => n + lineCost(l, esc), 0) : lineCost(p, esc));
 
 /** A syllable and its text; one on no note of the singing line is a lyric staff's slash too. */
 const syllableCost = ({ syllable, note }: PlayedSyllable, esc: Escaped) =>
@@ -119,19 +108,63 @@ const syllableCost = ({ syllable, note }: PlayedSyllable, esc: Escaped) =>
 	(syllable.kind === "sung" ? syllable.parts.reduce((n, t) => n + esc(t), 0) : 0) +
 	(note ? 0 : COST.slot);
 
-const lyricsCost = (bar: PlayedBar, esc: Escaped) =>
-	(bar.lyrics ?? []).reduce(
-		(n, l) => n + l.syllables.reduce((m, s) => m + syllableCost(s, esc), 0),
-		0,
-	);
+/** How text costs, and what a slots array, its words and a lyric line's syllables cost: what a bar's cost reads. */
+type Costs = {
+	esc: Escaped;
+	slots: (slots: Slot[]) => number;
+	words: (words: Words[]) => number;
+	syllables: (syllables: PlayedSyllable[]) => number;
+};
+
+/** `cost` summed over a list, each list read once: the sum depends only on what is in it. */
+function summedOnce<T>(cost: (item: T) => number): (list: T[]) => number {
+	const known = new WeakMap<T[], number>();
+	return (list) => {
+		let n = known.get(list);
+		if (n === undefined) {
+			n = list.reduce((m, x) => m + cost(x), 0);
+			known.set(list, n);
+		}
+		return n;
+	};
+}
+
+/**
+ * Each slots array, its words and each lyric line's syllables read once:
+ * a bar played again (by `%`, a repeat or a replay) plays its written
+ * bar's own arrays, and reading them again for every play cost their
+ * length times the plays (one bar of 30,000 chords then 10,000 `%` took
+ * 7 s). What they cost depends only on what is in them and on `esc`,
+ * which gives a text the same length each time.
+ */
+function costsOnce(): Costs {
+	const esc = escapedOnce();
+	return {
+		esc,
+		slots: summedOnce((s: Slot) => slotCost(s, esc)),
+		words: summedOnce((w: Words) => COST.words + esc(w.text)),
+		syllables: summedOnce((s: PlayedSyllable) => syllableCost(s, esc)),
+	};
+}
+
+const lineCost = (l: Written, c: Costs) =>
+	COST.line + c.slots(l.slots) + (l.words ? c.words(l.words) : 0);
+
+/** A part's share of a bar: its measure, then each line's notes, or its own. */
+const partCost = (p: (Written & { lines?: Written[] }) | null, c: Costs) =>
+	COST.measure +
+	(p === null ? 0 : p.lines ? p.lines.reduce((n, l) => n + lineCost(l, c), 0) : lineCost(p, c));
+
+const lyricsCost = (bar: PlayedBar, c: Costs) =>
+	(bar.lyrics ?? []).reduce((n, l) => n + c.syllables(l.syllables), 0);
 
 /** One played bar: every declared part's measure (a tacet one's rest too), its notes and words, the sung syllables (a lyric staff's measure with them), and its heading. */
-function barCost(bar: PlayedBar, parts: number, esc: Escaped): number {
+function barCost(bar: PlayedBar, parts: number, c: Costs): number {
+	const { esc } = c;
 	const played = bar.parts
-		? bar.parts.reduce((n, p) => n + partCost(p, esc), 0) +
-			(parts - bar.parts.length) * COST.measure
-		: partCost(bar, esc);
-	const sung = bar.lyrics?.length ? COST.measure + lyricsCost(bar, esc) : 0;
+		? bar.parts.reduce((n, p) => n + partCost(p, c), 0) + (parts - bar.parts.length) * COST.measure
+		: partCost(bar, c);
+	const sung = bar.lyrics?.length ? COST.measure + lyricsCost(bar, c) : 0;
 	const heading = COST.heading + esc(bar.section ?? "") + esc(bar.rehearsal ?? "");
 	return played + sung + heading;
 }
@@ -158,10 +191,10 @@ export function scoreCost(parse: ChartParse): number {
  */
 export function costUpTo(parse: ChartParse, limit: number): number {
 	const parts = Math.max(1, parse.parts.length);
-	const esc = escapedOnce();
+	const costs = costsOnce();
 	let n = 0;
 	for (const bar of parse.bars) {
-		n += barCost(bar, parts, esc);
+		n += barCost(bar, parts, costs);
 		if (n > limit) break;
 	}
 	return n;

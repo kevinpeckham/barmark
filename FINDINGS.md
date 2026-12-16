@@ -828,6 +828,41 @@ showed the rule needed refining.
   before), 6,000 under 31,000 (251 KB) 16 s. Starting each cell's walk
   by a binary search would remove it.
 
+### Helpers still read every played bar's slots after the parse shared them (2026-12-16, `barmark`, `@barmark/score`)
+
+- **The symptom.** Once every `%` after one written bar shared one
+  `slots` array, one bar of 30,000 chords then 10,000 `%` (100 KB)
+  parsed in 0.4 s, but `pedalStates(parse.bars)` then took 6.5 to 8 s and
+  3.4 GB, and `scoreCost(parse)` 7 to 18 s.
+- **The cause.** Both walked every played bar's every slot: 300 million
+  reads for 10,000 bars sharing one array. In `pedalStates` that walk is
+  the whole call, and its 300 million booleans (one new row per bar) the
+  memory. The parser's own pedal walk (`pedalWarnings`) was already
+  cached per slots array; the exported one was not.
+- **The fix.** `pedalStates` (`packages/barmark/src/chart/pedal.ts`)
+  keeps, per slots array (a `WeakMap`), the row and the state at its end
+  for each way in: from up, from down, and tacet. A bar's row depends on
+  nothing else (its parts and words are not read). So a row is read once
+  per array and way in, and bars that share both share the row: under
+  10 ms on the same chart. Test: `tests/chart/pedal-shared.test.ts`
+  counts reads of a shared array through a `Proxy` (7,992 undone, at
+  most 16 fixed) and checks the rows' identities. `costUpTo`
+  (`packages/score/src/engrave.ts`) sums each slots array, each bar's
+  words and each lyric line's syllables once (`summedOnce`, a `WeakMap`
+  per kind): a played bar shares all three with its written bar, and each
+  sum depends only on the array and on `esc`, which is pure. 7 to 18 s
+  became 32 ms; the same bar under a repeated lyric row, about 10 s to 34 ms.
+  Test: `packages/score/tests/cost-shared.test.ts`, the same counting
+  (8,000 reads undone, 16 fixed; each of the three caches undone alone
+  fails its own case).
+- **What surprised us.** The written bar and the `%` bars after it do
+  not share one array (each `%` shares the first `%`'s copy), so a test
+  that assumed bar 1's array was everyone's failed for the wrong reason
+  first. And a tacet bar needs its own key even though no parse gives a
+  tacet bar and a playing bar one array: `@barmark/midi`'s part view
+  gives every tacet bar one stand-in array, and a caller could do the
+  same with a playing bar's.
+
 ### Passes written out copied, and replays searched, everything written before them (2026-12-16, `@barmark/musicxml`)
 
 - **The symptom.** A 1.3 MB chart of 6,000 sections `## Bi x2` holding

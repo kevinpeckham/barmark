@@ -44,6 +44,16 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
   the `%` bars after one written bar now have one `slots` array between
   them, and so the same slot objects and the same `members` of a group
   in it: treat them as read-only, as for repeated bars.
+- **`pedalStates` no longer reads a bar again for every time it is
+  played.** It built a new row for every played bar, reading each of its
+  slots, so a bar played many times (by `%`, a repeat or a replay) cost
+  its slots times its plays: one bar of 30,000 chords then 10,000 `%`
+  (100 KB) took 6.5 to 8 s and 3.4 GB after its 0.4 s parse. A row depends
+  only on the bar's slots, whether it is tacet and whether the pedal is
+  down coming in, so bars with the same `slots` array that come in alike
+  now share one row, read once: the same chart takes under 10 ms beyond
+  the parse. The rows are the same; only bars that share a `slots` array
+  may now share their row too: treat the rows as read-only.
 - **A long bar played in many meters no longer takes seconds.** Each
   meter a bar was played in (by `%` bars after `time:` lines, or by its
   section replayed under them) timed all its slots again twice, for its
