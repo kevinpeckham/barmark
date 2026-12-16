@@ -115,15 +115,39 @@ export const meloffChanged = (model: ChartModel) => meloffModels.has(model);
 /** A played bar as drawn: `perPart` marks a tutti bar its parts play differently. */
 type DrawnBar = PlayedBar & { perPart?: true };
 
+/** Pairs of slots arrays compared, by the first: whether they write the same text. */
+type Compared = Map<Slot[], Map<Slot[], boolean>>;
+
+/** Whether two slots arrays write the same text: holding the same slots, without reading them; each pair once. */
+function alike(a: Slot[], b: Slot[], seen: Compared): boolean {
+	let known = seen.get(a);
+	if (!known) {
+		known = new Map();
+		seen.set(a, known);
+	}
+	let same = known.get(b);
+	if (same === undefined) {
+		same = !!a && !!b && a.length === b.length;
+		for (let i = 0; same && i < a.length; i++) same = a[i] === b[i];
+		same ||= JSON.stringify(a) === JSON.stringify(b);
+		known.set(b, same);
+	}
+	return same;
+}
+
 /**
  * Whether a tutti bar's parts play different slots, as `%` or `/` on a tutti line can.
- * A bar played again has the same slots arrays: one array is alike without reading it,
- * and `read` holds each array's text, so it is read once, not once a play.
+ * A bar played again has the same slots arrays, so a pair is compared once, and a `%`
+ * copies the same slots into each part's array, so it writes no text.
  */
-const playedApart = (b: PlayedBar, line: number, read: Map<Slot[], string>) => {
-	const own = new Set(b.parts?.flatMap((p) => (p?.line === line ? [p.slots] : [])));
-	const text = (s: Slot[]) => read.get(s) ?? read.set(s, JSON.stringify(s)).get(s);
-	return own.size > 1 && new Set([...own].map(text)).size > 1;
+const playedApart = (b: PlayedBar, line: number, seen: Compared) => {
+	let first: { slots: Slot[] } | undefined;
+	for (const p of b.parts ?? [])
+		if (p?.line === line) {
+			if (!first) first = p;
+			else if (!alike(first.slots, p.slots, seen)) return true;
+		}
+	return false;
 };
 
 /** What each line written plays in a bar: each part's share, or each of its lines' (barmark's grammar 7.4, 7.6). */
@@ -159,14 +183,14 @@ function playedStarts(lines: Line[], bars: Map<number, DrawnBar[]>): Map<number,
 function barsByLine(parse: ChartParse): DrawnBar[] {
 	if (parse.parts.length < 2 && !parse.parts.some((p) => p.lines)) return parse.bars;
 	const seen = new Set<string>();
-	const read = new Map<Slot[], string>();
+	const compared: Compared = new Map();
 	return parse.bars.flatMap((b) =>
 		sharesOf(b).flatMap((p) => {
 			const key = `${b.index}:${p?.line}`;
 			if (!p || seen.has(key)) return [];
 			seen.add(key);
 			const { words: _w, parts: _p, tacet: _t, lines: _l, ...shared } = b;
-			const apart = playedApart(b, p.line, read) ? { perPart: true as const } : {};
+			const apart = playedApart(b, p.line, compared) ? { perPart: true as const } : {};
 			return [
 				{ ...shared, ...apart, line: p.line, slots: p.slots, ...(p.words && { words: p.words }) },
 			];

@@ -4,7 +4,8 @@
  * Comparing them by `JSON.stringify` on every play made a chart of parts
  * whose long bar is played many times cost slots × plays: 1,500 slots
  * played 3,333 times took 5 to 10 seconds. Counted here in the characters
- * `JSON.stringify` writes during the layout.
+ * `JSON.stringify` writes during the layout. No public entry takes a parse,
+ * so the slots' own reads are not counted through a `Proxy`.
  */
 import { expect, test } from "bun:test";
 import { layoutChart } from "../src/index.js";
@@ -32,6 +33,14 @@ test("each part's own long bar played many times is not read to compare it", () 
 	const chart = (plays: number) =>
 		`${PARTS}Gtr |: ${"C ".repeat(200)}:| x${plays}\nPno.RH |: ${"{C4} ".repeat(200)}:| x${plays}\nPno.LH |: ${"{C3} ".repeat(200)}:| x${plays}\n`;
 	expect(written(chart(100))).toBe(0);
+});
+
+test("a tutti % copies the same slots into each part's array: settled without any text", () => {
+	const chart = (parts: number, systems: number) =>
+		Array.from({ length: parts }, (_, k) => `part: P${k} = Inst ${k}\n`).join("") +
+		`| ${"D ".repeat(100)}| % |\n`.repeat(systems);
+	expect(written(chart(2, 1))).toBe(0);
+	expect(written(chart(40, 20))).toBe(0);
 });
 
 test("a tutti bar the parts play apart, played many times, is read once, not once a play", () => {
