@@ -62,7 +62,10 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
   are now walked once together, with the same answers: 0.45 s and 0.15 s.
   A verse no pass sings is still checked in each meter, since where its
   syllables fall near a note can differ from one meter to the next; the
-  check now costs its length.
+  check now costs the verse's length and the notes before each of its
+  cells, so many short verses under one long bar still cost verses times
+  notes in each meter (2,400 verses under 12,500 notes in 124 meters,
+  101 KB: about 3 s, where it took 7 s).
 
 ## [0.30.1] - 2026-12-15
 

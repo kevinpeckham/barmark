@@ -821,7 +821,12 @@ showed the rule needed refining.
   1/16 is 256 times as wide in 32/2: 8,000 syllables over 8,001
   notes warn of "s1" in 32/2 and also of "s2" in 1/16. Reading it once
   would drop a warning, so it is read in each meter, now in linear time,
-  and kept in none (the same test holds the two warnings).
+  and kept in none (the same test holds the two warnings). Left: each
+  cell's walk starts at its bar's first onset, so many verses under one
+  long bar still cost verses times notes in each meter: 2,400 verses
+  `/ a` under 12,500 notes in 124 meters (101 KB) take about 3 s (7.3 s
+  before), 6,000 under 31,000 (251 KB) 16 s. Starting each cell's walk
+  by a binary search would remove it.
 
 ### Passes written out copied, and replays searched, everything written before them (2026-12-16, `@barmark/musicxml`)
 

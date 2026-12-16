@@ -52,6 +52,8 @@ test("each answer is the search's, within the tolerance and just past it", () =>
 	];
 	const walk = startsNote(onsets);
 	expect(asked.map((at) => walk(at))).toEqual(asked.map((at) => onsets.some((o) => near(o, at))));
+	// An onset exactly the tolerance above what is asked is not near it.
+	expect(startsNote([1e-9, 0.5])(0)).toBe(false);
 });
 
 test("a row barely off the melody's notes warns as before", () => {
