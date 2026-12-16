@@ -13,9 +13,9 @@ describe("the site builds", () => {
 	test("the packages come from npm at exact versions", () => {
 		const pkg = JSON.parse(readFileSync(join(site, "package.json"), "utf8"));
 		expect(pkg.dependencies).toEqual({
-			barmark: "0.30.1",
-			"@barmark/render": "0.28.0",
-			"@barmark/score": "0.12.2",
+			barmark: "0.31.0",
+			"@barmark/render": "0.28.1",
+			"@barmark/score": "0.12.3",
 			"@vercel/analytics": "2.0.1",
 			"@vercel/speed-insights": "2.0.0",
 		});
