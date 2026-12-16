@@ -3,8 +3,8 @@
  * second pass and a replay play their written bar's own slots, words and
  * lyric lines, and a part's or a line's too. What each costs depends only
  * on what is in it, so it is read once however often it plays: one bar of
- * 30,000 chords then 10,000 `%` (100 KB) took 7 s, and under a lyric row
- * of as many syllables, repeated, 5 s.
+ * 30,000 chords then 10,000 `%` (100 KB) took 7 to 18 s, and a bar under
+ * a lyric row of 20,000 syllables, repeated 5,000 times, about 10 s.
  */
 import { describe, expect, test } from "bun:test";
 import { type ChartParse, type PlayedBar, parseChart } from "barmark";

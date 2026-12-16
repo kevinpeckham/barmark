@@ -54,7 +54,7 @@ export function pedalStates(bars: PlayedBar[]): boolean[][] {
 		}
 		let r = rows[key];
 		if (!r) {
-			r = rowOf(bar.slots, down, bar.tacet === true);
+			r = rowOf(bar.slots, down, key === 2);
 			rows[key] = r;
 		}
 		down = r.end;

@@ -3,7 +3,7 @@
  * second pass and a replay play their written bar's own array. A row
  * depends only on the slots, whether the bar is tacet and whether the
  * pedal is down coming in, so such bars share one row, read once: one
- * bar of 30,000 chords then 10,000 `%` took 7.9 s and 3.4 GB building
+ * bar of 30,000 chords then 10,000 `%` took 6.5 to 8 s and 3.4 GB building
  * 300 million booleans.
  */
 import { describe, expect, test } from "bun:test";

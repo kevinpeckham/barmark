@@ -754,8 +754,8 @@ showed the rule needed refining.
 
 - **The symptom.** Once every `%` after one written bar shared one
   `slots` array, one bar of 30,000 chords then 10,000 `%` (100 KB)
-  parsed in 0.4 s, but `pedalStates(parse.bars)` then took 6.5 s and
-  3.4 GB, and `scoreCost(parse)` 7.1 s.
+  parsed in 0.4 s, but `pedalStates(parse.bars)` then took 6.5 to 8 s and
+  3.4 GB, and `scoreCost(parse)` 7 to 18 s.
 - **The cause.** Both walked every played bar's every slot: 300 million
   reads for 10,000 bars sharing one array. In `pedalStates` that walk is
   the whole call, and its 300 million booleans (one new row per bar) the
@@ -773,7 +773,7 @@ showed the rule needed refining.
   words and each lyric line's syllables once (`summedOnce`, a `WeakMap`
   per kind): a played bar shares all three with its written bar, and each
   sum depends only on the array and on `esc`, which is pure. 7 to 18 s
-  became 32 ms; the same bar under a repeated lyric row, 10.6 s to 34 ms.
+  became 32 ms; the same bar under a repeated lyric row, about 10 s to 34 ms.
   Test: `packages/score/tests/cost-shared.test.ts`, the same counting
   (8,000 reads undone, 16 fixed; each of the three caches undone alone
   fails its own case).
