@@ -772,10 +772,16 @@ showed the rule needed refining.
   pass written out stops, so each is crossed at most twice); occurrences
   are indexed by heading line once; brackets slice only the bars they
   play; the walk counts, by written number, the measures in `out` with a
-  Fine or To Coda (`endMark`, taken back when `rewrite` cuts them), and a
+  Fine or To Coda (`endMark`; `rewrite` takes cut measures back out,
+  which keeps the count true but changes no output today), and a
   replay asks only about its own bars; each heading's index in the lines
   and each replayed section's repeats are read once. Test:
-  `tests/written-out-walk-scale.test.ts`. Output byte-identical to main
+  `tests/written-out-walk-scale.test.ts`: the walks over the parse's
+  bars, sections and lines are counted read by read through a `Proxy`
+  (exact, and quick); the two over the measures being written are timed.
+  Timing alone held the cheap walks loosely: a copy costs about 1.4 ns a
+  measure against about 1.6 µs to write one, and the play limit keeps
+  their product small. Output byte-identical to main
   over the corpus, every package's `.chart.md` and 3,000 generated charts.
 - **Not changed.** A chart of 300,000 bars no pass plays with no written-out
   pass writes all of them: 232 MB of MusicXML in about 22 s and 3 GB. That

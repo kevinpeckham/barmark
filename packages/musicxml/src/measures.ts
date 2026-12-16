@@ -280,7 +280,11 @@ function endMark(w: Walk, m: Measure | undefined, d: Direction): void {
 	m.marks.end.push(d);
 }
 
-/** Takes `m`, leaving `out`, from those counted by `endMark`. */
+/**
+ * Takes `m`, leaving `out`, from those counted by `endMark`. It only keeps
+ * the count true: every `rewrite` also sets `flattened`, the one thing
+ * `needsPlayOrder` decides, so no output depends on it today.
+ */
 function unmarkStops(w: Walk, m: Measure): void {
 	if (!m.marks.end.some(stops)) return;
 	w.stopsAt.set(m.written, (w.stopsAt.get(m.written) ?? 0) - 1);
