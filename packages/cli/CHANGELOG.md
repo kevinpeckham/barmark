@@ -6,6 +6,32 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.24.6] - 2026-12-16
+
+### Changed
+
+- **A chart whose sung words would place more than a million syllables
+  is refused.** A verse is placed again in every meter its bars play in,
+  so a 200 KB chart could keep 12.9 million syllables in 1.3 GB. `check`
+  and every command that reads a chart now report "expansion stopped
+  after N bars: its sung words place too many syllables (1,000,000)" on
+  the line of the bar that would pass it, as they report the 10,000-bar
+  cap. Ordinary charts are far below it: a hymn of twelve verses over 64
+  bars places about 6,000 (barmark 0.31.0 has the details).
+
+### Fixed
+
+- Hostile charts that took many seconds or gigabytes are read in linear
+  time: many `%` bars after a long bar, a long bar played in many
+  meters, a long melody under a long lyric row (`check` and every
+  command; barmark 0.31.0); parts whose long bar is played many times
+  (`render`; @barmark/render 0.28.1); passes written out and replays
+  after many bars (`export`; @barmark/musicxml 0.14.1); a long bar
+  played many times (`render --score`; @barmark/score 0.12.3). Output
+  is unchanged.
+- Uses barmark 0.31.0, @barmark/render 0.28.1, @barmark/musicxml 0.14.1
+  and @barmark/score 0.12.3.
+
 ## [0.24.5] - 2026-12-15
 
 ### Changed
@@ -793,7 +819,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.5...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.6...HEAD
+[0.24.6]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.5...cli-v0.24.6
 [0.24.5]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.4...cli-v0.24.5
 [0.24.4]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.3...cli-v0.24.4
 [0.24.3]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.2...cli-v0.24.3
