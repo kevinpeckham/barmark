@@ -39,12 +39,14 @@ export type BarSource = {
 };
 /**
  * The words a played bar sings, given where it comes from; undefined when
- * none. `verses` says how many it would sing, with no other effect, so the
- * budget is checked before a bar is sung.
+ * none. `verses` says how many it would sing, and `placing` how many
+ * syllables singing it would place that no earlier play placed, each with
+ * no other effect, so the budgets are checked before a bar is sung.
  */
 export type Sing = {
 	(bar: PlayedBar, from: BarSource): PlayedBar["lyrics"];
 	verses(bar: PlayedBar, from: BarSource): number;
+	placing(bar: PlayedBar, from: BarSource): number;
 };
 
 /** Nested repeats multiply; expansion stops here rather than run away. */
@@ -70,6 +72,21 @@ export const workFor = (share: number) => barsFor(share) * 10;
  * fixtures at most 10, the owner's songs at most 2).
  */
 export const directivesFor = (share: number) => workFor(share) * 10;
+
+/**
+ * The syllables a chart's words may place. A verse is placed again in
+ * each meter and hold state its bar plays in, since each syllable's onset
+ * differs, and the parse keeps every placing (plays that place it alike,
+ * a repeat or a replay in the same meter, share one): 128 meters of a
+ * 100,000-syllable verse kept 12.9 million syllables in 1.3 GB. Real
+ * charts place at most 66 (the examples and fixtures); a long musical
+ * number of ten singing parts, 5,000 syllables each in two meters, places
+ * 100,000.
+ */
+export const MAX_PLACED_SYLLABLES = 1_000_000;
+
+/** The syllables one of `share` streams may place: its share of the cap. */
+const syllablesFor = (share: number) => Math.max(1, Math.floor(MAX_PLACED_SYLLABLES / share));
 
 /**
  * The lines one of several parts reads: its share of the work, since the
@@ -301,6 +318,7 @@ export function expand(
 	// Repeats of bodies that play no bars (fermatas only) are bounded too.
 	const maxWork = workFor(share);
 	const maxApplied = directivesFor(share);
+	const maxPlaced = syllablesFor(share);
 	const { readable, unread } = shareOf(lines, share, maxWork);
 	// The return after a jump plays sections again: it reports only what the first pass did not.
 	const reported = new Set<string>();
@@ -476,6 +494,7 @@ export function expand(
 	let count = 0;
 	let work = 0;
 	let applied = 0;
+	let placed = 0;
 	let capped = false;
 	let openDepth = 0;
 	const nestedOpen = new Set<number>();
@@ -492,6 +511,8 @@ export function expand(
 		work: () => "its repeats play too many times",
 		directives: () =>
 			`its directive lines are applied too many times (${maxApplied.toLocaleString("en-US")})`,
+		syllables: () =>
+			`its sung words place too many syllables (${maxPlaced.toLocaleString("en-US")})`,
 	};
 	/** Stop playing, saying why: the bar cap, the verses sung again, repeats that play too much, directive lines applied too often, or a part's lines. */
 	const stop = (line: number, why: "bars" | keyof typeof reasons = "work") => {
@@ -600,11 +621,17 @@ export function expand(
 		sungBefore.has(p) ? (sing?.verses(bar, sourceOf(p, line)) ?? 0) : 0;
 	/** Each output bar's charge for its verses, so a bar `->` cuts gives its charge back to the message. */
 	const charged = new WeakMap<PlayedBar, number>();
-	/** A bar as played and sung: its checks and its words, once the budget has room for it. */
-	const playBar = (p: Extract<Played, { kind: "bar" }>, line: number): PlayedBar | null => {
+	/** A bar as played and sung: its checks and its words, once the budgets have room for it; else the budget it would pass. */
+	const playBar = (
+		p: Extract<Played, { kind: "bar" }>,
+		line: number,
+	): PlayedBar | "verses" | "syllables" => {
 		const bar = barOf(p, line);
 		const again = replayedVerses(p, bar, line);
-		if (work + again > maxWork) return null;
+		if (work + again > maxWork) return "verses";
+		const placing = sing?.placing(bar, sourceOf(p, line)) ?? 0;
+		if (placed + placing > maxPlaced) return "syllables";
+		placed += placing;
 		work += again;
 		againSung += again;
 		sungBefore.add(p);
@@ -625,7 +652,7 @@ export function expand(
 		}
 		if (count >= maxBars) return stop(line, "bars");
 		const played = playBar(p, line);
-		if (!played) return stop(line, "verses");
+		if (typeof played === "string") return stop(line, played);
 		count++;
 		out.push({ kind: "bar", bar: played });
 	};

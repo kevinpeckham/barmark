@@ -9,6 +9,25 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- **Expansion stops once a chart's words would place more than a million
+  syllables** (`MAX_PLACED_SYLLABLES`). A verse is placed again in every
+  meter and hold state its bars play in, since its syllables' onsets
+  differ in each, and the parse keeps every placing: one bar of a
+  100,000-syllable verse replayed in 128 meters (202 KB) took 2.4 s and
+  1.3 GB and kept 12.9 million syllables, and with a row opening with `/`
+  (placed once for each thing it can begin holding) 3.9 s and 2.3 GB.
+  Such a chart now stops with an error, "expansion stopped after N bars:
+  its sung words place too many syllables (1,000,000)", on the line of the
+  bar that would pass it, before that bar's syllables are placed: about
+  0.3 s and 210 MB. Plays that place a verse alike (a repeat, a replay in
+  the same meter) share one placing and count once, so a verse sung on
+  every pass costs nothing more. A chart of several parts shares the
+  budget between its streams as it shares the 10,000-bar cap. The
+  examples and fixtures place at most 66 syllables; a chart just under
+  the budget parses in about 0.2 s and 165 MB.
+
 ### Fixed
 
 - **Many `%` bars after a long bar no longer take seconds and

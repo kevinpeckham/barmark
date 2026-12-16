@@ -750,7 +750,7 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
-### A bar in many meters timed all its slots again in each (2026-12-16, `barmark`)
+### A bar in many meters timed all its slots again in each, and a verse was kept in each (2026-12-16, `barmark`)
 
 - **The symptom.** One bar of 48,500 chords, then 128 `time:` lines each
   with a `| % |` (99 KB), took 3.4 to 4.5 s and 210 MB in `parseChart`;
@@ -776,6 +776,25 @@ showed the rule needed refining.
 - **What is left.** A melody's onsets and the syllables on its notes are
   still timed once per meter: their values differ in each, and the
   syllables are kept in the parse.
+- **The verses, the same family, refused.** A sung verse is placed again
+  for every meter and hold state its bar plays in, and the parse keeps
+  every placing: a 100,000-syllable verse replayed in 128 meters (202 KB)
+  kept 12.9 million syllables, 1.3 GB; opening with `/`, 25.7 million and
+  2.3 GB. Plays that place a verse alike already shared one array (a
+  `x 2000` repeat holds 200 million played syllables in 19 MB), and a
+  syllable's own `syllable` object is already the written one; what
+  differs between meters is each `PlayedSyllable`'s `at`, so the parse
+  really holds plays times syllables distinct values. Expansion now stops
+  at `MAX_PLACED_SYLLABLES` (1,000,000, shared between streams like the bar
+  cap): `Sing.placing` says, with no other effect, how many lyric slots a
+  bar would place that no earlier play placed (its notes' syllables in a
+  new meter, each row's cell in a new meter or hold), and `playBar` checks
+  it beside the verses' budget, before singing. It counts a cell's slots,
+  not the syllables they make (a `/` over no note places none), so it is
+  an upper bound. Surprise: a hold state is part of the key, so the
+  budget sees a `/` row twice per meter, as the memory did. Test:
+  `tests/chart/placed-syllables.test.ts` (the exact error, shared
+  placings counted once, parts sharing the budget).
 
 ### Passes written out copied, and replays searched, everything written before them (2026-12-16, `@barmark/musicxml`)
 

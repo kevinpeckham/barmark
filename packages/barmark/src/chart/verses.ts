@@ -563,11 +563,15 @@ function singing(
 		w.cells.set(row, made);
 		return made;
 	};
-	/** A row's verse in a bar, its syllables on the beats: read once for each thing it can begin holding, and kept unless it is only `checked`. */
-	const fromRow = (row: LyricsLine, w: Written, at: number, checked?: boolean): Candidate => {
+	/** What a row holds as its cell `at` begins, in play order, and the key its reading is kept under: the cell, and that unless it opens fresh. */
+	const keyOf = (row: LyricsLine, at: number): { begins: Held; key: number } => {
 		const own = heldAt(row, at);
 		const begins = own === "start" ? (ends.get(row.verse ?? 1) ?? "start") : own;
-		const key = at * 4 + (opensFresh(row.cells[at] ?? []) ? 3 : HELD_INDEX[begins]);
+		return { begins, key: at * 4 + (opensFresh(row.cells[at] ?? []) ? 3 : HELD_INDEX[begins]) };
+	};
+	/** A row's verse in a bar, its syllables on the beats: read once for each thing it can begin holding, and kept unless it is only `checked`. */
+	const fromRow = (row: LyricsLine, w: Written, at: number, checked?: boolean): Candidate => {
+		const { begins, key } = keyOf(row, at);
 		const read = readOver(row, w);
 		const found = read.get(key);
 		if (found) return found;
@@ -676,14 +680,46 @@ function singing(
 		played(bar, from, mine, chosen);
 		return chosen.length ? chosen.map((c) => c.lyrics) : undefined;
 	};
-	/** How many verses a bar would sing here, with no effect on what is sung or warned. */
-	const versesHere = (bar: PlayedBar, from: BarSource): number => {
+	/** What a bar would sing here: whether its notes sing, and the rows; with no effect on what is sung or warned. */
+	const pickHere = (bar: PlayedBar, from: BarSource) => {
 		const { own, replayed } = rowsOver(from);
-		const mine = replayed || !who ? null : writtenBar(bar.slots, bar.meter).notes;
-		const pick = forPass(versesOver(own), mine !== null, from.pass);
-		return (pick.notes && mine ? 1 : 0) + pick.rows.length;
+		const mine = !replayed && who !== null && carriedOf(bar.slots).syllables.length > 0;
+		const pick = forPass(versesOver(own), mine, from.pass);
+		return { notes: pick.notes && mine, rows: pick.rows };
 	};
-	const sing: Sing = Object.assign(singBar, { verses: versesHere });
+	/** How many verses a bar would sing here. */
+	const versesHere = (bar: PlayedBar, from: BarSource): number => {
+		const pick = pickHere(bar, from);
+		return (pick.notes ? 1 : 0) + pick.rows.length;
+	};
+	/** The lyric slots of each row's cells, counted once for each row. */
+	const sizes = new WeakMap<LyricsLine, number[]>();
+	const sizeOf = (row: LyricsLine, at: number) => {
+		let each = sizes.get(row);
+		if (!each) {
+			each = row.cells.map((cell) =>
+				cell.reduce((n, s) => n + (s.kind === "group" ? s.members.length : 1), 0),
+			);
+			sizes.set(row, each);
+		}
+		return each[at] ?? 0;
+	};
+	/**
+	 * How many syllables singing a bar here would place that no earlier play
+	 * placed (its notes' in a meter they have not played in, each row's cell
+	 * in a meter or hold it has not been read in, at most a syllable for each
+	 * of its lyric slots), with no other effect.
+	 */
+	const placingHere = (bar: PlayedBar, from: BarSource): number => {
+		const pick = pickHere(bar, from);
+		const known = writtenBar.has(bar.slots, bar.meter);
+		const w = known ? writtenBar(bar.slots, bar.meter) : null;
+		let n = pick.notes && !known ? carriedOf(bar.slots).syllables.length : 0;
+		for (const row of pick.rows)
+			if (!w?.cells.get(row)?.has(keyOf(row, from.bar).key)) n += sizeOf(row, from.bar);
+		return n;
+	};
+	const sing: Sing = Object.assign(singBar, { verses: versesHere, placing: placingHere });
 	/**
 	 * The rows a stop left unsung: those never reached, and those reached in
 	 * a repeat with passes enough for their verse, whose pass the stop cut off.
@@ -785,5 +821,7 @@ export function together(sings: Sing[]): Sing | undefined {
 	};
 	const verses = (bar: PlayedBar, from: BarSource) =>
 		sings.reduce((n, s) => n + s.verses(bar, from), 0);
-	return Object.assign(sing, { verses });
+	const placing = (bar: PlayedBar, from: BarSource) =>
+		sings.reduce((n, s) => n + s.placing(bar, from), 0);
+	return Object.assign(sing, { verses, placing });
 }
