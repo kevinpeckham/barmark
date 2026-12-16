@@ -198,15 +198,15 @@ type PushPlan = {
 function pushPlan(slots: Slot[]): PushPlan {
 	const shared = sharesOf<SimpleSlot & { push?: Push }>(slots);
 	const plan: PushPlan = {
-		first: shared.members[0]?.slot ?? null,
+		first: shared.members[0] ?? null,
 		pushed: [],
 		last: null,
 		slots: shared.slots,
 	};
-	for (const { slot, share } of shared.members) {
+	shared.members.forEach((slot, i) => {
 		if (plan.last !== null && slot.push) plan.pushed.push({ push: slot.push, prior: plan.last });
-		plan.last = share;
-	}
+		plan.last = shared.shares?.[i] ?? 1;
+	});
 	return plan;
 }
 

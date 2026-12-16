@@ -297,9 +297,15 @@ export function startsNote(onsets: number[]): (at: number) => boolean {
 /** A bar's slots as its words read them in any meter: their shares, and the syllables its notes carry, in order. */
 type Carried = { shared: Shared<SimpleSlot>; syllables: Syllable[] };
 
+/** What a bar with no note and no syllable gives its words: nothing to time, so nothing is kept for it. */
+const NOTHING_CARRIED: Carried = { shared: { slots: 1, members: [] }, syllables: [] };
+const timed = (s: SimpleSlot) => isNote(s) || sings(s);
+
 function carriedBy(slots: Slot[]): Carried {
+	if (!slots.some((s) => (s.kind === "group" ? s.members.some(timed) : timed(s))))
+		return NOTHING_CARRIED;
 	const shared = sharesOf<SimpleSlot>(slots);
-	const syllables = shared.members.flatMap(({ slot }) =>
+	const syllables = shared.members.flatMap((slot) =>
 		slot.kind === "chord" && slot.syllable ? [slot.syllable] : [],
 	);
 	return { shared, syllables };
@@ -500,6 +506,8 @@ const NO_ROWS: LyricsLine[] = [];
 function singing(
 	rows: Rows,
 	who: Singer | null,
+	/** A bar's slots as its words read them (`carriedBy`), once however many meters it plays in and however many voices sing it. */
+	carriedOf: (slots: Slot[]) => Carried,
 ): { sing: Sing; diagnostics: ChartDiagnostic[]; finish: (stopped?: boolean) => void } {
 	const diagnostics: ChartDiagnostic[] = [];
 	const warn = warner(diagnostics);
@@ -511,8 +519,6 @@ function singing(
 	/** What each verse's rows left held, in play order: a row starting with `/` holds on from it. */
 	const ends = new Map<number, Held>();
 	let heard = false;
-	/** A bar's slots as its words read them, once however many meters it plays in. */
-	const carriedOf = remembered(carriedBy);
 	/**
 	 * What a written bar's slots, in one meter, give every play of it: its
 	 * notes' verse (null when they carry no syllables), where its notes
@@ -785,18 +791,26 @@ export function singersIn(lines: Line[], parts: DeclaredPart[]): Singers {
 	return { all, owner, diagnostics: verses.diagnostics, rows: verses.rows, of };
 }
 
-/** A new voice for one singer: the owner sings the lyric rows. */
-const voiceOf = (who: Singers, singer: Singer | null): Voice => ({
-	singer,
-	...singing(singer === who.owner ? who.rows : NO_SINGING_ROWS, singer),
-});
+/**
+ * New voices for one parse, each for one singer: the owner sings the lyric
+ * rows. They share what a bar's slots give its words: every voice lives
+ * until the last stream has played, so each keeping its own reading of a
+ * bar they all play kept singers times slots.
+ */
+function voicesFor(who: Singers, singers: (Singer | null)[]): Voice[] {
+	const carriedOf = remembered(carriedBy);
+	return singers.map((singer) => ({
+		singer,
+		...singing(singer === who.owner ? who.rows : NO_SINGING_ROWS, singer, carriedOf),
+	}));
+}
 
 /**
  * Every voice of a chart, new for this parse: each part that sings, the
  * owner with the lyric rows; or, when no part sings, the chart's words alone.
  */
 export function voicesOf(who: Singers): Voice[] {
-	return (who.owner ? who.all : [null]).map((singer) => voiceOf(who, singer));
+	return voicesFor(who, who.owner ? who.all : [null]);
 }
 
 /**
@@ -806,11 +820,11 @@ export function voicesOf(who: Singers): Voice[] {
  * every singer.
  */
 export function voicesIn(who: Singers, part: DeclaredPart, lineName?: string): Voice[] {
-	if (!who.owner) return [voiceOf(who, null)];
+	if (!who.owner) return voicesFor(who, [null]);
 	const singer = who.of.get(part);
 	if (!singer) return [];
 	const line = singer.sings ?? part.lines?.[0] ?? "";
-	return lineName === undefined || same(lineName, line) ? [voiceOf(who, singer)] : [];
+	return lineName === undefined || same(lineName, line) ? voicesFor(who, [singer]) : [];
 }
 
 /** A part as the parse reports it: with the line it sings on, when it sings. */

@@ -776,6 +776,27 @@ showed the rule needed refining.
 - **What is left.** A melody's onsets and the syllables on its notes are
   still timed once per meter: their values differ in each, and the
   syllables are kept in the parse.
+- **And the reading itself was kept once for every singer.** Found by
+  Vercel's Security Review on the pull request, after two rounds of our
+  own review had not looked there: `sharesOf` made a record for every
+  slot, each voice kept its own reading of every bar it played
+  (`carriedOf`), and the voices of a parse all live until its last stream
+  has played. 1,000 singing parts over one tutti bar of 8,000 chords
+  (65 KB) held eight million records: 744 MB at its peak where main took
+  124 MB, since main kept only what the bar's notes gave, which was
+  nothing. Three changes: a bar's shares are its slots in one array, with
+  a second array of shares only when it has a group (`Shared`); a bar
+  with no note and no syllable keeps nothing for its words
+  (`carriedBy`), so each singer's own copy of a `%` costs nothing either;
+  and the voices of one parse share what a bar gives them (`voicesFor`).
+  The same chart now peaks at 102 MB and parses in 0.6 s (main: 5.1 s);
+  400 singers over 5,000 notes and a `%` peak at 189 MB (main 179 MB,
+  300 MB before the change). The lesson is the one the renderer's kept
+  text taught the same day: a cache made to save time is memory held for
+  as long as its owner lives, so count the owners. Test:
+  `tests/chart/singers-shared-bar.test.ts` (the heap's live objects with
+  every voice still held: 39,805 more for 2,000 more chords before, under
+  1,000 now).
 - **The verses, the same family, refused.** A sung verse is placed again
   for every meter and hold state its bar plays in, and the parse keeps
   every placing: a 100,000-syllable verse replayed in 128 meters (202 KB)
