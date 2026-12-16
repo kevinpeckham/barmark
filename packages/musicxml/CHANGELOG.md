@@ -6,6 +6,20 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Passes written out and replays cost what they write, not what was
+  written before them.** Each section whose `x N` holds a repeat, and
+  each `|: … :|` holding a bar line's `x N`, copied every measure written
+  before it when its passes were written out in play order, and each
+  replay searched every measure and every line before it. A 405 KB chart
+  of a section replayed 9,000 times after 60,000 bars no pass plays took
+  46 to 69 s to export, now under 6 s (most of it writing its 54 MB of
+  MusicXML). A 1.3 MB chart of 6,000 written-out sections after 300,000
+  bars no pass plays took about 8 s, now about 5 s, of which reading the
+  chart is about 4 s: the export's own work went from about 4 s to under
+  1 s, and its peak memory from 2.2 GB to 1.5 GB. Output is unchanged.
+
 ## [0.14.0] - 2026-12-15
 
 ### Changed
