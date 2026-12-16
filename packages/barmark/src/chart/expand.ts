@@ -3,7 +3,7 @@ import { beatsOf } from "./directives.js";
 import { append } from "./many.js";
 import { pedalWarnings } from "./pedal.js";
 import { type Entry, type Item, pairRepeats } from "./repeats.js";
-import { perWritten, slotTimes } from "./shares.js";
+import { perWritten, remembered, sharesOf } from "./shares.js";
 import type {
 	ChartDiagnostic,
 	ChartEvent,
@@ -37,13 +37,18 @@ export type BarSource = {
 	passes: number | null;
 	replay: number | null;
 };
+/** Charge the syllable budget for `n` syllables about to be placed: false, charging nothing, when it has no room. */
+export type Charge = (n: number) => boolean;
 /**
- * The words a played bar sings, given where it comes from; undefined when
- * none. `verses` says how many it would sing, with no other effect, so the
- * budget is checked before a bar is sung.
+ * The words a played bar sings, given where it comes from: it places what
+ * no earlier play placed, charging each placing before making it, and
+ * returns the singing, which gives the words (undefined when none); null,
+ * with nothing sung, when the budget refuses a placing. `verses` says how
+ * many it would sing, with no other effect, so that budget is checked
+ * before a bar is sung.
  */
 export type Sing = {
-	(bar: PlayedBar, from: BarSource): PlayedBar["lyrics"];
+	(bar: PlayedBar, from: BarSource, charge: Charge): (() => PlayedBar["lyrics"]) | null;
 	verses(bar: PlayedBar, from: BarSource): number;
 };
 
@@ -70,6 +75,21 @@ export const workFor = (share: number) => barsFor(share) * 10;
  * fixtures at most 10, the owner's songs at most 2).
  */
 export const directivesFor = (share: number) => workFor(share) * 10;
+
+/**
+ * The syllables a chart's words may place. A verse is placed again in
+ * each meter and hold state its bar plays in, since each syllable's onset
+ * differs, and the parse keeps every placing (plays that place it alike,
+ * a repeat or a replay in the same meter, share one): 128 meters of a
+ * 100,000-syllable verse kept 12.9 million syllables in 1.3 GB. Real
+ * charts place at most 66 (the examples and fixtures); a long musical
+ * number of ten singing parts, 5,000 syllables each in two meters, places
+ * 100,000.
+ */
+export const MAX_PLACED_SYLLABLES = 1_000_000;
+
+/** The syllables one of `share` streams may place: its share of the cap. */
+const syllablesFor = (share: number) => Math.max(1, Math.floor(MAX_PLACED_SYLLABLES / share));
 
 /**
  * The lines one of several parts reads: its share of the work, since the
@@ -161,18 +181,46 @@ type Pushes = {
 	last: number | null;
 };
 
-function pushesIn(slots: Slot[], meter: Meter): Pushes {
-	const timed: { slot: SimpleSlot & { push?: Push }; length: number }[] = slotTimes(slots, meter);
-	const inner = new Map<string, Push>();
-	timed.forEach(({ slot }, i) => {
-		const prior = timed[i - 1];
-		const problem = prior && slot.push && pushProblem(slot.push, prior.length);
-		if (problem && slot.push && !inner.has(problem)) inner.set(problem, slot.push);
+/**
+ * What a bar's pushes need of its slots, read once however many meters it
+ * plays in: its first slot, each later push with the share of its slot
+ * taken by the slot before it, and the last slot's share. A slot's length
+ * in a meter is its share times the meter's length over the slots, as
+ * `slotTimes` reckons it, so a meter costs only the bar's pushes.
+ */
+type PushPlan = {
+	first: { push?: Push } | null;
+	pushed: { push: Push; prior: number }[];
+	last: number | null;
+	slots: number;
+};
+
+function pushPlan(slots: Slot[]): PushPlan {
+	const shared = sharesOf<SimpleSlot & { push?: Push }>(slots);
+	const plan: PushPlan = {
+		first: shared.members[0] ?? null,
+		pushed: [],
+		last: null,
+		slots: shared.slots,
+	};
+	shared.members.forEach((slot, i) => {
+		if (plan.last !== null && slot.push) plan.pushed.push({ push: slot.push, prior: plan.last });
+		plan.last = shared.shares?.[i] ?? 1;
 	});
+	return plan;
+}
+
+function pushesIn(plan: PushPlan, meter: Meter): Pushes {
+	const each = meter.n / meter.d / plan.slots;
+	const inner = new Map<string, Push>();
+	for (const { push, prior } of plan.pushed) {
+		const problem = pushProblem(push, each * prior);
+		if (problem && !inner.has(problem)) inner.set(problem, push);
+	}
 	return {
-		first: timed[0]?.slot ?? null,
+		first: plan.first,
 		inner: [...inner].map(([problem, push]) => [push, problem]),
-		last: timed.at(-1)?.length ?? null,
+		last: plan.last === null ? null : each * plan.last,
 	};
 }
 
@@ -273,6 +321,7 @@ export function expand(
 	// Repeats of bodies that play no bars (fermatas only) are bounded too.
 	const maxWork = workFor(share);
 	const maxApplied = directivesFor(share);
+	const maxPlaced = syllablesFor(share);
 	const { readable, unread } = shareOf(lines, share, maxWork);
 	// The return after a jump plays sections again: it reports only what the first pass did not.
 	const reported = new Set<string>();
@@ -448,6 +497,7 @@ export function expand(
 	let count = 0;
 	let work = 0;
 	let applied = 0;
+	let placed = 0;
 	let capped = false;
 	let openDepth = 0;
 	const nestedOpen = new Set<number>();
@@ -464,6 +514,8 @@ export function expand(
 		work: () => "its repeats play too many times",
 		directives: () =>
 			`its directive lines are applied too many times (${maxApplied.toLocaleString("en-US")})`,
+		syllables: () =>
+			`its sung words place too many syllables (${maxPlaced.toLocaleString("en-US")})`,
 	};
 	/** Stop playing, saying why: the bar cap, the verses sung again, repeats that play too much, directive lines applied too often, or a part's lines. */
 	const stop = (line: number, why: "bars" | keyof typeof reasons = "work") => {
@@ -530,10 +582,11 @@ export function expand(
 		bar: p.bar,
 		...where,
 	});
-	/** The bar with the words it sings here, if any (grammar 7.7). */
-	const sung = (bar: PlayedBar, p: Extract<Played, { kind: "bar" }>, line: number): PlayedBar => {
-		const lyrics = sing?.(bar, sourceOf(p, line));
-		return lyrics ? { ...bar, lyrics } : bar;
+	/** The syllable budget, charged as each placing is made. */
+	const charge: Charge = (n) => {
+		if (placed + n > maxPlaced) return false;
+		placed += n;
+		return true;
 	};
 	/** How long the slot played just before is, in whole notes; null after a fermata or at the start. */
 	const before: { length: number | null } = { length: null };
@@ -544,7 +597,8 @@ export function expand(
 		pushReported.add(key);
 		error(line, problem, PUSH_MARKS[push ?? "eighth"]);
 	};
-	const pushesOf = perWritten(pushesIn);
+	const planOf = remembered(pushPlan);
+	const pushesOf = perWritten((slots: Slot[], meter: Meter) => pushesIn(planOf(slots), meter));
 	/** Each push takes its time from the slot played just before it (grammar 2.8). */
 	const checkPushes = (bar: PlayedBar) => {
 		const { first, inner, last } = pushesOf(bar.slots, bar.meter);
@@ -563,17 +617,24 @@ export function expand(
 		sungBefore.has(p) ? (sing?.verses(bar, sourceOf(p, line)) ?? 0) : 0;
 	/** Each output bar's charge for its verses, so a bar `->` cuts gives its charge back to the message. */
 	const charged = new WeakMap<PlayedBar, number>();
-	/** A bar as played and sung: its checks and its words, once the budget has room for it. */
-	const playBar = (p: Extract<Played, { kind: "bar" }>, line: number): PlayedBar | null => {
+	/** A bar as played and sung: its checks and its words, once the budgets have room for it; else the budget it would pass. */
+	const playBar = (
+		p: Extract<Played, { kind: "bar" }>,
+		line: number,
+	): PlayedBar | "verses" | "syllables" => {
 		const bar = barOf(p, line);
 		const again = replayedVerses(p, bar, line);
-		if (work + again > maxWork) return null;
+		if (work + again > maxWork) return "verses";
+		// The words are placed first: a bar whose placing the budget refuses sings nothing and does not play.
+		const words = sing?.(bar, sourceOf(p, line), charge);
+		if (words === null) return "syllables";
 		work += again;
 		againSung += again;
 		sungBefore.add(p);
 		checkSlots(p, bar.meter, line);
 		checkPushes(bar);
-		const played = sung(bar, p, line);
+		const lyrics = words?.();
+		const played = lyrics ? { ...bar, lyrics } : bar;
 		if (again) charged.set(played, again);
 		return played;
 	};
@@ -588,7 +649,7 @@ export function expand(
 		}
 		if (count >= maxBars) return stop(line, "bars");
 		const played = playBar(p, line);
-		if (!played) return stop(line, "verses");
+		if (typeof played === "string") return stop(line, played);
 		count++;
 		out.push({ kind: "bar", bar: played });
 	};

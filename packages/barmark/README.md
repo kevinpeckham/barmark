@@ -237,6 +237,14 @@ an object. It has two kinds of field:
 - **`diagnostics`:** every error and warning, with its line. `parseChart`
   never throws; a chart with errors still parses what it can.
 
+**Limits.** Playing a chart out stops at 10,000 played bars
+(`MAX_EXPANDED_BARS`) and at 1,000,000 placed syllables
+(`MAX_PLACED_SYLLABLES`: a verse is placed once for each meter and hold it
+is sung in), each divided evenly between a chart's parts and their lines.
+Past either, the parse keeps the bars played so far and adds one error,
+"expansion stopped …", on the line where play stopped. Repeats that play
+too often and directive lines applied too often stop it the same way.
+
 The parse is tens to hundreds of times the size of the text, a few
 kilobytes for each bar played: a 700-byte song whose repeats and replays
 play out parses to about 170 KB of JSON. Its shape follows this

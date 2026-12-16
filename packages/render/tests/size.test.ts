@@ -148,11 +148,26 @@ const ROOT = join(import.meta.dir, "../../..");
  * chart's place, and loops in place of spreads that overflowed the stack.
  * Then 61,497 (11 more) for the parser, 2026-12-16: every `%` after one
  * written bar shares one copy of its slots (`previous.copy` in `expand`).
- * Then 61,602 (105 more) for the renderer, 2026-12-16: a tutti bar's parts'
- * slots arrays compared slot by slot before as text, each pair once
- * (`playedApart`, `alike`), not once a play.
+ * Then 61,765 (268 more) for the parser, 2026-12-16: a bar's slots and
+ * their shares read once for every meter it plays in (`sharesOf`,
+ * `onsetsIn`, the pushes' `pushPlan`, the words' `carriedBy`). Then
+ * 62,113 (348 more) once play stops at a budget of placed syllables
+ * (`MAX_PLACED_SYLLABLES`: the count of what a bar would place, its stop
+ * and its message). Then 62,149 (36 more) once the budget is charged
+ * where each placing is made (`writtenIn`, `choose`), and a bar's words
+ * are placed before they are sung (the singing `Sing` returns). Then
+ * 62,203 (54 more) once a row's syllables find the notes they fall on in
+ * one walk of both (`startsNote`). Then 62,141 (62 fewer) once one
+ * helper remembers what is made once per written thing (`remembered`).
+ * Then 62,235 (94 more) once a bar's shares are kept as its slots in one
+ * array with no record each, a bar with nothing to time keeps nothing,
+ * and a parse's voices share what a bar gives them (`sharesOf`,
+ * `carriedBy`, `voicesFor`).
+ * Then 62,338 (103 more) for the renderer, the same day: a tutti bar's
+ * parts' slots arrays compared slot by slot before as text, each pair
+ * once (`playedApart`, `alike`), not once a play; 105 alone, on main.
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (54,852) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (55,588) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -175,7 +190,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 54_852;
+const BEFORE_DIAGRAMS = 55_588;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -242,7 +257,8 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 61,602 bytes gzipped (a limit re-anchored at 54,852 before chord diagrams, plus their 6,750 budget)", async () => {
+const bytesOf = (n: number) => n.toLocaleString("en-US");
+test(`the element is at most ${bytesOf(BEFORE_DIAGRAMS + BUDGET)} bytes gzipped (a limit re-anchored at ${bytesOf(BEFORE_DIAGRAMS)} before chord diagrams, plus their ${bytesOf(BUDGET)} budget)`, async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);

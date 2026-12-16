@@ -9,6 +9,27 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- **Expansion stops once a chart's words would place more than a million
+  syllables** (`MAX_PLACED_SYLLABLES`, exported beside
+  `MAX_EXPANDED_BARS`; the README's new "Limits" paragraph states both). A verse is placed again in every
+  meter and hold state its bars play in, since its syllables' onsets
+  differ in each, and the parse keeps every placing: one bar of a
+  100,000-syllable verse replayed in 128 meters (202 KB) took 2.4 s and
+  1.3 GB and kept 12.9 million syllables, and with a row opening with `/`
+  (placed once for each thing it can begin holding) 3.9 s and 2.3 GB.
+  Such a chart now stops with an error, "expansion stopped after N bars:
+  its sung words place too many syllables (1,000,000)", on the line of the
+  bar that would pass it, before that bar's syllables are placed: about
+  0.3 s and 210 MB. Plays that place a verse alike (a repeat, a replay in
+  the same meter) share one placing and count once, so a verse sung on
+  every pass costs nothing more. A placing made for a play that does not
+  sing it (a bar's notes under a replay with its own row) counts too. A chart of several parts shares the
+  budget between its streams as it shares the 10,000-bar cap. The
+  examples and fixtures place at most 66 syllables; a chart just under
+  the budget parses in about 0.2 s and 165 MB.
+
 ### Fixed
 
 - **Many `%` bars after a long bar no longer take seconds and
@@ -33,6 +54,28 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
   now share one row, read once: the same chart takes under 10 ms beyond
   the parse. The rows are the same; only bars that share a `slots` array
   may now share their row too: treat the rows as read-only.
+- **A long bar played in many meters no longer takes seconds.** Each
+  meter a bar was played in (by `%` bars after `time:` lines, or by its
+  section replayed under them) timed all its slots again twice, for its
+  pushes and for its words, though only the pushes and the syllables
+  need it: one bar of 48,500 chords then 128 meters each with a `%` bar
+  (99 KB) took 3.4 to 4.5 s and 210 MB. A bar's slots are now read once,
+  and a meter costs its pushes and, for a melody or syllables on its
+  notes, one plain pass: the chart takes about 0.6 s and 140 MB. The
+  parse is the same.
+- **A long melody under a long lyric row no longer takes a minute.**
+  Whether each syllable falls where the voice starts a note was found by
+  searching every note's onset, so a voice of 12,500 notes under a row of
+  25,000 syllables cost about 0.8 s in each meter the bar played in, sung
+  or not: replayed in 124 meters (102 KB) it took 97 s, and three verses
+  over the same notes in five meters 20 s. The syllables and the onsets
+  are now walked once together, with the same answers: 0.45 s and 0.15 s.
+  A verse no pass sings is still checked in each meter, since where its
+  syllables fall near a note can differ from one meter to the next; the
+  check now costs the verse's length and the notes before each of its
+  cells, so many short verses under one long bar still cost verses times
+  notes in each meter (2,400 verses under 12,500 notes in 124 meters,
+  101 KB: about 3 s, where it took 7 s).
 
 ## [0.30.1] - 2026-12-15
 

@@ -750,6 +750,110 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### A bar in many meters timed all its slots again in each, and a verse was kept in each (2026-12-16, `barmark`)
+
+- **The symptom.** One bar of 48,500 chords, then 128 `time:` lines each
+  with a `| % |` (99 KB), took 3.4 to 4.5 s and 210 MB in `parseChart`;
+  the same bar replayed by its heading under each meter took 3.4 s.
+- **The cause.** Measured with `bun --cpu-prof`: about half in the
+  pushes (`pushesIn`) and half in the words on notes (`writtenBar`'s
+  `onNotes`), each calling `slotTimes` once per meter, which built a
+  timed object and a group's shares for every slot. The caches were
+  right to key on the slots and the meter (a slot's length is a different
+  float in each), but nothing in the walk except the final multiply
+  depends on the meter. The pedal's cache keys on the slots alone.
+- **The fix.** `sharesOf` (`shares.ts`) reads a bar's simple slots and
+  their shares once; `slotTimes` is that and `timesIn`, with the same
+  arithmetic in the same order, so every onset and length is the same
+  float. The pushes keep only each pushed slot's neighbour's share and
+  the last slot's (`pushPlan`, `expand.ts`), so a meter costs its pushes;
+  the words keep the shares and the notes' syllables (`carriedBy`,
+  `verses.ts`) and time them in one plain pass (`onsetsIn`). The chart
+  now takes about 0.6 s and 140 MB. Test:
+  `tests/chart/meter-replays-scale.test.ts` counts reads of the bar's
+  slots through a `Proxy` (64 meters: 136,001 reads before, 10,001 after,
+  as many as for one meter).
+- **What is left.** A melody's onsets and the syllables on its notes are
+  still timed once per meter: their values differ in each, and the
+  syllables are kept in the parse.
+- **And the reading itself was kept once for every singer.** Found by
+  Vercel's Security Review on the pull request, after two rounds of our
+  own review had not looked there: `sharesOf` made a record for every
+  slot, each voice kept its own reading of every bar it played
+  (`carriedOf`), and the voices of a parse all live until its last stream
+  has played. 1,000 singing parts over one tutti bar of 8,000 chords
+  (65 KB) held eight million records: 744 MB at its peak where main took
+  124 MB, since main kept only what the bar's notes gave, which was
+  nothing. Three changes: a bar's shares are its slots in one array, with
+  a second array of shares only when it has a group (`Shared`); a bar
+  with no note and no syllable keeps nothing for its words
+  (`carriedBy`), so each singer's own copy of a `%` costs nothing either;
+  and the voices of one parse share what a bar gives them (`voicesFor`).
+  The same chart now peaks at 102 MB and parses in 0.6 s (main: 5.1 s);
+  400 singers over 5,000 notes and a `%` peak at 189 MB (main 179 MB,
+  300 MB before the change). The lesson is the one the renderer's kept
+  text taught the same day: a cache made to save time is memory held for
+  as long as its owner lives, so count the owners. Test:
+  `tests/chart/singers-shared-bar.test.ts`: what a reading keeps, looked
+  at (`carriedBy`, `sharesOf`), and twenty voices' readings of one bar
+  counted through a `Proxy` (once, not twenty times). Its first version
+  counted the heap's live objects after a collection (`bun:jsc`), which
+  showed the fault clearly (39,805 more objects for 2,000 more chords)
+  and then failed 12 runs of 30 in review with nothing wrong: what a
+  collection leaves depends on what ran before it. Measure memory to
+  find a fault; hold the fix with something that counts.
+- **The verses, the same family, refused.** A sung verse is placed again
+  for every meter and hold state its bar plays in, and the parse keeps
+  every placing: a 100,000-syllable verse replayed in 128 meters (202 KB)
+  kept 12.9 million syllables, 1.3 GB; opening with `/`, 25.7 million and
+  2.3 GB. Plays that place a verse alike already shared one array (a
+  `x 2000` repeat holds 200 million played syllables in 19 MB), and a
+  syllable's own `syllable` object is already the written one; what
+  differs between meters is each `PlayedSyllable`'s `at`, so the parse
+  really holds plays times syllables distinct values. Expansion now stops
+  at `MAX_PLACED_SYLLABLES` (1,000,000, shared between streams like the bar
+  cap), charged where a placing is made: `writtenIn` charges a bar's
+  notes' syllables before it places them in a new meter, and `choose`
+  charges a row's cells not yet read in this meter and hold, a syllable
+  for each lyric slot, before it reads any; a refusal leaves the bar
+  unsung and unplayed (`Sing` places first and returns the singing). A
+  first version asked a dry run (`Sing.placing`) what a bar would place
+  and charged only what that play sang: review found the notes placed
+  under a replay with its own row (which they do not sing under) made
+  uncounted, and a bare replay in the same meter then sang them for
+  nothing (5.2 million kept from 250 KB, 1.44 s, 491 MB, no diagnostic).
+  What is charged is now at least what is made, by construction: the
+  notes exactly, a cell at most one syllable per slot (`onBeats` returns
+  at most one per slot). The tests hold it: `PLACED` counts every
+  placing as it is made, and at the stop it is at most the budget.
+  Surprise: a hold state is part of the key, so the budget sees a `/` row
+  twice per meter, as the memory did. Test:
+  `tests/chart/placed-syllables.test.ts` (the exact error, the bypasses,
+  shared placings counted once, parts sharing the budget, nothing made
+  past it).
+- **And a melody under a row searched every onset for every syllable.**
+  `onBeats` asked `onsets.some(near)` for each syllable: 12,500 notes
+  under 25,000 syllables cost 0.8 s per meter (97 s for 124 meters, a
+  verse no pass sings; three verses, 20 s in five). Both lists only grow,
+  so `startsNote` walks them together: an onset at least the tolerance
+  below one syllable is below every later one, and the first that is not
+  is the only candidate. Its answers were compared with the search over
+  24.6 million syllables from `slotTimes` in all 128 meters (7,242 of
+  them near an onset without equalling it): no difference. Test:
+  `tests/chart/onsets-scale.test.ts` (onset reads through a `Proxy`:
+  6,001,000 searched, under 12,000 walked). Why a verse no pass sings is
+  read in every meter at all: its warning names the first syllable that
+  misses a note, and the tolerance is absolute, so a gap under it in
+  1/16 is 256 times as wide in 32/2: 8,000 syllables over 8,001
+  notes warn of "s1" in 32/2 and also of "s2" in 1/16. Reading it once
+  would drop a warning, so it is read in each meter, now in linear time,
+  and kept in none (the same test holds the two warnings). Left: each
+  cell's walk starts at its bar's first onset, so many verses under one
+  long bar still cost verses times notes in each meter: 2,400 verses
+  `/ a` under 12,500 notes in 124 meters (101 KB) take about 3 s (7.3 s
+  before), 6,000 under 31,000 (251 KB) 16 s. Starting each cell's walk
+  by a binary search would remove it.
+
 ### A tutti bar's parts were compared as text on every play (2026-12-16, `@barmark/render`)
 
 - **The symptom.** A chart of two parts whose long bar is repeated many
