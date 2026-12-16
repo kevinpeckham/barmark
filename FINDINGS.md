@@ -805,6 +805,23 @@ showed the rule needed refining.
   `tests/chart/placed-syllables.test.ts` (the exact error, the bypasses,
   shared placings counted once, parts sharing the budget, nothing made
   past it).
+- **And a melody under a row searched every onset for every syllable.**
+  `onBeats` asked `onsets.some(near)` for each syllable: 12,500 notes
+  under 25,000 syllables cost 0.8 s per meter (97 s for 124 meters, a
+  verse no pass sings; three verses, 20 s in five). Both lists only grow,
+  so `startsNote` walks them together: an onset at least the tolerance
+  below one syllable is below every later one, and the first that is not
+  is the only candidate. Its answers were compared with the search over
+  24.6 million syllables from `slotTimes` in all 128 meters (7,242 of
+  them near an onset without equalling it): no difference. Test:
+  `tests/chart/onsets-scale.test.ts` (onset reads through a `Proxy`:
+  6,001,000 searched, under 12,000 walked). Why a verse no pass sings is
+  read in every meter at all: its warning names the first syllable that
+  misses a note, and the tolerance is absolute, so a gap under it in
+  1/16 is 256 times as wide in 32/2: 8,000 syllables over 8,001
+  notes warn of "s1" in 32/2 and also of "s2" in 1/16. Reading it once
+  would drop a warning, so it is read in each meter, now in linear time,
+  and kept in none (the same test holds the two warnings).
 
 ### Passes written out copied, and replays searched, everything written before them (2026-12-16, `@barmark/musicxml`)
 

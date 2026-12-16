@@ -52,6 +52,16 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
   and a meter costs its pushes and, for a melody or syllables on its
   notes, one plain pass: the chart takes about 0.6 s and 140 MB. The
   parse is the same.
+- **A long melody under a long lyric row no longer takes a minute.**
+  Whether each syllable falls where the voice starts a note was found by
+  searching every note's onset, so a voice of 12,500 notes under a row of
+  25,000 syllables cost about 0.8 s in each meter the bar played in, sung
+  or not: replayed in 124 meters (102 KB) it took 97 s, and three verses
+  over the same notes in five meters 20 s. The syllables and the onsets
+  are now walked once together, with the same answers: 0.45 s and 0.15 s.
+  A verse no pass sings is still checked in each meter, since where its
+  syllables fall near a note can differ from one meter to the next; the
+  check now costs its length.
 
 ## [0.30.1] - 2026-12-15
 

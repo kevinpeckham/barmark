@@ -275,7 +275,24 @@ function singingRows(group: Group, notes: boolean, diagnostics: ChartDiagnostic[
 }
 
 /** Within a rounding error: onsets are sums of fractions of a bar. */
-const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+const NEAR = 1e-9;
+
+/**
+ * Whether a note starts at each onset asked, `Math.abs(o - at) < NEAR` for
+ * some onset `o`, in one walk of both lists: the onsets and the onsets
+ * asked both only grow (sums of lengths none negative). An onset at least
+ * NEAR below one asked is below every later one too, so it is passed for
+ * good; the first not passed is the only one that can be near, since every
+ * later onset is further above. Each answer is exactly the search's.
+ */
+export function startsNote(onsets: number[]): (at: number) => boolean {
+	let i = 0;
+	return (at) => {
+		while (i < onsets.length && (onsets[i] as number) - at <= -NEAR) i++;
+		const o = onsets[i];
+		return o !== undefined && o - at < NEAR;
+	};
+}
 
 /** A bar's slots as its words read them in any meter: their shares, and the syllables its notes carry, in order. */
 type Carried = { shared: Shared<SimpleSlot>; syllables: Syllable[] };
@@ -314,7 +331,7 @@ const HELD_INDEX: Record<Held, number> = { sung: 0, breath: 1, start: 2 };
  * `orphan` says a `/` over a new note found nothing to hold. `ends` is
  * what the cell leaves held.
  */
-function onBeats(
+export function onBeats(
 	cell: LyricSlot[],
 	meter: Meter,
 	onsets: number[],
@@ -322,8 +339,9 @@ function onBeats(
 ): { syllables: PlayedSyllable[]; orphan: boolean; ends: Held } {
 	let state = held;
 	let orphan = false;
+	const noteAt = startsNote(onsets);
 	const syllables = slotTimes(cell, meter).flatMap(({ slot, at }): PlayedSyllable[] => {
-		const note = onsets.some((o) => near(o, at));
+		const note = noteAt(at);
 		if (slot.kind === "syllable") {
 			state = "sung";
 			return [{ at, syllable: slot.syllable, note }];

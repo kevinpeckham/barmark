@@ -155,9 +155,11 @@ const ROOT = join(import.meta.dir, "../../..");
  * (`MAX_PLACED_SYLLABLES`: the count of what a bar would place, its stop
  * and its message). Then 62,149 (36 more) once the budget is charged
  * where each placing is made (`writtenIn`, `choose`), and a bar's words
- * are placed before they are sung (the singing `Sing` returns).
+ * are placed before they are sung (the singing `Sing` returns). Then
+ * 62,203 (54 more) once a row's syllables find the notes they fall on in
+ * one walk of both (`startsNote`).
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (55,399) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (55,453) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -180,7 +182,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 55_399;
+const BEFORE_DIAGRAMS = 55_453;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
