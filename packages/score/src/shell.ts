@@ -17,8 +17,9 @@ export const decodeCarried = (text: string) =>
 export const scoreShell = (grid: string, view: ScoreView) =>
 	`<style>${stylesheet}${switchStyles}${scoreStyles}${loadingStyles}</style>${switchHtml(view)}<div class="bms-grid">${grid}</div><div class="bms-pane" hidden></div>`;
 
-/** A chart that could not be loaded, drawn where the grid would be, as `<barmark-chart>` draws it. */
-export function gridError(message: string, theme: string): string {
-	const m = escapeHtml(message);
-	return `<div class="bm-chart" data-theme="${escapeHtml(theme)}"><div class="bm-error" title="${m}"><code></code><span class="bm-sr">Error: ${m}</span></div></div>`;
-}
+/**
+ * A chart that could not be loaded, drawn where the grid would be, as `<barmark-chart>` draws
+ * it: the message in the error line's box, shown, and said once.
+ */
+export const gridError = (message: string, theme: string) =>
+	`<div class="bm-chart" data-theme="${escapeHtml(theme)}"><div class="bm-error"><span class="bm-sr">Error: </span><code>${escapeHtml(message)}</code></div></div>`;
