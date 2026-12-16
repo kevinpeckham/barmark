@@ -23,7 +23,8 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
   bar that would pass it, before that bar's syllables are placed: about
   0.3 s and 210 MB. Plays that place a verse alike (a repeat, a replay in
   the same meter) share one placing and count once, so a verse sung on
-  every pass costs nothing more. A chart of several parts shares the
+  every pass costs nothing more. A placing made for a play that does not
+  sing it (a bar's notes under a replay with its own row) counts too. A chart of several parts shares the
   budget between its streams as it shares the 10,000-bar cap. The
   examples and fixtures place at most 66 syllables; a chart just under
   the budget parses in about 0.2 s and 165 MB.

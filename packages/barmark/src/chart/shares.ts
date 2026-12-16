@@ -82,20 +82,16 @@ export function slotTimes<T extends Member>(
  */
 export function perWritten<K extends object, T>(
 	make: (written: K, meter: Meter) => T,
-): ((written: K, meter: Meter) => T) & { has(written: K, meter: Meter): boolean } {
+): (written: K, meter: Meter) => T {
 	const seen = new WeakMap<K, Map<string, T>>();
-	const keyOf = (meter: Meter) => `${meter.n}/${meter.d}`;
-	const get = (written: K, meter: Meter) => {
+	return (written, meter) => {
 		let byMeter = seen.get(written);
 		if (!byMeter) {
 			byMeter = new Map();
 			seen.set(written, byMeter);
 		}
-		const key = keyOf(meter);
+		const key = `${meter.n}/${meter.d}`;
 		if (!byMeter.has(key)) byMeter.set(key, make(written, meter));
 		return byMeter.get(key) as T;
 	};
-	/** Whether `make` has already made it, with no other effect. */
-	const has = (written: K, meter: Meter) => seen.get(written)?.has(keyOf(meter)) === true;
-	return Object.assign(get, { has });
 }

@@ -37,16 +37,19 @@ export type BarSource = {
 	passes: number | null;
 	replay: number | null;
 };
+/** Charge the syllable budget for `n` syllables about to be placed: false, charging nothing, when it has no room. */
+export type Charge = (n: number) => boolean;
 /**
- * The words a played bar sings, given where it comes from; undefined when
- * none. `verses` says how many it would sing, and `placing` how many
- * syllables singing it would place that no earlier play placed, each with
- * no other effect, so the budgets are checked before a bar is sung.
+ * The words a played bar sings, given where it comes from: it places what
+ * no earlier play placed, charging each placing before making it, and
+ * returns the singing, which gives the words (undefined when none); null,
+ * with nothing sung, when the budget refuses a placing. `verses` says how
+ * many it would sing, with no other effect, so that budget is checked
+ * before a bar is sung.
  */
 export type Sing = {
-	(bar: PlayedBar, from: BarSource): PlayedBar["lyrics"];
+	(bar: PlayedBar, from: BarSource, charge: Charge): (() => PlayedBar["lyrics"]) | null;
 	verses(bar: PlayedBar, from: BarSource): number;
-	placing(bar: PlayedBar, from: BarSource): number;
 };
 
 /** Nested repeats multiply; expansion stops here rather than run away. */
@@ -579,10 +582,11 @@ export function expand(
 		bar: p.bar,
 		...where,
 	});
-	/** The bar with the words it sings here, if any (grammar 7.7). */
-	const sung = (bar: PlayedBar, p: Extract<Played, { kind: "bar" }>, line: number): PlayedBar => {
-		const lyrics = sing?.(bar, sourceOf(p, line));
-		return lyrics ? { ...bar, lyrics } : bar;
+	/** The syllable budget, charged as each placing is made. */
+	const charge: Charge = (n) => {
+		if (placed + n > maxPlaced) return false;
+		placed += n;
+		return true;
 	};
 	/** How long the slot played just before is, in whole notes; null after a fermata or at the start. */
 	const before: { length: number | null } = { length: null };
@@ -629,15 +633,16 @@ export function expand(
 		const bar = barOf(p, line);
 		const again = replayedVerses(p, bar, line);
 		if (work + again > maxWork) return "verses";
-		const placing = sing?.placing(bar, sourceOf(p, line)) ?? 0;
-		if (placed + placing > maxPlaced) return "syllables";
-		placed += placing;
+		// The words are placed first: a bar whose placing the budget refuses sings nothing and does not play.
+		const words = sing?.(bar, sourceOf(p, line), charge);
+		if (words === null) return "syllables";
 		work += again;
 		againSung += again;
 		sungBefore.add(p);
 		checkSlots(p, bar.meter, line);
 		checkPushes(bar);
-		const played = sung(bar, p, line);
+		const lyrics = words?.();
+		const played = lyrics ? { ...bar, lyrics } : bar;
 		if (again) charged.set(played, again);
 		return played;
 	};

@@ -12,6 +12,7 @@ import { expect, test } from "bun:test";
 import { MAX_PLACED_SYLLABLES } from "../../src/chart/expand.js";
 import { extractPart, parseChart } from "../../src/chart/parse.js";
 import type { ChartParse } from "../../src/chart/types.js";
+import { PLACED } from "../../src/chart/verses.js";
 
 const VOICE = "part: V = Voice, instrument: voice";
 
@@ -43,6 +44,13 @@ function held(p: ChartParse): { placed: number; sung: number } {
 	return { placed, sung };
 }
 
+/** A chart parsed, and how many syllables its parse placed, kept in it or not: never more than the budget. */
+function parsed(text: string): { p: ChartParse; made: number } {
+	const before = PLACED.syllables;
+	const p = parseChart(text);
+	return { p, made: PLACED.syllables - before };
+}
+
 const errors = (p: ChartParse) =>
 	p.diagnostics.filter((d) => d.severity === "error").map((d) => `${d.line} ${d.message}`);
 
@@ -53,12 +61,14 @@ test("the budget is a million syllables", () => {
 test("a verse placed in more meters than the budget holds stops play, before the placing past it", () => {
 	// 129 plays in 128 meters (4/4 first, and again as the fourth replay, which shares its placing):
 	// 8,000 syllables in each would place 1,024,000. The 126th bar fills the budget; the next is past it.
-	const p = parseChart(sung(8_000, 128));
+	const { p, made } = parsed(sung(8_000, 128));
 	expect(errors(p)).toEqual([
 		"2 expansion stopped after 126 bars: its sung words place too many syllables (1,000,000)",
 	]);
 	expect(p.bars).toHaveLength(126);
 	expect(held(p).placed).toBe(MAX_PLACED_SYLLABLES);
+	// Nothing past the budget was made: the bar it refused placed nothing.
+	expect(made).toBe(MAX_PLACED_SYLLABLES);
 });
 
 test("a voice's verse counts alike", () => {
@@ -138,4 +148,36 @@ test("a row opening with / is placed again for each thing it can begin holding",
 		"2 expansion stopped after 376 bars: its sung words place too many syllables (1,000,000)",
 	]);
 	expect(held(p).placed).toBeLessThanOrEqual(MAX_PLACED_SYLLABLES);
+});
+
+/** A bar of `n` notes each carrying a syllable, then in each of 128 meters a replay with its own row (which the notes do not sing under), and `then`. */
+const replayedRows = (n: number, then: string[]) =>
+	[
+		"## A",
+		`| ${Array(n).fill("{C4}:a").join(" ")} |`,
+		"## Z",
+		"| C |",
+		...Array.from({ length: 128 }, (_, i) =>
+			[`time: ${meter(i)}`, "## A", "lyrics: | x |", ...then].join("\n"),
+		),
+	].join("\n");
+
+test("notes placed in a meter where they do not sing are charged, and a later play that sings them is not free", () => {
+	// Each replay with a row places the notes' syllables (kept for any play in that meter); the bare replay sings them.
+	const { p, made } = parsed(replayedRows(8_000, ["## A"]));
+	expect(errors(p)).toEqual([
+		"2 expansion stopped after 250 bars: its sung words place too many syllables (1,000,000)",
+	]);
+	expect(made).toBeLessThanOrEqual(MAX_PLACED_SYLLABLES);
+	expect(held(p).placed).toBeLessThanOrEqual(MAX_PLACED_SYLLABLES);
+});
+
+test("notes placed and never sung are charged too", () => {
+	const { p, made } = parsed(replayedRows(8_000, []));
+	// The parse keeps only the notes' first play, in 4/4, and each replay's one-syllable row.
+	expect(held(p).placed).toBe(8_000 + p.bars.length - 2);
+	expect(errors(p)).toEqual([
+		"2 expansion stopped after 126 bars: its sung words place too many syllables (1,000,000)",
+	]);
+	expect(made).toBeLessThanOrEqual(MAX_PLACED_SYLLABLES);
 });

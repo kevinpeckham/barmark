@@ -786,15 +786,25 @@ showed the rule needed refining.
   differs between meters is each `PlayedSyllable`'s `at`, so the parse
   really holds plays times syllables distinct values. Expansion now stops
   at `MAX_PLACED_SYLLABLES` (1,000,000, shared between streams like the bar
-  cap): `Sing.placing` says, with no other effect, how many lyric slots a
-  bar would place that no earlier play placed (its notes' syllables in a
-  new meter, each row's cell in a new meter or hold), and `playBar` checks
-  it beside the verses' budget, before singing. It counts a cell's slots,
-  not the syllables they make (a `/` over no note places none), so it is
-  an upper bound. Surprise: a hold state is part of the key, so the
-  budget sees a `/` row twice per meter, as the memory did. Test:
-  `tests/chart/placed-syllables.test.ts` (the exact error, shared
-  placings counted once, parts sharing the budget).
+  cap), charged where a placing is made: `writtenIn` charges a bar's
+  notes' syllables before it places them in a new meter, and `choose`
+  charges a row's cells not yet read in this meter and hold, a syllable
+  for each lyric slot, before it reads any; a refusal leaves the bar
+  unsung and unplayed (`Sing` places first and returns the singing). A
+  first version asked a dry run (`Sing.placing`) what a bar would place
+  and charged only what that play sang: review found the notes placed
+  under a replay with its own row (which they do not sing under) made
+  uncounted, and a bare replay in the same meter then sang them for
+  nothing (5.2 million kept from 250 KB, 1.44 s, 491 MB, no diagnostic).
+  What is charged is now at least what is made, by construction: the
+  notes exactly, a cell at most one syllable per slot (`onBeats` returns
+  at most one per slot). The tests hold it: `PLACED` counts every
+  placing as it is made, and at the stop it is at most the budget.
+  Surprise: a hold state is part of the key, so the budget sees a `/` row
+  twice per meter, as the memory did. Test:
+  `tests/chart/placed-syllables.test.ts` (the exact error, the bypasses,
+  shared placings counted once, parts sharing the budget, nothing made
+  past it).
 
 ### Passes written out copied, and replays searched, everything written before them (2026-12-16, `@barmark/musicxml`)
 

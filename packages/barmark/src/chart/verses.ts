@@ -1,6 +1,6 @@
 import { isBar, simpleSlots as slotsIn } from "./barLine.js";
-import type { BarSource, Sing } from "./expand.js";
-import { onsetsIn, perWritten, type Shared, sharesOf, slotTimes } from "./shares.js";
+import type { BarSource, Charge, Sing } from "./expand.js";
+import { onsetsIn, type Shared, sharesOf, slotTimes } from "./shares.js";
 import type {
 	ChartDiagnostic,
 	DeclaredPart,
@@ -297,6 +297,9 @@ function onNotes({ shared, syllables }: Carried, meter: Meter): PlayedSyllable[]
 	}));
 }
 
+/** How many syllables the parses so far have placed, as they place them: for the tests, which hold the budget to what was made. */
+export const PLACED = { syllables: 0 };
+
 const HELD: Syllable = { kind: "held" };
 
 /** What a row holds as a cell begins: a syllable, nothing after a breath, or nothing yet (its verse has sung nothing). */
@@ -506,9 +509,9 @@ function singing(
 	 * start, each row's cell (by the row, then its cell and what it holds
 	 * as it begins), and the rows already read over it.
 	 */
-	const writtenBar = perWritten((slots: Slot[], meter: Meter) => {
-		const read = carriedOf(slots);
+	const writtenBar = (read: Carried, meter: Meter) => {
 		const syllables = onNotes(read, meter);
+		PLACED.syllables += syllables.length;
 		const notes: Candidate | null = syllables.length
 			? {
 					verse: 1,
@@ -525,8 +528,25 @@ function singing(
 			cells: new Map<LyricsLine, Map<number, Candidate>>(),
 			checked: new Map<LyricsLine[], Set<number>>(),
 		};
-	});
+	};
 	type Written = ReturnType<typeof writtenBar>;
+	const written = new WeakMap<Slot[], Map<string, Written>>();
+	/** A written bar in a meter (`writtenBar`), made once; its notes' syllables are charged before they are placed: null when refused. */
+	const writtenIn = (slots: Slot[], meter: Meter, charge: Charge): Written | null => {
+		let byMeter = written.get(slots);
+		if (!byMeter) {
+			byMeter = new Map();
+			written.set(slots, byMeter);
+		}
+		const key = `${meter.n}/${meter.d}`;
+		const found = byMeter.get(key);
+		if (found) return found;
+		const read = carriedOf(slots);
+		if (!charge(read.syllables.length)) return null;
+		const made = writtenBar(read, meter);
+		byMeter.set(key, made);
+		return made;
+	};
 	const held = new WeakMap<LyricsLine, Held[]>();
 	const heldAt = (row: LyricsLine, i: number): Held => {
 		let each = held.get(row);
@@ -576,7 +596,9 @@ function singing(
 		const found = read.get(key);
 		if (found) return found;
 		const made = readRow(row, w, at, begins);
-		if (!checked) read.set(key, made);
+		if (checked) return made;
+		read.set(key, made);
+		PLACED.syllables += made.lyrics.syllables.length;
 		return made;
 	};
 	/**
@@ -651,48 +673,7 @@ function singing(
 		const replayed = from.replay === null ? undefined : rows.over(from.replay, from.line);
 		return { own: replayed ?? rows.over(null, from.line) ?? NO_ROWS, replayed: !!replayed };
 	};
-	/** The verses a pass sings: the notes' first, then the rows'. */
-	const choose = (
-		pick: ReturnType<typeof forPass>,
-		mine: Candidate | null,
-		w: Written,
-		at: number,
-	) => {
-		const chosen = pick.rows.map((row) => fromRow(row, w, at));
-		return pick.notes && mine ? [mine, ...chosen] : chosen;
-	};
-	/** What a pass leaves behind: a silent pass warns, the notes' verse is marked sung or not, holds and rows move on. */
-	const played = (bar: PlayedBar, from: BarSource, mine: Candidate | null, chosen: Candidate[]) => {
-		const notesSung = mine !== null && chosen[0] === mine;
-		if (mine) noteNotes(bar, from, notesSung);
-		hold(bar, notesSung ? mine : null);
-		for (const c of chosen) sungRow(c);
-	};
-	const singBar = (bar: PlayedBar, from: BarSource): PlayedBar["lyrics"] => {
-		const { own, replayed } = rowsOver(from);
-		reached.set(own, Math.max(reached.get(own) ?? 0, from.passes ?? 1));
-		const w = writtenBar(bar.slots, bar.meter);
-		const mine = replayed || !who ? null : w.notes;
-		const over = versesOver(own);
-		const chosen = choose(forPass(over, mine !== null, from.pass), mine, w, from.bar);
-		checkRows(own, w, from.bar);
-		if ((mine || own.length) && !chosen.length) silent(over, mine !== null, from);
-		played(bar, from, mine, chosen);
-		return chosen.length ? chosen.map((c) => c.lyrics) : undefined;
-	};
-	/** What a bar would sing here: whether its notes sing, and the rows; with no effect on what is sung or warned. */
-	const pickHere = (bar: PlayedBar, from: BarSource) => {
-		const { own, replayed } = rowsOver(from);
-		const mine = !replayed && who !== null && carriedOf(bar.slots).syllables.length > 0;
-		const pick = forPass(versesOver(own), mine, from.pass);
-		return { notes: pick.notes && mine, rows: pick.rows };
-	};
-	/** How many verses a bar would sing here. */
-	const versesHere = (bar: PlayedBar, from: BarSource): number => {
-		const pick = pickHere(bar, from);
-		return (pick.notes ? 1 : 0) + pick.rows.length;
-	};
-	/** The lyric slots of each row's cells, counted once for each row. */
+	/** The lyric slots of each row's cells, counted once for each row: at most a syllable each. */
 	const sizes = new WeakMap<LyricsLine, number[]>();
 	const sizeOf = (row: LyricsLine, at: number) => {
 		let each = sizes.get(row);
@@ -705,21 +686,57 @@ function singing(
 		return each[at] ?? 0;
 	};
 	/**
-	 * How many syllables singing a bar here would place that no earlier play
-	 * placed (its notes' in a meter they have not played in, each row's cell
-	 * in a meter or hold it has not been read in, at most a syllable for each
-	 * of its lyric slots), with no other effect.
+	 * The verses a pass sings: the notes' first, then the rows'. The rows'
+	 * cells not yet read in this meter and hold are charged together, a
+	 * syllable for each of their slots, before any is read: null when refused.
 	 */
-	const placingHere = (bar: PlayedBar, from: BarSource): number => {
-		const pick = pickHere(bar, from);
-		const known = writtenBar.has(bar.slots, bar.meter);
-		const w = known ? writtenBar(bar.slots, bar.meter) : null;
-		let n = pick.notes && !known ? carriedOf(bar.slots).syllables.length : 0;
-		for (const row of pick.rows)
-			if (!w?.cells.get(row)?.has(keyOf(row, from.bar).key)) n += sizeOf(row, from.bar);
-		return n;
+	const choose = (
+		pick: ReturnType<typeof forPass>,
+		mine: Candidate | null,
+		w: Written,
+		at: number,
+		charge: Charge,
+	): Candidate[] | null => {
+		const unread = pick.rows.filter((row) => !readOver(row, w).has(keyOf(row, at).key));
+		if (!charge(unread.reduce((n, row) => n + sizeOf(row, at), 0))) return null;
+		const chosen = pick.rows.map((row) => fromRow(row, w, at));
+		return pick.notes && mine ? [mine, ...chosen] : chosen;
 	};
-	const sing: Sing = Object.assign(singBar, { verses: versesHere, placing: placingHere });
+	/** What a pass leaves behind: a silent pass warns, the notes' verse is marked sung or not, holds and rows move on. */
+	const played = (bar: PlayedBar, from: BarSource, mine: Candidate | null, chosen: Candidate[]) => {
+		const notesSung = mine !== null && chosen[0] === mine;
+		if (mine) noteNotes(bar, from, notesSung);
+		hold(bar, notesSung ? mine : null);
+		for (const c of chosen) sungRow(c);
+	};
+	/**
+	 * A bar's words as a pass sings them: placed first (what is new charged
+	 * before it is made: null, with nothing sung, when refused), then sung,
+	 * with the checks and the state that singing moves on.
+	 */
+	const singBar = (bar: PlayedBar, from: BarSource, charge: Charge) => {
+		const { own, replayed } = rowsOver(from);
+		const w = writtenIn(bar.slots, bar.meter, charge);
+		const mine = replayed || !who || !w ? null : w.notes;
+		const over = versesOver(own);
+		const chosen = w && choose(forPass(over, mine !== null, from.pass), mine, w, from.bar, charge);
+		if (!w || !chosen) return null;
+		return (): PlayedBar["lyrics"] => {
+			reached.set(own, Math.max(reached.get(own) ?? 0, from.passes ?? 1));
+			checkRows(own, w, from.bar);
+			if ((mine || own.length) && !chosen.length) silent(over, mine !== null, from);
+			played(bar, from, mine, chosen);
+			return chosen.length ? chosen.map((c) => c.lyrics) : undefined;
+		};
+	};
+	/** How many verses a bar would sing here, with no effect on what is sung or warned. */
+	const versesHere = (bar: PlayedBar, from: BarSource): number => {
+		const { own, replayed } = rowsOver(from);
+		const mine = !replayed && who !== null && carriedOf(bar.slots).syllables.length > 0;
+		const pick = forPass(versesOver(own), mine, from.pass);
+		return (pick.notes && mine ? 1 : 0) + pick.rows.length;
+	};
+	const sing: Sing = Object.assign(singBar, { verses: versesHere });
 	/**
 	 * The rows a stop left unsung: those never reached, and those reached in
 	 * a repeat with passes enough for their verse, whose pass the stop cut off.
@@ -815,13 +832,20 @@ export function withSing(part: DeclaredPart, who: Singers): DeclaredPart {
 /** Several voices' words on one line (verse order, then the voices' order), or none. */
 export function together(sings: Sing[]): Sing | undefined {
 	if (sings.length < 2) return sings[0];
-	const sing = (bar: PlayedBar, from: BarSource) => {
-		const all = sings.flatMap((s) => s(bar, from) ?? []);
-		return all.length ? all.sort((a, b) => a.verse - b.verse) : undefined;
+	/** Every voice places its words before any sings: one the budget refuses leaves the bar unsung. */
+	const sing = (bar: PlayedBar, from: BarSource, charge: Charge) => {
+		const ready: (() => PlayedBar["lyrics"])[] = [];
+		for (const s of sings) {
+			const words = s(bar, from, charge);
+			if (!words) return null;
+			ready.push(words);
+		}
+		return () => {
+			const all = ready.flatMap((words) => words() ?? []);
+			return all.length ? all.sort((a, b) => a.verse - b.verse) : undefined;
+		};
 	};
 	const verses = (bar: PlayedBar, from: BarSource) =>
 		sings.reduce((n, s) => n + s.verses(bar, from), 0);
-	const placing = (bar: PlayedBar, from: BarSource) =>
-		sings.reduce((n, s) => n + s.placing(bar, from), 0);
-	return Object.assign(sing, { verses, placing });
+	return Object.assign(sing, { verses });
 }
