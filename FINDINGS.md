@@ -750,6 +750,68 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### A tutti bar's parts were compared as text on every play (2026-12-16, `@barmark/render`)
+
+- **The symptom.** A chart of two parts whose long bar is repeated many
+  times, `Gtr |: +C×n :| xR` with `Pno.RH` and `Pno.LH` alike, drew
+  slowly with no refusal: n = 1,500, R = 3,333 (21 KB) took 4.4 to 9.7 s
+  in `renderChartUnwrapped` beyond the parse (an idle machine and a busy
+  one); n = 4,000, R = 2,500 (56 KB) 15 to 25 s; n = 15,000 (210 KB)
+  through `renderScoreHtml` was still running at 120 s. Both budgets
+  (`MAX_LAID`, `MAX_DRAWN`) count what is laid out and drawn, and the cost
+  was before either: the HTML was small.
+- **The cause.** `playedApart` in `model.ts`, run by `barsByLine` for
+  each line of each played bar before the layout, ran `JSON.stringify`
+  over the slots of every part sharing that line, to see whether a tutti
+  bar's parts play it differently (`%` or `/` on a tutti line, grammar
+  7.4). A CPU profile put 96% of the call in it (95% in `stringify`
+  itself): slots × plays × lines, although the parser gives a bar played
+  again the same `slots` arrays each time, and a part on its own line has
+  nothing to compare.
+- **The fix.** Each part's array is compared with the line's first
+  (`alike`): slot by slot by identity first, then, only if that differs,
+  as text, as before, so arrays with equal content stay alike and every
+  drawing is byte-identical. Each pair's answer is kept, a boolean, for
+  the one `barsByLine` call, so a bar played again is not read again.
+  A tutti `%` gives each part its own array holding the same slot
+  objects, so it is settled with no text at all.
+- **What surprised us.** The first version kept each array's text for
+  the whole call. A tutti `%` after a tutti bar makes one array per part
+  per copied bar, so the kept text was parts × copied bars × slots, about
+  320 bytes a `C`: 100 parts and 50 `| D×2,480 | % |` systems (250 KB) went
+  past 4 GB, where main, which freed each bar's text, peaked at 1 GB. Now
+  nothing but booleans is kept, one per pair of arrays compared, at most
+  one per part share the parse holds; text is written only for a pair
+  whose slots are different objects with equal content (parts that wrote
+  the same chords separately, then a tutti `%`), two arrays at a time and
+  once per pair, since successive `%` and every replay share their arrays.
+- **Figures on the final commit** (two runs each, a busy machine). The
+  three charts above: 0.1 to 0.2 s, 0.3 s and 0.7 s (96 to 225 MB). The
+  100-part `%` chart: at 102 KB 2.8 to 3.3 s and 244 to 252 MB (main
+  9.0 s, 431 MB), at 250 KB 6.4 to 8.3 s and 478 to 505 MB (main 23.8 s,
+  1.0 GB). 8,000 parts on their own lines, one bar each (300 KB): 5.0 to
+  5.3 s and about 200 MB, main 5.2 s and 205 MB.
+- **Tests and checks.** `packages/render/tests/played-apart.test.ts`
+  counts the characters `JSON.stringify` writes in the layout: none for
+  parts on their own lines (10.4 million on main) or for tutti `%` copies
+  in 40 parts (64,402 with the slot-by-slot walk undone), and the same for
+  50 and 100 plays of a tutti bar played apart (3.3 and 6.6 million on
+  main). No public entry takes a parse, so the slots' own reads are not
+  counted. Byte-identical to main over the fixtures, `examples/` and
+  6,000 generated charts under four to six option sets each (1,135 with a
+  tutti bar played apart, 237 with arrays of equal content that are
+  different objects on one line); the old and new decision agree on
+  2,000,000 hand-built bars (null and missing parts and slots, holes,
+  `NaN`, key order, `toJSON`). The element grew 105 bytes gzipped.
+- **What remained.** The 100-part `%` chart is still parts × slots, in
+  the parse: about 71% of the call is barmark's `expand`
+  (`checkPushes`, `slotTimes`, `memberShares`, once per part and slot of
+  each bar), the rest drawing. The renderer itself reads each part's copy
+  once, slot by slot, as the parser made it. Every other neighbour (one
+  part, three lines a part, tutti `%` and `/`, a heading replay, `%`
+  bars, lyric rows, diagrams, `renderScoreHtml`) ran 4,000 slots × 2,500
+  plays in under 0.4 s.
+
 ### Helpers still read every played bar's slots after the parse shared them (2026-12-16, `barmark`, `@barmark/score`)
 
 - **The symptom.** Once every `%` after one written bar shared one
