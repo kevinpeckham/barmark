@@ -753,7 +753,7 @@ showed the rule needed refining.
 ### A `%` copied its bar, and every cache keyed on the copy missed (2026-12-16, `barmark`)
 
 - **The symptom.** One bar of 20,000 chords then 5,000 `%` bars (60 KB)
-  parsed in about 19 s with a 2 GB peak; with 2,000 `%` after a bar of
+  parsed in about 20 s with a 2 GB peak; with 2,000 `%` after a bar of
   20,000 groups or melody notes with syllables, 45 to 53 s and 4 GB.
 - **The cause.** `simile` in `expand.ts` made each `%` its own
   `slots.map(unsung)`. The copying was the small part (about 3% of the

@@ -2,7 +2,7 @@
  * A written `%` plays the bar before it again: every `%` after one written
  * bar shares one copy of its slots, so a chart's parse costs its written
  * size plus its played bars, never their product (one bar of 20,000
- * chords then 5,000 `%`, 60 KB, took 26 s and 2 GB).
+ * chords then 5,000 `%`, 60 KB, took about 20 s and 2 GB).
  */
 import { describe, expect, test } from "bun:test";
 import { growth, TIMING_TIMEOUT } from "../../../../test-support/growth.js";
