@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-15
+
 ### Fixed
 
 - The size check before a score is engraved (`scoreCost`, run first by
@@ -491,7 +493,8 @@ First release.
   needs no config; Vite 7 needs `optimizeDeps.exclude` and
   `worker.format: "es"`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.2...HEAD
+[0.12.2]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.1...score-v0.12.2
 [0.12.1]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.0...score-v0.12.1
 [0.12.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.11.1...score-v0.12.0
 [0.11.1]: https://github.com/kevinpeckham/barmark/compare/score-v0.11.0...score-v0.11.1

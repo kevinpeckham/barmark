@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-15
+
 ### Changed
 
 - **The lyric rows `importMidi` writes, and the bar lines over them,
@@ -355,7 +357,8 @@ package uses [semantic versioning](https://semver.org/).
   bar, shorter than one, from its downbeat). Needs barmark 0.21.0
   (`PlayedBar.time`).
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/midi-v0.5.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/midi-v0.6.0...HEAD
+[0.6.0]: https://github.com/kevinpeckham/barmark/compare/midi-v0.5.0...midi-v0.6.0
 [0.5.0]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.4...midi-v0.5.0
 [0.4.4]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.3...midi-v0.4.4
 [0.4.3]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.2...midi-v0.4.3
