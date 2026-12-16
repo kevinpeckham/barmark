@@ -9,6 +9,20 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Many `%` bars after a long bar no longer take seconds and
+  gigabytes.** Each `%` made its own copy of the bar it repeats, and the
+  parse then read every copy's slots again for its pushes, its pedal and
+  its words, so the cost was the bar's slots times the `%` bars: one bar
+  of 20,000 chords then 5,000 `%` (60 KB) took about 19 s and 2 GB, and
+  with groups or a melody's syllables in the bar, 2,000 `%` took 45 to
+  53 s and 4 GB. Every `%` after one written bar now shares one copy,
+  read once, as a bar played again by a repeat already was: the 60 KB
+  chart takes 0.3 to 0.5 s and about 110 MB. The parse is the same; only
+  the `%` bars' `slots` are now one shared array, so treat them as
+  read-only, as for repeated bars.
+
 ## [0.30.1] - 2026-12-15
 
 ### Fixed
