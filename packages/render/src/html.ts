@@ -1020,10 +1020,13 @@ function cellHtml(
 	const numeral =
 		numerals && cell.kind === "slots" && cell.key ? { style: numerals, key: cell.key } : null;
 	const said = [speakBar(barNumber, cell, numeral !== null), ...spokenErrors(cell), sung.words];
-	const spoken = `<span class="bm-sr">${escapeHtml(said.filter(Boolean).join(", "))}</span>`;
-	if (cell.kind !== "slots") return betweenBarsHtml(cell, spoken, marks);
+	const text = escapeHtml(said.filter(Boolean).join(", "));
+	if (cell.kind !== "slots")
+		return betweenBarsHtml(cell, `<span class="bm-sr">${text}</span>`, marks);
 	const change = cell.tempoChange ? ` data-tempo-change="${cell.tempoChange}"` : "";
 	const notes = notesOf(cell, { numeral, pitches: sung.pitches, sung: sung.bar }, ids, settings);
+	// A bar that takes focus is named by its own sentence.
+	const spoken = `<span class="bm-sr"${notes.name}>${text}</span>`;
 	const [body, end] = barBody(cell, notes.view, settings);
 	const numbers = sung.first ? verseNumbersHtml(sung.bar) : "";
 	const drawn = `<span class="bm-bar-body" aria-hidden="true">${body}</span>`;
@@ -1034,14 +1037,15 @@ function cellHtml(
 
 /**
  * A bar's chord notes: the view its slots draw with, the keyboard stop's
- * attributes and what follows the body. Nothing changes without
- * `chordNotes`, or in a bar with no chord symbol.
+ * attributes, the id its spoken sentence takes (the stop's name) and what
+ * follows the body. Nothing changes without `chordNotes`, or in a bar with
+ * no chord symbol.
  */
 function notesOf(cell: CellModel, view: View, ids: NoteIds | null, settings: Settings) {
 	const noted = ids ? notedChords(cell) : [];
-	if (!ids || noted.length === 0) return { view, stop: "", shown: "" };
-	const [stop, shown] = barNotes(noted, view, ids, settings);
-	return { view: { ...view, notes: true as const }, stop, shown };
+	if (!ids || noted.length === 0) return { view, stop: "", name: "", shown: "" };
+	const [stop, name, shown] = barNotes(noted, view, ids, settings);
+	return { view: { ...view, notes: true as const }, stop, name, shown };
 }
 
 /** What a bar shows: its meter, its slots (or `%`), and "cut"; then the words after its last slot. */
@@ -1254,19 +1258,22 @@ const notedChords = (cell: CellModel): ChordRecord[] =>
 				);
 
 /**
- * A bar with chord symbols as a keyboard stop: its attributes, and what it
- * adds after its body. A group (it takes focus, and a focusable element needs
- * a role) described by an element that is `hidden`, so it is read only as
- * the description and never in the reading order, and is outside the
- * aria-hidden body. While the bar has focus, the box over it shows each chord
- * as drawn with its notes; it is aria-hidden, said by the description instead.
+ * A bar with chord symbols as a keyboard stop: its attributes, the id
+ * attribute of its spoken sentence, and what it adds after its body. A group
+ * (it takes focus, and a focusable element needs a role) named by that
+ * sentence (`aria-labelledby`, id `…-<n>-name`) and described by an element
+ * that is `hidden`, so it is read only as the description and never in the
+ * reading order, and is outside the aria-hidden body. While the bar has
+ * focus, the box over it shows each chord as drawn with its notes; it is
+ * aria-hidden, said by the description instead. Every bar is a tab stop
+ * here; the elements make them one (element.ts, `rove`).
  */
 function barNotes(
 	noted: ChordRecord[],
 	view: View,
 	ids: NoteIds,
 	settings: Settings,
-): [string, string] {
+): [string, string, string] {
 	const id = `${ids.prefix}-${ids.next++}`;
 	// Each chord's notes counted as they are made, before what is said of them all.
 	const items = noted
@@ -1279,7 +1286,8 @@ function barNotes(
 		.join("");
 	const said = speakChordNotes(noted, view.numeral?.key);
 	return [
-		` tabindex="0" role="group" aria-describedby="${id}"`,
+		` tabindex="0" role="group" aria-labelledby="${id}-name" aria-describedby="${id}"`,
+		` id="${id}-name"`,
 		`<span class="bm-bar-notes" part="chord-notes" aria-hidden="true">${items}</span><span id="${id}" hidden>${escapeHtml(said)}</span>`,
 	];
 }

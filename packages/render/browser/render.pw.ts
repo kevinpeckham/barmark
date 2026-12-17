@@ -3435,6 +3435,7 @@ test.describe("chord notes", () => {
 		await page.keyboard.press("Escape");
 		await el.locator(".bm-bar").first().click();
 		await page.keyboard.press("Escape");
+		for (const key of ["ArrowRight", "ArrowDown", "Home", "End"]) await page.keyboard.press(key);
 		expect(await markup()).toBe(before);
 		expect(await el.locator(".bm-chart").evaluate((c) => c.hasAttribute("data-quiet"))).toBe(false);
 	});
@@ -3515,7 +3516,7 @@ test.describe("chord notes: Escape dismisses one bar, not the rest", () => {
 	const notesOf = (bars: ReturnType<Page["locator"]>, i: number) =>
 		bars.nth(i).locator(".bm-bar-notes");
 
-	test("by keyboard: Escape hides this bar's notes, Tab to the next shows its own", async ({
+	test("by keyboard: Escape hides this bar's notes, Right to the next shows its own", async ({
 		page,
 	}) => {
 		const bars = await threeBars(page);
@@ -3524,12 +3525,12 @@ test.describe("chord notes: Escape dismisses one bar, not the rest", () => {
 		await page.keyboard.press("Escape");
 		await expect(notesOf(bars, 0)).toBeHidden();
 		await expect(bars.nth(0)).toBeFocused();
-		await page.keyboard.press("Tab");
+		await page.keyboard.press("ArrowRight");
 		await expect(bars.nth(1)).toBeFocused();
 		await expect(notesOf(bars, 1)).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(notesOf(bars, 1)).toBeHidden();
-		await page.keyboard.press("Shift+Tab");
+		await page.keyboard.press("ArrowLeft");
 		await expect(bars.nth(0)).toBeFocused();
 		await expect(notesOf(bars, 0)).toBeVisible();
 	});
@@ -3555,7 +3556,7 @@ test.describe("chord notes: Escape dismisses one bar, not the rest", () => {
 		await expect(notesOf(bars, 0)).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(notesOf(bars, 0)).toBeHidden();
-		await page.keyboard.press("Tab");
+		await page.keyboard.press("ArrowRight");
 		await expect(bars.nth(1)).toBeFocused();
 		await expect(notesOf(bars, 1)).toBeVisible();
 	});
@@ -3572,5 +3573,354 @@ test.describe("chord notes: Escape dismisses one bar, not the rest", () => {
 		await expect(bars.nth(2)).toBeFocused();
 		await expect(notesOf(bars, 2)).toBeVisible();
 		await context.close();
+	});
+});
+
+test.describe("chord notes in the element: one tab stop, moved through with the arrow keys", () => {
+	/** Two sections and a bar of N.C. between chords: eleven bars hold chords (the `%` copies its bar). */
+	const SONG = "# Song\n## A\n| C | F | N.C. | G |\n| Am | % | D | E |\n## B\n| F | G | C | D |";
+	const PARTS =
+		"# Parts\npart: Gtr = Guitar\npart: Pno = Piano\n## A\nGtr | C | D | E | F |\nPno | Am | Bm | Cm | Dm |";
+
+	/**
+	 * A `<barmark-chart chord-notes>` with `text`, between a button before it and
+	 * one after, at the top of the element page, in a box `width` px wide if given.
+	 * Returns its noted bars, in order.
+	 */
+	async function chart(page: Page, text: string, width = 0) {
+		await page.goto("/element");
+		await page.evaluate(
+			([text, width]) => {
+				const box = document.createElement("div");
+				if (width) box.style.width = `${width}px`;
+				const button = (id: string) =>
+					Object.assign(document.createElement("button"), { id, textContent: id });
+				const el = document.createElement("barmark-chart") as HTMLElement & { text: string };
+				el.id = "rove";
+				el.setAttribute("chord-notes", "");
+				el.text = String(text);
+				box.append(button("before"), el, button("after"));
+				document.body.prepend(box);
+			},
+			[text, width] as const,
+		);
+		const bars = page.locator("#rove .bm-bar[tabindex]");
+		await expect(bars.first()).toBeAttached();
+		await page.evaluate(() => document.fonts.ready);
+		return bars;
+	}
+	/** The noted bars' tabindex values, in order. */
+	const stops = (page: Page, host = "#rove") =>
+		page
+			.locator(host)
+			.evaluate((h) =>
+				[...(h.shadowRoot?.querySelectorAll(".bm-bar[tabindex]") ?? [])].map((b) =>
+					b.getAttribute("tabindex"),
+				),
+			);
+	/** The index among the noted bars of the one with focus, or -1. */
+	const focusedAt = (page: Page, host = "#rove") =>
+		page.locator(host).evaluate((h) => {
+			const all = [...(h.shadowRoot?.querySelectorAll(".bm-bar[tabindex]") ?? [])];
+			return all.indexOf(h.shadowRoot?.activeElement as Element);
+		});
+	/** Presses `key` and says whether the page's own keydown saw its default prevented. */
+	const press = async (page: Page, key: string) => {
+		await page.evaluate(() => {
+			document.addEventListener(
+				"keydown",
+				(e) => {
+					(window as { prevented?: boolean }).prevented = e.defaultPrevented;
+				},
+				{ once: true },
+			);
+		});
+		await page.keyboard.press(key);
+		return page.evaluate(() => (window as { prevented?: boolean }).prevented);
+	};
+	/** Presses each key in turn: each must move focus (its default prevented) to the noted bar given. */
+	const moves = async (page: Page, steps: [string, number][]) => {
+		for (const [key, to] of steps) {
+			expect(await press(page, key), key).toBe(true);
+			expect(await focusedAt(page), key).toBe(to);
+		}
+	};
+	/** Each noted bar's box: left, top, right, bottom. */
+	const boxes = (page: Page) =>
+		page.locator("#rove").evaluate((h) =>
+			[...(h.shadowRoot?.querySelectorAll(".bm-bar[tabindex]") ?? [])].map((b) => {
+				const r = b.getBoundingClientRect();
+				return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+			}),
+		);
+
+	test("Tab reaches the chart once, on its first noted bar, and the next Tab leaves it; Shift+Tab comes back to it", async ({
+		page,
+	}) => {
+		const bars = await chart(page, SONG);
+		expect(await bars.count()).toBe(11);
+		expect(await stops(page)).toEqual(["0", ...Array(10).fill("-1")]);
+		await page.locator("#before").focus();
+		await page.keyboard.press("Tab");
+		await expect(bars.nth(0)).toBeFocused();
+		await expect(bars.nth(0).locator(".bm-bar-notes")).toBeVisible();
+		await page.keyboard.press("Tab");
+		await expect(page.locator("#after")).toBeFocused();
+		await page.keyboard.press("Shift+Tab");
+		await expect(bars.nth(0)).toBeFocused();
+	});
+
+	test("Right and Left move through the noted bars in order, across rows and sections; Home and End go to the ends", async ({
+		page,
+	}) => {
+		const bars = await chart(page, SONG);
+		await bars.nth(0).focus();
+		const seen = [];
+		for (let i = 1; i < 11; i++) {
+			expect(await press(page, "ArrowRight")).toBe(true);
+			seen.push(await focusedAt(page));
+		}
+		expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+		// The bar moved to shows its notes, and is now the chart's one stop.
+		await expect(bars.nth(10).locator(".bm-bar-notes")).toBeVisible();
+		expect(await stops(page)).toEqual([...Array(10).fill("-1"), "0"]);
+		await moves(page, [
+			["ArrowLeft", 9],
+			["Home", 0],
+			["End", 10],
+		]);
+	});
+
+	test("at the ends nothing moves and the page keeps the key", async ({ page }) => {
+		const bars = await chart(page, SONG);
+		await bars.nth(0).focus();
+		for (const key of ["ArrowLeft", "ArrowUp", "Home"]) {
+			expect(await press(page, key)).toBe(false);
+			expect(await focusedAt(page)).toBe(0);
+		}
+		await bars.nth(10).focus();
+		for (const key of ["ArrowRight", "ArrowDown", "End"]) {
+			expect(await press(page, key)).toBe(false);
+			expect(await focusedAt(page)).toBe(10);
+		}
+	});
+
+	test("with Ctrl, Alt, Meta or Shift held, no arrow, Home or End is the chart's", async ({
+		page,
+	}) => {
+		const bars = await chart(page, SONG);
+		await bars.nth(4).focus();
+		for (const modifier of ["Control", "Alt", "Meta", "Shift"])
+			for (const key of ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"]) {
+				expect(await press(page, `${modifier}+${key}`)).toBe(false);
+				expect(await focusedAt(page)).toBe(4);
+			}
+	});
+
+	test("Down and Up move to the nearest bar on the line below and above", async ({ page }) => {
+		const bars = await chart(page, SONG);
+		await bars.nth(2).focus();
+		// Bar 3's N.C. holds no chord, so the third noted bar is bar 4 (G), over bar 8 (E).
+		await moves(page, [["ArrowDown", 6]]);
+		// Past the heading, to the next section's fourth bar (D).
+		await moves(page, [
+			["ArrowDown", 10],
+			["ArrowUp", 6],
+			["ArrowUp", 2],
+		]);
+	});
+
+	test("in a row wrapped in a narrow box, Down goes to the wrapped line, under the bar", async ({
+		page,
+	}) => {
+		const bars = await chart(page, "| C | F | G | Am | D | E | F | G |", 300);
+		const at = await boxes(page);
+		// Wrapped: the first line is shorter than the row.
+		const first = at.filter((b) => Math.abs(b.top - (at[0]?.top ?? 0)) < 1).length;
+		expect(first).toBeGreaterThan(1);
+		expect(first).toBeLessThan(8);
+		await bars.nth(1).focus();
+		expect(await press(page, "ArrowDown")).toBe(true);
+		const below = await focusedAt(page);
+		// The next line's bar under bar 2: on the next line, nearest by centre.
+		expect(below).toBe(first + 1);
+		await moves(page, [["ArrowUp", 1]]);
+		// Right from the end of the first line goes on to the wrapped line's first bar.
+		await bars.nth(first - 1).focus();
+		await moves(page, [["ArrowRight", first]]);
+	});
+
+	test("in a system, Down goes to the next part's bar under it, and Up back", async ({ page }) => {
+		const bars = await chart(page, PARTS);
+		expect(await bars.count()).toBe(8);
+		await bars.nth(2).focus();
+		await moves(page, [["ArrowDown", 6]]);
+		expect(await press(page, "ArrowDown")).toBe(false);
+		await moves(page, [["ArrowUp", 2]]);
+		// Right from the guitar's last bar goes on to the piano's first, as the markup reads.
+		await bars.nth(3).focus();
+		await moves(page, [["ArrowRight", 4]]);
+	});
+
+	test("in a system wrapped in a narrow box, Down goes from the guitar to the piano under it, then to the guitar's next line", async ({
+		page,
+	}) => {
+		const bars = await chart(page, PARTS, 330);
+		const at = await boxes(page);
+		// Wrapped two bars a line: the guitar's third bar is on a line below the piano's first.
+		expect(at[2]?.top ?? 0).toBeGreaterThan(at[4]?.bottom ?? 0);
+		await bars.nth(1).focus();
+		await moves(page, [
+			["ArrowDown", 5],
+			["ArrowDown", 3],
+			["ArrowUp", 5],
+			["ArrowUp", 1],
+		]);
+	});
+
+	test("a clicked bar becomes the stop: Shift+Tab out and Tab back returns to it", async ({
+		page,
+	}) => {
+		const bars = await chart(page, SONG);
+		await bars.nth(5).click();
+		await expect(bars.nth(5)).toBeFocused();
+		expect(await stops(page)).toEqual([...Array(5).fill("-1"), "0", ...Array(5).fill("-1")]);
+		await page.keyboard.press("Shift+Tab");
+		await expect(page.locator("#before")).toBeFocused();
+		await page.keyboard.press("Tab");
+		await expect(bars.nth(5)).toBeFocused();
+	});
+
+	test("a redraw keeps the focused bar and one stop; a redraw without focus keeps the stop", async ({
+		page,
+	}) => {
+		const bars = await chart(page, SONG);
+		await bars.nth(3).focus();
+		await page.locator("#rove").evaluate((h) => h.setAttribute("theme", "dark"));
+		await expect(page.locator("#rove .bm-chart")).toHaveAttribute("data-theme", "dark");
+		await expect(bars.nth(3)).toBeFocused();
+		expect(await stops(page)).toEqual([...Array(3).fill("-1"), "0", ...Array(7).fill("-1")]);
+		await page.locator("#after").focus();
+		await page.locator("#rove").evaluate((h) => h.setAttribute("bar-numbers", "off"));
+		await expect(page.locator("#rove .bm-chart")).toHaveAttribute("data-bar-numbers", "off");
+		expect(await stops(page)).toEqual([...Array(3).fill("-1"), "0", ...Array(7).fill("-1")]);
+		await page.keyboard.press("Shift+Tab");
+		await expect(bars.nth(3)).toBeFocused();
+		// New text with fewer noted bars: the stop is the last there is.
+		await page.locator("#rove").evaluate((h) => {
+			(h as HTMLElement & { text: string }).text = "| C | D |";
+		});
+		await expect(bars).toHaveCount(2);
+		expect(await stops(page)).toEqual(["-1", "0"]);
+	});
+
+	test("removing chord-notes takes the stops and the keys away; put back, they return", async ({
+		page,
+	}) => {
+		const bars = await chart(page, SONG);
+		await bars.nth(2).focus();
+		await page.locator("#rove").evaluate((h) => h.removeAttribute("chord-notes"));
+		await expect(bars).toHaveCount(0);
+		await page.locator("#before").focus();
+		await page.keyboard.press("Tab");
+		await expect(page.locator("#after")).toBeFocused();
+		await page.locator("#rove").evaluate((h) => h.setAttribute("chord-notes", ""));
+		await expect(bars).toHaveCount(11);
+		expect((await stops(page)).filter((s) => s === "0")).toHaveLength(1);
+	});
+
+	test("a chart drawn on the server is one stop once the element takes it over; without chord-notes every bar is a stop again and the keys do nothing", async ({
+		page,
+	}) => {
+		await page.goto("/chart?chart=notes&notes&element");
+		const host = "barmark-chart";
+		await expect.poll(() => stops(page, host)).toEqual(["0", ...Array(6).fill("-1")]);
+		const bars = page.locator(".bm-bar[tabindex]");
+		await page.keyboard.press("Tab");
+		await expect(bars.nth(0)).toBeFocused();
+		await page.keyboard.press("ArrowRight");
+		await expect(bars.nth(1)).toBeFocused();
+		await page.keyboard.press("End");
+		await expect(bars.nth(6)).toBeFocused();
+		// No text of its own: the markup stays, and goes back to what the server drew.
+		await page.locator(host).evaluate((h) => h.removeAttribute("chord-notes"));
+		expect(await stops(page, host)).toEqual(Array(7).fill("0"));
+		expect(await press(page, "Home")).toBe(false);
+		expect(await focusedAt(page, host)).toBe(6);
+		// Turned on again with no drawing and no focus in the chart: one stop at once, the last bar focused.
+		await page
+			.locator(host)
+			.evaluate((h) => (h.shadowRoot?.activeElement as HTMLElement | null)?.blur());
+		await page.locator(host).evaluate((h) => h.setAttribute("chord-notes", ""));
+		expect(await stops(page, host)).toEqual([...Array(6).fill("-1"), "0"]);
+	});
+
+	for (const split of ["before", "mid"])
+		test(`a chart drawn on the server and parsed after the element is defined (${split}) is one stop once the page is parsed`, async ({
+			page,
+		}) => {
+			// The server sends the chart (all of it, or from its fourth bar) only once the element is defined.
+			await page.goto(`/stream?split=${split}&id=${split}-${Date.now()}-${Math.random()}`);
+			const host = "barmark-chart";
+			expect(await stops(page, host)).toEqual(["0", ...Array(6).fill("-1")]);
+			await page.locator("#after").focus();
+			await page.keyboard.press("Shift+Tab");
+			await expect(page.locator(".bm-bar[tabindex]").first()).toBeFocused();
+		});
+
+	test("taken out of the page and put back, or moved, the chart is still one stop and Right moves one bar", async ({
+		page,
+	}) => {
+		const bars = await chart(page, SONG);
+		await bars.nth(1).focus();
+		await moves(page, [["ArrowRight", 2]]);
+		await page.locator("#rove").evaluate((h) => {
+			const parent = h.parentElement as HTMLElement;
+			h.remove();
+			parent.insertBefore(h, parent.lastElementChild);
+		});
+		expect(await stops(page)).toEqual(["-1", "-1", "0", ...Array(8).fill("-1")]);
+		await bars.nth(2).focus();
+		await moves(page, [["ArrowRight", 3]]);
+		// Moved elsewhere in the document in one step (disconnected and connected again).
+		await page.locator("#rove").evaluate((h) => document.body.append(h));
+		expect(await stops(page)).toEqual([...Array(3).fill("-1"), "0", ...Array(7).fill("-1")]);
+		await bars.nth(3).focus();
+		await moves(page, [["ArrowRight", 4]]);
+		await page.locator("#before").focus();
+		await page.keyboard.press("Tab");
+		await expect(page.locator("#after")).toBeFocused();
+	});
+
+	test("the static HTML from renderChart, with no element script, keeps every noted bar a stop", async ({
+		page,
+	}) => {
+		await page.goto("/chart?chart=notes&notes");
+		expect(await stops(page, "barmark-chart")).toEqual(Array(7).fill("0"));
+		const bars = page.locator(".bm-bar[tabindex]");
+		await page.keyboard.press("Tab");
+		await expect(bars.nth(0)).toBeFocused();
+		await page.keyboard.press("Tab");
+		await expect(bars.nth(1)).toBeFocused();
+		await page.keyboard.press("ArrowRight");
+		await expect(bars.nth(1)).toBeFocused();
+	});
+
+	test("in Chromium's accessibility tree a focused bar is a group named by its sentence, described by its notes", async ({
+		page,
+	}) => {
+		const bars = await chart(page, "| C7 F | Asus4 |");
+		await bars.nth(0).focus();
+		await page.keyboard.press("ArrowRight");
+		const cdp = await page.context().newCDPSession(page);
+		const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+		const focused = nodes.filter(
+			(n) =>
+				n.role?.value === "group" &&
+				n.properties?.some((p) => p.name === "focused" && p.value.value === true),
+		);
+		expect(focused.map((n) => [n.role?.value, n.name?.value, n.description?.value])).toEqual([
+			["group", "bar 2: A sus four", "A sus four: A, D, E"],
+		]);
 	});
 });

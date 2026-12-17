@@ -127,9 +127,39 @@ describe("chordNotes on: markup for assistive technology", () => {
 	const d = doc(renderChartUnwrapped("| C7 / F/A G |", on));
 	const bar = d.querySelector(".bm-bar");
 
-	test("the bar's spoken sentence is unchanged and still first", () => {
+	test("the bar's spoken sentence is unchanged and still first, with an id of its own", () => {
 		const plain = doc(renderChartUnwrapped("| C7 / F/A G |")).querySelector(".bm-bar .bm-sr");
-		expect(bar?.firstElementChild?.outerHTML).toBe(plain?.outerHTML);
+		const spoken = bar?.firstElementChild;
+		expect(spoken?.outerHTML.replace(/ id="[^"]*"/, "")).toBe(plain?.outerHTML);
+		expect(spoken?.id).toBeTruthy();
+	});
+
+	test("the bar is a group named by its own spoken sentence and described by its notes", () => {
+		const page = doc(renderChartUnwrapped("| C | Am7 |\n| N.C. | G/B |", on));
+		const named = [...page.querySelectorAll(".bm-bar[tabindex]")];
+		expect(named).toHaveLength(3);
+		for (const b of named) {
+			expect(b.getAttribute("role")).toBe("group");
+			const label = page.getElementById(b.getAttribute("aria-labelledby") ?? "");
+			// Its own first child: the sentence a screen reader reads for the bar anyway.
+			expect(label === b.firstElementChild).toBe(true);
+			expect(label?.className).toBe("bm-sr");
+		}
+		expect(
+			named.map((b) => page.getElementById(b.getAttribute("aria-labelledby") ?? "")?.textContent),
+		).toEqual(["bar 1: C", "bar 2: A minor seven", "bar 4: G over B"]);
+		// Name and description ids come from the same prefix, and are all different.
+		const ids = named.flatMap((b) => [
+			b.getAttribute("aria-labelledby") ?? "",
+			b.getAttribute("aria-describedby") ?? "",
+		]);
+		expect(new Set(ids).size).toBe(6);
+		// The chart's prefix (`bm-n` and a hash), then the bar's count: `…-0` and `…-0-name`.
+		const prefix = (id: string) => id.split("-").slice(0, 3).join("-");
+		expect(new Set(ids.map(prefix)).size).toBe(3);
+		expect(new Set(ids.map((id) => id.split("-").slice(0, 2).join("-"))).size).toBe(1);
+		// A bar with no notes takes no id on its sentence.
+		expect(page.querySelectorAll(".bm-sr[id]")).toHaveLength(3);
 	});
 
 	test("nothing focusable is inside aria-hidden, and the description is outside it, hidden from reading", () => {

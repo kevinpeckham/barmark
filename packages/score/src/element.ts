@@ -347,6 +347,8 @@ function defineElement(): void {
 				// Grid is checked, as the server draws it: #applyView checks the view actually shown.
 				root.innerHTML = scoreShell(grid.html ?? renderChartUnwrapped("", options), "grid");
 			}
+			// The grid's noted bars become one tab stop again (`syncChordNotes`).
+			this.#notes = syncChordNotes(this, this.#notes);
 			this.#wire();
 		}
 
