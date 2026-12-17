@@ -26,6 +26,9 @@ package uses [semantic versioning](https://semver.org/).
   unchanged: there each such bar is still a tab stop, so all stay
   reachable. The notes box, the label on hover, Escape and print are
   unchanged, and so is everything about a chart without `chord-notes`.
+  With a screen reader in browse mode (NVDA, JAWS), which keeps the arrow
+  keys for reading, Tab now reaches one bar and the others' notes need the
+  reader's focus mode; this was not tried with a real screen reader.
 - **Each bar that takes focus with chord notes is named.** It was a group
   with no name; it is now named by its own spoken sentence
   (`aria-labelledby`, pointing at the bar's `.bm-sr` text, which takes an

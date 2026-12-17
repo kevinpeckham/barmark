@@ -232,6 +232,12 @@ the notes of a chord symbol:
   no script, keeps the rest: there each bar that holds a chord symbol is a
   tab stop of its own, Tab goes from one to the next, and pointing, focus
   and taps show the notes as above.
+- **With a screen reader:** the bars are groups, not cells of a grid
+  widget, so in browse mode (NVDA, JAWS) the reader keeps the arrow keys
+  for reading. Tab reaches one bar, whose notes are read as its
+  description; reaching the other bars' notes with the arrow keys needs
+  the reader's focus mode. (Up to 0.28.x, Tab reached every bar.) None of
+  this has been tried with a real screen reader.
 
 The notes are the parser's reading of the symbol (`ChordRecord.pitches`),
 as it spells and orders them: the root first, then the chord's tones, and
@@ -342,9 +348,13 @@ and Windows High Contrast keeps bar lines and marks visible.
   spoken sentence are the same as with the option off, and the labels
   drawn on screen are hidden from assistive technology, as the drawn
   chords are. Chromium's accessibility tree gives a focused bar that name
-  and description (a browser test checks it); what a screen reader
-  announces when a bar takes focus depends on the screen reader, and this
-  has not been checked with a real one. Escape dismisses the notes in the
+  and description (a browser test checks it). In browse mode a screen
+  reader (NVDA, JAWS) keeps the arrow keys for reading, so moving from bar
+  to bar by arrow needs its focus mode; and a reader that announces group
+  names while reading may read a bar's sentence twice, once as the
+  group's name and once as its text. None of this has been tried with a
+  real screen reader: it was checked only in Chromium's accessibility
+  tree. Escape dismisses the notes in the
   elements (WCAG 1.4.13); the static HTML cannot.
   Sections are labelled by their headings, and repeats are spoken ("play
   2 times").
