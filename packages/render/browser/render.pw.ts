@@ -2491,6 +2491,20 @@ test.describe("wrapped lines", () => {
 		}
 	});
 
+	test("with the labels above, the bars a line are counted from the box's whole width", async ({
+		page,
+	}) => {
+		const bars = "| C | F | G | Am | Dm | G |";
+		const text = `# Whole\npart: Keyboards2Left = Keys\npart: Bs = Bass\n## A\nKeyboards2Left ${bars}\nBs ${bars}\n`;
+		await openAt(page, `text=${encodeURIComponent(text)}`, 280);
+		expect(await chartScrolls(page)).toBe(false);
+		expect(await labelsAbove(page, "280px")).toEqual([]);
+		// Past the 14-character label column there is room for no bar; across the box, three.
+		const [keys, bass] = ((await inChart(page, linesIn)) as Line[][]).map(counts1);
+		expect(keys).toEqual([3, 3]);
+		expect(bass).toEqual([3, 3]);
+	});
+
 	test("printed on a narrow page, the labels are above the bars too", async ({ page }) => {
 		await page.emulateMedia({ media: "print" });
 		await openAt(page, "file=shenandoah", 320);

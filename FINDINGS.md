@@ -2136,6 +2136,53 @@ order, not just the written marks.
 
 ## Design
 
+### A fit test built on the width estimates switches early, and Firefox needs it to (2026-12-17, `@barmark/render`)
+
+**Symptom:** the test that puts a narrow system's labels above its bars
+(`--bm-f`, the plain row's: room in whole em less the label column, against
+the widest bar's estimate) switched on 472 of 23,574 layouts that main drew
+without scrolling, Shenandoah at 360 to 391 px among them. Main scrolls
+there only up to between 340 and 360 px in Chromium.
+
+**Cause:** the widest-bar estimate (`--bm-w`, from `html.ts`'s glyph widths)
+runs about a tenth high in Chromium (Shenandoah's `Vox.Mel` bar: 14.3 em
+estimated, 13.06 drawn), and the room is floored to a whole em. Both push
+the test toward switching. Firefox draws the same bars wider: asking for
+less (counting 95 % of the estimate, or 90, 85, 80) removed most early
+switches in Chromium but left Shenandoah scrolling at 375 px (and at 360
+from 85 %) in Firefox. A room measured in quarter em instead would have
+cost about 940 bytes gzipped; in half em (304) it does not reach 390 px.
+
+**Fix:** none for now: the test keeps the plain row's arithmetic, and
+the README says it can switch where the label column would just have
+fitted. With the room it gains, the cells after the last bar and the count
+keep a tenth to spare (`--bm-xb`, `--bm-q`), since there an estimate that
+runs short ran them past the box. Measured by a side-by-side harness of
+main's and the branch's stylesheet over 26,500 layouts (scratch, not
+committed).
+
+### Main drew a system's labels off the chart's left edge (2026-12-17, `@barmark/render`)
+
+**Symptom:** on 0.28, a four-part system with `columns: "row"`, played bar
+numbers and an unreadable part row (a line of bars the others lack), at
+360 px, drew every later line's labels to the left of the chart's padding,
+cut off ("em" for "Afem"), and the chart did not scroll, so nothing
+reported it.
+
+**Cause:** the unreadable row spans the system's columns (`grid-column:
+1/-1`) and its long source text, held to `100cqi`, stretches the tracks it
+spans; the label column's track and the later lines' generated text, sized
+from the label column's estimate, no longer meet. Overflow to the left is
+not scrollable overflow, so `scrollWidth` stays equal to `clientWidth`.
+
+**Fix:** where such a system takes its labels above its bars, the
+unreadable row spans every column but the emptied label column, the cells
+after the last bar included (`SYS>.bm-error` in `styles.ts`; the browser
+test "with an unreadable part row, the labels are above…"). Where the label
+column stays, main's drawing is unchanged; a sideways-scroll check alone
+would not have found it, which is why the comparison harness also compares
+every box.
+
 ### A text event that starts with `@` turns a MIDI file into a karaoke file (2026-12-08, `@barmark/midi`)
 
 **Symptom:** writing a chart's text lines as text events, a replay's text
