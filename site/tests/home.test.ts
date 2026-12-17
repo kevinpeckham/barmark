@@ -108,18 +108,44 @@ describe("the home page, prerendered", () => {
 		expect(doc.querySelector("main barmark-score")?.getAttribute("switch")).toBe("off");
 	});
 	test("the render window offers guitar diagrams, beside the spelling, off: the chart prerenders without them", () => {
-		const toggle = [...doc.querySelectorAll("main button[aria-pressed]")].filter(
-			(b) => b.textContent?.trim() === "Guitar diagrams",
+		const groups = doc.querySelectorAll('main [role="radiogroup"][aria-label="Guitar diagrams"]');
+		expect(groups).toHaveLength(1);
+		const group = groups[0];
+		const radios = [...(group?.querySelectorAll('input[type="radio"]') ?? [])];
+		expect(radios.map((r) => r.closest("label")?.textContent?.trim())).toEqual([
+			"Off",
+			"On",
+			"Large",
+		]);
+		expect(radios.map((r) => r.getAttribute("value"))).toEqual(["off", "regular", "large"]);
+		expect(radios.map((r) => r.hasAttribute("checked"))).toEqual([true, false, false]);
+		expect(radios.every((r) => r.getAttribute("name") === "diagrams")).toBe(true);
+		expect(radios.some((r) => r.hasAttribute("disabled") || r.hasAttribute("aria-disabled"))).toBe(
+			false,
 		);
-		expect(toggle).toHaveLength(1);
-		expect(toggle[0]?.getAttribute("type")).toBe("button");
-		expect(toggle[0]?.getAttribute("aria-pressed")).toBe("false");
-		expect(toggle[0]?.hasAttribute("disabled")).toBe(false);
+		// A sighted reader sees what Off, On and Large are of: the guitar, named by its tooltip,
+		// hidden from a screen reader, which hears the group's own name.
+		const caption = group?.querySelector("[data-caption]");
+		expect(caption?.getAttribute("aria-hidden")).toBe("true");
+		expect(caption?.getAttribute("title")).toBe("Guitar diagrams");
+		expect(caption?.textContent?.trim()).toBe("");
+		expect(caption?.querySelector(".i-ph-guitar")).not.toBeNull();
+		// No button is left of the old switch.
+		expect(
+			[...doc.querySelectorAll("main button")].filter((b) => /diagrams/i.test(b.textContent ?? "")),
+		).toEqual([]);
 		const spelling = doc.querySelector('[role="radiogroup"][aria-label="Chord spelling"]');
-		expect(spelling?.parentElement?.contains(toggle[0] ?? null)).toBe(true);
+		expect(spelling?.parentElement?.contains(group ?? null)).toBe(true);
 		const score = doc.querySelector("main barmark-score");
 		expect(score?.hasAttribute("chord-diagrams")).toBe(false);
 		expect(score?.querySelector("template")?.innerHTML).not.toContain(`class="bm-diagrams"`);
+		expect(score?.parentElement?.classList.contains("barmark-diagrams-large")).toBe(false);
+	});
+	test("the view and the spelling have no caption: they look as they did", () => {
+		for (const name of ["View", "Chord spelling"])
+			expect(
+				doc.querySelector(`[role="radiogroup"][aria-label="${name}"] [data-caption]`),
+			).toBeNull();
 	});
 	test("has a title, canonical URL and Open Graph tags", () => {
 		expect(doc.title).toBe("Barmark: plain-text chord charts");

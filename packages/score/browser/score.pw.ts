@@ -687,3 +687,48 @@ test("without switch=off the switch is visible", async ({ page }) => {
 	await page.goto("/score");
 	await expect(page.locator("barmark-score .bms-switch")).toBeVisible();
 });
+
+test("with chord-notes the grid's noted bars are one tab stop, moved through with the arrow keys", async ({
+	page,
+}) => {
+	const { el } = await openQuiet(page, "/score");
+	/** The grid's noted bars' tabindex values, in order. */
+	const stops = (host: Locator) =>
+		host.evaluate((h) =>
+			[...(h.shadowRoot?.querySelectorAll(".bms-grid .bm-bar[tabindex]") ?? [])].map((b) =>
+				b.getAttribute("tabindex"),
+			),
+		);
+	const bars = el.locator(".bms-grid .bm-bar[tabindex]");
+	// Turned on after the first drawing: the grid is drawn again.
+	await el.evaluate((h) => h.setAttribute("chord-notes", ""));
+	await expect(bars.first()).toBeAttached();
+	const count = await bars.count();
+	expect(count).toBeGreaterThan(4);
+	expect(await stops(el)).toEqual(["0", ...Array(count - 1).fill("-1")]);
+	await bars.nth(0).focus();
+	await page.keyboard.press("ArrowRight");
+	await expect(bars.nth(1)).toBeFocused();
+	await expect(bars.nth(1).locator(".bm-bar-notes")).toBeVisible();
+	await page.keyboard.press("End");
+	await expect(bars.nth(count - 1)).toBeFocused();
+	await page.keyboard.press("Home");
+	await expect(bars.nth(0)).toBeFocused();
+	// One stop: Tab from the first bar leaves the grid.
+	await page.keyboard.press("Tab");
+	expect(
+		await el.evaluate((h) => h.shadowRoot?.activeElement?.closest(".bms-grid") ?? null),
+	).toBeNull();
+	expect(await stops(el)).toEqual(["0", ...Array(count - 1).fill("-1")]);
+	// An element with chord-notes from the start draws one stop too.
+	const fresh = page.locator("#fresh");
+	await page.evaluate(() => {
+		const s = document.createElement("barmark-score") as HTMLElement & { text: string };
+		s.id = "fresh";
+		s.setAttribute("chord-notes", "");
+		s.text = "| C | F | G | C |";
+		document.body.append(s);
+	});
+	await expect(fresh.locator(".bms-grid .bm-bar[tabindex]")).toHaveCount(4);
+	expect(await stops(fresh)).toEqual(["0", "-1", "-1", "-1"]);
+});

@@ -19,6 +19,34 @@ package uses [semantic versioning](https://semver.org/).
   nothing new is spoken and the markup is unchanged. Printed charts do the
   same. Everywhere else a system draws exactly as before; a single bar
   wider than the box on its own still scrolls.
+- **With `chord-notes`, a chart's bars are one tab stop, moved through with
+  the arrow keys.** In `<barmark-chart chord-notes>` (and `<barmark-score>`'s
+  grid) every bar holding a chord symbol was a tab stop of its own, so a
+  60-bar chart took 60 presses of Tab to get past. Now the chart is one
+  stop (a roving `tabindex`, set by the element's script): Tab lands on its
+  first such bar, or the one that last had focus, and the next Tab leaves
+  the chart. Inside it, Right and Left go to the next and previous bar with
+  a chord symbol, across rows and sections; Down and Up to the nearest one
+  on the line below or above, as drawn (a wrapped row's next line, a
+  system's next part); Home and End to the first and last. At an end
+  nothing moves and the key is left to the page; with Ctrl, Alt, Meta or
+  Shift held the keys are not the chart's. A click or tap on a bar makes it
+  the stop. This holds through every redraw and for a chart drawn on the
+  server that the element takes over, and stops when `chord-notes` is
+  removed. The static HTML from `renderChart`, with no script, is
+  unchanged: there each such bar is still a tab stop, so all stay
+  reachable. The notes box, the label on hover, Escape and print are
+  unchanged, and so is everything about a chart without `chord-notes`.
+  With a screen reader in browse mode (NVDA, JAWS), which keeps the arrow
+  keys for reading, Tab now reaches one bar and the others' notes need the
+  reader's focus mode; this was not tried with a real screen reader.
+- **Each bar that takes focus with chord notes is named.** It was a group
+  with no name; it is now named by its own spoken sentence
+  (`aria-labelledby`, pointing at the bar's `.bm-sr` text, which takes an
+  id beside the description's), and still described by its notes, so
+  focus on it reads as "bar 9: A seven sus four", a group, with the notes
+  as its description. Checked in Chromium's accessibility tree; no real
+  screen reader was used.
 
 ## [0.28.1] - 2026-12-16
 

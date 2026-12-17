@@ -213,15 +213,31 @@ the notes of a chord symbol:
 
 - **Pointing** at a chord shows its notes in a small label under it. The
   label stays while the pointer is on the label itself.
-- **The keyboard** reaches each bar that holds a chord symbol: it is one
-  tab stop, and while it has focus a box under the bar shows every chord
-  there with its notes, in order. Tab onward and they go.
-- **A tap** on a bar focuses it, so it shows the same box; a tap elsewhere
-  hides it.
-- **Escape** hides what is shown and leaves focus where it is, on
-  `<barmark-chart>` and `<barmark-score>` only: it takes their script, so
-  the static HTML from `renderChart` cannot do it. Everything else needs
-  no script.
+- **The keyboard** reaches the bars that hold a chord symbol, and while
+  one has focus a box under the bar shows every chord there with its
+  notes, in order. In `<barmark-chart>` and `<barmark-score>`'s grid the
+  chart is one tab stop: Tab lands on its first such bar (or the one that
+  last had focus) and the next Tab leaves the chart. Inside, Right and
+  Left go to the next and previous bar with a chord symbol, in reading
+  order across rows and sections; Down and Up go to the nearest such bar
+  on the line below or above, as drawn (a wrapped row's next line, or the
+  next part's bars in a system); Home and End go to the first and last.
+  At an end nothing moves and the key is left to the page, and a key held
+  with Ctrl, Alt, Meta or Shift is never the chart's.
+- **A tap** on a bar focuses it, so it shows the same box (and in the
+  elements makes it the chart's tab stop); a tap elsewhere hides it.
+- **Escape** hides what is shown and leaves focus where it is.
+- **What needs the elements' script:** the single tab stop, the arrow
+  keys, Home and End, and Escape. The static HTML from `renderChart`, with
+  no script, keeps the rest: there each bar that holds a chord symbol is a
+  tab stop of its own, Tab goes from one to the next, and pointing, focus
+  and taps show the notes as above.
+- **With a screen reader:** the bars are groups, not cells of a grid
+  widget, so in browse mode (NVDA, JAWS) the reader keeps the arrow keys
+  for reading. Tab reaches one bar, whose notes are read as its
+  description; reaching the other bars' notes with the arrow keys needs
+  the reader's focus mode. (Up to 0.28.x, Tab reached every bar.) None of
+  this has been tried with a real screen reader.
 
 The notes are the parser's reading of the symbol (`ChordRecord.pitches`),
 as it spells and orders them: the root first, then the chord's tones, and
@@ -233,11 +249,12 @@ chord's notes; in a numeral view the notes are still the chord's real
 notes. Holds, `%` drawn as its sign, N.C., stops, `?`, a slot that can't
 be read and note sets (which show their notes already) have none; a bar of
 only those is not a tab stop. Labels are never printed. Style them through
-`::part(chord-notes)`. The feature adds about 1.2 KB gzipped to the element.
+`::part(chord-notes)`. The feature adds about 1.6 KB gzipped to the element.
 
 ```js
 renderChart("| C7 / F/A G |", { chordNotes: true });
-// <barmark-chart chord-notes>… the bar: tabindex="0" role="group" aria-describedby="…"
+// <barmark-chart chord-notes>… the bar: tabindex="0" role="group" aria-labelledby="…" aria-describedby="…"
+// its name, its own spoken sentence: "bar 1: C seven, F over A, G"
 // its description: "C seven: C, E, G, B flat; F over A: F, A, C; G: G, B, D"
 ```
 
@@ -305,7 +322,7 @@ and Windows High Contrast keeps bar lines and marks visible.
   scale the chart; a section too wide for its container wraps its rows
   instead of scrolling sideways, and a system of several parts wraps as a
   whole. The markup stays part by part, so a screen reader still reads each
-  part's bars in order and Tab (with `chordNotes`) follows that order, while
+  part's bars in order and the keys (with `chordNotes`: Tab in the static HTML, Right in the elements) follow that order, while
   the eye reads a wrapped system line by line. A system whose label column
   and widest bar together are wider than the box draws each part's label
   and bar number on a short line above that part's bars, on every line, so
@@ -319,19 +336,30 @@ and Windows High Contrast keeps bar lines and marks visible.
   adds no `tabindex` of its own, since that would change its markup.
 - Every bar has a spoken name built from the parsed chart: "bar 9: A seven
   sus four, hold", "triplet: D, E, F sharp minor", "note E", "C over E".
-- With `chordNotes` on, every bar that holds a chord symbol is a tab stop
-  of its own: a 60-bar chart has 60, and there is no way to skip past
-  them. With it off there are none. Each such bar is exposed as a group
-  with no name of its own (`role="group"`, `tabindex="0"`), described
+- With `chordNotes` on, the bars that hold a chord symbol take focus. In
+  `<barmark-chart>` and `<barmark-score>`'s grid they are one tab stop
+  however many there are (a roving `tabindex`, set by the element's
+  script: the stop has `tabindex="0"`, the others `-1`), moved through with
+  the arrow keys, Home and End, as "Chord notes" above says; Tab moves on
+  past the chart. The static HTML from `renderChart`, with no script,
+  cannot do that: there every such bar is a tab stop of its own (a 60-bar
+  chart has 60), which keeps each reachable. With the option off there are
+  none. Each such bar is a group (`role="group"`) named by its own spoken
+  sentence (`aria-labelledby`, "bar 9: A seven sus four") and described
   (`aria-describedby`) by its chords' notes in words: "C seven: C, E, G, B
   flat; F over A: F, A, C". The description's element is `hidden`, so it
   is not in the reading order. The chart's text, its order and the bar's
   spoken sentence are the same as with the option off, and the labels
   drawn on screen are hidden from assistive technology, as the drawn
-  chords are. What a screen reader announces when a bar takes focus (the
-  group, its contents, the description) depends on the screen reader, and
-  this has not been checked with a real one. Escape dismisses the notes in
-  the elements (WCAG 1.4.13); the static HTML cannot.
+  chords are. Chromium's accessibility tree gives a focused bar that name
+  and description (a browser test checks it). In browse mode a screen
+  reader (NVDA, JAWS) keeps the arrow keys for reading, so moving from bar
+  to bar by arrow needs its focus mode; and a reader that announces group
+  names while reading may read a bar's sentence twice, once as the
+  group's name and once as its text. None of this has been tried with a
+  real screen reader: it was checked only in Chromium's accessibility
+  tree. Escape dismisses the notes in the
+  elements (WCAG 1.4.13); the static HTML cannot.
   Sections are labelled by their headings, and repeats are spoken ("play
   2 times").
 
