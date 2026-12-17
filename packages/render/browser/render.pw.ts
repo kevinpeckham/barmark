@@ -1287,11 +1287,11 @@ test.describe("several parts", () => {
 });
 
 test.describe("wrapped lines", () => {
-	/** A chart page at a viewport width, with no page margins, once its fonts are in. */
-	const openAt = async (page: Page, query: string, width: number) => {
+	/** A chart page at a viewport width, with no page margins and a page's own rules, once its fonts are in. */
+	const openAt = async (page: Page, query: string, width: number, css = "") => {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto(
-			`/chart?${query}&css=${encodeURIComponent("body{margin:0}barmark-chart{margin:0}")}`,
+			`/chart?${query}&css=${encodeURIComponent(`body{margin:0}barmark-chart{margin:0}${css}`)}`,
 		);
 		await page.evaluate(() => document.fonts.ready);
 	};
@@ -1303,6 +1303,8 @@ test.describe("wrapped lines", () => {
 		number: Text | null;
 		others: number;
 		bar: { left: number; top: number };
+		/** With the labels above: the label line's drawn width, and its measure's. */
+		drawn?: number[];
 	};
 
 	/**
@@ -1328,12 +1330,47 @@ test.describe("wrapped lines", () => {
 			bar.querySelector(".bm-bar-body") ?? (bar.querySelector(":scope>[aria-hidden]") as Element);
 		const generated = (bar: Element, which: string) => {
 			const style = getComputedStyle(drawnOf(bar), which);
-			if (["none", "normal"].includes(style.content) || Number(style.opacity) === 0) return null;
+			if (["none", "normal", '""'].includes(style.content) || Number(style.opacity) === 0)
+				return null;
 			const probe = document.createElement("span");
 			for (const name of style) probe.style.setProperty(name, style.getPropertyValue(name));
 			probe.textContent = JSON.parse(style.content);
 			bar.append(probe);
 			const shown = at(probe, probe.textContent ?? "", bar);
+			probe.remove();
+			return shown;
+		};
+		// With the labels above, one line of generated text: the label (in the
+		// label's type), a gap, the number. Measured by a span of that text, given
+		// the line's computed style, the label's type from the label's own
+		// generated text; `drawn` the line's own width, which the span's must match.
+		const above = (bar: Element) => {
+			const drawn = drawnOf(bar);
+			const style = getComputedStyle(drawn, "::after");
+			if (Number(style.opacity) === 0) return null;
+			const type = getComputedStyle(drawn, "::before");
+			const probe = document.createElement("span");
+			for (const name of style) probe.style.setProperty(name, style.getPropertyValue(name));
+			Object.assign(probe.style, {
+				display: "block",
+				width: "max-content",
+				minWidth: "0",
+				maxWidth: "none",
+			});
+			const label = document.createElement("span");
+			for (const name of ["font-family", "font-weight", "color"])
+				label.style.setProperty(name, type.getPropertyValue(name));
+			// The generated text's string; none where a cell has no number.
+			const text = (content: string) => (content.startsWith('"') ? JSON.parse(content) : "");
+			label.textContent = text(type.content);
+			const number = document.createTextNode(text(style.content));
+			probe.append(label, " ", number);
+			bar.append(probe);
+			const shown = {
+				label: at(label, label.textContent ?? "", bar),
+				number: number.data ? at(number, number.data, bar) : null,
+				drawn: [Number.parseFloat(style.width), probe.getBoundingClientRect().width],
+			};
 			probe.remove();
 			return shown;
 		};
@@ -1361,8 +1398,11 @@ test.describe("wrapped lines", () => {
 				const others = bars
 					.slice(1)
 					.filter((b) => generated(b, "::before") || generated(b, "::after")).length;
-				const shown =
-					k === 0 && !generated(first, "::before")
+				const system = row.closest(".bm-system");
+				const labelsAbove = system && Number.parseFloat(getComputedStyle(system).paddingTop) > 0;
+				const shown = labelsAbove
+					? above(first)
+					: k === 0 && !generated(first, "::before")
 						? gutter(row, first)
 						: { label: generated(first, "::before"), number: generated(first, "::after") };
 				const { left, top } = first.getBoundingClientRect();
@@ -1837,7 +1877,11 @@ test.describe("wrapped lines", () => {
 				cell.querySelector(":scope>.bm-bar-body") ??
 				(cell.querySelector(":scope>[aria-hidden]") as Element);
 			const style = getComputedStyle(drawn, which);
-			const off = ["none", "normal"].includes(style.content) || Number(style.opacity) === 0;
+			// With the labels above, the label is drawn on the number's line, before it.
+			const system = cell.closest(".bm-system") as Element;
+			const above = Number.parseFloat(getComputedStyle(system).paddingTop) > 0;
+			const shown = above ? getComputedStyle(drawn, "::after") : style;
+			const off = ["none", "normal", '""'].includes(style.content) || Number(shown.opacity) === 0;
 			return off ? null : (JSON.parse(style.content) as string);
 		};
 		const chart = (root.querySelector(".bm-chart") as Element).getBoundingClientRect();
@@ -2346,14 +2390,23 @@ test.describe("wrapped lines", () => {
 			),
 		) as Promise<Box[]>;
 
-	/** A line's label and number placed: above its first bar, the label from its left edge, nothing inside the line. */
-	const placedAbove = (line: Line, label: Text) =>
-		[
+	/**
+	 * A line's label and number placed: above its first bar, the label from its
+	 * left edge, the number just after it (a small gap, never over it), drawn as
+	 * measured, nothing inside the line.
+	 */
+	const placedAbove = (line: Line, label: Text) => {
+		const after = (line.number?.left ?? label.right + 1) - label.right;
+		const [drawn = 0, measured = 0] = line.drawn ?? [];
+		return [
 			[label.bottom > 0.5, "label not above its bar"],
 			[Math.abs(label.left - line.bar.left) > 8, "label not at its left edge"],
 			[(line.number?.bottom ?? 0) > 0.5, "number not above its bar"],
+			[after < 0.5 || after > 8, `number ${after.toFixed(1)}px after its label`],
+			[Math.abs(drawn - measured) > 1, `label line drawn ${drawn}px, measured ${measured}px`],
 			[line.others > 0, "text inside the line"],
 		] as const;
+	};
 
 	/** A line's label and number: its part's label, placed above its bars. */
 	const lineAbove = (line: Line, part: string, where: string) => {
@@ -2416,7 +2469,7 @@ test.describe("wrapped lines", () => {
 		}
 	});
 
-	// The estimate runs a little high: Shenandoah keeps its label column from 392px (it scrolled up to between 340 and 360px).
+	// The estimate runs a little high: in Chromium Shenandoah keeps its label column from 391px (it scrolled up to between 340 and 360px).
 	test("where the label column fits, the labels stay in it, left of the bars", async ({ page }) => {
 		for (const width of [400, 600]) {
 			await openAt(page, "file=shenandoah", width);
@@ -2478,16 +2531,8 @@ test.describe("wrapped lines", () => {
 			const at = `${options || "default"} at ${width}px`;
 			expect(await chartScrolls(page), at).toBe(false);
 			expect(await labelsAbove(page, at)).toEqual([]);
-			const gap = await inChart(page, (root) => {
-				const chart = root.querySelector(".bm-chart") as HTMLElement;
-				const left =
-					chart.getBoundingClientRect().left +
-					Number.parseFloat(getComputedStyle(chart).paddingLeft);
-				const bars = [...root.querySelectorAll(".bm-system .bm-bar")];
-				return Math.min(...bars.map((b) => b.getBoundingClientRect().left)) - left;
-			});
 			// Within a bar line's width or two: the emptied label column takes none of the box.
-			expect(Math.abs(gap), at).toBeLessThanOrEqual(4);
+			expect(Math.abs(await barsFromEdge(page)), at).toBeLessThanOrEqual(4);
 		}
 	});
 
@@ -2503,6 +2548,127 @@ test.describe("wrapped lines", () => {
 		const [keys, bass] = ((await inChart(page, linesIn)) as Line[][]).map(counts1);
 		expect(keys).toEqual([3, 3]);
 		expect(bass).toEqual([3, 3]);
+	});
+
+	/** The site's voice-line chart: a part's chords, and its melody with words. */
+	const VOICE =
+		"# Voice\npart: Vox = Voice\n## A\nVox | G | C |\nVox.Mel | {G4}:la / {B4}:la / | {C5}:la |\n";
+
+	/** How far the system's bars start from the chart's left edge, inside its padding. */
+	const barsFromEdge = (page: Page) =>
+		inChart(page, (root) => {
+			const chart = root.querySelector(".bm-chart") as HTMLElement;
+			const left =
+				chart.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(chart).paddingLeft);
+			const bars = [...root.querySelectorAll(".bm-system .bm-bar")];
+			return Math.min(...bars.map((b) => b.getBoundingClientRect().left)) - left;
+		});
+
+	test("a page's rules on the bar-number and part-label parts bring no label column back with the labels above", async ({
+		page,
+	}) => {
+		const rules =
+			"barmark-chart::part(bar-number){font-size:12px;padding:0 6px;border:2px solid;margin:4px;width:80px}barmark-chart::part(part-label){font-size:14px;margin:4px}";
+		for (const [query, width] of [
+			["file=shenandoah", 320],
+			["file=shenandoah&numbers=played", 360],
+			[`text=${encodeURIComponent(VOICE)}`, 240],
+		] as const) {
+			await openAt(page, query, width);
+			const own = await barsFromEdge(page);
+			await openAt(page, query, width, rules);
+			const at = `${query.slice(0, 20)} at ${width}px`;
+			expect(await chartScrolls(page), at).toBe(false);
+			expect(await labelsAbove(page, at)).toEqual([]);
+			// The gutter is drawn nowhere a reader sees, and takes none of the box.
+			const seen = await inChart(page, (root) => {
+				const chart = (root.querySelector(".bm-chart") as Element).getBoundingClientRect();
+				return [...root.querySelectorAll(".bm-system .bm-bar-number")]
+					.map((g) => g.getBoundingClientRect())
+					.filter((r) => r.right > chart.left && r.left < chart.right && r.width * r.height > 0)
+					.map((r) => r.toJSON());
+			});
+			expect(seen, at).toEqual([]);
+			expect(Math.abs((await barsFromEdge(page)) - own), at).toBeLessThanOrEqual(0.5);
+		}
+	});
+
+	test("with the labels above, each line's number follows its label, whatever the label's length", async ({
+		page,
+	}) => {
+		const bars = "| C | F | G | Am |";
+		const long = `# Long\npart: Keyboards2Left = Keys\npart: Bs = Bass\n## A\nKeyboards2Left ${bars}\nBs ${bars}\n`;
+		for (const [text, options] of [
+			[VOICE, ""],
+			[VOICE, "&numbers=played"],
+			[long, "&numbers=played"],
+			[long, "&columns=row&numbers=played"],
+		] as const)
+			for (const width of text === VOICE ? [240, 280, 320] : [240, 280]) {
+				await openAt(page, `text=${encodeURIComponent(text)}${options}`, width);
+				const at = `${text.slice(2, 6)}${options} at ${width}px`;
+				expect(await chartScrolls(page), at).toBe(false);
+				expect(await labelsAbove(page, at)).toEqual([]);
+			}
+	});
+
+	/** A sung part with verses 1, 2, 10 and 11. */
+	const VERSES =
+		"# V\npart: Vocals = Voice\npart: Gtr = Guitar\n## B\nVocals | {G3}:Oh {C4}:Shen- {C4}:an- {E4}:do- | {G4}:I {G4}:long {E4}:to {C4}:hear |\nGtr | C | F |\nlyrics 2: | sev- en long years | since last I saw |\nlyrics 10: | sev- en long years | since last I saw |\nlyrics 11: | sev- en long years | since last I saw |\n";
+
+	// Where the first bar and the numbers both fit, by the estimate with a tenth to spare: this chart's
+	// first bar alone is 211px wide in Chromium, 247 in Firefox, so below about 320px they do not.
+	test("with the labels above, verse numbers to 99 are inside the chart's box, with no padding too", async ({
+		page,
+	}) => {
+		for (const element of ["", "&element"])
+			for (const padding of ["", "0"])
+				for (const width of padding ? [300, 320] : [320, 340, 360]) {
+					await openAt(page, `text=${encodeURIComponent(VERSES)}${element}`, width);
+					const at = `${element || "server"} padding ${padding || "own"} at ${width}px`;
+					const out = await inChart(
+						page,
+						new Function(
+							"root",
+							`const chart = root.querySelector(".bm-chart");
+							if (${JSON.stringify(padding)}) chart.style.padding = ${JSON.stringify(padding)};
+							const system = root.querySelector(".bm-system");
+							if (!(Number.parseFloat(getComputedStyle(system).paddingTop) > 0)) return ["labels not above"];
+							const box = chart.getBoundingClientRect();
+							const verses = [...root.querySelectorAll(".bm-verse")];
+							if (verses.length < 4) return ["verses missing"];
+							return verses
+								.map((v) => [v.textContent, v.getBoundingClientRect()])
+								.filter(([, r]) => r.left < box.left - 0.01 || r.right > box.right + 0.01)
+								.map(([t, r]) => t + " at " + (r.left - box.left).toFixed(1));`,
+						) as (root: ShadowRoot) => string[],
+					);
+					expect(out, at).toEqual([]);
+					expect(await chartScrolls(page), at).toBe(false);
+				}
+	});
+
+	/** A system with a repeat count and cells after its last bar, every part. */
+	const TAILED =
+		"# Tailed\npart: Gtr = N0\npart: Keys = N1\npart: Keyboards2Lh = N2\n## A\nGtr |: C | {C2} | Am7 D7 | G | G7 C | ... | D.C. :| x12\nKeys |: Am | {C2} | F | Am7(b5)/G D7(b9)/F# | {G1} {D2} | ... | D.C. :| x12\nKeyboards2Lh |: {G1} {D2} | Cmaj7 | C / G / | Ebmaj7(#11) Abmaj7 | C / G / | ... | D.C. :| x3\n";
+
+	// The widths are estimates, and a browser can draw bars wider than estimated (Firefox some 12 to 15
+	// percent wider than Chromium; here a page's spacing does it): with the room the label column gave
+	// up, the cells after the last bar and the count stay on its line only with a tenth to spare.
+	test("with the labels above, bars drawn wider than estimated keep the cells after the last bar and the count inside the box", async ({
+		page,
+	}) => {
+		for (const options of ["", "&columns=row"]) {
+			await openAt(
+				page,
+				`text=${encodeURIComponent(TAILED)}${options}`,
+				400,
+				"barmark-chart::part(chord){letter-spacing:.06em}",
+			);
+			const at = `${options || "default"} at 400px`;
+			expect(await labelsAbove(page, at)).toEqual([]);
+			expect(await chartScrolls(page), at).toBe(false);
+		}
 	});
 
 	test("printed on a narrow page, the labels are above the bars too", async ({ page }) => {

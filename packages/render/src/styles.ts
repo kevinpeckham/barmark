@@ -486,10 +486,20 @@ export const CHORD_NOTES_CSS = minify(chordNotesCss);
  * the same test (`--bm-f`, by the same estimates); where its label column and
  * its widest bar do not fit (`--bm-a` 1, never off the fit step), the label
  * column goes: every line's first cell, the first line's too, draws its
- * part's label and number (the same generated text, the same box, moved to
- * the cell's left edge and up by a line) on a line of their own above the
- * part's bars, kept free by a row gap and the system's top padding of
- * `ABOVE`, the gutter is drawn at no size, an unreadable part row spans
+ * part's label and number on a line of their own above the part's bars,
+ * kept free by a row gap and the system's top padding of `ABOVE`: the
+ * number's generated text, moved to the cell's left edge and up by a line,
+ * as wide as it needs (`fit-content`, at most the box, cut past it), with
+ * the label before it as its marker (`::after::marker`, in the label's
+ * type, at no size elsewhere), so the two never meet. The gutter, whose
+ * label and number a page may style (`::part(bar-number)`, `part-label`),
+ * is put far off the box's start with no size and no room, by `!important`
+ * limits and margins that a page's `::part()` rules cannot outweigh (in the
+ * cascade a shadow tree's `!important` wins over the page's). Where a part
+ * sings numbered verses (`:has(.bm-verse-numbers)`), the emptied label
+ * column keeps `VERSE_ROOM` for their numbers, as far as the widest bar
+ * leaves room for it with a tenth to spare (`--bm-ve`, taken from the room
+ * the bars a line are counted from). An unreadable part row spans
  * every column but the empty label column, the cells after the last bar
  * included (so it widens no column past the box), and the bars a line are
  * counted from the box's whole width (`--bm-fm`, which the plain row's
@@ -520,6 +530,8 @@ const SYS = `${WRAPS} .bm-system`;
 const LINE_GAP = ROW_GAP * 3;
 /** The room a part's label line takes above its bars where the label column does not fit, in chord sizes. */
 const ABOVE = 1;
+/** The room verse numbers to 99 take left of a system's bars where its label column does not fit, in chord sizes. */
+const VERSE_ROOM = 2;
 const LINE = "var(--bm-ln)";
 /** A plain row, or a system's part row: what holds a line's cells. */
 const LINES = `${WRAPS} :is(.bm-grid>.bm-row,.bm-system>*)`;
@@ -568,7 +580,7 @@ const sysWrapCss = `
 ${PLAYED}{--bm-gn:max(${GUTTER},var(--bm-played-width) * ${SIZES.barNumber} + ${0.5 * SIZES.barNumber})}
 ${PLAYED}[data-parts]{--bm-gn:max(${LABELS},(var(--bm-label-chars) * .62 + var(--bm-played-width) + 1.4) * ${SIZES.barNumber})}
 .bm-grid{--bm-pr:0}
-${SYS}{display:grid;grid-column:1/-1;justify-content:start;--bm-n:calc(var(--bm-c) + var(--bm-e,0));--bm-on:min(var(--bm-m,0),1);--bm-a:calc((1 - var(--bm-f)) * var(--bm-on));--bm-fm:calc(var(--bm-free) + (1 - var(--bm-f)) * var(--bm-gn));row-gap:calc(var(--bm-a) * ${em(ABOVE)});padding-top:calc(var(--bm-a) * ${em(ABOVE)});--bm-t:minmax(max-content,auto)}
+${SYS}{display:grid;grid-column:1/-1;justify-content:start;--bm-n:calc(var(--bm-c) + var(--bm-e,0));--bm-on:min(var(--bm-m,0),1);--bm-a:calc((1 - var(--bm-f)) * var(--bm-on));--bm-fm:calc(var(--bm-free) + (1 - var(--bm-f)) * (var(--bm-gn) - var(--bm-ve,0)));row-gap:calc(var(--bm-a) * ${em(ABOVE)});padding-top:calc(var(--bm-a) * ${em(ABOVE)});--bm-t:minmax(max-content,auto)}
 ${WRAPS}:not([data-columns="row"]) .bm-system{grid-template-columns:subgrid}
 ${SYS} .bm-empty{display:none}
 ${SYS} .bm-bar{max-width:none;margin-left:0}
@@ -577,9 +589,10 @@ ${SYS} .bm-bar-body>:not(.bm-meter,.bm-cut){flex:1 1 0;min-width:max-content}
 ${LINES}>.bm-bar{--bm-k:mod(var(--bm-i),var(--bm-n));--bm-ln:round(down,var(--bm-i)/var(--bm-n),1);grid-column:calc(var(--bm-k) + 2);grid-row:calc(var(--bm-ln) * var(--bm-parts,1) + var(--bm-p,1 - var(--bm-f)) + 1)}
 ${LINES}>.bm-bar:not([data-repeat-start]){border-left:calc((1 - min(var(--bm-k,var(--bm-k0)),1)) * .075em) solid var(--bm-rule)}
 ${SYS}>*>.bm-bar-number{grid-area:calc(var(--bm-p) + 1)/1}
-${SYS}>.bm-row>.bm-bar-number{font-size:calc((1 - var(--bm-a,0)) * ${em(SIZES.barNumber)})}
+${SYS}>.bm-row>.bm-bar-number{--bm-hd:calc(var(--bm-a,0) * 999vw);max-width:calc(999vw - var(--bm-hd))!important;max-height:calc(999vw - var(--bm-hd))!important;margin-inline-start:calc(var(--bm-hd) * -1)!important;margin-block-end:calc(var(--bm-hd) * -1)!important}
+${SYS}:has(.bm-verse-numbers){--bm-ve:clamp(0,var(--bm-room0) + var(--bm-gn) - var(--bm-w) * 1.1,${VERSE_ROOM})}
 ${SYS}>.bm-error{grid-row:calc(var(--bm-p) + 1);grid-column:calc(1 + var(--bm-a,0))/calc(var(--bm-a,0) * (var(--bm-n) + 4 + var(--bm-e,0)) - 1)}
-${LINES}>.bm-repeat{--bm-vi:var(--bm-z);--bm-q:clamp(1 - var(--bm-on,1),round(down,(var(--bm-room0) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-w) * (1 + var(--bm-a,0) * .1) - var(--bm-g))/1000 + 1,1) + 1 - min(var(--bm-g),1),1);--bm-ln:calc(round(down,var(--bm-vi)/var(--bm-n),1) + 1 - var(--bm-q,1));--bm-col:calc(var(--bm-q,1) * (mod(var(--bm-vi),var(--bm-n)) + 1 + var(--bm-xe,0)) + 2);grid-column:var(--bm-col);grid-row:calc(var(--bm-ln) * var(--bm-parts,1) + var(--bm-p,1 - var(--bm-f)) + 1)}
+${LINES}>.bm-repeat{--bm-vi:var(--bm-z);--bm-q:clamp(1 - var(--bm-on,1),round(down,(var(--bm-room0) + (1 - var(--bm-f)) * (var(--bm-gn) - var(--bm-ve,0)) - var(--bm-w) * (1 + var(--bm-a,0) * .1) - var(--bm-g))/1000 + 1,1) + 1 - min(var(--bm-g),1),1);--bm-ln:calc(round(down,var(--bm-vi)/var(--bm-n),1) + 1 - var(--bm-q,1));--bm-col:calc(var(--bm-q,1) * (mod(var(--bm-vi),var(--bm-n)) + 1 + var(--bm-xe,0)) + 2);grid-column:var(--bm-col);grid-row:calc(var(--bm-ln) * var(--bm-parts,1) + var(--bm-p,1 - var(--bm-f)) + 1)}
 ${SYS}>.bm-row>.bm-repeat{grid-column:calc(var(--bm-on,0) * var(--bm-col) + (1 - var(--bm-on,0)) * (var(--bm-cols) + 2))}
 ${SYS}>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(min(${LINE},1) * ${em(LINE_GAP)})}
 ${WRAPS} :is(.bm-row,.bm-system,.bm-error)+.bm-system>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(${em(ROW_GAP * 2)} + min(${LINE},1) * ${em(LINE_GAP - ROW_GAP * 2)})}
@@ -589,23 +602,24 @@ ${PLAIN}>.bm-bar{margin-left:0;max-width:none;--bm-k0:1}
 ${PLAIN}>div.bm-bar:first-of-type{--bm-k0:0}
 ${PLAIN}>.bm-bar-number{grid-area:1/1/2/calc(2 + (1 - var(--bm-f)) * var(--bm-n))}
 ${PLAIN}>.bm-repeat{padding-left:calc(.4em - min(var(--bm-n,0),1) * .4em)}
-${WRAPS} ${OWN}[style*="--bm-e:"]{--bm-kl:mod(var(--bm-z),var(--bm-n));--bm-xb:calc(var(--bm-kl) * var(--bm-w) + var(--bm-wl) + var(--bm-h));--bm-x:clamp(var(--bm-o),round(down,(var(--bm-free) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-xb))/1000 + 1,1),1);--bm-s:calc((1 - var(--bm-x)) * clamp(0,var(--bm-kl) + var(--bm-e) - var(--bm-n) + 1,1) * clamp(0,var(--bm-n) - var(--bm-e),1) * (var(--bm-n) - var(--bm-kl)))}
+${WRAPS} ${OWN}[style*="--bm-e:"]{--bm-kl:mod(var(--bm-z),var(--bm-n));--bm-xb:calc(var(--bm-kl) * var(--bm-w) + var(--bm-wl) + var(--bm-h));--bm-x:clamp(var(--bm-o),round(down,(var(--bm-free) + (1 - var(--bm-f)) * (var(--bm-gn) - var(--bm-ve,0)) - var(--bm-xb))/1000 + 1,1),1);--bm-s:calc((1 - var(--bm-x)) * clamp(0,var(--bm-kl) + var(--bm-e) - var(--bm-n) + 1,1) * clamp(0,var(--bm-n) - var(--bm-e),1) * (var(--bm-n) - var(--bm-kl)))}
 ${WRAPS} .bm-grid>.bm-system[style*="--bm-e:"]{--bm-xb:calc((min(var(--bm-kl) + var(--bm-e) + 1,var(--bm-n)) * var(--bm-w) + clamp(0,var(--bm-kl) + var(--bm-e) + 1 - var(--bm-n),1) * var(--bm-h)) * (1 + var(--bm-a) * .1))}
 ${LINES}>.bm-bar[style*="--bm-r:"]{--bm-vi:calc(var(--bm-z) + var(--bm-s,0) + var(--bm-r));--bm-k:calc(var(--bm-x,1) * (var(--bm-kl) + var(--bm-r)) + (1 - var(--bm-x,1)) * mod(var(--bm-vi),var(--bm-n)));--bm-ln:calc(var(--bm-x,1) * round(down,var(--bm-z)/var(--bm-n),1) + (1 - var(--bm-x,1)) * round(down,var(--bm-vi)/var(--bm-n),1))}
 ${WRAPS} :is(.bm-grid>.bm-row[style*="--bm-e:"],.bm-system[style*="--bm-e:"]>*)>.bm-repeat{--bm-vi:calc(var(--bm-z) + (1 - var(--bm-x,1)) * (var(--bm-s,0) + var(--bm-e)));--bm-xe:calc(var(--bm-x,1) * var(--bm-e))}
 ${PLAIN} .bm-times{margin-left:calc(min(var(--bm-n,0),1) * ${at(SIZES.repeat, 0.4)})}
-${GUTTER_TEXT}{--bm-v:calc((1 - min(var(--bm-k,1),1)) * max(min(var(--bm-i,0),1) * var(--bm-f,1),var(--bm-a,0)));position:absolute;box-sizing:border-box;top:calc(var(--bm-a,0) * ${at(SIZES.barNumber, -(0.65 + 1.3))});right:calc(100% - var(--bm-a,0) * var(--bm-v) * var(--bm-gw) / ${SIZES.barNumber});width:calc(var(--bm-gw) / ${SIZES.barNumber});padding-top:${at(SIZES.barNumber, 0.65)};font:${em(SIZES.barNumber)}/${Number((1.3 / SIZES.barNumber).toFixed(3))} ${SANS};color:var(--bm-muted);margin-right:round(down,${at(SIZES.barNumber, 0.075)},1px);white-space:nowrap;pointer-events:none;opacity:var(--bm-v)}
+${GUTTER_TEXT}{--bm-v:calc((1 - min(var(--bm-k,1),1)) * max(min(var(--bm-i,0),1) * var(--bm-f,1),var(--bm-a,0)));position:absolute;box-sizing:border-box;top:calc(var(--bm-a,0) * ${at(SIZES.barNumber, -(0.65 + 1.3))});right:calc(100% - var(--bm-a,0) * var(--bm-v) * var(--bm-gw) / ${SIZES.barNumber});width:calc(var(--bm-gw) / ${SIZES.barNumber});padding-top:${at(SIZES.barNumber, 0.65)};font:${em(SIZES.barNumber)}/${Number((1.3 / SIZES.barNumber).toFixed(3))} ${SANS};color:var(--bm-muted);--bm-mr:round(down,${at(SIZES.barNumber, 0.075)},1px);margin-right:var(--bm-mr);white-space:nowrap;pointer-events:none;opacity:var(--bm-v)}
 ${WRAPS} .bm-row>.bm-mark>.bm-box::before,${WRAPS} .bm-row>.bm-mark>.bm-box::after{font-size:${em(Number((SIZES.barNumber / MARK_BOX).toFixed(4)))}}
-${WRAPS} ${DRAWN}::before{content:var(--bm-lb);padding-left:.35em;font-family:${LABEL};font-weight:600;color:var(--bm-ink)}
+${WRAPS} ${DRAWN}::before{content:var(--bm-lb);opacity:calc(var(--bm-v) * (1 - var(--bm-a,0)));padding-left:.35em;font-family:${LABEL};font-weight:600;color:var(--bm-ink)}
 ${WRAPS} ${DRAWN}::after{content:var(--bm-b)}
 ${WRAPS}[data-parts] ${DRAWN}::after{text-align:end;padding-right:.45em}
-${SYS} ${DRAWN}::after{padding-right:.6em}
+${SYS} ${DRAWN}::after{content:var(--bm-b,"");display:list-item;list-style:inside none;width:fit-content;min-width:calc((1 - var(--bm-a)) * var(--bm-gw) / ${SIZES.barNumber});max-width:calc(100cqi - var(--bm-ve,0) * ${em(1 / SIZES.barNumber)});left:calc((var(--bm-a) * var(--bm-v) - 1) * var(--bm-gw) / ${SIZES.barNumber} - var(--bm-mr));padding:${at(SIZES.barNumber, 0.65)} .6em 0 calc(var(--bm-a) * .35em);overflow:hidden}
+${SYS} ${DRAWN}::after::marker{content:var(--bm-lb) "\\2004";font:600 calc(var(--bm-a) * 1em) ${LABEL};color:var(--bm-ink)}
 ${[...FIT_STEPS]
 	.reverse()
 	.map((w) => {
 		const own = `${WRAPS} .bm-grid>.bm-system[data-fit="${w}"]`;
 		const rows = `${WRAPS} .bm-section>.bm-grid[data-fit="${w}"]>:is(.bm-row,.bm-system)`;
-		return `@container bm (max-width:${w}em){.bm-grid{--bm-room:${w - 4}}${own},${rows}{${BALANCED}}${own},${rows}{display:grid;grid-template-columns:minmax(calc(var(--bm-f,1) * var(--bm-gw)),auto) repeat(var(--bm-n),var(--bm-t)) auto}}`;
+		return `@container bm (max-width:${w}em){.bm-grid{--bm-room:${w - 4}}${own},${rows}{${BALANCED}}${own},${rows}{display:grid;grid-template-columns:minmax(calc((var(--bm-f,1) * var(--bm-gn) + (1 - var(--bm-f,1)) * var(--bm-ve,0)) * 1em),auto) repeat(var(--bm-n),var(--bm-t)) auto}}`;
 	})
 	.join("\n")}
 ${ROOM_STEPS.map((n) => `@container bm (min-width:${n}em){.bm-grid{--bm-pr:${n}}}`).join("\n")}

@@ -176,9 +176,13 @@ const ROOT = join(import.meta.dir, "../../..");
  * on every line (the rules at the stylesheet's end: the test, the label
  * line's room, the moved generated text, the gutter at no size, an
  * unreadable row's span, a tenth to spare for the cells after the last
- * bar).
+ * bar). Then 63,202 (253 more) once, on that label line, the number
+ * follows the label (the label as the number's marker), a page's
+ * `::part()` rules cannot bring the hidden gutter back (`!important`
+ * limits and margins) and a part's numbered verses keep room left of the
+ * bars (`--bm-ve`).
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (56,199) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (56,452) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -201,7 +205,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 56_199;
+const BEFORE_DIAGRAMS = 56_452;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
