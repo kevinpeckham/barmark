@@ -2169,17 +2169,19 @@ numbers and an unreadable part row (a line of bars the others lack), at
 cut off ("em" for "Afem"), and the chart did not scroll, so nothing
 reported it.
 
-**Cause:** the unreadable row spans the system's columns (`grid-column:
-1/-1`) and its long source text, held to `100cqi`, stretches the tracks it
-spans; the label column's track and the later lines' generated text, sized
-from the label column's estimate, no longer meet. Overflow to the left is
-not scrollable overflow, so `scrollWidth` stays equal to `clientWidth`.
+**Cause:** not fully found. The label column's track was drawn 144 px
+wide, while a later line's generated label is as wide as the label
+column's estimate (`--bm-gw`, 186 px) and ends at the line's first bar, so
+it starts 42 px left of the column. The track is narrower than its own
+minimum (`minmax(var(--bm-gw),auto)`); the unreadable row, which spans the
+system's columns and stretches them, is the suspect. Overflow to the left
+is not scrollable overflow, so `scrollWidth` stays equal to `clientWidth`.
 
-**Fix:** where such a system takes its labels above its bars, the
-unreadable row spans every column but the emptied label column, the cells
-after the last bar included (`SYS>.bm-error` in `styles.ts`; the browser
-test "with an unreadable part row, the labels are above…"). Where the label
-column stays, main's drawing is unchanged; a sideways-scroll check alone
+**Fix:** at that width the system now takes its labels above its bars,
+where the unreadable row spans every column but the emptied label column,
+the cells after the last bar included (`SYS>.bm-error` in `styles.ts`; the
+browser test "with an unreadable part row, the labels are above…"). Where
+the label column stays, main's drawing is unchanged and the cause is open; a sideways-scroll check alone
 would not have found it, which is why the comparison harness also compares
 every box.
 
