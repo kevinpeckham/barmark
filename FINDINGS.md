@@ -2141,8 +2141,9 @@ order, not just the written marks.
 **Symptom:** the test that puts a narrow system's labels above its bars
 (`--bm-f`, the plain row's: room in whole em less the label column, against
 the widest bar's estimate) switched on 472 of 23,574 layouts that main drew
-without scrolling, Shenandoah at 360 to 391 px among them. Main scrolls
-there only up to between 340 and 360 px in Chromium.
+without scrolling, Shenandoah from 360 up to 390 px among them (it keeps
+its label column from 391 px). Main scrolls there only up to between 340
+and 360 px in Chromium.
 
 **Cause:** the widest-bar estimate (`--bm-w`, from `html.ts`'s glyph widths)
 runs about a tenth high in Chromium (Shenandoah's `Vox.Mel` bar: 14.3 em
@@ -2184,6 +2185,25 @@ browser test "with an unreadable part row, the labels are above…"). Where
 the label column stays, main's drawing is unchanged and the cause is open; a sideways-scroll check alone
 would not have found it, which is why the comparison harness also compares
 every box.
+
+### Two layouts still scroll sideways where a system's labels could go above (2026-12-17, `@barmark/render`, known, queued)
+
+**Symptom:** the review of the labels-above change found two layouts that
+scrolled on 0.28 and still do, in Chromium and Firefox, with neither the
+label column nor the labels above drawn inside the box:
+
+- a tutti row beside a long label column. Smallest case: `part:
+  Guitar12 = Guitar`, `part: Bs = Bass`, a tutti row `| C | F | G | C |`,
+  then `Guitar12 | C | F | G | Am |` and `Bs | {C2} | {F1} | {G1} | {A1} |`
+  scrolls at 430 to 450 px (with `Guitar12Str`, 430 to 480 px);
+- a system just above its own fit step. Smallest case: `part: Keys = Keys`,
+  `part: Trumpet2BbLow = Trumpet`, then `Keys | Cmaj9 Fmaj9 Dm11 G13 |` and
+  `Trumpet2BbLow | C |` scrolls at 360 to 380 px.
+
+**Cause:** not investigated; these cases, and the review's side-by-side
+harness, are where to start.
+
+**Fix:** none yet; the README names both as still scrolling. Queued.
 
 ### A text event that starts with `@` turns a MIDI file into a karaoke file (2026-12-08, `@barmark/midi`)
 

@@ -12,13 +12,18 @@ package uses [semantic versioning](https://semver.org/).
   bars instead of scrolling sideways.** Where a system's label column and
   its widest bar together are wider than the chart's box (Shenandoah on a
   320 to 360 px phone), the label column goes: on every line of the
-  system, each part's label and that line's bar number sit on a short line
-  of their own above that part's bars, and the bars take the box's whole
-  width. Parts stay one under another and lines of the system keep their
-  wider gap. The labels and numbers are drawn, as a later line's were, so
-  nothing new is spoken and the markup is unchanged. Printed charts do the
-  same. Everywhere else a system draws exactly as before; a single bar
-  wider than the box on its own still scrolls.
+  system, each part's label, then that line's bar number, sit on a short
+  line of their own above that part's bars, and the bars take the box's
+  whole width, less a little room for verse numbers where a part has
+  several verses. Parts stay one under another and lines of the system
+  keep their wider gap. The labels and numbers are drawn, as a later line's
+  were, so nothing new is spoken and the markup is unchanged; a page's
+  `::part(bar-number)` rules do not bring the label column back. Printed
+  charts do the same. The fit is estimated and has to hold in the browser
+  that draws bars widest, so a system may take the new layout a little
+  before it strictly has to; otherwise it draws as before. A single bar
+  wider than the box on its own still scrolls, as do the two layouts the
+  README names.
 - **With `chord-notes`, a chart's bars are one tab stop, moved through with
   the arrow keys.** In `<barmark-chart chord-notes>` (and `<barmark-score>`'s
   grid) every bar holding a chord symbol was a tab stop of its own, so a
