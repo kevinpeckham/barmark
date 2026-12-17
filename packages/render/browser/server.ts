@@ -290,7 +290,46 @@ const STATIC: [string, string][] = [
 	["/fonts/", "packages/render/fonts/"],
 ];
 
+/** The streamed pages waiting for their element to be defined, by the page's `id`. */
+const waiting = new Map<string, () => void>();
+
+/**
+ * A server-drawn chord-notes chart streamed in two parts: the element's
+ * script first (async, so it runs while the page is still being parsed),
+ * then, only once that script has defined the element and called `/go`, the
+ * rest. `split=before` holds back the whole chart; `split=mid` sends the
+ * chart up to its fourth bar first, so the element is defined while its
+ * shadow root is half parsed.
+ */
+function streamPage(url: URL): Response {
+	const id = url.searchParams.get("id") ?? "";
+	const chart = renderChart(CHARTS.notes ?? "", { chordNotes: true });
+	const bar = '<div class="bm-bar"';
+	const cut = url.searchParams.get("split") === "mid" ? chart.split(bar, 4).join(bar).length : 0;
+	const head = `<!doctype html><html><head><meta charset="utf-8"><style>${fontFaceCss("/fonts/Edwin-Roman.otf")}</style><script type="importmap">{"imports":{"barmark":"/barmark/index.js","@barmark/fretboard":"/fretboard/index.js"}}</script>
+<script type="module" async>await import("/render/element.js"); await customElements.whenDefined("barmark-chart"); fetch("/go?id=${encodeURIComponent(id)}");</script></head><body><button id="before">before</button>`;
+	const tail = `<button id="after">after</button></body></html>`;
+	const encoder = new TextEncoder();
+	const stream = new ReadableStream({
+		async start(controller) {
+			// Padded past the parser's first chunk, so it parses what it has before the rest arrives.
+			controller.enqueue(encoder.encode(`${head}${chart.slice(0, cut)}<!--${" ".repeat(4096)}-->`));
+			await new Promise<void>((go) => waiting.set(id, go));
+			controller.enqueue(encoder.encode(chart.slice(cut) + tail));
+			controller.close();
+		},
+	});
+	return new Response(stream, { headers: { "content-type": "text/html; charset=utf-8" } });
+}
+
 const ROUTES: Record<string, (url: URL) => Response> = {
+	"/stream": (url) => streamPage(url),
+	"/go": (url) => {
+		const id = url.searchParams.get("id") ?? "";
+		waiting.get(id)?.();
+		waiting.delete(id);
+		return new Response("ok");
+	},
 	"/chart": (url) => chartPage(url, false),
 	"/hostile": (url) => chartPage(url, true),
 	"/element": () => elementPage(),

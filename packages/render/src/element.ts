@@ -198,6 +198,10 @@ function listenForNotes(host: HTMLElement): () => void {
 	);
 	host.addEventListener("pointerleave", () => (last = null), on);
 	rove(host);
+	// Defined before its markup is parsed (an async script, a page still streaming), the chart's
+	// shadow root arrives afterwards, bar by bar: once the page is parsed, one stop again.
+	const doc = host.ownerDocument;
+	if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", () => rove(host), on);
 	return () => {
 		stop.abort();
 		for (const bar of notedBars(host)) bar.tabIndex = 0;

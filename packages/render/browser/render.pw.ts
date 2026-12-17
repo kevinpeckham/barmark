@@ -3849,6 +3849,19 @@ test.describe("chord notes in the element: one tab stop, moved through with the 
 		expect(await focusedAt(page, host)).toBe(6);
 	});
 
+	for (const split of ["before", "mid"])
+		test(`a chart drawn on the server and parsed after the element is defined (${split}) is one stop once the page is parsed`, async ({
+			page,
+		}) => {
+			// The server sends the chart (all of it, or from its fourth bar) only once the element is defined.
+			await page.goto(`/stream?split=${split}&id=${split}-${Date.now()}-${Math.random()}`);
+			const host = "barmark-chart";
+			expect(await stops(page, host)).toEqual(["0", ...Array(6).fill("-1")]);
+			await page.locator("#after").focus();
+			await page.keyboard.press("Shift+Tab");
+			await expect(page.locator(".bm-bar[tabindex]").first()).toBeFocused();
+		});
+
 	test("the static HTML from renderChart, with no element script, keeps every noted bar a stop", async ({
 		page,
 	}) => {
