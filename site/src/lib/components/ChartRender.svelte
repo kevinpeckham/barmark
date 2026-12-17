@@ -18,6 +18,7 @@ let {
 	barNumbers = true,
 	numerals = null,
 	diagrams = false,
+	large = false,
 	melody = true,
 	score = false,
 	preload = "none",
@@ -37,6 +38,11 @@ let {
 	 * one for each distinct chord; false: none.
 	 */
 	diagrams?: boolean;
+	/**
+	 * The strip at the site's large size (`barmark-diagrams-large`, through the
+	 * renderer's `::part(diagrams)`); false: the renderer's own size.
+	 */
+	large?: boolean;
 	/**
 	 * A lead sheet's melody line in the grid; false leaves it out (its words stay,
 	 * under the chords), and a score still engraves it. Read once: the prerendered
@@ -230,6 +236,7 @@ $effect(() => {
 	bind:this={host}
 	hidden={tooLong}
 	class="{look} min-w-0"
+	class:barmark-diagrams-large={large}
 	role={label ? "region" : undefined}
 	aria-label={label}
 >

@@ -1,4 +1,6 @@
 <script lang="ts" generics="T extends string">
+import type { Snippet } from "svelte";
+
 let {
 	label,
 	name,
@@ -7,9 +9,15 @@ let {
 	disabled = false,
 	title,
 	onreach,
+	caption,
 }: {
 	/** The group's accessible name. */
 	label: string;
+	/**
+	 * What the options are of, drawn before them inside the group, for a sighted reader:
+	 * hidden from a screen reader, which hears `label`.
+	 */
+	caption?: Snippet;
 	/** The radios' shared name. */
 	name: string;
 	options: readonly { id: T; label: string; title?: string }[];
@@ -55,6 +63,16 @@ const text = $derived(disabled ? "opacity-32 [label:has(:checked)>&]:opacity-100
 	{title}
 	class="inline-flex flex-wrap rounded-md border text-xs overflow-hidden {disabled ? 'border-white/18' : 'border-white/45'}"
 >
+	{#if caption}
+		<!-- Not an option: no fill, a rule after it, as dim as an unchosen option's text (set aside, as dim as theirs). -->
+		<span
+			data-caption
+			aria-hidden="true"
+			class="inline-flex items-center gap-1.5 px-2.5 py-1 border-r {disabled
+				? 'border-white/18 opacity-32'
+				: 'border-white/45 opacity-80'}">{@render caption()}</span
+		>
+	{/if}
 	{#each options as o (o.id)}
 		<!-- The group clips an outside ring, so the ring is inset: accent on the dark items, dark on the accent-filled one. -->
 		<label

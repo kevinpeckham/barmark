@@ -1,11 +1,12 @@
 <script lang="ts">
 import Button from "#lib/components/Button.svelte";
 import ChartRender from "#lib/components/ChartRender.svelte";
-import DiagramSwitch from "#lib/components/DiagramSwitch.svelte";
+import DiagramChoice from "#lib/components/DiagramChoice.svelte";
 import KeyMenu from "#lib/components/KeyMenu.svelte";
 import Segmented from "#lib/components/Segmented.svelte";
 import SourceEditor from "#lib/components/SourceEditor.svelte";
 import Window from "#lib/components/Window.svelte";
+import { type DiagramChoice as Diagrams, diagramLook } from "#lib/diagrams.js";
 import { EXAMPLES, type Example, exampleFile, flipped, viewOf } from "#lib/examples.js";
 import { jsonLdScript, webSite } from "#lib/jsonld.js";
 import { chartKey } from "#lib/key.js";
@@ -64,8 +65,9 @@ let spelling: (typeof SPELLINGS)[number]["id"] = $state("names");
 /** The key the chart is drawn in, as Stem Shovel's Key menu offers it: a viewing choice, not kept (a demo). */
 let semitones = $state(0);
 const key = $derived(chartKey(text));
-/** The grid's guitar chord diagrams: a viewing choice like the key, off on the prerendered page, not kept. */
-let diagrams = $state(false);
+/** The grid's guitar chord diagrams, off, regular or large: a viewing choice like the key, off on the prerendered page, not kept. */
+let diagrams: Diagrams = $state("off");
+const drawn = $derived(diagramLook(diagrams));
 /** The render window's two views: the header's switch, in place of the element's own. */
 const VIEWS = [
 	{ id: "grid", label: "Grid", title: "The bar grid" },
@@ -201,7 +203,7 @@ const description =
 							disabled={view === "score"}
 							title={view === "score" ? "Chord spelling is the grid's: switch to Grid to use it" : undefined}
 						/>
-						<DiagramSwitch bind:on={diagrams} disabled={view === "score"} />
+						<DiagramChoice bind:value={diagrams} disabled={view === "score"} />
 					</div>
 				{/snippet}
 				<!-- As wide as the window: a row or a system too wide for it wraps (the renderer's default). -->
@@ -212,7 +214,8 @@ const description =
 						preload={reached ? "idle" : "none"}
 						{semitones}
 						numerals={spelling === "names" ? null : spelling}
-						{diagrams}
+						diagrams={drawn.diagrams}
+						large={drawn.large}
 						melody={false}
 						theme="light"
 						ownSwitch={false}
