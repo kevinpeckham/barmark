@@ -493,7 +493,10 @@ export const CHORD_NOTES_CSS = minify(chordNotesCss);
  * every column but the empty label column, the cells after the last bar
  * included (so it widens no column past the box), and the bars a line are
  * counted from the box's whole width (`--bm-fm`, which the plain row's
- * `--bm-free` leaves as it was). A later line starts with a bar
+ * `--bm-free` leaves as it was). There the cells after the last bar and the
+ * repeat count stay on its line only with a tenth to spare on the widest bar
+ * (`--bm-xb` and `--bm-q`): with the room the label column gave up, an
+ * estimate that runs short would otherwise run them past the box. A later line starts with a bar
  * line: a plain row's cell draws one where it starts a line (`--bm-k` 0, or
  * off the fit step its own first-cell rule, `--bm-k0`). That rule leaves out
  * a `|:` cell, which keeps its sign: the fit step's flexible-wrap rule sets
@@ -576,7 +579,7 @@ ${LINES}>.bm-bar:not([data-repeat-start]){border-left:calc((1 - min(var(--bm-k,v
 ${SYS}>*>.bm-bar-number{grid-area:calc(var(--bm-p) + 1)/1}
 ${SYS}>.bm-row>.bm-bar-number{font-size:calc((1 - var(--bm-a,0)) * ${em(SIZES.barNumber)})}
 ${SYS}>.bm-error{grid-row:calc(var(--bm-p) + 1);grid-column:calc(1 + var(--bm-a,0))/calc(var(--bm-a,0) * (var(--bm-n) + 4 + var(--bm-e,0)) - 1)}
-${LINES}>.bm-repeat{--bm-vi:var(--bm-z);--bm-q:clamp(1 - var(--bm-on,1),round(down,(var(--bm-room0) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-w) - var(--bm-g))/1000 + 1,1) + 1 - min(var(--bm-g),1),1);--bm-ln:calc(round(down,var(--bm-vi)/var(--bm-n),1) + 1 - var(--bm-q,1));--bm-col:calc(var(--bm-q,1) * (mod(var(--bm-vi),var(--bm-n)) + 1 + var(--bm-xe,0)) + 2);grid-column:var(--bm-col);grid-row:calc(var(--bm-ln) * var(--bm-parts,1) + var(--bm-p,1 - var(--bm-f)) + 1)}
+${LINES}>.bm-repeat{--bm-vi:var(--bm-z);--bm-q:clamp(1 - var(--bm-on,1),round(down,(var(--bm-room0) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-w) * (1 + var(--bm-a,0) * .1) - var(--bm-g))/1000 + 1,1) + 1 - min(var(--bm-g),1),1);--bm-ln:calc(round(down,var(--bm-vi)/var(--bm-n),1) + 1 - var(--bm-q,1));--bm-col:calc(var(--bm-q,1) * (mod(var(--bm-vi),var(--bm-n)) + 1 + var(--bm-xe,0)) + 2);grid-column:var(--bm-col);grid-row:calc(var(--bm-ln) * var(--bm-parts,1) + var(--bm-p,1 - var(--bm-f)) + 1)}
 ${SYS}>.bm-row>.bm-repeat{grid-column:calc(var(--bm-on,0) * var(--bm-col) + (1 - var(--bm-on,0)) * (var(--bm-cols) + 2))}
 ${SYS}>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(min(${LINE},1) * ${em(LINE_GAP)})}
 ${WRAPS} :is(.bm-row,.bm-system,.bm-error)+.bm-system>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(${em(ROW_GAP * 2)} + min(${LINE},1) * ${em(LINE_GAP - ROW_GAP * 2)})}
@@ -587,7 +590,7 @@ ${PLAIN}>div.bm-bar:first-of-type{--bm-k0:0}
 ${PLAIN}>.bm-bar-number{grid-area:1/1/2/calc(2 + (1 - var(--bm-f)) * var(--bm-n))}
 ${PLAIN}>.bm-repeat{padding-left:calc(.4em - min(var(--bm-n,0),1) * .4em)}
 ${WRAPS} ${OWN}[style*="--bm-e:"]{--bm-kl:mod(var(--bm-z),var(--bm-n));--bm-xb:calc(var(--bm-kl) * var(--bm-w) + var(--bm-wl) + var(--bm-h));--bm-x:clamp(var(--bm-o),round(down,(var(--bm-free) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-xb))/1000 + 1,1),1);--bm-s:calc((1 - var(--bm-x)) * clamp(0,var(--bm-kl) + var(--bm-e) - var(--bm-n) + 1,1) * clamp(0,var(--bm-n) - var(--bm-e),1) * (var(--bm-n) - var(--bm-kl)))}
-${WRAPS} .bm-grid>.bm-system[style*="--bm-e:"]{--bm-xb:calc(min(var(--bm-kl) + var(--bm-e) + 1,var(--bm-n)) * var(--bm-w) + clamp(0,var(--bm-kl) + var(--bm-e) + 1 - var(--bm-n),1) * var(--bm-h))}
+${WRAPS} .bm-grid>.bm-system[style*="--bm-e:"]{--bm-xb:calc((min(var(--bm-kl) + var(--bm-e) + 1,var(--bm-n)) * var(--bm-w) + clamp(0,var(--bm-kl) + var(--bm-e) + 1 - var(--bm-n),1) * var(--bm-h)) * (1 + var(--bm-a) * .1))}
 ${LINES}>.bm-bar[style*="--bm-r:"]{--bm-vi:calc(var(--bm-z) + var(--bm-s,0) + var(--bm-r));--bm-k:calc(var(--bm-x,1) * (var(--bm-kl) + var(--bm-r)) + (1 - var(--bm-x,1)) * mod(var(--bm-vi),var(--bm-n)));--bm-ln:calc(var(--bm-x,1) * round(down,var(--bm-z)/var(--bm-n),1) + (1 - var(--bm-x,1)) * round(down,var(--bm-vi)/var(--bm-n),1))}
 ${WRAPS} :is(.bm-grid>.bm-row[style*="--bm-e:"],.bm-system[style*="--bm-e:"]>*)>.bm-repeat{--bm-vi:calc(var(--bm-z) + (1 - var(--bm-x,1)) * (var(--bm-s,0) + var(--bm-e)));--bm-xe:calc(var(--bm-x,1) * var(--bm-e))}
 ${PLAIN} .bm-times{margin-left:calc(min(var(--bm-n,0),1) * ${at(SIZES.repeat, 0.4)})}
