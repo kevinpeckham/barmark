@@ -14,6 +14,7 @@ import {
 	shadowContent,
 	THEMES,
 } from "./html.js";
+import { lineNeighbour } from "./rove.js";
 
 type Attributes = {
 	getAttribute(name: string): string | null;
@@ -94,12 +95,67 @@ const notedIn = (target: EventTarget | null) =>
 const quiet = (host: Element, on: boolean) =>
 	host.shadowRoot?.querySelector(".bm-chart")?.toggleAttribute("data-quiet", on);
 
+/** A chart's bars with chord notes, in order: each takes focus (`tabindex`, 0 or -1). */
+const notedBars = (host: Element) => [
+	...(host.shadowRoot?.querySelectorAll<HTMLElement>(".bm-bar[tabindex]") ?? []),
+];
+
+/** Each chart's stop: the place, among its noted bars, of the one that last had focus. */
+const stops = new WeakMap<Element, number>();
+
+/**
+ * Makes a chart's noted bars one tab stop (a roving tabindex): the bar with
+ * focus, else the one that last had it, by its place (the last bar if there
+ * are fewer now), else the first, takes 0 and every other -1. Run on each
+ * focus in and after each drawing.
+ */
+function rove(host: Element): void {
+	const bars = notedBars(host);
+	const focused = bars.indexOf(host.shadowRoot?.activeElement as HTMLElement);
+	if (focused >= 0) stops.set(host, focused);
+	const stop = Math.min(stops.get(host) ?? 0, bars.length - 1);
+	bars.forEach((bar, i) => {
+		bar.tabIndex = i === stop ? 0 : -1;
+	});
+}
+
+/** Where a key moves focus among `bars` from the `i`th, or -1 if it is not one of ours. */
+function moveTo(key: string, bars: HTMLElement[], i: number): number {
+	if (key === "ArrowDown" || key === "ArrowUp")
+		return lineNeighbour(
+			bars.map((bar) => bar.getBoundingClientRect()),
+			i,
+			key === "ArrowDown",
+		);
+	return { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: bars.length - 1 }[key] ?? -1;
+}
+
+/**
+ * With a noted bar focused and no modifier held: Right and Left go to the next
+ * and previous noted bar, Down and Up to the nearest on the line below and
+ * above, Home and End to the first and last. The key's default is prevented
+ * only when focus moves, so at an edge the page still scrolls.
+ */
+function onArrow(host: Element) {
+	return (e: KeyboardEvent) => {
+		if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+		const bars = notedBars(host);
+		const i = bars.indexOf(host.shadowRoot?.activeElement as HTMLElement);
+		const to = i < 0 ? -1 : moveTo(e.key, bars, i);
+		if (to === i || !bars[to]) return;
+		e.preventDefault();
+		bars[to].focus();
+	};
+}
+
 /**
  * Escape hides the chord notes shown (WCAG 1.4.13, dismissible) and moves
  * nothing: the chart is quiet until focus moves, or the pointer comes to a
  * chord it was not on. A focused bar's Escape reaches the host whatever
  * shadow roots hold it; a pointed-at chord's reaches only the document, so
- * that one asks whether the host is under the pointer. Returns what stops it all.
+ * that one asks whether the host is under the pointer. The noted bars are
+ * one tab stop, moved through with the arrow keys (`rove`, `onArrow`).
+ * Returns what stops it all, and gives every noted bar its stop back.
  */
 function listenForNotes(host: HTMLElement): () => void {
 	const stop = new AbortController();
@@ -108,12 +164,17 @@ function listenForNotes(host: HTMLElement): () => void {
 		if (e.key === "Escape" && (focused || host.matches(":hover"))) quiet(host, true);
 	};
 	host.addEventListener("keydown", onEscape(true), on);
+	host.addEventListener("keydown", onArrow(host), on);
 	host.ownerDocument.addEventListener("keydown", onEscape(false), on);
 	// Focus moving from bar to bar stays inside the shadow root, where the host never
 	// hears it (the retargeted event is not dispatched there), so the root listens too:
 	// now, if it is there (focus may be inside it already), and on a focus in, when a
-	// root made since then is; adding it again is a no-op.
-	const shown = () => quiet(host, false);
+	// root made since then is; adding it again is a no-op. A bar given focus (a key,
+	// a tap, a click) becomes the stop.
+	const shown = () => {
+		quiet(host, false);
+		rove(host);
+	};
 	const inRoot = () => host.shadowRoot?.addEventListener("focusin", shown, on);
 	inRoot();
 	host.addEventListener(
@@ -136,17 +197,23 @@ function listenForNotes(host: HTMLElement): () => void {
 		on,
 	);
 	host.addEventListener("pointerleave", () => (last = null), on);
-	return () => stop.abort();
+	rove(host);
+	return () => {
+		stop.abort();
+		for (const bar of notedBars(host)) bar.tabIndex = 0;
+	};
 }
 
 /**
  * Listens for chord notes only while the element has `chord-notes` and is in
  * a document, so one without it behaves as if the feature did not exist.
  * Takes what stops the current listening (null for none) and returns the new
- * one. For `<barmark-chart>` and `@barmark/score`'s element.
+ * one. Called again while listening (after a drawing), it makes the noted
+ * bars one tab stop again. For `<barmark-chart>` and `@barmark/score`'s element.
  */
 export function syncChordNotes(host: HTMLElement, stop: (() => void) | null): (() => void) | null {
 	const wanted = host.isConnected && host.hasAttribute("chord-notes");
+	if (stop && wanted) rove(host);
 	if (wanted === (stop !== null)) return stop;
 	stop?.();
 	return wanted ? listenForNotes(host) : null;
@@ -378,6 +445,7 @@ function defineElement(): void {
 			const focused = stops().indexOf(root.activeElement as HTMLElement);
 			root.innerHTML = content;
 			this.#watch();
+			this.#notes = syncChordNotes(this, this.#notes);
 			if (focused >= 0) stops()[focused]?.focus();
 		}
 

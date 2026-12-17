@@ -9,6 +9,24 @@ not here.
 
 ## Testing
 
+### Playwright named a group that Chromium left unnamed (2026-12-17, `@barmark/render`)
+
+**Symptom:** a chord-notes bar (`role="group"`, no `aria-label` or
+`aria-labelledby`) showed in Playwright's `ariaSnapshot()` as `group: "bar
+1: C"`, as if named by its text; Chromium's own accessibility tree
+(`Accessibility.getFullAXTree` over CDP) gave the same focused bar the name
+`""`.
+
+**Cause:** Playwright computes names itself, and its snapshot lists a
+generic container's text beside its role; ARIA gives a `group` no name from
+its content, and Chromium follows that.
+
+**Fix:** the bar is named with `aria-labelledby` (its own `.bm-sr`
+sentence), and the browser test that checks it reads Chromium's tree over
+CDP, not Playwright's snapshot or `toHaveAccessibleName`
+(`packages/render/browser/render.pw.ts`, "in Chromium's accessibility
+tree…"). To know what a screen reader is given, ask the browser.
+
 ### A field only a test read looked unread, because `bun test` does not type-check (2026-12-08, `@barmark/musicxml`)
 
 **Symptom:** the round-trip review called `ReadMeasure.written` (the measure's

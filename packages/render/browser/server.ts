@@ -190,6 +190,9 @@ const repoChart = (name: string) => {
 	return "";
 };
 
+const ELEMENT = `<script type="importmap">{"imports":{"barmark":"/barmark/index.js","@barmark/fretboard":"/fretboard/index.js"}}</script>
+<script type="module" src="/render/element.js"></script>`;
+
 function chartPage(url: URL, hostile: boolean): Response {
 	const p = url.searchParams;
 	const options: RenderOptions = {
@@ -211,7 +214,9 @@ function chartPage(url: URL, hostile: boolean): Response {
 		: renderChart(chart, options);
 	const charts = drawnAs(p, drawn).repeat(Number(param(p, "count", "1")));
 	const { css, body } = placed(charts, Number(param(p, "width", "0")), hostile);
-	return page(`<style>${pageStyle(p, hostile)}${css}</style>`, body);
+	// `element`: the element's script loads too, and takes the charts drawn on the server over.
+	const script = p.has("element") ? ELEMENT : "";
+	return page(`<style>${pageStyle(p, hostile)}${css}</style>${script}`, body);
 }
 
 /** A chart's bare markup in the page's own DOM, under the exported stylesheet, with the chart's options. */
@@ -227,9 +232,6 @@ function lightPage(url: URL): Response {
 		`<div id="light">${renderChartUnwrapped(chart, options)}</div>`,
 	);
 }
-
-const ELEMENT = `<script type="importmap">{"imports":{"barmark":"/barmark/index.js","@barmark/fretboard":"/fretboard/index.js"}}</script>
-<script type="module" src="/render/element.js"></script>`;
 
 function elementPage(): Response {
 	return page(

@@ -6,6 +6,15 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **With `chord-notes`, the grid's bars are one tab stop, moved through
+  with the arrow keys**, as in `@barmark/render`'s `<barmark-chart>`: Tab
+  reaches the grid's bars with chord symbols once and the next Tab leaves;
+  Right, Left, Down, Up, Home and End move among them; each is named by
+  its own spoken sentence. The element makes its bars one stop again after
+  each drawing of the grid. Needs `@barmark/render` with the same change.
+
 ## [0.12.3] - 2026-12-16
 
 ### Fixed
