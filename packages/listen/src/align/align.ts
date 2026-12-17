@@ -12,9 +12,9 @@ import type { Declared } from "../grid/grid.js";
 import { invalid, isRefusal, isTempo, readDeclared, readRecording, readStart } from "../input.js";
 import { type ListenOptions, resolveOptions, type Settings } from "../options.js";
 import { type ListenWarning, type Ok, ok, type Refused, refusal, refused } from "../result.js";
-import { chartPadBars, type PadBar } from "./bars.js";
+import { chartBarTimes, chartPadBars, type PadBar, slotsPlayed } from "./bars.js";
 import { alignmentFit, type Fit } from "./fit.js";
-import { type Alignment, alignPath } from "./path.js";
+import { type Alignment, alignPath, pathRefusal } from "./path.js";
 import { alignedPlacements, type Placements } from "./placements.js";
 import { rephaseAlignment } from "./rephase.js";
 import { alignedTimingMap, keptBars, mapLines } from "./timing.js";
@@ -111,10 +111,39 @@ function diagnosticsOf(parse: ChartParse): ListenWarning[] {
 	return [{ code: "chart-diagnostics", message, detail: { count } }];
 }
 
-/** The chart's pad bars, or `no-bars` / `no-tempo`. */
-function padBarsOf(parse: ChartParse, tempo: number | undefined): PadBar[] | Refused {
+/** `chart-too-dense` when the chart plays more than `MAX_CHART_SLOTS` slots (`slotsPlayed`); null otherwise. */
+function tooDense(parse: ChartParse, s: Settings): Refused | null {
+	const slots = slotsPlayed(parse);
+	const limit = s.MAX_CHART_SLOTS;
+	if (slots <= limit) return null;
+	const message = `The chart plays ${slots} slots, over the limit of ${limit}; the alignment renders each one.`;
+	return refused([refusal("chart-too-dense", message, { slots, limit })]);
+}
+
+/**
+ * The chart's pad bars, or `no-bars` / `no-tempo`, or the path's refusals
+ * the bar seconds decide (`pathRefusal`), or `chart-too-dense`, all before
+ * any pad is built.
+ */
+function padBarsOf(
+	parse: ChartParse,
+	tempo: number | undefined,
+	features: Features,
+	s: Settings,
+): PadBar[] | Refused {
+	const times = chartBarTimes(parse, tempo);
+	if (!times.ok) return timesRefusal(times);
+	return pathRefusal(times.bars, features, s) ?? tooDense(parse, s) ?? padsOrRefusal(parse, tempo);
+}
+
+/** The pad bars, once their seconds have passed (`chartPadBars` refuses as `chartBarTimes` did). */
+function padsOrRefusal(parse: ChartParse, tempo: number | undefined): PadBar[] | Refused {
 	const r = chartPadBars(parse, tempo);
-	if (r.ok) return r.bars;
+	return r.ok ? r.bars : timesRefusal(r);
+}
+
+/** `no-bars`, or `no-tempo` with the bar. */
+function timesRefusal(r: { reason: "no-bars" | "no-tempo"; index?: number }): Refused {
 	if (r.reason === "no-bars") return refused([refusal("no-bars", "The chart plays no bars.")]);
 	const bar = r.index ?? 0;
 	const message = `Bar ${bar} has no tempo, and no fallback tempo was given.`;
@@ -152,7 +181,7 @@ function barsCut(parse: ChartParse, barStarts: number[], duration: number): List
 function alignChecked(c: Checked, s: Settings): AlignResult {
 	const parse = parseChart(c.chart);
 	const warnings = diagnosticsOf(parse);
-	const bars = padBarsOf(parse, c.tempo);
+	const bars = padBarsOf(parse, c.tempo, c.features, s);
 	if (!Array.isArray(bars)) return before(bars, warnings);
 	const path = alignPath(bars, c.features, s);
 	if (!path.ok) return before(path, warnings);
@@ -180,8 +209,10 @@ function alignChecked(c: Checked, s: Settings): AlignResult {
  * to 999, `declared` as `findGrid` reads it, `startAt` absent or a finite
  * number ≥ 0, `recording.id` a string); the chart read by barmark
  * (`chart-diagnostics` warned when it has any diagnostic) into its played
- * bars (`no-bars`, `no-tempo`); the warping (`alignPath`: `too-short`,
- * `too-long`, `chart-too-long`); the re-phase; the fit against the
+ * bars (`no-bars`, `no-tempo`); the warping's checks on the bars' seconds
+ * (`too-short`, `too-long`, `chart-too-long`), then `chart-too-dense` when
+ * it plays more than `MAX_CHART_SLOTS` slots, all before any pad is built;
+ * the warping (`alignPath`); the re-phase; the fit against the
  * declared bar, `beatsOf(meter) × 60 / tempo` when `declared` is given,
  * else the chart's median bar, with the same-piece gate (every reason that
  * holds, listed); the placements; then the timing map, checked by

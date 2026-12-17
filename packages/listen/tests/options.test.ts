@@ -38,6 +38,7 @@ const NUMERIC: [key: string, scope: "listen" | "features", inside: number[], out
 		["HEDGE_LOCAL_COST_FACTOR", "listen", [1, 3], [0.999]],
 		["DTW_MAX_CELLS", "listen", [1, 150_000_000, 2 ** 31], [0, 1.5, 2 ** 31 + 1, 2 ** 40]],
 		["MAX_GRID_BARS", "listen", [1, 2000], [0, 1.5]],
+		["MAX_CHART_SLOTS", "listen", [1, 100_000, 1e9], [0, 1.5, -1]],
 		["PICKUP_MAX_BAR_FRACTION", "listen", [1, 0.001], [0, 1.001]],
 	];
 
@@ -63,8 +64,8 @@ describe("result", () => {
 });
 
 describe("DEFAULTS", () => {
-	test("hold the 31 keys with the spec's values, deep-frozen", () => {
-		expect(Object.keys(DEFAULTS)).toHaveLength(31);
+	test("hold the 32 keys with the spec's values, deep-frozen", () => {
+		expect(Object.keys(DEFAULTS)).toHaveLength(32);
 		expect(DEFAULTS.ALIGNMENT_SAME_PIECE_RATIO).toBe(1.6);
 		expect(DEFAULTS.ALIGNMENT_SOUND_FLOOR).toBe(0.02);
 		expect(DEFAULTS.COMB_FINE_STEP_FRACTION).toBe(0.0002);
@@ -72,6 +73,7 @@ describe("DEFAULTS", () => {
 		expect(DEFAULTS.SECTION_NOVELTY_SPANS).toEqual([8, 16]);
 		expect(DEFAULTS.DTW_MAX_CELLS).toBe(150_000_000);
 		expect(DEFAULTS.MAX_GRID_BARS).toBe(2000);
+		expect(DEFAULTS.MAX_CHART_SLOTS).toBe(100_000);
 		expect(DEFAULTS.PICKUP_MAX_BAR_FRACTION).toBe(0.5);
 		expect(Object.isFrozen(DEFAULTS)).toBe(true);
 		expect(Object.isFrozen(DEFAULTS.DOWNBEAT_WEIGHTS)).toBe(true);

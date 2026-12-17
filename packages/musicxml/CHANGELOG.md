@@ -6,6 +6,380 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-16
+
+### Fixed
+
+- **Passes written out and replays cost what they write, not what was
+  written before them.** Each section whose `x N` holds a repeat, and
+  each `|: … :|` holding a bar line's `x N`, copied every measure written
+  before it when its passes were written out in play order, and each
+  replay searched every measure and every line before it. A 405 KB chart
+  of a section replayed 9,000 times after 60,000 bars no pass plays took
+  46 to 69 s to export, now under 6 s (most of it writing its 54 MB of
+  MusicXML). A 1.3 MB chart of 6,000 written-out sections after 300,000
+  bars no pass plays took about 8 s, now about 5 s, of which reading the
+  chart is about 4 s: the export's own work went from about 4 s to under
+  1 s, and its peak memory from 2.2 GB to 1.5 GB. Output is unchanged.
+
+## [0.14.0] - 2026-12-15
+
+### Changed
+
+- **Lyric rows are bounded by what barmark charges to sing them, with a
+  warning past it.** Every verse a system or a replay sings gets a row
+  with a cell in each of its bars, so a few syllables in a file could
+  ask for verses times bars: 2,000 verses each sung once in a 2,000-bar
+  replay (a 1 MB file) ran past 120 s, and 1,200 by 1,200 in a long
+  first ending (330 KB) took 15 s and 3.3 GB. barmark charges a bar a
+  unit for each verse it sings each time it is played again (a replay,
+  a repeat's later pass, the return of a D.C. or D.S.), the singer's
+  notes included, from each stream's `workFor(streams)`. The import now
+  charges each system's rows for every later play of its bars and each
+  replay's for every play, from the file's own play order, and keeps
+  the total within `lyricCellsFor(streams)`: six of the parser's ten
+  units for each bar a stream may play (30,000 for a singer with chords
+  and a melody, 19,998 with a guitar beside it), the other four left for
+  the bars and their passes. Before any row is written, a replay that
+  sings its section's words adds its plays to the section's bars, so
+  the section's rows are charged for it, and a replay that sings other
+  words sets aside its lowest verse, which it always keeps (at most two
+  units a bar it plays, the singer's notes included, so the set-asides
+  always fit). What is guaranteed: the rows the import keeps never make
+  barmark stop for the verses it sings again, as long as the chart's
+  bars and passes take at most three units a bar played. They can take
+  four, and a system's own notes are charged as it is written, not set
+  aside, so one shape still stops barmark: a section of 30,000 verses,
+  then a one-bar section with a fermata replayed 4,000 times (6.4 MB;
+  an importer bug, as on main).
+  Past the bound, each system or replay keeps its lowest verses that
+  fit and leaves the rest unsung, with the warning "verses past 30,000
+  lyric cells left out, not sung" (for a replay, "a replay's verses past
+  30,000 lyric cells left out, not sung"), each measure named once.
+  Those files now import in 1.2 s and 0.7 s, at most 290 MB; a section
+  singing 20,000 verses replayed 100 times with other words imports in
+  0.9 s (1.5 MB, 250 MB), its section cut to fit, and 50,000 verses
+  replayed 2,000 times in 2.1 s (4.8 MB, 410 MB); a file at the bound costs in step with its
+  size (1.1 s and 260 MB at 1 MB, 3.0 s and 532 MB at 3.5 MB). Known:
+  when the import leaves a jump out (a D.S. barmark can't place), the
+  plays are still counted along that jump, so a later counted repeat is
+  charged for fewer passes than barmark plays; the four units kept back
+  absorbed it in every file tried. Real scores sit far below the bound,
+  D.C. or D.S. al Coda included: 20 verses over 64 bars
+  charge 1,280 of 30,000; four singers with 2 verses over 300 bars, 600
+  of 7,500; 3 verses over 400 bars with five streams, 1,200 of 12,000.
+
+### Fixed
+
+- **A row of many wide endings no longer ends in an importer bug.** A
+  row of 700 endings each numbered `1-999` had its highest number found
+  by spreading 699,300 numbers into `Math.max`, which overflowed the
+  stack ("importer bug: Maximum call stack size exceeded"); it is now
+  written once each, as a row of 500 was. The other maxima over a
+  file's measures, parts and staves are loops too, and so is every
+  push of a list a file sizes: one syllable of 700,000 elided parts
+  (1.4 MB) or a note with 700,000 lyrics gave the same importer bug.
+
+- **Text over bars that never play no longer makes the export
+  quadratic.** When a jump puts a chart in play order, the text lines of
+  bars no pass plays go after the played bar before them, and the text
+  gathered so far was copied again for each such bar. A 1.5 MB chart of
+  100,000 text lines over unplayed bars took 14 s in `exportMusicXml`
+  and 1.5 GB; it now takes 2.5 s and 760 MB, the cost of writing that
+  text once. The output is unchanged.
+
+## [0.13.0] - 2026-12-11
+
+### Changed
+
+- **A key whose tonic a chart can't write is respelled, not left out.**
+  An alto sax part written in G♭ major sounds in B𝄫 major, and a chart's
+  `key:` takes one sharp or flat, so the import left the key out with
+  the warning "keys whose tonic a chart can't write left out" and wrote
+  the part's chords as B𝄫, E𝄫 and F♭ (B𝄫 and E𝄫 as `?`, which barmark
+  can't read). It now reads the key as the enharmonic one twelve fifths
+  away (`key: A`; in any mode: B𝄫 minor is A minor, F𝄪 dorian is G
+  dorian), up to the part's next `<key>` that has a `<fifths>`, and
+  spells what it reads under it as a musician would in that key. A chord
+  symbol takes the key's nearest chromatic root, from its flat second to
+  its sharp fourth, counted from the key's own tonic in any mode (the
+  alto's G♭, C♭ and D♭ as A, D and E; its written E7 and A7,
+  conveniences for F♭7 and B𝄫7, as G7 and C7; its written C, the raised
+  fourth, as D♯), and the chord's bass and voiced notes are spelled with
+  it (written E voiced E G♯ B as `G{G3 B3 D4}`). A single note, in a
+  note set or a melody, keeps the writer's spelling moved with the key
+  (written G, D and A, G♭ major's raised first, fifth and second, as A♯,
+  E♯ and B♯), unless that needs a double sharp or flat (written E as G,
+  not F𝄪). No sound changes. A chord barmark can't read so spelled takes
+  its other spelling. Some notes the import left out before are now
+  written: a note whose name, as the file spells it, falls outside
+  octaves 0 to 8 while its other spelling is inside (C♭0 rather than
+  B-1) is written in that spelling. A key still past one sharp or flat
+  after the step, or whose fifths is not a whole number, is left out
+  with the warning, as before; every file whose keys a chart can write
+  imports exactly as before.
+
+## [0.12.3] - 2026-12-11
+
+### Fixed
+
+- **In a file Dorico wrote, a To Coda or Fine at the start of the bar
+  after a `:|` no longer plays one bar late.** 0.12.0 moved a jump
+  written at a measure's start to the end of the measure before, except
+  after a measure that closes a repeat, where it stayed on its own bar
+  and acted after it: `| C |`, `|: D :|`, a To Coda on `E`, `F`,
+  D.S. al Coda came back playing C D D E F, C D **E**, then the coda. A
+  To Coda or Fine does nothing until the jump, and after the jump a
+  repeat plays once, so it now moves there too and the chart plays C D D
+  E F, C D, then the coda. Its bold words are no longer read as a section
+  heading (`## To Coda`).
+- **In a file Dorico wrote, a D.S. or D.C. at the start of the bar after a
+  `:|` is taken once the repeat has played, not a bar late.** Dorico
+  writes its own D.S. al Coda at the start of the coda's first bar; when
+  the section before the coda ends in a repeat, `| Segno | C | To Coda |`,
+  `| D |`, `|: E :|`, then the coda `F` came back playing C D E E **F**,
+  C, F: the coda's bar once before the jump. It now plays C D E E, C, F.
+  Moved onto the repeat's last bar the jump would be taken on the first
+  pass, so the chart writes it on a bar line of its own after the repeat,
+  before the next heading:
+
+  ```
+  | E | x2
+  | D.S. al Coda |
+
+  ## Coda
+  | Coda | F |
+  ```
+
+  A To Coda or Fine at the start of a second ending is likewise taken on
+  entering that ending (`|2 To Coda | F |`), where it too played a bar
+  late. The jump's bold words are no longer read as a heading or a text
+  line. A section the jump follows keeps its own repeat marks (`|: … :|`,
+  not `## Verse x2`) and is written out, not as a replay, since the
+  jump's bar line is part of it.
+  The `<sound>` is what plays, so the jump's words go where it goes even
+  when they were drawn later in the bar. As after a plain bar since
+  0.12.0, the words name the jump: where they disagree with the file's
+  marks ("D.S. al Coda" in a file with no To Coda, a plain "D.C." in a
+  file with a Fine) the chart follows the words, and a jump barmark
+  cannot place is left out with a warning; before, such words after a
+  `:|` were read as a heading and the jump came from the `<sound>` alone.
+
+  Not yet right:
+  - a To Coda or Fine on the bar that carries the segno, or at the start
+    of bar 1 under a D.C., still acts a bar late (after the jump, play
+    arrives at the sign, not through the bar line before it);
+  - a To Coda or Fine at the start of a first ending is moved onto the
+    repeat's last bar before the endings, as since 0.12.0, and is taken
+    after the jump;
+  - a D.S. to a segno inside a first ending comes back as an error
+    ("importer bug: written bar N never plays") and a chart that stops
+    at the jump, as it already did when the D.S. was written after the
+    notes.
+- **The export of a To Coda or Fine that leads an ending's bar line
+  (`|2 To Coda | F |`) plays as the chart does.** barmark takes such a
+  mark on entering that ending. The file held it on the measure written
+  before, which for a second ending is the first ending's last measure,
+  never reached after the jump: `|: Segno | C |`, `|1 D :|`,
+  `|2 To Coda | E |`, `| F | D.S. al Coda |`, then the coda, exported and
+  played, went C D C E F, C **E F**, coda. A mark leading a first ending
+  was wrong the other way: the file took it after the jump, where barmark,
+  playing only the last ending then, never does. A chart with a To Coda
+  or Fine leading an ending's bar line is now exported in play order, as
+  a chart with a jump after a repeat's bar line already is. That includes
+  some a file could have held as written (a mark play never reaches, or
+  one leading a middle ending): those played right before and still do,
+  without their repeat signs.
+- **A huge alteration no longer writes millions of sharps.** A 614-byte
+  file with `<root-alter>100000000</root-alter>` took 9 seconds and
+  3.8 GB to import, its chart 100 MB of `#`; a `<bass-alter>`,
+  `<degree-alter>`, a note's `<alter>`, a `<key>`'s `<fifths>` or a
+  `<transpose>` whose `<diatonic>` disagrees with its `<chromatic>` did
+  the same. The rule is on the sounding (concert) alteration, after a
+  transposing part's `<transpose>`: up to three sharps or flats (MusicXML's
+  own accidentals stop at the triple sharp) a name reads as before. Past
+  three, a chord symbol is `?` and its name is lost: the words beside it
+  are the file's own kind text alone (`"m7" ?`), or nothing; a bass past
+  three makes the whole chord `?`; and a note is spelled by its sound
+  (`{E4}` for a C with four sharps). So in a B-flat part a written C
+  triple flat, which sounds as B with four flats, comes back as `?` and
+  `{G3}` where it was `"Bbbbb" ?` and `{Bbbbb3}`.
+- **A key whose tonic a chart can't write is left out, with a warning,
+  never an importer bug.** `key:` takes one sharp or flat on its tonic,
+  so a major key is writable from `<fifths>` -8 (F flat) to 12 (B sharp),
+  a minor key from -11 to 9, and the other modes as far from their
+  relative major. Past that the import ended in an "importer bug" with no
+  chart, and so did a realistic file: an alto sax part written in G-flat
+  major, B double flat at concert pitch. Such a key is now not written,
+  the key before it stays, and when it is the key the chart would have
+  written (the first part with a key at that measure, among the parts
+  imported) the import warns "keys whose tonic a chart can't write left
+  out" with its measures. A key left out behind another part's key, which
+  the chart writes anyway, gives no warning. Writable keys read as
+  before; no key is respelled.
+- **A note outside the octaves a chart writes is left out, with a
+  warning.** A note set takes octaves 0 to 8, so `<octave>9</octave>`,
+  `<octave>-1</octave>`, or an `<alter>` that carries a note past them,
+  ended in an "importer bug" with no chart. Such a note is now left out
+  where the notes are written ("notes outside the octaves a chart writes
+  (0 to 8) left out"), the rest of its chord kept; a line of notes that
+  loses every note of an attack has a rest (`--`) there, and a bar the
+  import writes as its chords alone stays as it was. The octave is judged
+  as the note is spelled, so `Cb9`, which sounds as B8, is left out.
+- **A huge `<staff>` or `<staves>` number no longer makes a line for every
+  staff it skips.** `<staff>10000000</staff>` took 2.5 seconds and 3.3 GB
+  to import, and 100,000,000 ran out of memory. A part with more lines
+  than barmark keeps is read as its first line or the line that sings, so
+  the import now makes only the lines that have notes; the chart is the
+  same as before.
+- **A text line in each of many parts imports in time proportional to
+  the parts.** Each text line was checked against the whole list of
+  parts, so 600 parts with one line each (300 KB) took 5.5 seconds and
+  1,900 (1 MB) took 46; a line that starts with a part's label and a bar
+  line (`P7 | hello`) the same. They take 0.5 and 1.4 seconds, and the
+  chart is the same.
+- **A text line that reads as a `part:` line is escaped.** Words such as
+  `part: X = Y` in a score of named parts, `part: Gtr = Z` with a label
+  already taken, or `part:` alone, were written as they read and ended in
+  an "importer bug". They are now written as text (`\part: X = Y`).
+- **Many named verses import in time proportional to their count.** Each
+  new `<lyric name="…">` looked for a free verse number from 1, so a note
+  with 30,000 named verses (1.3 MB) took 4.7 seconds and 100,000 took 70.
+  The search now starts where the last one stopped: 1.1 and 3 seconds.
+  The verses are numbered as before.
+
+### Changed
+
+- **An ending numbered past 999 loses those numbers, with a warning.**
+  `<ending number="1-10000000">` took 2 seconds and 1.5 GB and ended in
+  an "importer bug" (a call stack overflow); 100,000,000 ran out of
+  memory. A chart numbers a pass with at most three digits, so an ending
+  now keeps its numbers up to 999, each once, and the import warns
+  "ending numbers past 999 left out". Endings up to 999 read as before.
+  A number written twice in one ending is read once: `number="2,2,2"`
+  is ending 2, where the import wrote the repeat out in played order.
+
+## [0.12.2] - 2026-12-10
+
+### Changed
+
+- **A chart of several parts exports many times faster: its text is
+  read once.** The export read the whole chart again for every part and
+  every named line, so the time grew with the square of the parts. A
+  15-part, 500-bar big-band chart (100 KB) took 8 to 9 seconds and now
+  takes under one; a piano and voice chart of 250 bars went from 0.3 to
+  0.14 seconds. The MusicXML written is byte for byte the same.
+  Requires `barmark` 0.30.0 (`readChart`).
+- **The known limit of 0.12.1 is gone.** A chart of 1,500 parts and one
+  bar of 4,000 notes took 30 to 40 seconds and up to 720 MB to be
+  accepted or refused; it now takes 0.2 to 1.5 seconds and 160 MB.
+  3,000 one-bar parts took 24 seconds and take 0.6.
+- **`exportMusicXml(chart, { part })` extracts only that part**, where
+  it extracted every part and kept one.
+
+## [0.12.1] - 2026-12-10
+
+### Fixed
+
+- **A chart of a few kilobytes can no longer make the export write
+  hundreds of megabytes.** The limit on what the export writes again
+  counted a slot as one whatever it wrote, and never counted a bar copied
+  by `%`, a bar every part plays or the notes a hold carries on: a note
+  set of 1,000 pitches played 500 times in play order wrote 62 MB, the
+  same bar copied by 5,000 `%` 620 MB, 1,000 `C13` chords played 999
+  times 478 MB in 55 seconds (Vercel's Security Review), and one bar of
+  5,000 notes that 200 parts all play 124 MB. It now counts what is
+  written beyond what the chart writes once: every note (each pitch of a
+  note set or voicing, in each value it is written in), every beat, and
+  words, syllables, headings and rehearsal marks by their length, in the
+  bars written again, in every bar a `%` copies and in a bar every part
+  plays, for every part but the first to write it; the notes a hold
+  carries on, even in a bar written once; and a lyric staff's syllables
+  and breaths, every verse's, and its rhythm by
+  its values. The limit is now 250,000 (README, "Limits"): at it an export
+  takes about 2 seconds and 450 MB under Bun (380 MB under Node), and the
+  chart's own bars written once come on top, growing with the chart's
+  length (10,000 bare bars of 32/2, a 41 KB chart: about 60 MB, 3 seconds
+  and 370 MB more). The part that would cross the limit is refused before
+  it is built; in a chart of parts, the parts before it are built first,
+  within the limit. A chart past it
+  is refused with `tooLarge` and the diagnostic "the chart would write
+  more than 250,000 notes, words and syllables in MusicXML beyond what it
+  writes once (bars its repeats, replays and jumps write out, bars a %
+  copies, bars every part plays, notes a hold carries on): play, copy or
+  hold its busiest bars less, or export one part". Every chart within the
+  limit exports exactly as before; the examples count at most 912.
+- **The export no longer throws on a chart too large to write.** One bar
+  and 130,000 text lines overflowed Node's stack (`RangeError: Maximum call
+  stack size exceeded`, on the version before this too), and a chart of
+  1,400 bars of 32/2 under two long lyric rows, written once, ran past the
+  longest string JavaScript holds (`RangeError: Invalid string length`,
+  after 18 seconds and a gigabyte). The text lines are now gathered without
+  the stack, and a `RangeError` while writing is answered with `tooLarge`
+  and the diagnostic "the chart is too large to write as MusicXML: export
+  one part, or split the chart".
+- **A lyric staff of many verses over a row of many onsets no longer takes
+  verses times onsets to read** (Vercel's Security Review, finding 61): a
+  1 MB chart of 10,000 verses over a row of 300,000 breaths is refused in
+  about a second (0.7 s under Bun, 1.1 s under Node), where its rhythm
+  alone was three billion lookups. Each syllable and breath a lyric staff
+  reads is now charged too: 2,000 verses under a bar played 9,990 times
+  (a 39 KB chart) took 17.5 seconds to be written and is now refused in
+  about one.
+
+## [0.12.0] - 2026-12-09
+
+### Fixed
+
+- **In a file Dorico wrote, a To Coda or D.S. no longer plays one bar
+  late.** Dorico writes these at the start of the measure after the jump,
+  before any note, meaning "jump before this measure plays"; the import
+  made them act at the end of that measure, so the chart played it once
+  more (When the Saints, exported from Dorico, played 74 bars instead of
+  72). A jump Dorico writes at a measure's start (a D.S., D.C., To Coda
+  or Fine `<sound>`, with the words beside it that spell it) now acts at
+  the end of the measure before, and Dorico's bold "To Coda" is no longer
+  read as a section heading. This applies to Dorico's files only: every
+  other program's file is read as before. A chord symbol before the mark
+  exempts it, as do a mark in the first measure and one after a measure
+  that closes a repeat.
+
+- **A short chart can no longer make the export build millions of
+  events.** One dense bar under a large repeat, in a chart MusicXML can't
+  hold as written (a jump, a repeat holding a repeat, a replay), was
+  written out once per play, events and all, before `maxLength` was ever
+  consulted: about 40 KB of chart asked for 100 million events (Vercel's
+  Security Review, PR #435; reachable on 0.11.0 too, through a jump after
+  a repeat, a repeat holding a repeat, or replays). The bars written out
+  again are now counted first, slots, words and syllables, over every part
+  and line, and past 1,000,000 the export refuses with `tooLarge` and a
+  diagnostic saying what to do (README, "Limits"). No chart that exported
+  before within that changes.
+
+- **A `%` no pass plays, written just after a replay heading**, was
+  exported as a copy of the replay's last bar. It now copies the bar
+  written before it on the page, as the parser reads a `%` (grammar 2.3).
+- **The import's self-check no longer reports "never plays" wrongly**
+  (an "importer bug" error) in two cases: a file whose play order runs
+  past the length the import writes out (a repeat played a hundred
+  times), where it now walks the file as far as barmark plays a chart
+  (10,000 bars) to find which bars it reaches, so the check stays exact;
+  and a file from another program whose
+  segno, coda and jumps sit in a part other than the first. The import
+  now reads the play order with the jump marks of every part, as the
+  chart it writes does, so a file written out in played order also
+  follows jumps that only a later part carries.
+- **A Segno or Coda with no bar between it and a To Coda or Fine**
+  (`| Segno | To Coda |` on a line of its own, or at a line's end) was
+  exported with the two in the wrong order, the sign on the next measure
+  and the To Coda on the last; the import then dropped them, and a bar
+  played that barmark never plays. So was a D.S. straight after its
+  Segno with a Fine, To Coda or repeat after it, and a To Coda, Fine or
+  jump before the first bar that play comes back to. Such a chart is now
+  exported in play order, as other jumps MusicXML can't hold are. A jump
+  after a Coda, a D.C. after a Segno, and a D.S. after its Segno that
+  changes nothing keep their signs, as before.
+
 ## [0.11.0] - 2026-12-02
 
 ### Changed
@@ -808,7 +1182,14 @@ and each grammar example's sounding notes and chord symbols.
 - **Errors:** a chart with errors, or with no bars, returns its
   diagnostics and no XML; characters XML can't hold are left out.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.11.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.14.1...HEAD
+[0.14.1]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.14.0...musicxml-v0.14.1
+[0.14.0]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.13.0...musicxml-v0.14.0
+[0.13.0]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.12.3...musicxml-v0.13.0
+[0.12.3]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.12.2...musicxml-v0.12.3
+[0.12.2]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.12.1...musicxml-v0.12.2
+[0.12.1]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.12.0...musicxml-v0.12.1
+[0.12.0]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.11.0...musicxml-v0.12.0
 [0.11.0]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.10.2...musicxml-v0.11.0
 [0.10.2]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.10.1...musicxml-v0.10.2
 [0.10.1]: https://github.com/kevinpeckham/barmark/compare/musicxml-v0.10.0...musicxml-v0.10.1

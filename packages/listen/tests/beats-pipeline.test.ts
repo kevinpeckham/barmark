@@ -313,3 +313,15 @@ describe("the chords are refused as chartFromRecording refuses them, and read on
 		expect(out.value.chart).toContain("| C | F | G | C |");
 	});
 });
+
+describe("the builder's options", () => {
+	test("build: { readKey: true } reaches sync: the key read from the chords is written", () => {
+		const out = chartFromBeats({ ...FOUR, chords: FOUR_RUNS }, { build: { readKey: true } });
+		if (!out.ok) throw new Error(`refused: ${reasons(out)}`);
+		expect(out.value.chart).toContain("key: C, time: 4/4, tempo: 120");
+		expect(out.value.diagnostics.map((d) => d.code)).toContain("key-read");
+		const plain = chartFromBeats({ ...FOUR, chords: FOUR_RUNS });
+		if (!plain.ok) throw new Error(`refused: ${reasons(plain)}`);
+		expect(plain.value.chart).not.toContain("key:");
+	});
+});

@@ -64,6 +64,8 @@ export function wholeRepeat(src: Source, s: Section): string | null {
 	const first = bars[0];
 	const end = bars[bars.length - 1];
 	if (s.name === null || !first?.opens || !end || end.closes === null) return null;
+	// Trailing cells are a bar line of the section's own: under `x N` they would play on every pass.
+	if (end.trail.length > 0) return null;
 	const inside = bars.some(
 		(b, k) => b.ending !== null || (k > 0 && b.opens) || (k < bars.length - 1 && b.closes !== null),
 	);

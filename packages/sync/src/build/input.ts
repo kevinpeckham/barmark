@@ -1,5 +1,6 @@
 import { beatsOf, conventionalKey, type Key, keyFromText, type Meter, parseMeter } from "barmark";
 import type { Seconds } from "../timing/index.js";
+import { startingKey } from "./key.js";
 import {
 	applyMeters,
 	checkTempos,
@@ -157,10 +158,11 @@ function settleTempo(
 
 /**
  * The detections read into an `Input`: grid, meter, key, tempo, changes,
- * sections and pickup, then chord runs, in that order. Null when the grid is
+ * sections and pickup, then chord runs, in that order; with `keyRead`, a
+ * starting key read from the chords where none was given. Null when the grid is
  * unusable (an error is reported).
  */
-export function readInput(d: unknown, report: Report): Input | null {
+export function readInput(d: unknown, report: Report, keyRead = false): Input | null {
 	const grid = isRecord(d) ? readStarts(d.grid) : null;
 	if (!isRecord(d) || !grid) {
 		report.error("grid-unusable", "The grid has fewer than two usable bar starts", {
@@ -195,7 +197,8 @@ export function readInput(d: unknown, report: Report): Input | null {
 	applyMeters(bars, meter, r.changes);
 	const tempo = settleTempo(t, r, bars, report);
 	const sections = readSections(d.sections, bars, report);
-	const keys = keyFollowing(r.starting.key, bars, r.changes);
+	const key = startingKey(r.starting.key, r.changes, d, keyRead, report);
+	const keys = keyFollowing(key, bars, r.changes);
 	const pickup = readPickup(d.pickup, bars, report);
 	if (pickup) {
 		bars.unshift(pickup);
@@ -209,7 +212,7 @@ export function readInput(d: unknown, report: Report): Input | null {
 	return {
 		title: cleanTitle(d.title),
 		bars,
-		key: r.starting.key,
+		key,
 		meter,
 		meterWritten: r.starting.meter !== null,
 		tempo,

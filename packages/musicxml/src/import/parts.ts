@@ -6,7 +6,7 @@
 import { INSTRUMENTS, type InstrumentName, instrumentInfo, MAX_LINES, type Meter } from "barmark";
 import { instrumentOf as exportedAs } from "../instruments.js";
 import { type Bar, type LineRead, readLine, type Unread } from "./cells.js";
-import { harmonyOf } from "./chords.js";
+import { respelledHarmony } from "./chords.js";
 import type { Losses } from "./losses.js";
 import type { Words } from "./lyrics.js";
 import { melodyBars } from "./melody.js";
@@ -58,7 +58,10 @@ export function barsOf(part: ReadPart): Bar[] {
 			number: m.number,
 			length: m.length,
 			meter: m.oneBar ?? running,
-			chords: m.harmonies.map((h) => ({ at: h.at, ...harmonyOf(h.node, part.transpose) })),
+			chords: m.harmonies.map((h) => ({
+				at: h.at,
+				...respelledHarmony(h.node, part.transpose, h.respell),
+			})),
 			ending,
 		};
 		if (m.ending?.stop || m.ending?.discontinue) ending = null;
@@ -73,7 +76,7 @@ export function barsOf(part: ReadPart): Bar[] {
  * voice is slashes in the first's gaps (Dorico's comping), is that one line.
  */
 export function linesOf(part: ReadPart): Line[] {
-	const count = Math.max(1, ...part.measures.map((m) => m.lines.length));
+	const count = part.measures.reduce((n, m) => Math.max(n, m.lines.length), 1);
 	const lines = Array.from({ length: count }, (_, i) => part.measures.map((m) => m.lines[i] ?? []));
 	const [upper = [], lower = []] = lines;
 	const own = part.marks?.includes("lines") === true;

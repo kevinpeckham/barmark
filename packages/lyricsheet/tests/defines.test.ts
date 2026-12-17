@@ -3,6 +3,7 @@ import { shapeFor } from "@barmark/fretboard";
 import { parseChart, parseChord } from "barmark";
 import { defineLines } from "../src/export/defines.js";
 import { Losses } from "../src/export/losses.js";
+import { ChordUses } from "../src/export/uses.js";
 import { exportLyricsheet, type LyricsheetResult } from "../src/index.js";
 
 const chordOf = (name: string) => {
@@ -178,9 +179,26 @@ describe("defineLines", () => {
 	test("is given the chords as used, and writes each name once", () => {
 		const out = { lines: [], losses: new Losses() };
 		const use = { chord: chordOf("Am"), voicing: null, bar: bar() };
-		expect(defineLines([use, use, use], out)).toEqual([
-			"{define: Am base-fret 1 frets x 0 2 2 1 0}",
-		]);
+		const uses = new ChordUses();
+		for (const u of [use, use, use]) uses.add(u);
+		expect(defineLines(uses, out)).toEqual(["{define: Am base-fret 1 frets x 0 2 2 1 0}"]);
 		expect(out.losses.list()).toEqual([]);
+	});
+});
+
+describe("the bars a loss names", () => {
+	test("a voicing loss names the voiced chord's first play, not a later one", () => {
+		const r = sheet(
+			"# T\n## V\n| G | Dm7{F3 A3 C4} Dm7{D3 A3 C4} |\nlyrics: | la | la |\n\n## V\n",
+		);
+		const voicing = r.losses.find((l) => l.code === "voicing");
+		expect(voicing?.bar).toBe(2);
+		expect(voicing?.written).toBe(2);
+	});
+
+	test("a gap chord with no shape names its first play", () => {
+		const r = sheet("# T\n## V\n| G | C7(b9)(#11)(b13)/Db |\nlyrics: | la | la |\n\n## V\n");
+		const gap = r.losses.find((l) => l.code === "chord-names");
+		expect(gap === undefined ? null : gap.bar).toBe(2);
 	});
 });

@@ -199,11 +199,41 @@ function speakUnpushed(slot: Slot, key?: Key): string {
 		case "silence":
 			return "stop";
 		case "unknown":
-			return slot.text === undefined ? "unknown chord" : `unreadable: ${slot.text}`;
+			return slot.text === undefined ? "unknown chord" : `unreadable: ${shortUnread(slot.text)}`;
 		case "group":
 			return speakGroup(slot.members, key);
 	}
 }
+
+/**
+ * How much of an unreadable slot's text is drawn and said. The longest
+ * chord or note set a chart plausibly writes is about 30 characters
+ * (`{Bb2 F3 D4 A4 C5 E5}`, `C7(b9,#11,b13)/Bb`), so 64 keeps every
+ * real one, typo and all, and is enough to know a longer one by. Each `%`
+ * and replay draws the slot again: a token of 100,000 characters copied
+ * 5,000 times asked for a billion characters.
+ */
+const UNREAD_SHOWN = 64;
+/** How much of an unreadable slot's message is drawn and said: room for 64 characters of the token and the reason, many times over. */
+export const MESSAGE_SHOWN = 256;
+/**
+ * How much of a line drawn as written (it has an error), and of its
+ * messages together, is drawn and said: the longest bar line in the
+ * repository's charts is 287 characters, so a real line, words and marks
+ * and all, stays whole with room to spare.
+ */
+export const LINE_SHOWN = 1024;
+
+/** `text` whole up to `shown` characters, else cut there and "…": never inside a surrogate pair, or between a letter and its marks. */
+export function shorten(text: string, shown: number): string {
+	if (text.length <= shown) return text;
+	let cut = shown;
+	while (cut > 0 && /[\p{M}\uDC00-\uDFFF]/u.test(text[cut] ?? "")) cut--;
+	return `${text.slice(0, cut)}…`;
+}
+
+/** An unreadable slot's text as drawn and said. */
+export const shortUnread = (text: string): string => shorten(text, UNREAD_SHOWN);
 
 /** "segno", "to coda", "dal segno al coda", "da capo al fine". */
 function speakDirection(d: Direction): string {

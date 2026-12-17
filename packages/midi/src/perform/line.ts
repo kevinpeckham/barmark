@@ -1,7 +1,7 @@
 /** One line's played slots, in order, as notes: attacks and the holds that extend them. */
 import type { SimpleSlot } from "barmark";
 import { velocityOf } from "./figures.js";
-import { add } from "./quarters.js";
+import { add, ZERO } from "./quarters.js";
 import type { Takes } from "./tracks.js";
 import type { PerformedNote, Quarters } from "./types.js";
 import { chordVoicing, noteSetPitches } from "./voicing.js";
@@ -37,15 +37,23 @@ function attack(slot: SimpleSlot, { bass, takes }: Sounding): number[] | null | 
 export function lineNotes(slots: TimedSlot[], how: Sounding): PerformedNote[] {
 	const out: PerformedNote[] = [];
 	let sounding: PerformedNote[] = [];
+	// The holds since the last attack, summed, and added to the notes they hold once.
+	let held = ZERO;
+	const release = () => {
+		if (held.n !== 0) for (const note of sounding) note.length = add(note.length, held);
+		held = ZERO;
+	};
 	for (const { slot, at, length } of slots) {
 		const pitches = attack(slot, how);
 		if (pitches === undefined) {
-			for (const note of sounding) note.length = add(note.length, length);
+			held = add(held, length);
 			continue;
 		}
+		release();
 		const velocity = velocityOf(slot.kind === "chord" ? slot.articulation : undefined);
 		sounding = (pitches ?? []).map((pitch) => ({ pitch, at, length, velocity }));
-		out.push(...sounding);
+		for (const note of sounding) out.push(note);
 	}
+	release();
 	return out;
 }

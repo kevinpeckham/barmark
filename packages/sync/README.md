@@ -12,7 +12,7 @@ recording, with a checker for it and the two lookups a player needs.
 npm install @barmark/sync
 ```
 
-It requires `barmark` 0.26.0 or later.
+It requires `barmark` 0.29.0 or later.
 
 ## Use
 
@@ -70,6 +70,22 @@ the grid's warns with `tempo-grid-disagree`) and a `pickup: { start }`
 for the bar before bar 1. The chart writes the pickup as bar 0 (and the
 builder's diagnostics say so), but the timing map counts it as map bar 1.
 
+With `readKey: true`, a chart whose input gives no usable `key` and no
+key change gets one from its chords: barmark's `keyFromChords` reads the
+runs as given, in the recording's seconds (Harte labels as
+`keyFromLabels` reads them, symbols through `parseChord`, to
+`recording.duration` when it is given), and its home key, the one the
+music spends the most chord time in, is written as `key:` when its
+margin is at least barmark's `KEY_SURE` (0.1). The chords are then
+spelled for it exactly as for a key you pass, and `key-read` names the
+key and its margin. Under `KEY_SURE` nothing is written and `key-unsure`
+names the likeliest key and its runner-up. The read writes only the
+starting key, never a key change, and a key or key change you give
+always wins: the read does not run. Only a key change the builder
+writes counts: one it cannot read (`change-unreadable`) or one at or
+after the grid's end (`after-last-bar`) is dropped, and the read runs as
+if it were not there. It is off by default.
+
 A few things the builder settles for you:
 
 - A derived tempo is the median beat of the grid, rounded. Before the
@@ -108,6 +124,8 @@ error, and it gives an empty chart.
 | `meter-unreadable` | warning | The meter isn't understood; 4/4 assumed. |
 | `key-unreadable` | warning | The key isn't understood; none written. |
 | `key-respelled` | info | The key is written under an enharmonic name the chart can spell. |
+| `key-read` | info | `readKey`: the key was read from the chords and written; names it and its margin. |
+| `key-unsure` | info | `readKey`: the chords don't settle a key; names the likeliest and its runner-up; none written. |
 | `tempo-unreadable` | warning | The tempo isn't 1 to 999; none written. |
 | `tempo-grid-disagree` | warning | The given tempo is over 15% from the grid's; written as given. |
 | `run-invalid` | warning | A chord run, or `frameSec`, is unusable; dropped. |

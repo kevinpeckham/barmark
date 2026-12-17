@@ -1,21 +1,37 @@
 /** Reads a MusicXML score-partwise into parts, lines and marks at exact positions. */
-import { type Credits, type Key, type Meter, parseMeter } from "barmark";
+import { type Credits, type Key, MAX_LINES, type Meter, parseMeter } from "barmark";
+import { pushAll } from "../arrays.js";
 import { MODE_FIFTHS } from "../measure-xml.js";
 import { cmp, type Frac, frac, minus, pickupMeter, plus, ZERO } from "../rhythm.js";
 import { writtenPitch } from "../written.js";
+import { moveLeadJumps } from "./lead.js";
 import type { Losses } from "./losses.js";
+import { pitchName, type Respell } from "./spell.js";
 import { child, children, textOf, type XNode } from "./tree.js";
 
 export type Attack = {
 	at: Frac;
 	length: Frac;
 	kind: "notes" | "slash" | "rest";
-	pitches: { name: string; octave: number; root: boolean }[];
+	pitches: Pitch[];
 	tieIn: boolean;
 	tieOut: boolean;
 	fermata: boolean;
 	lyrics: Lyric[];
+	/** Under a respelled key, the respelling its pitches were named by (`keyOf`); none otherwise. */
+	respell?: Respell;
 };
+
+/** A spelled pitch: a name and its octave as spelled. */
+type Spelled = { name: string; octave: number };
+
+/**
+ * A note's pitch. Under a respelled key it carries both its spellings,
+ * as read and moved twelve fifths by the respelling's step: alone it is
+ * written as `name` (`soundingPitch`), in a chord symbol's voicing with
+ * the chord's choice (`voicedPitches`).
+ */
+export type Pitch = Spelled & { root: boolean; spellings?: { plain: Spelled; moved: Spelled } };
 
 /**
  * A `<lyric>` on a note: its verse, where it falls in its word, its
@@ -29,7 +45,8 @@ export type Lyric = {
 	extend: boolean;
 };
 
-export type HarmonyMark = { at: Frac; node: XNode };
+/** A `<harmony>` where it falls; `respell`, under a respelled key, the respelling its names are read by (`keyOf`). */
+export type HarmonyMark = { at: Frac; node: XNode; respell?: Respell };
 
 export type Mark = {
 	at: Frac;
@@ -40,18 +57,29 @@ export type Mark = {
 	system: boolean;
 	text: string;
 	node: XNode;
+	/** Written at offset 0 before any note, rest, harmony or forward of its measure, as Dorico writes a jump (`lead.ts`). */
+	lead?: boolean;
+	/** A lead jump, To Coda or Fine that acts on entering its measure, before it plays: the measure before closes a repeat (`lead.ts`). */
+	enter?: boolean;
 };
 
 export type ReadMeasure = {
 	number: string;
-	/** The measure's `text` attribute: the export's number of the bar on the page (grammar A.7). */
-	written: string | null;
+	/**
+	 * The measure's `text` attribute, null when it has none: in barmark's own
+	 * export, the bar's number on the page (grammar A.7; the export's
+	 * `Measure.shown`), not its written number. The chart the import writes
+	 * numbers its own bars, so only the tests read it.
+	 */
+	shown: string | null;
 	length: Frac;
 	implicit: boolean;
 	time: Meter | null;
 	/** A bar of its own meter: a `<time>` that reverts on the next measure, or an implicit pickup in the running meter's beat unit; null when it is neither, or the length isn't expressible. */
 	oneBar: Meter | null;
 	key: Key | null;
+	/** A `<key>` here whose tonic a chart can't write (`key:` takes one sharp or flat) even respelled, left out. */
+	keyLost?: true;
 	repeatStart: boolean;
 	repeatEnd: { times: number } | null;
 	ending: { numbers: number[]; start: boolean; stop: boolean; discontinue: boolean } | null;
@@ -87,6 +115,24 @@ export type ReadPart = {
 
 /** A meter barmark can't write, in a measure (`at`, its index in the part). */
 export type MeterLoss = { measure: string; at: number; message: string };
+
+const KEY_LOST = "keys whose tonic a chart can't write left out";
+
+/**
+ * Keys left out (`keyLost`), where the chart would have written them: the
+ * score's key at a measure is the first part's that has one there, so a
+ * key left out is a loss only when no part before has a key at that
+ * measure, and only in a part the chart imports.
+ */
+export function reportKeys(parts: ReadPart[], imported: Set<ReadPart>, losses: Losses): void {
+	const count = parts.reduce((n, p) => Math.max(n, p.measures.length), 0);
+	for (let i = 0; i < count; i++) {
+		const decides = parts.find((p) => p.measures[i]?.key || p.measures[i]?.keyLost);
+		const m = decides?.measures[i];
+		if (decides && m?.keyLost && imported.has(decides))
+			losses.add("keys", KEY_LOST, decides.name, m.number);
+	}
+}
 
 /**
  * The meters barmark can't write, in the parts imported: a loss of the
@@ -133,6 +179,12 @@ type PartState = {
 	chromatic: number;
 	diatonic: number | null;
 	octave: number;
+	/**
+	 * Under a key respelled as the one a chart can write (`keyOf`), the
+	 * respelling the part's names are read by; null from any other `<key>`
+	 * with fifths on.
+	 */
+	respell: Respell | null;
 	/** `staff|voice` in order of first appearance. */
 	places: string[];
 	/** The same places, to look up. */
@@ -141,6 +193,8 @@ type PartState = {
 	verses: Map<string, number>;
 	/** The verses those numbers took, kept as they're taken: rebuilding it for each new number would grow with the square of the verses. */
 	taken: Set<number>;
+	/** No verse below this is free: the search for the next free number starts here, so it never walks the taken ones again. */
+	free: number;
 	/** The lines of the staff (`<staff-lines>`), null when not given. */
 	staffLines: number | null;
 	/** Measures holding marks the import leaves out, by kind of mark. */
@@ -157,12 +211,14 @@ export const LEFT_OUT = {
 	accents: "accents and articulations left out",
 	slurs: "slurs and ornaments left out",
 	grace: "grace notes left out",
+	passes: "ending numbers past 999 left out",
+	octaves: "notes outside the octaves a chart writes (0 to 8) left out",
 } as const;
 
 export type LeftOut = keyof typeof LEFT_OUT;
 
 /** Marks on the notes alone: not worth reporting when the part's notes are left out. */
-export const ON_NOTES: readonly LeftOut[] = ["accents", "slurs", "grace"];
+export const ON_NOTES: readonly LeftOut[] = ["accents", "slurs", "grace", "octaves"];
 
 /** `<notations>` children that are slurs, ornaments and the like. */
 const SLURS = [
@@ -180,10 +236,34 @@ const lose = (p: PartState, kind: LeftOut, measure: string) => p.unread[kind].ad
 /** A measure as read, before its voices become lines. */
 type RawMeasure = Omit<ReadMeasure, "lines"> & { voices: Map<string, Attack[]> };
 
-type Cursor = { at: Frac; end: Frac; last: Attack | null };
+/** `begun`: a note, rest, harmony or forward has been read; a mark at offset 0 before it is the measure's `lead`. */
+type Cursor = { at: Frac; end: Frac; last: Attack | null; begun: boolean };
 
-/** The spelled name of a pitch at its sounding place, through the part's transposition. */
-function soundingPitch(note: XNode, p: PartState): { name: string; octave: number } {
+/** Whether a mark at `at` comes before anything the measure plays. */
+const leads = (cur: Cursor, at: Frac) => !cur.begun && cmp(at, ZERO) === 0;
+
+/** Whether a note set can write the pitch: octaves 0 to 8 (grammar 4), judged as spelled. */
+const writable = (pitch: { octave: number }) => pitch.octave >= 0 && pitch.octave <= 8;
+
+/** The part's diatonic step: as given, or the nearest to its semitones. */
+const diatonicOf = (p: PartState) => p.diatonic ?? Math.round((p.chromatic * 7) / 12);
+
+/** `chosen`, unless a note set can't write its octave and can write `other`'s (C0 and B#-1): the same sound. */
+const inOctaves = (chosen: Spelled, other: Spelled) =>
+	writable(chosen) || !writable(other) ? chosen : other;
+
+/** How many sharps or flats a name needs. */
+const marks = (p: { alter: number }) => Math.abs(p.alter);
+
+/**
+ * The spelled name of a pitch at its sounding place, through the part's
+ * transposition. Under a respelled key a note alone keeps the writer's
+ * spelling moved with the key (the written key's function, as a program
+ * spells a transposed part), unless that needs two or more sharps or flats
+ * and the name as read needs fewer (an alto's written E in G♭ major is G,
+ * not F𝄪); both spellings go with it, for a chord's voicing to choose.
+ */
+function soundingPitch(note: XNode, p: PartState): Omit<Pitch, "root"> {
 	const alter = Math.round(num(textOf(child(note, "pitch"), "alter")));
 	const pitch = child(note, "pitch");
 	const step = textOf(pitch, "step");
@@ -192,13 +272,33 @@ function soundingPitch(note: XNode, p: PartState): { name: string; octave: numbe
 		alter,
 		octave: num(textOf(pitch, "octave"), 4),
 	};
-	const by = { diatonic: p.diatonic ?? Math.round((p.chromatic * 7) / 12), chromatic: p.chromatic };
-	const out = writtenPitch(written, {
-		diatonic: by.diatonic + 7 * p.octave,
-		chromatic: by.chromatic + 12 * p.octave,
+	const at = (by: number) =>
+		writtenPitch(written, {
+			diatonic: diatonicOf(p) + by + 7 * p.octave,
+			chromatic: p.chromatic + 12 * p.octave,
+		});
+	const plain = at(0);
+	if (p.respell === null) return pitchName(plain);
+	const moved = at(p.respell.step);
+	const spellings = { plain: pitchName(plain), moved: pitchName(moved) };
+	const alone = marks(moved) >= 2 && marks(plain) < marks(moved) ? "plain" : "moved";
+	const other = alone === "plain" ? "moved" : "plain";
+	return { ...inOctaves(spellings[alone], spellings[other]), spellings };
+}
+
+/**
+ * An attack's pitches in a chord symbol's voicing: under a respelled key,
+ * each spelled as the chord's root is (`moved`, from `chords.ts`'s
+ * `respelledHarmony`), unless that octave can't be written and the other
+ * can; as read otherwise.
+ */
+export function voicedPitches(a: Attack, moved: boolean | undefined): Pitch[] {
+	if (moved === undefined) return a.pitches;
+	return a.pitches.map((p) => {
+		if (!p.spellings) return p;
+		const { plain, moved: far } = p.spellings;
+		return { ...p, ...(moved ? inOctaves(far, plain) : inOctaves(plain, far)) };
 	});
-	const mark = out.alter > 0 ? "#".repeat(out.alter) : "b".repeat(-out.alter);
-	return { name: out.step + mark, octave: out.octave };
 }
 
 const LYRIC_SYLLABIC = ["single", "begin", "middle", "end"] as const;
@@ -214,7 +314,7 @@ function lyricParts(l: XNode): string[] {
 		if (c.name !== "text") continue;
 		const [first = "", ...rest] = c.text.split(ELISION_GLYPH);
 		parts[parts.length - 1] += first;
-		parts.push(...rest);
+		pushAll(parts, rest);
 	}
 	return parts.map((p) => p.replace(/\s+/g, " ").trim()).filter((p) => p !== "");
 }
@@ -227,8 +327,9 @@ function verseOf(key: string, p: PartState): number {
 	const known = p.verses.get(key);
 	if (known !== undefined) return known;
 	const whole = /^\d{1,6}$/.test(key) && Number(key) > 0 ? Number(key) : null;
-	let verse = whole ?? 1;
+	let verse = whole ?? p.free;
 	while (whole === null && p.taken.has(verse)) verse++;
+	if (whole === null) p.free = verse + 1;
 	p.verses.set(key, verse);
 	p.taken.add(verse);
 	return verse;
@@ -263,14 +364,21 @@ const kindOf = (n: XNode): Attack["kind"] => {
 	return child(n, "pitch") && textOf(n, "notehead") !== "slash" ? "notes" : "slash";
 };
 
-/** A note's own part of an attack: its pitch, ties, fermata and lyrics. */
-function addNote(attack: Attack, n: XNode, p: PartState): void {
-	if (attack.kind === "notes" && child(n, "pitch"))
-		attack.pitches.push({ ...soundingPitch(n, p), root: n.pis.includes("barmark root") });
+/** An attack's pitches a note set can write: the others are left out where the notes are written (`cells.ts`, `voice.ts`). */
+export const writtenPitches = (a: Attack) => a.pitches.filter(writable);
+
+/** A note's own part of an attack: its pitch (a loss past the octaves a chart writes), ties, fermata and lyrics. */
+function addNote(attack: Attack, n: XNode, p: PartState, measure: string): void {
+	if (attack.kind === "notes" && child(n, "pitch")) {
+		const pitch = soundingPitch(n, p);
+		if (!writable(pitch)) lose(p, "octaves", measure);
+		attack.pitches.push({ ...pitch, root: n.pis.includes("barmark root") });
+		if (p.respell) attack.respell = p.respell;
+	}
 	attack.tieIn ||= hasTie(n, "stop");
 	attack.tieOut ||= hasTie(n, "start");
 	attack.fermata ||= fermataOn(n);
-	attack.lyrics.push(...lyricsOf(n, p));
+	pushAll(attack.lyrics, lyricsOf(n, p));
 }
 
 /** The voice's attack list for a note's place, registering the place on first sight. */
@@ -320,30 +428,62 @@ function readNote(n: XNode, p: PartState, raw: RawMeasure, cur: Cursor): void {
 			cur.last = newAttack(n, cur.at, duration);
 			attacks.push(cur.last);
 		}
-		if (cur.last) addNote(cur.last, n, p);
+		if (cur.last) addNote(cur.last, n, p, raw.number);
 	}
 	if (!chord) advance(cur, duration);
 }
 
 const intOf = (s: string | undefined) => Math.round(num(s ?? ""));
 
-/** Fifths of the key a major tonic names (F is -1, B is 5), as a note name. */
-function tonicName(fifths: number): string {
+/** Fifths of the key a major tonic names (F is -1, B is 5), as a note name; null when it needs more than one sharp or flat, which `key:` can't write. */
+function tonicName(fifths: number): string | null {
 	const i = fifths + 1;
 	const letter = "FCGDAEB"[((i % 7) + 7) % 7] ?? "C";
-	const acc = Math.floor(i / 7);
-	return letter + (acc > 0 ? "#".repeat(acc) : "b".repeat(-acc));
+	const mark = Math.floor(i / 7);
+	return mark === 0 ? letter : mark === 1 ? `${letter}#` : mark === -1 ? `${letter}b` : null;
 }
 
-/** A `<key>` at sounding pitch: a transposing part's written key moves by the interval's fifths. */
-function keyOf(k: XNode, p: PartState): Key | null {
+/**
+ * A `<key>` at sounding pitch: a transposing part's written key moves by
+ * the interval's fifths. A tonic a chart can't write (B𝄫, an alto sax's
+ * G♭ major) is respelled as the key twelve fifths away (A), and the names
+ * the part reads after it are spelled near that key (`respell`; Kevin,
+ * 2026-12-11). Only one step is tried, and only one can work: the tonics a
+ * chart writes span 21 fifths (F♭ to B♯), so a tonic past one end is within
+ * twelve of that end alone. A tonic still past them, or a fifths that is
+ * not a whole number, is a loss.
+ */
+function keyOf(
+	k: XNode,
+	p: PartState,
+): { key: Key; respell: Respell | null } | "unwritable" | null {
 	const fifthsText = textOf(k, "fifths");
 	if (fifthsText === "") return null;
 	const mode = textOf(k, "mode");
 	const name = (mode in MODE_FIFTHS ? mode : "major") as Key["mode"];
-	const diatonic = p.diatonic ?? Math.round((p.chromatic * 7) / 12);
-	const sounding = num(fifthsText) + 7 * p.chromatic - 12 * diatonic;
-	return { tonic: tonicName(sounding - MODE_FIFTHS[name]), mode: name };
+	const sounding = num(fifthsText) + 7 * p.chromatic - 12 * diatonicOf(p);
+	const fifths = sounding - MODE_FIFTHS[name];
+	const plain = tonicName(fifths);
+	if (plain !== null) return { key: { tonic: plain, mode: name }, respell: null };
+	if (!Number.isInteger(fifths)) return "unwritable";
+	// Twelve fifths up is one diatonic step down (sounding = written + 7·chromatic − 12·diatonic).
+	const step = fifths < 0 ? -1 : 1;
+	const tonic = tonicName(fifths - 12 * step);
+	if (tonic === null) return "unwritable";
+	return { key: { tonic, mode: name }, respell: { step, tonic: fifths - 12 * step } };
+}
+
+/**
+ * A measure's `<key>`: its key (respelled when it must be), or marked left
+ * out when the chart can't write its tonic. A `<key>` with no fifths (a
+ * non-traditional key) is not read, and changes no spelling.
+ */
+function readKey(key: XNode | undefined, p: PartState, raw: RawMeasure): void {
+	const read = key ? keyOf(key, p) : null;
+	if (read === null) return;
+	p.respell = read === "unwritable" ? null : read.respell;
+	if (read === "unwritable") raw.keyLost = true;
+	else raw.key = read.key;
 }
 
 /** A `<time>`'s meter, as text `n/d`; null when it has none. */
@@ -387,16 +527,23 @@ function readAttributes(a: XNode, p: PartState, raw: RawMeasure): void {
 		p.diatonic = textOf(transpose, "diatonic") === "" ? null : num(textOf(transpose, "diatonic"));
 	}
 	readTime(child(a, "time"), p, raw);
-	const key = child(a, "key");
-	const read = key ? keyOf(key, p) : null;
-	if (read) raw.key = read;
+	readKey(child(a, "key"), p, raw);
 }
 
 const placementOf = (d: XNode): Mark["placement"] =>
 	d.attrs.placement === "above" || d.attrs.placement === "below" ? d.attrs.placement : null;
 
+/**
+ * Where a `<sound>` acts, to tell whether it leads its measure: its own
+ * `<offset>`, when it has one, replaces its direction's (`where`), as
+ * MusicXML 4.0's `<sound>` says. Only the lead test reads it: a mark's
+ * `at` stays as before, so other programs' files read as they did.
+ */
+const soundAt = (s: XNode, p: PartState, at: Frac, where: Frac) =>
+	child(s, "offset") ? plus(at, offsetOf(s, p)) : where;
+
 /** The marks a `<sound>` carries: itself when it has attributes, and its `<swing>`. */
-function soundMarks(s: XNode, at: Frac, placement: Mark["placement"]): Mark[] {
+function soundMarks(s: XNode, at: Frac, placement: Mark["placement"], lead: boolean): Mark[] {
 	const mark = (kind: Mark["kind"], node: XNode): Mark => ({
 		at,
 		kind,
@@ -405,6 +552,7 @@ function soundMarks(s: XNode, at: Frac, placement: Mark["placement"]): Mark[] {
 		system: false,
 		text: "",
 		node,
+		...(lead ? { lead } : {}),
 	});
 	const swing = child(s, "swing");
 	return [
@@ -426,10 +574,11 @@ function directionLosses(d: XNode, p: PartState, measure: string): void {
 const directionKind = (name: string): Mark["kind"] | undefined =>
 	name === "other-direction" ? "words" : DIRECTION_KINDS.find((k) => k === name);
 
-function readDirection(d: XNode, p: PartState, at: Frac, measure: string): Mark[] {
+function readDirection(d: XNode, p: PartState, cur: Cursor, measure: string): Mark[] {
 	directionLosses(d, p, measure);
 	const placement = placementOf(d);
-	const where = plus(at, offsetOf(d, p));
+	const where = plus(cur.at, offsetOf(d, p));
+	const lead = leads(cur, where);
 	const marks: Mark[] = [];
 	for (const type of children(d, "direction-type"))
 		for (const c of type.children) {
@@ -444,41 +593,55 @@ function readDirection(d: XNode, p: PartState, at: Frac, measure: string): Mark[
 				system: d.attrs.system !== undefined,
 				text,
 				node: c,
+				...(lead ? { lead } : {}),
 			});
 		}
-	for (const s of children(d, "sound")) marks.push(...soundMarks(s, where, placement));
+	for (const s of children(d, "sound"))
+		pushAll(marks, soundMarks(s, where, placement, leads(cur, soundAt(s, p, cur.at, where))));
 	return marks;
 }
 
-/** `"1, 2"` and `"1-3"` as the numbers they name. */
-function endingNumbers(text: string): number[] {
-	return text.split(/[,\s]+/).flatMap((part) => {
+/**
+ * The highest ending number read: a chart numbers a pass with at most three
+ * digits (grammar 5.1), and no repeat plays more passes than the play
+ * order's bars (`MAX_EXPANDED_BARS`, 10,000) would allow anyway.
+ */
+const MOST_PASS = 999;
+
+/** `"1, 2"` and `"1-3"` as the numbers they name, each once, up to `MOST_PASS`; `past` when some were higher. */
+function endingNumbers(text: string): { numbers: number[]; past: boolean } {
+	const seen = new Set<number>();
+	let past = false;
+	for (const part of text.split(/[,\s]+/)) {
 		const [from, to] = part.split("-").map((x) => Number.parseInt(x, 10));
-		if (from === undefined || Number.isNaN(from)) return [];
+		if (from === undefined || Number.isNaN(from)) continue;
 		const last = to === undefined || Number.isNaN(to) ? from : to;
-		return Array.from({ length: Math.max(0, last - from) + 1 }, (_, i) => from + i);
-	});
+		past ||= Math.max(from, last) > MOST_PASS;
+		for (let n = from; n <= Math.min(Math.max(from, last), MOST_PASS); n++) seen.add(n);
+	}
+	return { numbers: [...seen], past };
 }
 
 /** A barline's ending; a one-bar ending starts on the left barline and stops on the right, so the flags merge across the measure's barlines. */
-function readEnding(b: XNode, raw: RawMeasure): void {
+function readEnding(b: XNode, p: PartState, raw: RawMeasure): void {
 	const ending = child(b, "ending");
 	const type = ending?.attrs.type;
 	if (!ending || (type !== "start" && type !== "stop" && type !== "discontinue")) return;
-	const numbers = endingNumbers(ending.attrs.number ?? "");
+	const { numbers, past } = endingNumbers(ending.attrs.number ?? "");
+	if (past) lose(p, "passes", raw.number);
 	const merged = raw.ending ?? { numbers, start: false, stop: false, discontinue: false };
 	if (merged.numbers.length === 0) merged.numbers = numbers;
 	merged[type] = true;
 	raw.ending = merged;
 }
 
-function readBarline(b: XNode, raw: RawMeasure): void {
+function readBarline(b: XNode, p: PartState, raw: RawMeasure): void {
 	const repeat = child(b, "repeat");
 	if (repeat?.attrs.direction === "forward") raw.repeatStart = true;
 	if (repeat?.attrs.direction === "backward")
 		raw.repeatEnd = { times: Math.max(1, intOf(repeat.attrs.times ?? "2")) };
 	if (b.attrs.location !== "left" && child(b, "fermata")) raw.fermataEnd = true;
-	readEnding(b, raw);
+	readEnding(b, p, raw);
 }
 
 /** The longest measure number and part name kept: the file's text, shown in messages and charts. */
@@ -491,7 +654,7 @@ const cut = (text: string, max: number) =>
 
 const blankMeasure = (node: XNode): RawMeasure => ({
 	number: cut(node.attrs.number ?? "", MEASURE_CHARS),
-	written: node.attrs.text === undefined ? null : cut(node.attrs.text, MEASURE_CHARS),
+	shown: node.attrs.text === undefined ? null : cut(node.attrs.text, MEASURE_CHARS),
 	length: ZERO,
 	implicit: node.attrs.implicit === "yes",
 	time: null,
@@ -519,19 +682,27 @@ const READERS: Record<string, Reader> = {
 		cur.at = minus(cur.at, divisionsOf(c, p));
 	},
 	forward: (c, p, _raw, cur) => advance(cur, divisionsOf(c, p)),
-	direction: (c, p, raw, cur) => raw.marks.push(...readDirection(c, p, cur.at, raw.number)),
-	sound: (c, _p, raw, cur) => raw.marks.push(...soundMarks(c, cur.at, null)),
+	direction: (c, p, raw, cur) => pushAll(raw.marks, readDirection(c, p, cur, raw.number)),
+	sound: (c, p, raw, cur) =>
+		pushAll(raw.marks, soundMarks(c, cur.at, null, leads(cur, soundAt(c, p, cur.at, cur.at)))),
 	harmony: (c, p, raw, cur) => {
 		if (child(c, "frame")) lose(p, "frames", raw.number);
-		raw.harmonies.push({ at: plus(cur.at, offsetOf(c, p)), node: c });
+		const at = plus(cur.at, offsetOf(c, p));
+		raw.harmonies.push(p.respell ? { at, node: c, respell: p.respell } : { at, node: c });
 	},
-	barline: (c, _p, raw) => readBarline(c, raw),
+	barline: (c, p, raw) => readBarline(c, p, raw),
 };
+
+/** What a measure plays: once one is read, a mark is no longer its `lead`. */
+const BEGINS = new Set(["note", "forward", "harmony"]);
 
 function readMeasure(node: XNode, p: PartState): RawMeasure {
 	const raw = blankMeasure(node);
-	const cur: Cursor = { at: ZERO, end: ZERO, last: null };
-	for (const c of node.children) READERS[c.name]?.(c, p, raw, cur);
+	const cur: Cursor = { at: ZERO, end: ZERO, last: null, begun: false };
+	for (const c of node.children) {
+		READERS[c.name]?.(c, p, raw, cur);
+		if (BEGINS.has(c.name)) cur.begun = true;
+	}
 	if ([...raw.voices.values()].some((v) => v.slice(0, -1).some((a) => a.fermata)))
 		lose(p, "fermatas", raw.number);
 	raw.length = raw.implicit && cmp(cur.end, ZERO) > 0 ? cur.end : barOf(p.meter);
@@ -605,9 +776,28 @@ function lineIndexes(places: string[], staves: number): Map<string, number> {
 	return out;
 }
 
+/**
+ * The lines a measure has, and each place's: one per index while they are
+ * no more than barmark keeps. Past that a part is read as its first line or
+ * the line that sings, so only their order counts, and the lines no voice
+ * has (a staff numbered 10,000,000 skips the rest) are not made: the first
+ * stays first, the others close up, and the count stays past what is kept.
+ */
+function lineLayout(index: Map<string, number>): { index: Map<string, number>; count: number } {
+	let count = 1;
+	for (const i of index.values()) count = Math.max(count, i + 1);
+	if (count <= MAX_LINES + 1) return { index, count };
+	const used = [...new Set(index.values())].filter((i) => i > 0).sort((a, b) => a - b);
+	const closed = new Map(used.map((i, k) => [i, k + 1]));
+	return {
+		index: new Map([...index].map(([place, i]) => [place, closed.get(i) ?? i])),
+		count: Math.max(MAX_LINES + 1, used.length + 1),
+	};
+}
+
 /** The measures with each voice's attacks on its line; every measure has every line. */
-function withLines(raws: RawMeasure[], index: Map<string, number>): ReadMeasure[] {
-	const count = Math.max(1, ...[...index.values()].map((i) => i + 1));
+function withLines(raws: RawMeasure[], places: Map<string, number>): ReadMeasure[] {
+	const { index, count } = lineLayout(places);
 	return raws.map(({ voices, ...m }): ReadMeasure => {
 		const lines: Attack[][] = Array.from({ length: count }, () => []);
 		for (const [place, attacks] of voices) lines[index.get(place) ?? 0] = attacks;
@@ -664,10 +854,12 @@ function readPart(node: XNode, meta: Meta): ReadPart {
 		chromatic: 0,
 		diatonic: null,
 		octave: 0,
+		respell: null,
 		places: [],
 		placed: new Set(),
 		verses: new Map(),
 		taken: new Set(),
+		free: 1,
 		staffLines: null,
 		unread: Object.fromEntries(
 			Object.keys(LEFT_OUT).map((k) => [k, new Set<string>()]),
@@ -678,7 +870,7 @@ function readPart(node: XNode, meta: Meta): ReadPart {
 		return readMeasure(m, p);
 	});
 	settleMeters(raws, p);
-	const staves = Math.max(p.declaredStaves, ...p.places.map((x) => Number.parseInt(x, 10)));
+	const staves = p.places.reduce((n, x) => Math.max(n, Number.parseInt(x, 10)), p.declaredStaves);
 	const measures = withLines(raws, lineIndexes(p.places, staves));
 	return {
 		id,
@@ -801,12 +993,15 @@ export function readScore(root: XNode, losses: Losses): ReadScore | null {
 	const software = textOf(child(identification ?? root, "encoding"), "software") || null;
 	const dorico = software?.startsWith("Dorico") ?? false;
 	const title = textOf(child(root, "work"), "work-title") || textOf(root, "movement-title") || null;
+	const parts = children(root, "part").map((part) =>
+		readPart(part, meta.get(part.attrs.id ?? "") ?? noMeta(part.attrs.id ?? "")),
+	);
+	// Only Dorico's files: other writers put a jump at a measure's start meaning that measure's end.
+	if (dorico) moveLeadJumps(parts.map((part) => part.measures));
 	return {
 		title: dorico && title !== null && DORICO_PLACEHOLDERS.has(title) ? null : title,
 		credits: withoutPlaceholders(creditsOf(root), dorico),
 		software,
-		parts: children(root, "part").map((part) =>
-			readPart(part, meta.get(part.attrs.id ?? "") ?? noMeta(part.attrs.id ?? "")),
-		),
+		parts,
 	};
 }

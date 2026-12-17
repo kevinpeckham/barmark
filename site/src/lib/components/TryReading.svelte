@@ -14,6 +14,7 @@ let {
 	reading,
 	text,
 	diagrams = false,
+	large = false,
 	ontry,
 	onviewchange,
 }: {
@@ -21,6 +22,8 @@ let {
 	text: string;
 	/** A chart's guitar chord diagrams, from the page's switch; a chord always shows its own. */
 	diagrams?: boolean;
+	/** A chart's diagrams at the site's large size; a chord's own is always the regular size. */
+	large?: boolean;
 	ontry: (suggestion: string) => void;
 	/** The reader switched the chart between Grid and Score. */
 	onviewchange?: (view: "grid" | "score") => void;
@@ -91,7 +94,7 @@ const code = "font-mono text-accent";
 		</p>
 		{@render chord(reading.chord)}
 	{:else if reading.kind === "chart"}
-		<ChartRender {text} score preload="idle" {diagrams} {onviewchange} label="The chart, rendered" />
+		<ChartRender {text} score preload="idle" {diagrams} {large} {onviewchange} label="The chart, rendered" />
 		{#if reading.diagnostics.length}
 			<ul id={PROBLEMS_ID} class="flex flex-col gap-1 text-sm">
 				{#each reading.diagnostics as d, i (i)}

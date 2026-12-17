@@ -126,9 +126,54 @@ const ROOT = join(import.meta.dir, "../../..");
  * they were), and the shadow root listening for focus moving between bars,
  * so one Escape no longer hides every later bar's chord notes. Then 60,168
  * (12 more): the root listens from the start as well, for focus already
- * inside it when the notes are turned on.
+ * inside it when the notes are turned on. Then 60,497 (329 more) for the
+ * accessibility audit's A3: a chart that scrolls sideways inside its box
+ * is a named, described, focusable group while it scrolls (a
+ * ResizeObserver on the chart and its grids, and a focused bar restored
+ * among the bars only). Then 60,632 (135 more) for the parser, 2026-12-10:
+ * a chart read once for several parses of it (`readChart`, which
+ * `parseChart` and `extractPart` now go through), and the directions' and
+ * the Harte shorthands' tables built once, which read a chart two and a
+ * half times as fast. Then 60,841 (209 more) for the render round of
+ * 2026-12-12: an unreadable slot's text, its message and a line drawn as
+ * written shortened past a fixed length (`shorten`), a row finding its
+ * section and its bars by search, and the diagram strip reading a
+ * replayed or repeated bar once (a few bytes of diagrams code, re-anchored
+ * here as a repair, not charged to their BUDGET). Then 61,486 (645 more)
+ * for the render round's budgets (2026-12-12): the model's weight charged
+ * as each section is laid out (`weightOf`, `layoutWithin`), the markup's
+ * length counted as each section, line, bar, slot and chord's notes is
+ * drawn (`drawn`, `drawnWithin`) and a row's filler checked before it is made, a replay's syllables placed
+ * once and shared (`placedOnce`), the message and title drawn in a refused
+ * chart's place, and loops in place of spreads that overflowed the stack.
+ * Then 61,497 (11 more) for the parser, 2026-12-16: every `%` after one
+ * written bar shares one copy of its slots (`previous.copy` in `expand`).
+ * Then 61,765 (268 more) for the parser, 2026-12-16: a bar's slots and
+ * their shares read once for every meter it plays in (`sharesOf`,
+ * `onsetsIn`, the pushes' `pushPlan`, the words' `carriedBy`). Then
+ * 62,113 (348 more) once play stops at a budget of placed syllables
+ * (`MAX_PLACED_SYLLABLES`: the count of what a bar would place, its stop
+ * and its message). Then 62,149 (36 more) once the budget is charged
+ * where each placing is made (`writtenIn`, `choose`), and a bar's words
+ * are placed before they are sung (the singing `Sing` returns). Then
+ * 62,203 (54 more) once a row's syllables find the notes they fall on in
+ * one walk of both (`startsNote`). Then 62,141 (62 fewer) once one
+ * helper remembers what is made once per written thing (`remembered`).
+ * Then 62,235 (94 more) once a bar's shares are kept as its slots in one
+ * array with no record each, a bar with nothing to time keeps nothing,
+ * and a parse's voices share what a bar gives them (`sharesOf`,
+ * `carriedBy`, `voicesFor`).
+ * Then 62,338 (103 more) for the renderer, the same day: a tutti bar's
+ * parts' slots arrays compared slot by slot before as text, each pair
+ * once (`playedApart`, `alike`), not once a play; 105 alone, on main.
+ * Then 62,751 (413 more), 2026-12-17, once a chart's chord-notes bars are
+ * one tab stop moved through with the arrow keys (`rove`, `onArrow`,
+ * `moveTo` and `lineNeighbour`, 143 of it Down and Up alone) and each is
+ * named by its own sentence (`aria-labelledby`). Then 62,787 (36 more)
+ * once a chart parsed after the element is defined roves again on
+ * `DOMContentLoaded`.
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (53,418) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (56,037) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -151,7 +196,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 53_418;
+const BEFORE_DIAGRAMS = 56_037;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
@@ -218,7 +263,8 @@ test("the bundles that are measured work", async () => {
 	});
 });
 
-test("the element is at most 60,168 bytes gzipped (a limit re-anchored at 53,418 before chord diagrams, plus their 6,750 budget)", async () => {
+const bytesOf = (n: number) => n.toLocaleString("en-US");
+test(`the element is at most ${bytesOf(BEFORE_DIAGRAMS + BUDGET)} bytes gzipped (a limit re-anchored at ${bytesOf(BEFORE_DIAGRAMS)} before chord diagrams, plus their ${bytesOf(BUDGET)} budget)`, async () => {
 	const bytes = await inCopy(async (dir) => gzipped(await bundle(dir, "element", elementEntry)));
 	console.log(`element: ${bytes} gzipped`);
 	expect(bytes).toBeLessThanOrEqual(BEFORE_DIAGRAMS + BUDGET);

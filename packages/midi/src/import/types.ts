@@ -60,6 +60,15 @@ export type MidiImportOptions = {
 	barsPerLine?: number;
 	/** Write a file that is one line of notes as its notes (default true); false: read chords from it, as before 0.4. */
 	notes?: boolean;
+	/**
+	 * Read the key from the chords when no key signature is kept (default
+	 * false): the home key barmark's `keyFromChart` reads from the chords
+	 * named is written as the starting `key:`, and the chords named again
+	 * for it, when its margin is at least `KEY_SURE` (`key-read`); otherwise
+	 * nothing is written (`key-unsure`). A file read as one line of notes
+	 * reads no key.
+	 */
+	readKey?: boolean;
 };
 
 export type MidiImportResult = { text: string; diagnostics: MidiImportDiagnostic[] };

@@ -31,6 +31,7 @@ export type ListenOptions = Partial<{
 	HEDGE_LOCAL_COST_FACTOR: number;
 	DTW_MAX_CELLS: number;
 	MAX_GRID_BARS: number;
+	MAX_CHART_SLOTS: number;
 	PICKUP_MAX_BAR_FRACTION: number;
 	TRACKER_MIN_BARS: number;
 	TRACKER_MIN_STEADY_SHARE: number;
@@ -258,6 +259,16 @@ export const DEFAULTS: Settings = Object.freeze({
 	DTW_MAX_CELLS: 150_000_000,
 	/** The most bars a chartless grid may hold (`audio/chartlessGrid.ts` `MAX_BARS`, the app's `ChartDraftSchema` limit). Set in the app, not by a study. */
 	MAX_GRID_BARS: 2000,
+	/**
+	 * The most slots `alignChart` plays, a bar of holds counted as one
+	 * (new in this package, design §11.3; `chart-too-dense`). The render
+	 * sums every slot as a pad of its own, about 2 µs and 0.5 KB each, so
+	 * 100,000 cost about 0.25 s and 50 MB. A 27-minute chart, the longest
+	 * the default `DTW_MAX_CELLS` warps (against a 13-minute recording), at
+	 * 300 beats a minute in 4/4 with 16 slots a bar plays about 32,000.
+	 * Set in this package, not by a study.
+	 */
+	MAX_CHART_SLOTS: 100_000,
 	/** The longest pickup the grid reports, as a share of the bar (design §7). Set in the design, not by a study; Study 34's pickup slot is to confirm or move it. */
 	PICKUP_MAX_BAR_FRACTION: 0.5,
 	/** The fewest bars a tracker's reading may hold (Stem Shovel's `MIN_BARS`, `utils/trackerBarGrid.ts`); fewer is not a reading of the song. Not a study's. */
@@ -339,6 +350,7 @@ const RANGES: Record<string, Check> = {
 	HEDGE_LOCAL_COST_FACTOR: atLeast(1),
 	DTW_MAX_CELLS: cells,
 	MAX_GRID_BARS: whole,
+	MAX_CHART_SLOTS: whole,
 	PICKUP_MAX_BAR_FRACTION: upTo1,
 	TRACKER_MIN_BARS: whole,
 	TRACKER_MIN_STEADY_SHARE: (v) => v >= 0 && v <= 1,

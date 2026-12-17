@@ -445,6 +445,9 @@ too, each slot, pitch, chord degree, syllable and words with the length of
 its text, and each bar's heading), and a chart over 50,000,000
 (`MAX_SCORE_COST`) is refused without exporting. A long lead sheet costs
 about half a million. Pass `maxXmlLength` or `maxCost` to set either.
+`engraveChart` stops counting at the first bar past the limit, so a
+refusal is quick; `scoreCost` called on its own counts every played bar,
+in time that grows with the bars a chart plays.
 
 The SVG is cleaned with an allow-list (`cleanSvg`) before it is returned;
 `scorePane` and `scoreStyles` wrap it so it follows the grid's light and

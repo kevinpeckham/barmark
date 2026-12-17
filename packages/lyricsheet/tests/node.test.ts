@@ -22,10 +22,16 @@ beforeAll(() => {
 		}
 }, 120_000);
 
-/** Run `body` (module code that may use `exportLyricsheet` and `text`, read from stdin) in Node. */
+/**
+ * Run `body` (module code that may use `exportLyricsheet`, `exportWithin`
+ * (the export with its limit given, from the built module) and `text`,
+ * read from stdin) in Node.
+ */
 function node(body: string, stdin = "", flags: string[] = []) {
 	const entry = pathToFileURL(join(PACKAGE, "dist/index.js")).href;
+	const within = pathToFileURL(join(PACKAGE, "dist/export/index.js")).href;
 	const code = `import { exportLyricsheet } from ${JSON.stringify(entry)};
+import { exportWithin } from ${JSON.stringify(within)};
 import { readFileSync } from "node:fs";
 const text = readFileSync(0, "utf8");
 ${body}`;
@@ -48,18 +54,29 @@ test("under Node, 140,000 distinct chord names with diagrams export without thro
 	const chart = `# T\n## A\n| ${bars.join(" | ")} |\n`;
 	// About 100,000 of them have a shape. V8's default stack takes that many call
 	// arguments or not, by machine; a smaller stack (the kilobytes given) makes the limit sure.
-	const r = node(`const r = exportLyricsheet(text, { diagrams: "guitar" });\n${REPORT}`, chart, [
-		"--stack-size=400",
-	]);
+	// Its sheet (about 9 MB, a define for each name) is past the limit for a 2.7 MB chart, which
+	// is not what this tests: the export is run with no limit, and the refusal checked apart.
+	const r = node(
+		`const r = exportWithin(text, { diagrams: "guitar" }, Infinity);\n${REPORT}`,
+		chart,
+		["--stack-size=400"],
+	);
 	expect(r.err).toBe("");
 	expect(r.code).toBe(0);
 	expect(r.out.slice(0, 400)).toContain('"ok":true');
+	const refused = node(
+		`const r = exportLyricsheet(text, { diagrams: "guitar" });\nconsole.log(JSON.stringify({ ok: r.ok, tooLarge: r.tooLarge }));`,
+		chart,
+		["--stack-size=400"],
+	);
+	expect([refused.err, refused.code, refused.out]).toEqual(["", 0, '{"ok":false,"tooLarge":true}']);
 }, 300_000);
 
 test("under Node, 200,000 text lines before the first section export without throwing", () => {
 	const lines = Array.from({ length: 200_000 }, (_, i) => `Play it softly ${i}.`);
+	// Each line is written as `{comment: …}`, longer than the limit allows past 2,000,000: run with no limit.
 	const r = node(
-		`const r = exportLyricsheet(text);\n${REPORT}`,
+		`const r = exportWithin(text, {}, Infinity);\n${REPORT}`,
 		`# T\n${lines.join("\n")}\n## A\n| C |\n`,
 	);
 	expect(r.err).toBe("");

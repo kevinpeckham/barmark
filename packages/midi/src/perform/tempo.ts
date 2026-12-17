@@ -30,12 +30,21 @@ function runsOf(bars: TimedBar[]): TimedBar[][] {
  */
 const tempoMeter = (bar: TimedBar["bar"]): Meter => bar.time ?? bar.meter;
 
-/** The beats `tempo:` counts in a bar, each at its onset: a [3/4] bar in 6/8 has two, a [2/8] bar one. */
+/** How many beats `tempo:` counts in a bar: a [3/4] bar in 6/8 has two, a [2/8] bar one. */
+function beatCount(bar: TimedBar["bar"]): number {
+	const beat = beatQuarters(tempoMeter(bar));
+	const beats = mul(barQuarters(bar.meter), q(beat.d, beat.n));
+	return Math.ceil(beats.n / beats.d);
+}
+
+/** The most tempo points a bar under a rit. or accel. adds to the map, a beat each: what the export's budget charges. */
+export const tempoPointsIn = ({ bar }: TimedBar): number => beatCount(bar);
+
+/** The beats `tempo:` counts in a bar, each at its onset. */
 function beatsIn({ bar, at }: TimedBar): { at: Quarters; meter: Meter }[] {
 	const meter = tempoMeter(bar);
 	const beat = beatQuarters(meter);
-	const beats = mul(barQuarters(bar.meter), q(beat.d, beat.n));
-	return Array.from({ length: Math.ceil(beats.n / beats.d) }, (_, i) => ({
+	return Array.from({ length: beatCount(bar) }, (_, i) => ({
 		at: add(at, mul(beat, q(i))),
 		meter,
 	}));
@@ -63,30 +72,48 @@ function runTempos(run: TimedBar[], assumed: number): Tempo[] {
 	return [...ramp, { at: last.at, qpm: qpmOf(to, tempoMeter(last.bar)) }];
 }
 
-/** The qpm in force at a point: the last tempo at or before it. */
-function inForce(tempos: Tempo[], at: Quarters, assumed: number): number {
-	let qpm = tempos[0]?.qpm ?? assumed;
-	for (const t of tempos) if (cmp(t.at, at) <= 0) qpm = t.qpm;
-	return qpm;
+/** Where a fermata's held beat falls in its bar: the bar's last beat, never before the bar's start. */
+function heldBeat({ bar, at }: TimedBar): Quarters {
+	const end = add(at, barQuarters(bar.meter));
+	const last = sub(end, beatQuarters(tempoMeter(bar)));
+	return cmp(last, at) < 0 ? at : last;
 }
 
 /**
  * A fermata's last beat (the beat `tempo:` counts, never before the
  * bar's start) at a third of the tempo in force there; the bar
  * after it has its own point, so the tempo returns there (spec 3.7).
+ * The points and the fermatas are both in time order, so one pass merges
+ * them: a held beat replaces a point at its own time, else goes before the
+ * first point after it.
  */
 function withFermatas(tempos: Tempo[], bars: TimedBar[], assumed: number): Tempo[] {
-	const out = [...tempos];
-	for (const { bar, at, fermata } of bars) {
-		if (!fermata) continue;
-		const end = add(at, barQuarters(bar.meter));
-		const last = sub(end, beatQuarters(tempoMeter(bar)));
-		const beat = cmp(last, at) < 0 ? at : last;
-		const held = { at: beat, qpm: inForce(tempos, beat, assumed) / 3 };
-		const i = out.findIndex((t) => cmp(t.at, beat) >= 0);
-		if (i === -1) out.push(held);
-		else out.splice(i, cmp(out[i]?.at as Quarters, beat) === 0 ? 1 : 0, held);
+	const out: Tempo[] = [];
+	let i = 0;
+	let qpm = tempos[0]?.qpm ?? assumed;
+	/** The point at `k`, when it is at `beat` (0) or before it (-1); undefined past the end. */
+	const order = (k: number, beat: Quarters) => {
+		const t = tempos[k];
+		return t && cmp(t.at, beat);
+	};
+	/** The tempo in force at `beat`: the last point at or before it. */
+	const force = (beat: Quarters) => {
+		let found = qpm;
+		for (let j = i; order(j, beat) === 0; j++) found = (tempos[j] as Tempo).qpm;
+		return found;
+	};
+	for (const timed of bars) {
+		if (!timed.fermata) continue;
+		const beat = heldBeat(timed);
+		for (; order(i, beat) === -1; i++) {
+			qpm = (tempos[i] as Tempo).qpm;
+			out.push(tempos[i] as Tempo);
+		}
+		out.push({ at: beat, qpm: force(beat) / 3 });
+		// The point it replaces still sets the tempo in force for the next fermata.
+		if (order(i, beat) === 0) qpm = (tempos[i++] as Tempo).qpm;
 	}
+	for (; i < tempos.length; i++) out.push(tempos[i] as Tempo);
 	return out;
 }
 

@@ -6,6 +6,98 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-15
+
+### Changed
+
+- **The lyric rows `importMidi` writes, and the bar lines over them,
+  now print in at most 10,000,000 characters.** The printer pads every
+  lyric row, and its bar line, to the wider of the bar line's cells and
+  the rows' cells, and syllables landing on one slot are joined into one
+  cell. A 4.1 MB file with 100 verses at the start of one bar and then
+  20,000 syllables in verse 1 imported as a chart of 404,000,000
+  characters (1.3 s, 1.4 GB); a 15 MB file of the same shape ran past
+  two minutes; and 100 one-letter verses under 200 bar lines of busy
+  32/2 bars (1.8 MB) printed 111,000,000 characters (12 s, 1.5 GB). The
+  import now counts, before printing, at least what the rows and their
+  bar lines will print, labels and padding included, and leaves out any
+  verse that would take that total past 10,000,000 characters, with a
+  `lyrics-dropped` warning ("verses are left out whose lyric rows would
+  take the chart's lyric rows and their bar lines past 10,000,000
+  characters in all"); the verses after it are still tried. Those files
+  now return 8,000,000, 2,100 and 9,900,000 characters (0.3 s and
+  166 MB, 0.3 s and 246 MB, 9.6 s and 1.2 GB: the last is the busy note
+  line's own reading, 5 s without lyrics). Bar lines with no rows under
+  them are bounded by the 16 MiB, 2,000,000-event and 500,000-note
+  limits, not by this one. A 300-bar song with 100 verses and a
+  200-character line of words in every bar counts 6,300,000 and keeps
+  every verse; every file that imported before within the bound imports
+  the same.
+
+### Fixed
+
+- **Hundreds of thousands of syllables in one bar no longer lose the
+  whole chart.** Their onsets were spread into one `Math.max` call,
+  which overflowed the stack between 400,000 and 700,000 lyric events:
+  the import returned an empty chart with `not-midi: internal error`.
+  It is a loop now, as are the other spreads of a list into
+  `Math.max`, `Math.min` or `push` in the chord reading and the line
+  reading's rounding.
+
+## [0.5.0] - 2026-12-09
+
+### Fixed
+
+- **A short chart can no longer make `exportMidi` build an enormous
+  file.** One 1,000-chord bar repeated `x400`, 2 KB of chart, wrote a
+  12.8 MB file with a 1.22 GB peak (on 0.4.4 too), and longer repeats ran
+  out of memory. The export now counts what it would play before building
+  any of it, the tempo map included: notes, pedal, words, syllables and
+  markers (text by its length), and the tempo points of a rit. or accel.,
+  over every track and every played bar. Past 250,000 it refuses at once:
+  `{ ok: false, tooLarge: true }` (a new optional field) with one error
+  saying what to do, play the busiest bars fewer times or export one part
+  (README, "Limits"). What the limit counts, at the limit, exports in 0.3
+  to 0.9 s and at most about 270 MB; text a chart holds once (a part's
+  name, the title, text lines) is not counted. Every chart that exported before within the
+  limit writes the same bytes. `perform` is unchanged and has no limit:
+  for a chart from someone else, use `exportMidi` or bound the chart
+  first.
+- **The performance no longer slows down as a product of two sizes**
+  (`perform` and `exportMidi`, same output): fermatas under a long rit.
+  (a chart of 72 bytes took 101 s), many singing parts (1,000 voice parts
+  took 179 s, now a third of a second; 20,000 parts of one bar each
+  took about 10 s, now about 2 s with its parse), a long hold after a large note
+  set, and a melodic part's note-set scan, which read every play of a
+  repeated bar and now reads each written bar once.
+
+### Added
+
+- **`readKey`: the key read from the chords.** A new import option, off
+  by default. When the file keeps no key signature (it has none, or only
+  ones the notes don't fit, `key-doubtful`), the import reads the home
+  key from the chords it named and, when the read is sure, writes it as
+  the starting `key:` and names the chords again for it: a file in D♭
+  with no signature now reads `| Db | Gb | Ab | Db |` under `key: Db`
+  rather than `| Db | F# | Ab | Db |`. `key-read` says it was written;
+  `key-unsure` says the chords didn't settle a key and nothing was
+  written. A kept signature always wins. A file written as one line of
+  notes reads no key. Requires `@barmark/sync` 0.5.0 and `barmark`
+  0.29.0.
+
+- **Text lines reach the file.** A chart's text lines (the description,
+  `###` notes, prose in a section) were left out of the export, with no
+  loss reported; each is now a text event on the conductor track, once,
+  at its place in play order (README, "Meters, keys, markers, words and
+  lyrics"). A `###` note is written without its `###`, as the MusicXML
+  export shows it, and an empty one not at all. `Performance` has them as `texts`, a **required**
+  field: code that builds a `Performance` by hand (a test fixture, a
+  player fed its own data) must add `texts` (`[]` for none) or it no
+  longer type-checks. One a reader would see start with `@`
+  is written with a space before it, so no karaoke reader, the import
+  included, takes the file's text events for lyrics. The import still
+  reads none of them, and a chart comes back as it did.
+
 ### Changed
 
 - README: says why a pickup is written as a short bar with its own time
@@ -265,7 +357,9 @@ package uses [semantic versioning](https://semver.org/).
   bar, shorter than one, from its downbeat). Needs barmark 0.21.0
   (`PlayedBar.time`).
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.4...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/midi-v0.6.0...HEAD
+[0.6.0]: https://github.com/kevinpeckham/barmark/compare/midi-v0.5.0...midi-v0.6.0
+[0.5.0]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.4...midi-v0.5.0
 [0.4.4]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.3...midi-v0.4.4
 [0.4.3]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.2...midi-v0.4.3
 [0.4.2]: https://github.com/kevinpeckham/barmark/compare/midi-v0.4.1...midi-v0.4.2

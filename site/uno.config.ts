@@ -2,6 +2,7 @@ import extractorSvelte from "@unocss/extractor-svelte";
 import presetIcons from "@unocss/preset-icons";
 import presetWind4 from "@unocss/preset-wind4";
 import { defineConfig, transformerDirectives, transformerVariantGroup } from "unocss";
+import { DIAGRAMS_LARGE } from "./src/lib/diagrams.ts";
 
 /**
  * Mirrors Stem Shovel's uno.config (~/projects/stem-shovel): wind4 with its
@@ -18,8 +19,7 @@ export default defineConfig({
 			// The icons are masks painted with background-color: currentColor. Forced colours
 			// repaint every background as Canvas, so they vanished (Previous and Next were empty
 			// boxes). A system colour is never forced, so each icon is painted in the one its
-			// control's text is forced to: a link's, a button's, a disabled button's (or one set aside
-			// with aria-disabled, which DiagramSwitch draws in GrayText), or the text's.
+			// control's text is forced to: a link's, a button's, a disabled button's, or the text's.
 			// `span` makes each rule outweigh the generated `.i-ph-…` rule (0,1,1 over 0,1,0),
 			// which comes later and would otherwise win: every icon is a span.
 			// (The selector is built in two pieces: whole, the extractor reads it as an icon name.)
@@ -30,7 +30,7 @@ export default defineConfig({
 					`${icon}{background-color:CanvasText}`,
 					`a ${icon}{background-color:LinkText}`,
 					`button ${icon}{background-color:ButtonText}`,
-					`:is(button:disabled,button[aria-disabled="true"]) ${icon}{background-color:GrayText}`,
+					`button:disabled ${icon}{background-color:GrayText}`,
 					"}",
 				].join("");
 			},
@@ -165,6 +165,12 @@ export default defineConfig({
 				'[--barmark-text-font:"Noto_Serif",Georgia,serif]',
 				'[--barmark-label-font:"Noto_Sans",system-ui,sans-serif]',
 			].join(" "),
+		],
+		// Large guitar diagrams, on the chart's wrapper: the renderer sizes everything in its
+		// strip in em, so its part's font size scales the whole strip (src/lib/diagrams.ts).
+		[
+			"barmark-diagrams-large",
+			`[&_:is(barmark-chart,barmark-score)::part(diagrams)]:text-[${DIAGRAMS_LARGE}em]`,
 		],
 		[
 			"marketing-headline",

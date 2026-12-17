@@ -19,16 +19,46 @@ function step(slot: Slot, down: boolean, onRelease: (wasDown: boolean) => void):
 	return now;
 }
 
-/** Whether the pedal is down at the end of each slot of each bar, in play order. The chart's end lifts it. */
+/** A bar's row of `pedalStates`, and whether the pedal is down at its end. */
+type Row = { row: boolean[]; end: boolean };
+
+/** A bar's row from where the pedal is coming in; a tacet bar's row is all up. */
+function rowOf(slots: Slot[], from: boolean, tacet: boolean): Row {
+	let down = from;
+	const row = slots.map((slot) => {
+		down = step(slot, down, () => {});
+		return down && !tacet;
+	});
+	return { row, end: down };
+}
+
+/**
+ * Whether the pedal is down at the end of each slot of each bar, in play
+ * order. The chart's end lifts it. A row depends only on the bar's slots,
+ * whether it is tacet and whether the pedal is down coming in, so bars
+ * that share a slots array (a `%` bar, a repeat's passes, a replay) and
+ * come in alike share one row, read once: treat the rows as read-only.
+ */
 export function pedalStates(bars: PlayedBar[]): boolean[][] {
+	// Per slots array: the row from up, from down, and tacet (from up).
+	const seen = new WeakMap<Slot[], (Row | undefined)[]>();
 	let down = false;
 	return bars.map((bar) => {
 		// A tacet bar lifts the pedal.
 		if (bar.tacet) down = false;
-		return bar.slots.map((slot) => {
-			down = step(slot, down, () => {});
-			return down && !bar.tacet;
-		});
+		const key = bar.tacet ? 2 : down ? 1 : 0;
+		let rows = seen.get(bar.slots);
+		if (!rows) {
+			rows = [];
+			seen.set(bar.slots, rows);
+		}
+		let r = rows[key];
+		if (!r) {
+			r = rowOf(bar.slots, down, key === 2);
+			rows[key] = r;
+		}
+		down = r.end;
+		return r.row;
 	});
 }
 

@@ -13,7 +13,7 @@ chart to timed notes, is the `@barmark/midi/perform` subpath.
 npm install @barmark/midi
 ```
 
-It requires `barmark` 0.26.0 or later. It has no runtime MIDI library:
+It requires `barmark` 0.29.0 and `@barmark/sync` 0.5.0 or later. It has no runtime MIDI library:
 the file is written and read by hand.
 
 ## Export
@@ -33,6 +33,29 @@ throws. A chart with an error, with no bars, or a `part` naming no part
 returns `{ ok: false, diagnostics }` and no bytes; otherwise `{ ok: true,
 bytes, diagnostics, losses }`, where the diagnostics are the chart's
 warnings and `losses` says what MIDI couldn't hold (below).
+
+### Limits
+
+A short chart can ask for an enormous file: one bar of a thousand chords
+repeated four hundred times is 2 KB of chart and two million notes and
+events. So the export counts what it would play before building any of
+it, the tempo map included, and refuses a chart past 250,000 notes and
+events with `{ ok: false, diagnostics, tooLarge: true }` and one error
+saying what to do: play the busiest bars fewer times, or export one part.
+What counts, over every track and every bar in play order (repeats,
+replays and jumps played out): each slot a track plays, one, and one more
+for each note it can sound; each slot the pedal reads, one; each word,
+syllable, rehearsal mark and section heading, one and its length as the
+file writes it; each beat of a bar under a rit. or accel., and each
+fermata, one. The examples count under 1,000, the longest test chart
+about 10,000 and a 1,000-bar chart of two parts with a sung melody
+78,000. What the limit counts, at the limit, exports in 0.3 to 0.9 s
+(measured on a loaded machine, under Node and Bun) at most about 270 MB,
+and writes at most about 2 MB: dense bars, 100 parts, pedalled and swung
+chords, many singing parts, and long or non-ASCII lyrics and words. Text
+a chart holds once (a part's name, the title, credits, text lines) is
+not counted, and is written as it is, once per track that carries it. A
+chart that exported before within the limit exports the same bytes.
 
 ### What sounds
 
@@ -91,7 +114,13 @@ pickup is written as a short bar of its own, and the import reads that
 short first bar back as the pickup; key signatures where the key changes (a church mode other than
 aeolian as its parent major's, a `mode` loss). Each section heading as a
 marker every time it plays, and each rehearsal mark. Words on a bar are a
-text event on their line's track. Each sung syllable is a lyric event on
+text event on their line's track. Each text line (the description, notes
+and prose) is a text event on the conductor track, once, at its place in
+play order: before the first play of the bar after it, after the bar
+before it at a section's foot or the chart's end, at a replay's start
+under its heading; a `###` note without its `###`. One a reader would see start with `@` (hidden
+characters before it ignored) gets a space before it, since a karaoke
+reader takes `@` for a header. The import reads none of them. Each sung syllable is a lyric event on
 the singing line's track, as MuseScore writes them: a space ends a word,
 `‿` joins an elision, verses in order at one time.
 
@@ -190,7 +219,13 @@ is an error, and otherwise parses with no errors.
   while the track's notes sound, else `--` (also before a verse's first
   syllable); a breath shorter than that grid's slot is lost. Characters a
   row can't hold as a syllable (`|`, `"`, braces, `_`) are removed. At
-  most 20,000 rows are written. The chart is checked before it is
+  most 20,000 rows are written. The printer pads each row, and its bar
+  line, to the wider of the bar line's cells and the rows' cells, so the
+  rows and the bar lines over them are held to 10,000,000 characters in
+  all, labels and padding counted: any verse whose rows would pass that
+  is left out (`lyrics-dropped`) and the verses after it are tried. Bar
+  lines with no rows under them are bounded by the file limits, not by
+  this one. The chart is checked before it is
   returned: a verse whose rows don't read back as placed is left out
   (`lyrics-dropped`), never the chords.
 - **Markers** become `## ` headings, on the bar line nearest them; two
@@ -332,6 +367,16 @@ line gets.
 - `simile`: write a bar that repeats the one before as `%` (default
   true).
 - `barsPerLine`: bars a line (default 4).
+- `readKey`: read the key from the chords when the file keeps no key
+  signature (none, or only doubtful ones; default false). The chords are
+  named once with no key, barmark's `keyFromChart` reads the chart, and
+  when its home key is sure (margin at least `KEY_SURE`, 0.1) that key is
+  written as the starting `key:` and the chords are named again for it,
+  as under a signature: `Ab` and `Eb` under a flat key, not `G#` and
+  `D#` (`key-read`). Unsure, nothing is written (`key-unsure`). A kept
+  signature always wins, and the read never writes a key change. A file
+  written as one line of notes reads no key: the option does nothing
+  there.
 
 ### Diagnostics
 
@@ -354,10 +399,12 @@ is reported once, with a count and its first bars.
 | `meta-invalid` | warning | a tempo, time or key signature Barmark can't use, ignored |
 | `meter-mid-bar` | warning | a time signature inside a bar |
 | `key-doubtful` | warning | a key signature the notes don't fit, left out |
+| `key-read` | info | `readKey`: the key was read from the chords and written |
+| `key-unsure` | info | `readKey`: the chords don't settle a key, so none is written |
 | `harmony-from-melody` | warning | every line is a single line; all are read (the chord reading only) |
 | `track-unknown` | warning | a `tracks` entry naming no track |
 | `chord-unnamed` | warning | `?` written for notes with no name |
-| `lyrics-dropped` | warning | a verse that didn't read back as placed, or past 100 verses at a tick or 20,000 rows |
+| `lyrics-dropped` | warning | a verse that didn't read back as placed, or past 100 verses at a tick, 20,000 rows or 10,000,000 characters of rows and their bar lines |
 | `lyrics-verses-uncertain` | warning | the number of lyrics at a tick varies, so verses may be mixed |
 | `rhythm-rounded` | warning | a line's attack fit no division of its beat and moved to the nearest point; names up to eight bars and counts attacks joined to another |
 | `pitch-range` | warning | a line's pitches below C0 or above B8 left out, with their count |
@@ -396,7 +443,7 @@ for (const track of p.tracks)
 
 A `Performance` has the title and credits, the played bars (index,
 onset, meter), the tempo map (`tempos`, quarter notes a minute), keys,
-markers, the tracks (name, part, line, role, program, notes, pedal,
+markers, the text lines (`texts`), the tracks (name, part, line, role, program, notes, pedal,
 lyrics, words), its end and its losses. A time is a fraction `{ n, d }`
 of a quarter note from the first downbeat, so swing and tuplets never
 drift; `secondsAt` turns one into seconds through the tempo map. The
@@ -404,6 +451,11 @@ subpath imports none of the MIDI file code. The main entry exports the
 same types. Pitches are as written: a long note set without octaves can
 climb past MIDI's 127, which `exportMidi` folds back by octaves and a
 player should too.
+
+`perform` has no limit: it builds whatever the chart plays, so a short
+chart with a large repeat can take seconds and gigabytes. For a chart
+from someone else, call `exportMidi` (which refuses one past its limit,
+above) or bound the chart first.
 
 ## License
 

@@ -1,6 +1,6 @@
 import { isBar, simpleSlots as slotsIn } from "./barLine.js";
-import type { BarSource, Sing } from "./expand.js";
-import { perWritten, slotTimes } from "./shares.js";
+import type { BarSource, Charge, Sing } from "./expand.js";
+import { onsetsIn, remembered, type Shared, sharesOf, slotTimes } from "./shares.js";
 import type {
 	ChartDiagnostic,
 	DeclaredPart,
@@ -28,8 +28,10 @@ export type Singer = { part: DeclaredPart | null; label?: string; sings?: string
 
 /** Each simple slot of a bar line's cells. */
 const simpleSlots = (l: BarsLine): SimpleSlot[] => slotsIn(l.cells);
+/** Whether a slot carries a syllable (grammar 4.3). */
+const sings = (s: SimpleSlot) => s.kind === "chord" && !!s.syllable;
 const isNote = (s: SimpleSlot) => s.kind === "chord" && s.chord.kind === "notes";
-const hasSyllables = (l: BarsLine) => simpleSlots(l).some((s) => s.kind === "chord" && s.syllable);
+const hasSyllables = (l: BarsLine) => simpleSlots(l).some(sings);
 const hasNotes = (l: BarsLine) => simpleSlots(l).some(isNote);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -96,16 +98,6 @@ function singersOf(lines: Line[], parts: DeclaredPart[]): { owner: Singer | null
 function singerLines(singer: Singer | null, bars: BarsLine[], parts: number): BarsLine[] {
 	if (!singer) return [];
 	return singer.part ? linesOf(singer.part, bars, parts === 1) : bars;
-}
-
-/** The parts as the parse reports them: each that sings with the line it sings on. */
-export function withSings(parts: DeclaredPart[], singers: Singer[]): DeclaredPart[] {
-	const by = new Map<DeclaredPart | null, Singer>();
-	for (const x of singers) if (!by.has(x.part)) by.set(x.part, x);
-	return parts.map((p) => {
-		const sings = by.get(p)?.sings;
-		return sings === undefined ? p : { ...p, sings };
-	});
 }
 
 /**
@@ -283,18 +275,53 @@ function singingRows(group: Group, notes: boolean, diagnostics: ChartDiagnostic[
 }
 
 /** Within a rounding error: onsets are sums of fractions of a bar. */
-const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+const NEAR = 1e-9;
 
-/** The syllables sung on a bar's notes (grammar 4.3), at their notes' onsets. */
-function onNotes(slots: Slot[], meter: Meter): PlayedSyllable[] {
-	return slotTimes(slots, meter).flatMap(({ slot, at }) =>
-		slot.kind === "chord" && slot.syllable ? [{ at, syllable: slot.syllable, note: true }] : [],
-	);
+/**
+ * Whether a note starts at each onset asked, `Math.abs(o - at) < NEAR` for
+ * some onset `o`, in one walk of both lists: the onsets and the onsets
+ * asked both only grow (sums of lengths none negative). An onset at least
+ * NEAR below one asked is below every later one too, so it is passed for
+ * good; the first not passed is the only one that can be near, since every
+ * later onset is further above. Each answer is exactly the search's.
+ */
+export function startsNote(onsets: number[]): (at: number) => boolean {
+	let i = 0;
+	return (at) => {
+		while (i < onsets.length && (onsets[i] as number) - at <= -NEAR) i++;
+		const o = onsets[i];
+		return o !== undefined && o - at < NEAR;
+	};
 }
 
-/** Where the bar's notes start. */
-const noteOnsets = (slots: Slot[], meter: Meter): number[] =>
-	slotTimes(slots, meter).flatMap(({ slot, at }) => (isNote(slot) ? [at] : []));
+/** A bar's slots as its words read them in any meter: their shares, and the syllables its notes carry, in order. */
+type Carried = { shared: Shared<SimpleSlot>; syllables: Syllable[] };
+
+/** What a bar with no note and no syllable gives its words: nothing to time, so nothing is kept for it. */
+const NOTHING_CARRIED: Carried = { shared: { slots: 1, members: [] }, syllables: [] };
+const timed = (s: SimpleSlot) => isNote(s) || sings(s);
+
+export function carriedBy(slots: Slot[]): Carried {
+	if (!slots.some((s) => (s.kind === "group" ? s.members.some(timed) : timed(s))))
+		return NOTHING_CARRIED;
+	const shared = sharesOf<SimpleSlot>(slots);
+	const syllables = shared.members.flatMap((slot) =>
+		slot.kind === "chord" && slot.syllable ? [slot.syllable] : [],
+	);
+	return { shared, syllables };
+}
+
+/** The syllables sung on a bar's notes (grammar 4.3), at their notes' onsets. */
+function onNotes({ shared, syllables }: Carried, meter: Meter): PlayedSyllable[] {
+	return onsetsIn(shared, meter, sings).map((at, i) => ({
+		at,
+		syllable: syllables[i] as Syllable,
+		note: true,
+	}));
+}
+
+/** How many syllables the parses so far have placed, as they place them: for the tests, which hold the budget to what was made. */
+export const PLACED = { syllables: 0 };
 
 const HELD: Syllable = { kind: "held" };
 
@@ -310,7 +337,7 @@ const HELD_INDEX: Record<Held, number> = { sung: 0, breath: 1, start: 2 };
  * `orphan` says a `/` over a new note found nothing to hold. `ends` is
  * what the cell leaves held.
  */
-function onBeats(
+export function onBeats(
 	cell: LyricSlot[],
 	meter: Meter,
 	onsets: number[],
@@ -318,8 +345,9 @@ function onBeats(
 ): { syllables: PlayedSyllable[]; orphan: boolean; ends: Held } {
 	let state = held;
 	let orphan = false;
+	const noteAt = startsNote(onsets);
 	const syllables = slotTimes(cell, meter).flatMap(({ slot, at }): PlayedSyllable[] => {
-		const note = onsets.some((o) => near(o, at));
+		const note = noteAt(at);
 		if (slot.kind === "syllable") {
 			state = "sung";
 			return [{ at, syllable: slot.syllable, note }];
@@ -478,6 +506,8 @@ const NO_ROWS: LyricsLine[] = [];
 function singing(
 	rows: Rows,
 	who: Singer | null,
+	/** A bar's slots as its words read them (`carriedBy`), once however many meters it plays in and however many voices sing it. */
+	carriedOf: (slots: Slot[]) => Carried,
 ): { sing: Sing; diagnostics: ChartDiagnostic[]; finish: (stopped?: boolean) => void } {
 	const diagnostics: ChartDiagnostic[] = [];
 	const warn = warner(diagnostics);
@@ -495,8 +525,9 @@ function singing(
 	 * start, each row's cell (by the row, then its cell and what it holds
 	 * as it begins), and the rows already read over it.
 	 */
-	const writtenBar = perWritten((slots: Slot[], meter: Meter) => {
-		const syllables = onNotes(slots, meter);
+	const writtenBar = (read: Carried, meter: Meter) => {
+		const syllables = onNotes(read, meter);
+		PLACED.syllables += syllables.length;
 		const notes: Candidate | null = syllables.length
 			? {
 					verse: 1,
@@ -509,30 +540,32 @@ function singing(
 		return {
 			meter,
 			notes,
-			onsets: melody ? noteOnsets(slots, meter) : [],
+			onsets: melody ? onsetsIn(read.shared, meter, isNote) : [],
 			cells: new Map<LyricsLine, Map<number, Candidate>>(),
 			checked: new Map<LyricsLine[], Set<number>>(),
 		};
-	});
+	};
 	type Written = ReturnType<typeof writtenBar>;
-	const held = new WeakMap<LyricsLine, Held[]>();
-	const heldAt = (row: LyricsLine, i: number): Held => {
-		let each = held.get(row);
-		if (!each) {
-			each = heldBefore(row);
-			held.set(row, each);
+	const written = new WeakMap<Slot[], Map<string, Written>>();
+	/** A written bar in a meter (`writtenBar`), made once; its notes' syllables are charged before they are placed: null when refused. */
+	const writtenIn = (slots: Slot[], meter: Meter, charge: Charge): Written | null => {
+		let byMeter = written.get(slots);
+		if (!byMeter) {
+			byMeter = new Map();
+			written.set(slots, byMeter);
 		}
-		return each[i] ?? "start";
+		const key = `${meter.n}/${meter.d}`;
+		const found = byMeter.get(key);
+		if (found) return found;
+		const read = carriedOf(slots);
+		if (!charge(read.syllables.length)) return null;
+		const made = writtenBar(read, meter);
+		byMeter.set(key, made);
+		return made;
 	};
-	const verses = new WeakMap<LyricsLine[], Verses>();
-	const versesOver = (own: LyricsLine[]): Verses => {
-		let v = verses.get(own);
-		if (!v) {
-			v = versesIn(own);
-			verses.set(own, v);
-		}
-		return v;
-	};
+	const heldIn = remembered(heldBefore);
+	const heldAt = (row: LyricsLine, i: number): Held => heldIn(row)[i] ?? "start";
+	const versesOver = remembered(versesIn);
 	/** A row's cell read over a written bar, from what it holds as it begins: a syllable where no note starts warns. */
 	const readRow = (row: LyricsLine, w: Written, at: number, begins: Held): Candidate => {
 		const verse = row.verse ?? 1;
@@ -551,25 +584,39 @@ function singing(
 		w.cells.set(row, made);
 		return made;
 	};
-	/** A row's verse in a bar, its syllables on the beats: read once for each thing it can begin holding. */
-	const fromRow = (row: LyricsLine, w: Written, at: number): Candidate => {
+	/** What a row holds as its cell `at` begins, in play order, and the key its reading is kept under: the cell, and that unless it opens fresh. */
+	const keyOf = (row: LyricsLine, at: number): { begins: Held; key: number } => {
 		const own = heldAt(row, at);
 		const begins = own === "start" ? (ends.get(row.verse ?? 1) ?? "start") : own;
-		const key = at * 4 + (opensFresh(row.cells[at] ?? []) ? 3 : HELD_INDEX[begins]);
+		return { begins, key: at * 4 + (opensFresh(row.cells[at] ?? []) ? 3 : HELD_INDEX[begins]) };
+	};
+	/** A row's verse in a bar, its syllables on the beats: read once for each thing it can begin holding, and kept unless it is only `checked`. */
+	const fromRow = (row: LyricsLine, w: Written, at: number, checked?: boolean): Candidate => {
+		const { begins, key } = keyOf(row, at);
 		const read = readOver(row, w);
 		const found = read.get(key);
 		if (found) return found;
 		const made = readRow(row, w, at, begins);
+		if (checked) return made;
 		read.set(key, made);
+		PLACED.syllables += made.lyrics.syllables.length;
 		return made;
 	};
-	/** The first time a bar line's bar plays over these slots, every row's cell is read, sung or not, for its warnings. */
+	/**
+	 * The first time a bar line's bar plays over these slots, every row's
+	 * cell is read, sung or not, for its warnings (only with a melody,
+	 * whose notes alone make a row warn). Asked after the pass has read the
+	 * rows it sings, it reads only the others, and keeps none of them:
+	 * keeping every row kept one no pass sings once for every meter its
+	 * bar plays in. Diagnostics are sorted by line, and a row's warnings
+	 * keep their order.
+	 */
 	const checkRows = (own: LyricsLine[], w: Written, at: number) => {
 		const seen = w.checked.get(own) ?? new Set<number>();
 		w.checked.set(own, seen);
-		if (seen.has(at)) return;
+		if (seen.has(at) || !melody) return;
 		seen.add(at);
-		for (const row of own) fromRow(row, w, at);
+		for (const row of own) fromRow(row, w, at, true);
 	};
 	/** A `:/` holds the syllable sung before it, in play order. */
 	const hold = (bar: PlayedBar, notes: Candidate | null) => {
@@ -627,13 +674,27 @@ function singing(
 		const replayed = from.replay === null ? undefined : rows.over(from.replay, from.line);
 		return { own: replayed ?? rows.over(null, from.line) ?? NO_ROWS, replayed: !!replayed };
 	};
-	/** The verses a pass sings: the notes' first, then the rows'. */
+	/** The lyric slots of each row's cells, counted once for each row: at most a syllable each. */
+	const sizes = remembered((row: LyricsLine) =>
+		row.cells.map((cell) =>
+			cell.reduce((n, s) => n + (s.kind === "group" ? s.members.length : 1), 0),
+		),
+	);
+	const sizeOf = (row: LyricsLine, at: number) => sizes(row)[at] ?? 0;
+	/**
+	 * The verses a pass sings: the notes' first, then the rows'. The rows'
+	 * cells not yet read in this meter and hold are charged together, a
+	 * syllable for each of their slots, before any is read: null when refused.
+	 */
 	const choose = (
 		pick: ReturnType<typeof forPass>,
 		mine: Candidate | null,
 		w: Written,
 		at: number,
-	) => {
+		charge: Charge,
+	): Candidate[] | null => {
+		const unread = pick.rows.filter((row) => !readOver(row, w).has(keyOf(row, at).key));
+		if (!charge(unread.reduce((n, row) => n + sizeOf(row, at), 0))) return null;
 		const chosen = pick.rows.map((row) => fromRow(row, w, at));
 		return pick.notes && mine ? [mine, ...chosen] : chosen;
 	};
@@ -644,23 +705,31 @@ function singing(
 		hold(bar, notesSung ? mine : null);
 		for (const c of chosen) sungRow(c);
 	};
-	const singBar = (bar: PlayedBar, from: BarSource): PlayedBar["lyrics"] => {
+	/**
+	 * A bar's words as a pass sings them: placed first (what is new charged
+	 * before it is made: null, with nothing sung, when refused), then sung,
+	 * with the checks and the state that singing moves on.
+	 */
+	const singBar = (bar: PlayedBar, from: BarSource, charge: Charge) => {
 		const { own, replayed } = rowsOver(from);
-		reached.set(own, Math.max(reached.get(own) ?? 0, from.passes ?? 1));
-		const w = writtenBar(bar.slots, bar.meter);
-		checkRows(own, w, from.bar);
-		const mine = replayed || !who ? null : w.notes;
+		const w = writtenIn(bar.slots, bar.meter, charge);
+		const mine = replayed || !who || !w ? null : w.notes;
 		const over = versesOver(own);
-		const chosen = choose(forPass(over, mine !== null, from.pass), mine, w, from.bar);
-		if ((mine || own.length) && !chosen.length) silent(over, mine !== null, from);
-		played(bar, from, mine, chosen);
-		return chosen.length ? chosen.map((c) => c.lyrics) : undefined;
+		const chosen = w && choose(forPass(over, mine !== null, from.pass), mine, w, from.bar, charge);
+		if (!w || !chosen) return null;
+		return (): PlayedBar["lyrics"] => {
+			reached.set(own, Math.max(reached.get(own) ?? 0, from.passes ?? 1));
+			checkRows(own, w, from.bar);
+			if ((mine || own.length) && !chosen.length) silent(over, mine !== null, from);
+			played(bar, from, mine, chosen);
+			return chosen.length ? chosen.map((c) => c.lyrics) : undefined;
+		};
 	};
 	/** How many verses a bar would sing here, with no effect on what is sung or warned. */
 	const versesHere = (bar: PlayedBar, from: BarSource): number => {
 		const { own, replayed } = rowsOver(from);
-		const mine = replayed || !who ? null : writtenBar(bar.slots, bar.meter).notes;
-		const pick = forPass(versesOver(own), mine !== null, from.pass);
+		const mine = !replayed && who !== null && carriedOf(bar.slots).syllables.length > 0;
+		const pick = forPass(versesOver(own), mine, from.pass);
 		return (pick.notes && mine ? 1 : 0) + pick.rows.length;
 	};
 	const sing: Sing = Object.assign(singBar, { verses: versesHere });
@@ -698,40 +767,87 @@ function singing(
 export type Voice = { singer: Singer | null } & ReturnType<typeof singing>;
 
 /**
- * Every voice of a chart: each part that sings, the owner with the lyric
- * rows; or, when no part sings, the chart's words alone. `diagnostics`
- * are the rows' errors, `all` the parts that sing.
+ * Who sings a chart and what its lyric rows hold, read from its lines once:
+ * `all` the parts that sing, `owner` the one with the lyric rows,
+ * `diagnostics` the rows' errors. It keeps nothing of a performance, so
+ * every parse of the chart can share it; each makes its own voices from it
+ * (`voicesOf`, `voicesIn`), which remember what they sang.
  */
-export function voicesOf(
-	lines: Line[],
-	parts: DeclaredPart[],
-): { voices: Voice[]; all: Singer[]; owner: Singer | null; diagnostics: ChartDiagnostic[] } {
+export type Singers = {
+	all: Singer[];
+	owner: Singer | null;
+	diagnostics: ChartDiagnostic[];
+	rows: Rows;
+	/** Each part that sings, by the part: a part is in `all` once. */
+	of: Map<DeclaredPart, Singer>;
+};
+
+/** A chart's singers and their rows (`Singers`). */
+export function singersIn(lines: Line[], parts: DeclaredPart[]): Singers {
 	const { owner, all } = singersOf(lines, parts);
 	const verses = versesOf(lines, owner, parts.length);
-	const singers = owner ? all : [null];
-	const voices = singers.map((singer) => ({
-		singer,
-		...singing(singer === owner ? verses.rows : NO_SINGING_ROWS, singer),
-	}));
-	return { voices, all, owner, diagnostics: verses.diagnostics };
+	const of = new Map<DeclaredPart, Singer>();
+	for (const s of all) if (s.part) of.set(s.part, s);
+	return { all, owner, diagnostics: verses.diagnostics, rows: verses.rows, of };
 }
 
-/** The voices an extract of a part, or of one of its lines, sings: its own, and the chart's words when no part sings. */
-export function voicesIn(voices: Voice[], part: DeclaredPart, lineName?: string): Voice[] {
-	return voices.filter(({ singer }) => {
-		if (!singer) return true;
-		if (singer.part !== part) return false;
-		const line = singer.sings ?? part.lines?.[0] ?? "";
-		return lineName === undefined || same(lineName, line);
-	});
+/**
+ * New voices for one parse, each for one singer: the owner sings the lyric
+ * rows. They share what a bar's slots give its words: every voice lives
+ * until the last stream has played, so each keeping its own reading of a
+ * bar they all play kept singers times slots.
+ */
+function voicesFor(who: Singers, singers: (Singer | null)[]): Voice[] {
+	const carriedOf = remembered(carriedBy);
+	return singers.map((singer) => ({
+		singer,
+		...singing(singer === who.owner ? who.rows : NO_SINGING_ROWS, singer, carriedOf),
+	}));
+}
+
+/**
+ * Every voice of a chart, new for this parse: each part that sings, the
+ * owner with the lyric rows; or, when no part sings, the chart's words alone.
+ */
+export function voicesOf(who: Singers): Voice[] {
+	return voicesFor(who, who.owner ? who.all : [null]);
+}
+
+/**
+ * The voices an extract of a part, or of one of its lines, sings, new for
+ * this parse: its own, and the chart's words when no part sings. Only the
+ * part's own singer is looked at, so a choir's extracts don't each walk
+ * every singer.
+ */
+export function voicesIn(who: Singers, part: DeclaredPart, lineName?: string): Voice[] {
+	if (!who.owner) return voicesFor(who, [null]);
+	const singer = who.of.get(part);
+	if (!singer) return [];
+	const line = singer.sings ?? part.lines?.[0] ?? "";
+	return lineName === undefined || same(lineName, line) ? voicesFor(who, [singer]) : [];
+}
+
+/** A part as the parse reports it: with the line it sings on, when it sings. */
+export function withSing(part: DeclaredPart, who: Singers): DeclaredPart {
+	const sings = who.of.get(part)?.sings;
+	return sings === undefined ? part : { ...part, sings };
 }
 
 /** Several voices' words on one line (verse order, then the voices' order), or none. */
 export function together(sings: Sing[]): Sing | undefined {
 	if (sings.length < 2) return sings[0];
-	const sing = (bar: PlayedBar, from: BarSource) => {
-		const all = sings.flatMap((s) => s(bar, from) ?? []);
-		return all.length ? all.sort((a, b) => a.verse - b.verse) : undefined;
+	/** Every voice places its words before any sings: one the budget refuses leaves the bar unsung. */
+	const sing = (bar: PlayedBar, from: BarSource, charge: Charge) => {
+		const ready: (() => PlayedBar["lyrics"])[] = [];
+		for (const s of sings) {
+			const words = s(bar, from, charge);
+			if (!words) return null;
+			ready.push(words);
+		}
+		return () => {
+			const all = ready.flatMap((words) => words() ?? []);
+			return all.length ? all.sort((a, b) => a.verse - b.verse) : undefined;
+		};
 	};
 	const verses = (bar: PlayedBar, from: BarSource) =>
 		sings.reduce((n, s) => n + s.verses(bar, from), 0);

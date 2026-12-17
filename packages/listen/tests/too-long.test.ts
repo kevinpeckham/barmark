@@ -4,8 +4,10 @@
  * table allocated, so a long song refuses at once.
  */
 import { afterAll, describe, expect, spyOn, test } from "bun:test";
-import { parseChart } from "barmark";
-import { chartPadBars, type PadBar } from "../src/align/bars.js";
+import { type ChartParse, parseChart } from "barmark";
+import { alignChart } from "../src/align/align.js";
+import * as barsModule from "../src/align/bars.js";
+import { chartPadBars, type PadBar, slotsPlayed } from "../src/align/bars.js";
 import { alignPath } from "../src/align/path.js";
 import * as render from "../src/align/render.js";
 import { chromaFrameCount } from "../src/features/chroma.js";
@@ -113,5 +115,134 @@ describe("too-long, before any render", () => {
 		fresh();
 		alignPath(chartOf(4), featuresOf({ duration: 10 }), settingsOf({}));
 		expect(renders).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("alignChart refuses from the bar seconds, before any pad is built", () => {
+	// A spy on the namespace, as for the render: alignChart's pads come from chartPadBars.
+	const realPads = barsModule.chartPadBars;
+	const pads = spyOn(barsModule, "chartPadBars");
+	afterAll(() => pads.mockRestore());
+	const freshPads = () => pads.mockReset().mockImplementation(realPads);
+
+	/** One bar of `slots` chords, played `times` times, at 120 (two seconds a bar). */
+	const dense = (slots: number, times: number) =>
+		`time: 4/4, tempo: 120\n## A x${times}\n|${" C".repeat(slots)} |\n`;
+
+	test("one bar of 200 chords played 5,000 times against 10 s: chart-too-long, no pads", () => {
+		freshPads();
+		const r = alignChart({ chart: dense(200, 5_000), features: featuresOf({ duration: 10 }) });
+		expect(r.ok).toBe(false);
+		if (r.ok) return;
+		expect(r.refusals).toEqual([
+			{
+				reason: "chart-too-long",
+				message:
+					"The chart runs more than twice as long as the recording (10000.0 s against 10.0 s); check its tempo.",
+				detail: { chartSeconds: 10_000, recordingSeconds: 10 },
+			},
+		]);
+		expect(r.alignment).toBeNull();
+		expect(pads).toHaveBeenCalledTimes(0);
+	});
+
+	test("too-long too is refused before any pad", () => {
+		freshPads();
+		const r = alignChart(
+			{ chart: dense(200, 8), features: featuresOf({ duration: 10 }) },
+			{ DTW_MAX_CELLS: 1_000 },
+		);
+		expect(r.ok ? [] : r.refusals.map((x) => x.reason)).toEqual(["too-long"]);
+		expect(pads).toHaveBeenCalledTimes(0);
+	});
+
+	test("no-tempo still comes before chart-too-long", () => {
+		freshPads();
+		const chart = `| C | G |\ntempo: 100\n## A x5000\n| C C C C |\n`;
+		const r = alignChart({ chart, features: featuresOf({ duration: 10 }) });
+		expect(r.ok ? [] : r.refusals).toMatchObject([{ reason: "no-tempo", detail: { bar: 1 } }]);
+	});
+
+	test("more than 100,000 slots played: chart-too-dense, no pads", () => {
+		// 10 bars of 10,001 slots: 20 s against a 10.3 s recording, so no seconds check refuses it.
+		freshPads();
+		const r = alignChart({ chart: dense(10_001, 10), features: featuresOf({ duration: 10.3 }) });
+		expect(r.ok ? [] : r.refusals).toEqual([
+			{
+				reason: "chart-too-dense",
+				message:
+					"The chart plays 100010 slots, over the limit of 100000; the alignment renders each one.",
+				detail: { slots: 100_010, limit: 100_000 },
+			},
+		]);
+		expect(r.ok ? null : r.alignment).toBeNull();
+		expect(pads).toHaveBeenCalledTimes(0);
+	});
+
+	test("exactly 100,000 slots played is aligned, every all-hold bar counted as one", () => {
+		freshPads();
+		const chart = `time: 4/4, tempo: 120\n## A x10\n|${" C".repeat(10_000)} |\n`;
+		const r = alignChart({ chart, features: featuresOf({ duration: 10.3 }) });
+		expect(r.ok ? [] : r.refusals.map((x) => x.reason)).not.toContain("chart-too-dense");
+		expect(pads).toHaveBeenCalledTimes(1);
+		const held = `time: 4/4, tempo: 120\n## A x2\n|${" C".repeat(49_999)} |\n| / |\n`;
+		freshPads();
+		const h = alignChart({ chart: held, features: featuresOf({ duration: 10.3 }) });
+		expect(h.ok ? [] : h.refusals.map((x) => x.reason)).not.toContain("chart-too-dense");
+		expect(pads).toHaveBeenCalledTimes(1);
+	});
+
+	test("a bar of nothing but holds counts the one pad it builds, however many slots it has", () => {
+		// The review's case: one chord, then 8 bars of 12,500 holds: 9 pads, 100,001 slots.
+		freshPads();
+		const chart = `time: 4/4, tempo: 120\n| C |\n## A x8\n|${" /".repeat(12_500)} |\n`;
+		const r = alignChart({ chart, features: featuresOf({ duration: 10.3 }) });
+		expect(r.ok ? [] : r.refusals.map((x) => x.reason)).not.toContain("chart-too-dense");
+		expect(pads).toHaveBeenCalledTimes(1);
+	});
+
+	test("the slots counted: a bar of holds, or of no slots, its one pad; any other bar its slots", () => {
+		const parse = parseChart("time: 4/4, tempo: 120\n| C G / / | / / | C |\n");
+		expect(slotsPlayed(parse)).toBe(4 + 1 + 1);
+		// No chart the parser reads plays a bar of no slots (a part's tacet bar has none); its pad is one.
+		const [first] = parse.bars;
+		const empty = { ...parse, bars: [...parse.bars, { ...first, slots: [] }] } as ChartParse;
+		expect(chartPadBars(empty, undefined)).toMatchObject({ ok: true });
+		const built = chartPadBars(empty, undefined);
+		expect(built.ok && built.bars.map((b) => b.pads.length)).toEqual([4, 1, 1, 1]);
+		expect(slotsPlayed(empty)).toBe(7);
+	});
+
+	test("MAX_CHART_SLOTS raised: the chart refused at the default is not refused as too dense", () => {
+		freshPads();
+		const chart = dense(10_001, 10);
+		const r = alignChart(
+			{ chart, features: featuresOf({ duration: 10.3 }) },
+			{ MAX_CHART_SLOTS: 200_000 },
+		);
+		expect(r.ok ? [] : r.refusals.map((x) => x.reason)).not.toContain("chart-too-dense");
+		expect(pads).toHaveBeenCalledTimes(1);
+	});
+
+	test("MAX_CHART_SLOTS: 5 refuses a chart of 8 slots, the limit in the message and detail", () => {
+		freshPads();
+		const r = alignChart(
+			{ chart: dense(4, 2), features: featuresOf({ duration: 10 }) },
+			{ MAX_CHART_SLOTS: 5 },
+		);
+		expect(r.ok ? [] : r.refusals).toEqual([
+			{
+				reason: "chart-too-dense",
+				message: "The chart plays 8 slots, over the limit of 5; the alignment renders each one.",
+				detail: { slots: 8, limit: 5 },
+			},
+		]);
+		expect(pads).toHaveBeenCalledTimes(0);
+	});
+
+	test("a chart that fits builds its pads", () => {
+		freshPads();
+		alignChart({ chart: dense(4, 4), features: featuresOf({ duration: 10 }) });
+		expect(pads).toHaveBeenCalledTimes(1);
 	});
 });

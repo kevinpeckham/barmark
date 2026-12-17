@@ -27,7 +27,7 @@ function barsPerLineOf(v: unknown): number {
 export function chartFromDetections(d: Detections, o?: BuildOptions): BuildResult {
 	const options = isRecord(o) ? o : {};
 	const report = createReport();
-	const input = readInput(d, report);
+	const input = readInput(d, report, options.readKey === true);
 	if (!input) return { chart: "", timing: null, confidence: null, diagnostics: report.list };
 	// The one place runs are cut to the bars; a pickup (Task 5) joins `bars` first.
 	const runs = cutRuns(input.runs, input.bars, report);

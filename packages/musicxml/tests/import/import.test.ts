@@ -297,6 +297,93 @@ describe("systems that would join", () => {
 	});
 });
 
+describe("jump marks in a part other than the first", () => {
+	// Another program put the segno, coda and jumps on the second part's
+	// staff alone: the play order read from the first part had no jumps, so
+	// the self-check called the bar between the D.S. and the Coda unplayed.
+	const slash = note("B", 4, 4, "<notehead>slash</notehead>");
+	const dir = (type: string, sound: string) =>
+		`<direction placement="above"><direction-type>${type}</direction-type><sound ${sound}/></direction>`;
+	// Each measure's marks before and after its chord: segno and To Coda, the D.S., nothing, the coda.
+	const marks = [
+		[dir("<segno/>", 'segno="s1"'), dir("<words>To Coda</words>", 'tocoda="c1"')],
+		["", dir("<words>D.S. al Coda</words>", 'dalsegno="s1"')],
+		["", ""],
+		[dir("<coda/>", 'coda="c1"'), ""],
+	];
+	const bars = (jumps: boolean) =>
+		["C", "G", "A", "E"]
+			.map((step, i) => {
+				const [before, after] = jumps ? (marks[i] ?? []) : [];
+				return measure(
+					i + 1,
+					`${i === 0 ? time44 : ""}${before ?? ""}${harmony(step)}${slash}${after ?? ""}`,
+				);
+			})
+			.join("");
+	test("are read from every part: the bar the D.S. skips is no importer bug", () => {
+		const xml = score(
+			[
+				{ id: "P1", name: "Guitar", measures: bars(false) },
+				{ id: "P2", name: "Piano", measures: bars(true) },
+			],
+			"",
+			"MuseScore 4.4",
+		);
+		const r = sound(importMusicXml(xml));
+		expect(r.text).toContain("D.S. al Coda");
+		expect(parseChart(r.text).bars.map((b) => b.written)).toEqual([1, 2, 1, 4]);
+	});
+});
+
+describe("jumps only a later part carries, in a file written out in played order", () => {
+	// Nested repeats barmark can't hold as written, so the import writes the
+	// bars out in played order; the segno, Fine and D.S. al Fine are on the
+	// second part's staff alone, and that order must follow them.
+	const slash = note("B", 4, 4, "<notehead>slash</notehead>");
+	const dir = (type: string, sound: string) =>
+		`<direction placement="above"><direction-type>${type}</direction-type><sound ${sound}/></direction>`;
+	const forward = '<barline location="left"><repeat direction="forward"/></barline>';
+	const backward = '<barline location="right"><repeat direction="backward"/></barline>';
+	const steps = ["A", "B", "C", "D", "E", "F"];
+	// Before each measure's chord and after it: (A (B C)x2 D)x2, a segno on B, Fine after D, D.S. al Fine after E.
+	const around = (jumps: boolean): [string, string][] => [
+		[forward, ""],
+		[forward + (jumps ? dir("<segno/>", 'segno="s1"') : ""), ""],
+		["", backward],
+		["", (jumps ? dir("<words>Fine</words>", 'fine="yes"') : "") + backward],
+		["", jumps ? dir("<words>D.S. al Fine</words>", 'dalsegno="s1"') : ""],
+		["", ""],
+	];
+	const bars = (jumps: boolean) =>
+		around(jumps)
+			.map(([before, after], i) =>
+				measure(
+					i + 1,
+					`${i === 0 ? time44 : ""}${before}${harmony(steps[i] ?? "C")}${slash}${after}`,
+				),
+			)
+			.join("");
+	test("the written-out order takes the D.S. and stops at the Fine", () => {
+		const xml = score(
+			[
+				{ id: "P1", name: "Guitar", measures: bars(false) },
+				{ id: "P2", name: "Piano", measures: bars(true) },
+			],
+			"",
+			"MuseScore 4.4",
+		);
+		const r = sound(importMusicXml(xml));
+		expect(r.diagnostics.map((d) => d.message)).toContain(
+			"repeats, endings or jumps barmark can't hold as written; bars written out in played order",
+		);
+		const chords = parseChart(r.text).bars.map((b) =>
+			b.slots.map((x) => (x.kind === "chord" ? x.chord.canonical : x.kind)).join(" "),
+		);
+		expect(chords.join(" ")).toBe("A B C B C D A B C B C D E B C D");
+	});
+});
+
 describe("a melody in thirds", () => {
 	const time44in8ths = attributes(
 		"<divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time>",

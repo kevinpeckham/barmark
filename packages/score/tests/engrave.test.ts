@@ -5,6 +5,7 @@ import { exportMusicXml } from "@barmark/musicxml";
 import { parseChart } from "barmark";
 import type { VerovioToolkit } from "verovio/esm";
 import { growth, TIMING_TIMEOUT } from "../../../test-support/growth.js";
+import { costUpTo } from "../src/engrave.js";
 import { engraveChart, MAX_SCORE_COST, MAX_XML_LENGTH, scoreCost } from "../src/index.js";
 import { loadToolkit } from "./helpers/toolkit.js";
 
@@ -183,11 +184,12 @@ describe("engraveChart", () => {
 	test(
 		"the export stops at the length limit: a score past it is never written whole",
 		() => {
-			const text = `## A x500\n|: "${"&".repeat(1800)}" C :| x2\n`;
+			// Within the export's own work budget, which refuses it larger before writing it.
+			const text = `## A x69\n|: "${"&".repeat(1800)}" C :| x2\n`;
 			const early = () =>
 				engraveChart(vrv, text, { width: 800, maxCost: Infinity, maxXmlLength: 100_000 });
 			expect(early()).toMatchObject({ ok: false, reason: "The score is too large to draw" });
-			// The whole export writes 9 MB; the cut one stops after 100 KB, in under half the time.
+			// The whole export writes 1.4 MB; the cut one stops after 100 KB, in under half the time.
 			expect(growth(early, () => exportMusicXml(text))).toBeGreaterThan(2);
 		},
 		TIMING_TIMEOUT,
@@ -224,7 +226,8 @@ describe("scoreCost", () => {
 				`## A x50\n|: "${"x".repeat(1500)}" C :| x2\n`,
 				`## A x50\n|: "${"&".repeat(1500)}" C :| x2\n`,
 				`## ${"x".repeat(1500)} x50\n|: C :| x2\n`,
-				`## A x50\n|: C :| x2\nlyrics: | ${"x".repeat(1500)} |\n`,
+				// Its syllable is charged in the part and again on the lyric staff: 30 plays, not 50.
+				`## A x30\n|: C :| x2\nlyrics: | ${"x".repeat(1500)} |\n`,
 				`${Array.from({ length: 30 }, (_, i) => `part: P${i} = Piano`).join("\n")}\nP0 | C | D |\n`,
 				`## A x50\n|: ${many(8, "{C4 E4 G4 B4 D5 F5 A5 C6}")} :| x2\n`,
 				`## A x50\n|: ${many(8, "Cmaj13#11/G")} :| x2\n`,
@@ -256,6 +259,46 @@ describe("scoreCost", () => {
 		expect(heading("x".repeat(1001)) - heading("x")).toBe(200 * 1000);
 		const sung = (t: string) => cost(`## A x100\n|: C :| x2\nlyrics: | ${t} |\n`);
 		expect(sung("x".repeat(1001)) - sung("x")).toBe(200 * 1000);
+	});
+
+	test(
+		"reads a heading or words shared by every bar once, not once a bar",
+		() => {
+			// 2,000 played bars share one heading, or one bar's words: ten times the text costs ten
+			// times as much, but reading it once a bar took ten times as long too (findings 32, 30).
+			// The small side runs ten times a run, so a fast small run is not lost under the timer's floor.
+			const heading = (n: number) => parseChart(`## ${"&".repeat(n)} x1000\n|: C :| x2\n`);
+			const words = (n: number) => parseChart(`## A x1000\n|: "${"&".repeat(n)}" C :| x2\n`);
+			// A syllable of two parts (`~`) was joined into a new string each bar.
+			const sung = (n: number) => {
+				// Two different halves: equal ones are one Map key, compared in full at each lookup.
+				const [first, second] = ["&".repeat(n / 2), "<".repeat(n / 2)];
+				return parseChart(`## A x1000\n|: C :| x2\nlyrics: | ${first}~${second} |\n`);
+			};
+			for (const shape of [heading, words, sung]) {
+				const [small, large] = [shape(500), shape(5_000)];
+				expect(scoreCost(large) - scoreCost(small)).toBe(2_000 * 6 * 4_500);
+				expect(
+					growth(
+						() => scoreCost(small),
+						() => scoreCost(large),
+						{ balance: 10, under: 3 },
+					),
+				).toBeLessThan(3);
+			}
+		},
+		TIMING_TIMEOUT,
+	);
+
+	test("stops counting once past the limit, with a count past it", () => {
+		const parse = parseChart(`## A x1000\n|: "${"x".repeat(1000)}" C :| x2\n`);
+		const whole = scoreCost(parse);
+		const limit = Math.floor(whole / 10);
+		const counted = costUpTo(parse, limit);
+		expect(counted).toBeGreaterThan(limit);
+		expect(counted).toBeLessThan(whole / 5);
+		expect(costUpTo(parse, whole)).toBe(whole);
+		expect(costUpTo(parse, whole - 1)).toBe(whole);
 	});
 
 	test("the examples, the site's home chart and Try It's are far under the budget", () => {
@@ -291,12 +334,15 @@ describe("scoreCost", () => {
 	);
 
 	test(
-		"a link of few notes and long escaped words is refused before its export",
+		"a link of few notes and many unknown chords is refused before its export",
 		() => {
-			// About 9,000 bytes of words a bar, written out 10,000 times: some 90 MB, in 3.5 to 4.5 s, while
-			// the refusal takes about 0.8 s. A refusal that came after the export would take longer than the
-			// export, so it is timed against it: four refusals a run against one export, alternated.
-			const text = `## A x5000\n|: "${"&".repeat(1800)}" C :| x2\n`;
+			// Thirty-eight slots a bar, nineteen of them `?` (a slash and its words each), played 1,500 times
+			// in play order: within the export's work budget with a sixth to spare (about 207,000 of
+			// 250,000), and past this element's cost limit by a fifth (61.5 million of 50), so a change to
+			// either leaves it a test of the order. The export takes about 2 s to write its 25 MB, the
+			// refusal a moment. A refusal that came after the export would take longer than the export,
+			// so it is timed against it: four refusals a run against one export, alternated.
+			const text = `| Fine |\n| ${many(19, "? C")} | x1500\n| D | D.C. al Fine |\n`;
 			refused(text);
 			expect(
 				growth(

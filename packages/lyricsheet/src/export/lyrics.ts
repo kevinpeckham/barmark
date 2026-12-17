@@ -9,7 +9,7 @@ import { changeLines, comment } from "./changes.js";
 import { groupBy, pushAll } from "./lists.js";
 import { lyricLine, type Piece } from "./merge.js";
 import { directive } from "./meta.js";
-import type { Layout, Occurrence, Run } from "./plan.js";
+import { type Layout, type Occurrence, type Run, versed } from "./plan.js";
 import { isGap, spelled } from "./spell.js";
 import { labelValue, plain, spaced, textChanged, unhashed, unjoined, untagged } from "./text.js";
 import type { Out } from "./types.js";
@@ -79,7 +79,7 @@ function chordText(slot: Extract<SimpleSlot, { kind: "chord" }>, bar: PlayedBar,
 		return `*${noteNames(slot.chord.pitches)}`;
 	}
 	// With diagrams, the shapes decide which of these losses stand (defines.ts).
-	if (out.uses) out.uses.push({ chord: slot.chord, voicing: slot.voicing ?? null, bar });
+	if (out.uses) out.uses.add({ chord: slot.chord, voicing: slot.voicing ?? null, bar });
 	else {
 		if (slot.voicing) lose(out, "voicing", bar);
 		if (isGap(slot.chord)) lose(out, "chord-names", bar);
@@ -281,7 +281,8 @@ function recalls(o: Occurrence, body: string, context: Context): boolean {
 }
 
 /** A sung occurrence as a lyric environment, or `{chorus}` (spec 4.1, 4.5, 4.6). */
-export function lyricSection(o: Occurrence, out: Out, context: Context): void {
+export function lyricSection(planned: Occurrence, out: Out, context: Context): void {
+	const o = versed(planned);
 	const lines = bodyOf(o, out, context);
 	if (o.stacked) for (const bar of o.bars) if (bar.lyrics?.length) lose(out, "stacked-verses", bar);
 	const env = envOf(o.name);

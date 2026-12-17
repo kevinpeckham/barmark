@@ -5,7 +5,7 @@ import { type ChartParse, parseChart, printChart, type Syllable } from "barmark"
 import { AMAZING_GRACE } from "../../musicxml/tests/charts.js";
 import { mulberry32 } from "../../sync/tests/helpers/fuzz.js";
 import type { Grid } from "../src/import/grid.js";
-import { withinRows, withLyrics } from "../src/import/lyrics.js";
+import { withinChars, withinRows, withLyrics } from "../src/import/lyrics.js";
 import type { Note } from "../src/import/notes.js";
 import { createReport } from "../src/import/report.js";
 import { exportMidi, importMidi } from "../src/index.js";
@@ -382,6 +382,134 @@ describe("withLyrics", () => {
 		const one = new Map([[0, { text: "a", sings: ["0 a"] }]]);
 		const sparse = new Map(Array.from({ length: 100 }, (_, v) => [v + 1, one]));
 		expect(withinRows([...sparse.keys()], sparse, lines, () => dropped++)).toHaveLength(100);
+	});
+
+	test("at most 10,000,000 characters of lyric rows: a verse that would pass them is left out", () => {
+		// A bar line 5 wide; one wide cell pads every row under it, and the bar line: 100 rows of
+		// 195,000 would print about 19,700,000.
+		const lines = [{ bars: [0], width: 5 }];
+		const cellOf = (text: string) => new Map([[0, { text, sings: [`0 ${text}`] }]]);
+		const wide = "a".repeat(195_000);
+		const cells = new Map(
+			Array.from({ length: 100 }, (_, v) => [v + 1, cellOf(v === 49 ? wide : "a")]),
+		);
+		const dropped: number[] = [];
+		const kept = withinChars([...cells.keys()], cells, lines, (v) => dropped.push(v));
+		// The wide verse fits with 49 before it (51 lines of 195,018); with each after, the rows would pass the bound.
+		expect(kept).toEqual(Array.from({ length: 50 }, (_, v) => v + 1));
+		expect(dropped).toEqual(Array.from({ length: 50 }, (_, v) => v + 51));
+		// A cell that passes the bound with its bar line alone is left out, and the verses after it kept.
+		const huge = new Map([
+			[1, cellOf("a".repeat(5_000_000))],
+			[2, cellOf("a")],
+		]);
+		expect(withinChars([1, 2], huge, lines, () => {})).toEqual([2]);
+	});
+
+	test("the bound counts the bar line's own width: wide bars under narrow lyrics", () => {
+		// Each row is padded to the bar line's cells: two lines of 4,999,014 fit, three don't.
+		const lines = [{ bars: [0], width: 4_999_000 }];
+		const one = new Map([[0, { text: "a", sings: ["0 a"] }]]);
+		const cells = new Map([
+			[1, one],
+			[2, one],
+		]);
+		const dropped: number[] = [];
+		expect(withinChars([1, 2], cells, lines, (v) => dropped.push(v))).toEqual([1]);
+		expect(dropped).toEqual([2]);
+	});
+
+	test("the bound is inclusive: exactly 10,000,000 is kept, past it is not", () => {
+		// A bar line and one row, each 13 (label, space, newline) + 5 + the cell: 2 × 5,000,000.
+		const lines = [{ bars: [0], width: 5 }];
+		const at = (n: number) => new Map([[1, new Map([[0, { text: "a".repeat(n), sings: [] }]])]]);
+		expect(withinChars([1], at(4_999_982), lines, () => {})).toEqual([1]);
+		expect(withinChars([1], at(4_999_983), lines, () => {})).toEqual([]);
+	});
+
+	test("a chart of wide bar lines keeps only the verses whose rows fit, as printed", () => {
+		// 100 lines of four 32/4 bars, a different long chord on every beat (bar lines about
+		// 1,500 wide), and 100 one-letter verses under each: 10,100 lines of that width.
+		const qualities = ["maj7(#11)", "m7(b5)", "7(b9,13)", "9sus4"];
+		const roots = ["C", "D", "E", "F", "G", "A", "B", "Bb"];
+		const chords = roots.flatMap((r) => qualities.map((q) => r + q));
+		const bar = `${chords.join(" ")}`;
+		const line = `| ${bar} | ${bar} | ${bar} | ${bar} |`;
+		const chart = printChart(
+			`time: 32/4, tempo: 120\n${Array.from({ length: 100 }, () => line).join("\n")}\n`,
+		);
+		const BAR32 = 32 * BEAT;
+		const events = Array.from({ length: 100 }, (_, l) =>
+			Array.from({ length: 100 }, () => lyric(l * 4 * BAR32, "a ")),
+		).flat();
+		const report = createReport();
+		const text = withLyrics(
+			chart,
+			{ format: 1, ppq: PPQ, tracks: [[], events] },
+			{
+				ppq: PPQ,
+				bars: Array.from({ length: 400 }, (_, i) => ({ start: i * BAR32, meter: { n: 32, d: 4 } })),
+				end: 400 * BAR32,
+				pickup: false,
+			},
+			[],
+			report,
+		);
+		const lines = text.split("\n");
+		const printed = lines
+			.filter((l, i) => l.startsWith("lyrics") || lines[i + 1]?.startsWith("lyrics"))
+			.reduce((sum, l) => sum + l.length + 1, 0);
+		expect(printed).toBeLessThanOrEqual(10_000_000);
+		const rows = lines.filter((l) => l.startsWith("lyrics")).length;
+		expect(rows).toBeGreaterThan(5_000);
+		expect(rows).toBeLessThan(10_000);
+		expect(report.list.map((d) => d.code)).toEqual(["lyrics-dropped"]);
+	});
+
+	test("700,000 syllables in one bar import without an internal error", () => {
+		// Their offsets were spread into Math.max: past about 400,000 the stack overflowed.
+		const bar = 700_004;
+		const events = Array.from({ length: 700_000 }, (_, i) => lyric(i, "a"));
+		const report = createReport();
+		const text = withLyrics(
+			chartOf(1),
+			{ format: 1, ppq: bar / 4, tracks: [[], events] },
+			{ ppq: bar / 4, bars: [{ start: 0, meter: { n: 4, d: 4 } }], end: bar, pickup: false },
+			[],
+			report,
+		);
+		expect(text.split("\n").filter((l) => l.startsWith("lyrics"))).toHaveLength(1);
+	});
+
+	test("syllables elided on one slot past the bound leave their verse out, not the rows' printing", () => {
+		// Findings 23 and 24: two verses at tick 0, then 50,000 syllables of 200 letters (an event's
+		// most) in verse 1 of one bar, joined on its slots: a cell of 10,050,000 characters that the
+		// printer would pad verse 2's row to.
+		const bar = 50_008;
+		const syllable = `${"a".repeat(199)} `;
+		const events = [
+			lyric(0, "v1 "),
+			lyric(0, "v2 "),
+			...Array.from({ length: 50_000 }, (_, i) => lyric(1 + i, syllable)),
+		];
+		const report = createReport();
+		const text = withLyrics(
+			chartOf(1),
+			{ format: 1, ppq: bar / 4, tracks: [[], events] },
+			{ ppq: bar / 4, bars: [{ start: 0, meter: { n: 4, d: 4 } }], end: bar, pickup: false },
+			[],
+			report,
+		);
+		expect(text.length).toBeLessThan(1_000);
+		expect(text.split("\n").filter((l) => l.startsWith("lyrics"))).toEqual(["lyrics 2: | v2 |"]);
+		expect(report.list.map((d) => [d.code, d.severity, d.message])).toEqual([
+			["lyrics-verses-uncertain", "warning", expect.any(String)],
+			[
+				"lyrics-dropped",
+				"warning",
+				"verses are left out whose lyric rows would take the chart's lyric rows and their bar lines past 10,000,000 characters in all",
+			],
+		]);
 	});
 
 	test("a chart whose bars aren't the grid's drops every verse", () => {

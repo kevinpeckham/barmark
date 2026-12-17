@@ -13,22 +13,22 @@
 import { readSmfInto } from "../smf/read.js";
 import type { Smf } from "../smf/types.js";
 import { type Line, lineFrom, lineOf } from "./attacks.js";
-import { built, detectionsOf, failed, writable } from "./build.js";
+import { failed, writable } from "./build.js";
 import { directivesOf } from "./directives.js";
 import { gridOf, lastHeard } from "./grid.js";
+import { chordsBuilt } from "./key.js";
 import { type LineSeam, lineChart } from "./line.js";
 import { lastLyric, withLyrics } from "./lyrics.js";
 import { sectionsOf, titleOf } from "./markers.js";
 import { type Note, notesOf, type Overlaps } from "./notes.js";
 import { createReport, type Report } from "./report.js";
-import { chordRuns } from "./segments.js";
 import { harmonyOf, selectedNotes } from "./streams.js";
 import type { MidiImportOptions, MidiImportResult } from "./types.js";
 
 /** The options as given, any that aren't of their type left out. */
 function optionsOf(o: unknown): MidiImportOptions {
 	if (typeof o !== "object" || o === null) return {};
-	const { tracks, lyrics, simile, barsPerLine, notes } = o as Record<string, unknown>;
+	const { tracks, lyrics, simile, barsPerLine, notes, readKey } = o as Record<string, unknown>;
 	const out: MidiImportOptions = {};
 	if (Array.isArray(tracks))
 		out.tracks = tracks.filter((t) => typeof t === "number" || typeof t === "string");
@@ -36,6 +36,7 @@ function optionsOf(o: unknown): MidiImportOptions {
 	if (typeof simile === "boolean") out.simile = simile;
 	if (typeof barsPerLine === "number") out.barsPerLine = barsPerLine;
 	if (typeof notes === "boolean") out.notes = notes;
+	if (typeof readKey === "boolean") out.readKey = readKey;
 	return out;
 }
 
@@ -55,10 +56,12 @@ function chordChart(
 	if (failed(report)) return "";
 	const grid = writable(read, report);
 	const directives = directivesOf(smf, grid, harmony, report);
-	const runs = chordRuns(harmony, grid, directives.keys, report);
 	const sections = sectionsOf(smf, grid, report);
-	const input = detectionsOf(grid, runs, directives, sections, titleOf(smf, names));
-	const chart = built(input, grid, options, report);
+	const chart = chordsBuilt(
+		{ harmony, grid, sections, title: titleOf(smf, names), options },
+		directives,
+		report,
+	);
 	if (failed(report)) return "";
 	return options.lyrics === false ? chart : withLyrics(chart, smf, grid, notes, report);
 }

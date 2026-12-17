@@ -6,6 +6,150 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.24.6] - 2026-12-16
+
+### Changed
+
+- **A chart whose sung words would place more than a million syllables
+  is refused.** A verse is placed again in every meter its bars play in,
+  so a 200 KB chart could keep 12.9 million syllables in 1.3 GB. `check`
+  and every command that reads a chart now report "expansion stopped
+  after N bars: its sung words place too many syllables (1,000,000)" on
+  the line of the bar that would pass it, as they report the 10,000-bar
+  cap. Ordinary charts are far below it: a hymn of twelve verses over 64
+  bars places about 6,000 (barmark 0.31.0 has the details).
+
+### Fixed
+
+- Hostile charts that took many seconds or gigabytes are read in linear
+  time: many `%` bars after a long bar, a long bar played in many
+  meters, a long melody under a long lyric row (`check` and every
+  command; barmark 0.31.0); parts whose long bar is played many times
+  (`render`; @barmark/render 0.28.1); passes written out and replays
+  after many bars (`export`; @barmark/musicxml 0.14.1); a long bar
+  played many times (`render --score`; @barmark/score 0.12.3). Output
+  is unchanged.
+- Uses barmark 0.31.0, @barmark/render 0.28.1, @barmark/musicxml 0.14.1
+  and @barmark/score 0.12.3.
+
+## [0.24.5] - 2026-12-15
+
+### Changed
+
+- **`barmark render` refuses a chart too large to draw.** A short chart
+  could ask for hundreds of millions of characters of HTML through
+  replays, repeats and `%` (20 KB wrote 471 million). Past 60,000,000
+  characters, or a layout of 4,000,000 units, the output is now the
+  chart's title and one line, "This chart is too large to draw: with
+  every replay, repeat and % written out, it is too long to show."
+  Unreadable text is drawn shortened (a slot past 64 characters, a line
+  with an error past 1,024). Ordinary charts draw as before
+  (@barmark/render 0.28.0 has the details).
+- **`barmark import` bounds the lyric rows it writes.** From a MIDI
+  file, rows and their bar lines print at most 10,000,000 characters; a
+  verse past that is left out with a warning (@barmark/midi 0.6.0). From
+  MusicXML, the rows keep within a budget of lyric cells the parser can
+  read back (30,000 for a singer with chords and a melody), a system or
+  replay keeping its lowest verses that fit, with a warning naming each
+  measure (@barmark/musicxml 0.14.0).
+
+### Fixed
+
+- Hostile charts and files that took many seconds or gigabytes in
+  `check`, `render --score`, `export` and `import` are read in linear
+  time (barmark 0.30.1, @barmark/score 0.12.2, @barmark/midi 0.6.0,
+  @barmark/musicxml 0.14.0).
+- Uses barmark 0.30.1, @barmark/render 0.28.0, @barmark/score 0.12.2,
+  @barmark/midi 0.6.0 and @barmark/musicxml 0.14.0.
+
+## [0.24.4] - 2026-12-11
+
+### Changed
+
+- **`barmark import` respells a key a chart can't write.** A part whose
+  key at sounding pitch has a tonic with more than one sharp or flat (an
+  alto sax written in G♭ major sounds in B𝄫 major) had its key left out
+  with a warning; it is now read as the enharmonic key (`key: A`), its
+  chords and notes spelled to match. No sound changes, and a file whose
+  keys a chart can write imports as before (@barmark/musicxml 0.13.0 has
+  the details).
+- Uses @barmark/musicxml 0.13.0.
+
+## [0.24.3] - 2026-12-11
+
+### Changed
+
+- **`barmark export` says why nothing was written when the export is too
+  large.** A chart refused because its export would pass the library's
+  work budget (`--midi`, `--musicxml`, and now `--lyricsheet`) printed
+  "`<out>` not written: the chart has errors", though the chart had
+  none; it now prints "`<out>` not written: the export is too large".
+  The exit status is 1, as before.
+- **`barmark import` reads more of what Dorico writes, and files with
+  very large numbers.** A D.S., D.C., To Coda or Fine that Dorico puts at
+  the start of the bar after a repeat is taken where Dorico plays it, and
+  `barmark export --musicxml` writes a To Coda or Fine leading an
+  ending's bar line so it plays as the chart does (@barmark/musicxml
+  0.12.3 has the details).
+- **`barmark export --lyricsheet` refuses a chart whose sheet would be
+  very long** (2,000,000 characters and the chart's own length), where
+  it ran for minutes or ran out of memory.
+- Uses @barmark/musicxml 0.12.3 and @barmark/lyricsheet 0.2.0.
+
+## [0.24.2] - 2026-12-10
+
+### Changed
+
+- **`barmark export --musicxml` and `barmark render --score` are many
+  times faster on a chart of several parts.** The chart's text was read
+  again for every part; it is read once. A 15-part, 500-bar big-band
+  chart took 8 to 9 seconds to export and takes under one. What is
+  written is byte for byte the same.
+- **Every command parses a chart faster**, up to three times as fast
+  for a chart of notes.
+- Uses barmark 0.30.0 and @barmark/musicxml 0.12.2.
+
+## [0.24.1] - 2026-12-10
+
+### Fixed
+
+- **`barmark export` (MusicXML) and `barmark render --score` refuse a
+  short chart that would write an enormous score.** A large note set
+  played many times, copied by `%`, held bar after bar, or shared by
+  many parts could write hundreds of megabytes from a few kilobytes of
+  chart, or run out of memory. The export now counts notes, not slots,
+  and counts the bars a `%` copies and the bars every part plays; past
+  250,000 `export` prints the reason and what to do, `render --score`
+  says the score is too large to draw, and each exits 1. Ordinary
+  charts are written exactly as before.
+- **A chart with a very large number of text lines no longer crashes
+  the export.**
+- Uses @barmark/musicxml 0.12.1.
+
+## [0.24.0] - 2026-12-09
+
+### Added
+
+- **`barmark import song.mid --read-key`.** A MIDI file with no key
+  signature it keeps (none, or only ones the notes don't fit) gets its
+  key read from the chords: when the read is clear, the chart says
+  `key:` and its chords are named for that key (`Db Gb Ab`, not
+  `Db F# Ab`), and `barmark key` on the chart names the same key. When
+  it is not clear, nothing is written and stderr says so. `--read-key`
+  with a MusicXML score is a usage error, as `--chords` is.
+
+### Fixed
+
+- **`barmark export --midi` refuses a chart too large to play** in place
+  of writing an enormous file or running out of memory: a short chart
+  whose repeats would play more than 250,000 notes and events prints
+  the reason and what to do (play the busiest bars fewer times, or export
+  one part), writes no file, and exits 1, as for a chart with errors.
+- **In a MusicXML file Dorico wrote, a To Coda or D.S. no longer plays
+  one bar late** on `barmark import` (@barmark/musicxml 0.12.0).
+- Uses @barmark/midi 0.5.0, @barmark/sync 0.5.0, @barmark/musicxml
+  0.12.0, @barmark/render 0.27.1 and @barmark/score 0.12.1.
+
 ## [0.23.0] - 2026-12-07
 
 ### Changed
@@ -675,7 +819,14 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.23.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.6...HEAD
+[0.24.6]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.5...cli-v0.24.6
+[0.24.5]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.4...cli-v0.24.5
+[0.24.4]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.3...cli-v0.24.4
+[0.24.3]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.2...cli-v0.24.3
+[0.24.2]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.1...cli-v0.24.2
+[0.24.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.0...cli-v0.24.1
+[0.24.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.23.0...cli-v0.24.0
 [0.23.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.1...cli-v0.23.0
 [0.22.1]: https://github.com/kevinpeckham/barmark/compare/cli-v0.22.0...cli-v0.22.1
 [0.22.0]: https://github.com/kevinpeckham/barmark/compare/cli-v0.21.0...cli-v0.22.0

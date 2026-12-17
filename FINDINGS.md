@@ -9,6 +9,40 @@ not here.
 
 ## Testing
 
+### Playwright named a group that Chromium left unnamed (2026-12-17, `@barmark/render`)
+
+**Symptom:** a chord-notes bar (`role="group"`, no `aria-label` or
+`aria-labelledby`) showed in Playwright's `ariaSnapshot()` as `group: "bar
+1: C"`, as if named by its text; Chromium's own accessibility tree
+(`Accessibility.getFullAXTree` over CDP) gave the same focused bar the name
+`""`.
+
+**Cause:** Playwright computes names itself, and its snapshot lists a
+generic container's text beside its role; ARIA gives a `group` no name from
+its content, and Chromium follows that.
+
+**Fix:** the bar is named with `aria-labelledby` (its own `.bm-sr`
+sentence), and the browser test that checks it reads Chromium's tree over
+CDP, not Playwright's snapshot or `toHaveAccessibleName`
+(`packages/render/browser/render.pw.ts`, "in Chromium's accessibility
+tree…"). To know what a screen reader is given, ask the browser.
+
+### A field only a test read looked unread, because `bun test` does not type-check (2026-12-08, `@barmark/musicxml`)
+
+**Symptom:** the round-trip review called `ReadMeasure.written` (the measure's
+`text`) an unread field. Removing it passed `bun test tests/import/read.test.ts`
+and then failed 24 tests in `order.test.ts`, each "as tests/play.ts plays its
+export".
+
+**Cause:** no source file reads it, but `order.test.ts` maps the import's
+play order to the export's page numbers through it. Bun strips types and
+reads `undefined` without complaint, so only `tsc` (`bun run check`) names
+the reader.
+
+**Fix:** kept and renamed `shown`, the export's name for the page number it
+holds (`src/import/read.ts`). Before calling a field unread, run `bun run
+check` with it removed, not only the tests.
+
 ### A wrapped `|:` drew a plain bar line for as long as sections have wrapped, and no test compared a sign wrapped with the same sign unwrapped (2026-12-05, `@barmark/render`)
 
 **Symptom:** `|: C | F | G | Am :| x2` in a box narrow enough to wrap opened
@@ -734,6 +768,893 @@ showed the rule needed refining.
 
 ## Performance and robustness
 
+### A bar in many meters timed all its slots again in each, and a verse was kept in each (2026-12-16, `barmark`)
+
+- **The symptom.** One bar of 48,500 chords, then 128 `time:` lines each
+  with a `| % |` (99 KB), took 3.4 to 4.5 s and 210 MB in `parseChart`;
+  the same bar replayed by its heading under each meter took 3.4 s.
+- **The cause.** Measured with `bun --cpu-prof`: about half in the
+  pushes (`pushesIn`) and half in the words on notes (`writtenBar`'s
+  `onNotes`), each calling `slotTimes` once per meter, which built a
+  timed object and a group's shares for every slot. The caches were
+  right to key on the slots and the meter (a slot's length is a different
+  float in each), but nothing in the walk except the final multiply
+  depends on the meter. The pedal's cache keys on the slots alone.
+- **The fix.** `sharesOf` (`shares.ts`) reads a bar's simple slots and
+  their shares once; `slotTimes` is that and `timesIn`, with the same
+  arithmetic in the same order, so every onset and length is the same
+  float. The pushes keep only each pushed slot's neighbour's share and
+  the last slot's (`pushPlan`, `expand.ts`), so a meter costs its pushes;
+  the words keep the shares and the notes' syllables (`carriedBy`,
+  `verses.ts`) and time them in one plain pass (`onsetsIn`). The chart
+  now takes about 0.6 s and 140 MB. Test:
+  `tests/chart/meter-replays-scale.test.ts` counts reads of the bar's
+  slots through a `Proxy` (64 meters: 136,001 reads before, 10,001 after,
+  as many as for one meter).
+- **What is left.** A melody's onsets and the syllables on its notes are
+  still timed once per meter: their values differ in each, and the
+  syllables are kept in the parse.
+- **And the reading itself was kept once for every singer.** Found by
+  Vercel's Security Review on the pull request, after two rounds of our
+  own review had not looked there: `sharesOf` made a record for every
+  slot, each voice kept its own reading of every bar it played
+  (`carriedOf`), and the voices of a parse all live until its last stream
+  has played. 1,000 singing parts over one tutti bar of 8,000 chords
+  (65 KB) held eight million records: 744 MB at its peak where main took
+  124 MB, since main kept only what the bar's notes gave, which was
+  nothing. Three changes: a bar's shares are its slots in one array, with
+  a second array of shares only when it has a group (`Shared`); a bar
+  with no note and no syllable keeps nothing for its words
+  (`carriedBy`), so each singer's own copy of a `%` costs nothing either;
+  and the voices of one parse share what a bar gives them (`voicesFor`).
+  The same chart now peaks at 102 MB and parses in 0.6 s (main: 5.1 s);
+  400 singers over 5,000 notes and a `%` peak at 189 MB (main 179 MB,
+  300 MB before the change). The lesson is the one the renderer's kept
+  text taught the same day: a cache made to save time is memory held for
+  as long as its owner lives, so count the owners. Test:
+  `tests/chart/singers-shared-bar.test.ts`: what a reading keeps, looked
+  at (`carriedBy`, `sharesOf`), and twenty voices' readings of one bar
+  counted through a `Proxy` (once, not twenty times). Its first version
+  counted the heap's live objects after a collection (`bun:jsc`), which
+  showed the fault clearly (39,805 more objects for 2,000 more chords)
+  and then failed 12 runs of 30 in review with nothing wrong: what a
+  collection leaves depends on what ran before it. Measure memory to
+  find a fault; hold the fix with something that counts.
+- **The verses, the same family, refused.** A sung verse is placed again
+  for every meter and hold state its bar plays in, and the parse keeps
+  every placing: a 100,000-syllable verse replayed in 128 meters (202 KB)
+  kept 12.9 million syllables, 1.3 GB; opening with `/`, 25.7 million and
+  2.3 GB. Plays that place a verse alike already shared one array (a
+  `x 2000` repeat holds 200 million played syllables in 19 MB), and a
+  syllable's own `syllable` object is already the written one; what
+  differs between meters is each `PlayedSyllable`'s `at`, so the parse
+  really holds plays times syllables distinct values. Expansion now stops
+  at `MAX_PLACED_SYLLABLES` (1,000,000, shared between streams like the bar
+  cap), charged where a placing is made: `writtenIn` charges a bar's
+  notes' syllables before it places them in a new meter, and `choose`
+  charges a row's cells not yet read in this meter and hold, a syllable
+  for each lyric slot, before it reads any; a refusal leaves the bar
+  unsung and unplayed (`Sing` places first and returns the singing). A
+  first version asked a dry run (`Sing.placing`) what a bar would place
+  and charged only what that play sang: review found the notes placed
+  under a replay with its own row (which they do not sing under) made
+  uncounted, and a bare replay in the same meter then sang them for
+  nothing (5.2 million kept from 250 KB, 1.44 s, 491 MB, no diagnostic).
+  What is charged is now at least what is made, by construction: the
+  notes exactly, a cell at most one syllable per slot (`onBeats` returns
+  at most one per slot). The tests hold it: `PLACED` counts every
+  placing as it is made, and at the stop it is at most the budget.
+  Surprise: a hold state is part of the key, so the budget sees a `/` row
+  twice per meter, as the memory did. Test:
+  `tests/chart/placed-syllables.test.ts` (the exact error, the bypasses,
+  shared placings counted once, parts sharing the budget, nothing made
+  past it).
+- **And a melody under a row searched every onset for every syllable.**
+  `onBeats` asked `onsets.some(near)` for each syllable: 12,500 notes
+  under 25,000 syllables cost 0.8 s per meter (97 s for 124 meters, a
+  verse no pass sings; three verses, 20 s in five). Both lists only grow,
+  so `startsNote` walks them together: an onset at least the tolerance
+  below one syllable is below every later one, and the first that is not
+  is the only candidate. Its answers were compared with the search over
+  24.6 million syllables from `slotTimes` in all 128 meters (7,242 of
+  them near an onset without equalling it): no difference. Test:
+  `tests/chart/onsets-scale.test.ts` (onset reads through a `Proxy`:
+  6,001,000 searched, under 12,000 walked). Why a verse no pass sings is
+  read in every meter at all: its warning names the first syllable that
+  misses a note, and the tolerance is absolute, so a gap under it in
+  1/16 is 256 times as wide in 32/2: 8,000 syllables over 8,001
+  notes warn of "s1" in 32/2 and also of "s2" in 1/16. Reading it once
+  would drop a warning, so it is read in each meter, now in linear time,
+  and kept in none (the same test holds the two warnings). Left: each
+  cell's walk starts at its bar's first onset, so many verses under one
+  long bar still cost verses times notes in each meter: 2,400 verses
+  `/ a` under 12,500 notes in 124 meters (101 KB) take about 3 s (7.3 s
+  before), 6,000 under 31,000 (251 KB) 16 s. Starting each cell's walk
+  by a binary search would remove it.
+
+### A tutti bar's parts were compared as text on every play (2026-12-16, `@barmark/render`)
+
+- **The symptom.** A chart of two parts whose long bar is repeated many
+  times, `Gtr |: +C×n :| xR` with `Pno.RH` and `Pno.LH` alike, drew
+  slowly with no refusal: n = 1,500, R = 3,333 (21 KB) took 4.4 to 9.7 s
+  in `renderChartUnwrapped` beyond the parse (an idle machine and a busy
+  one); n = 4,000, R = 2,500 (56 KB) 15 to 25 s; n = 15,000 (210 KB)
+  through `renderScoreHtml` was still running at 120 s. Both budgets
+  (`MAX_LAID`, `MAX_DRAWN`) count what is laid out and drawn, and the cost
+  was before either: the HTML was small.
+- **The cause.** `playedApart` in `model.ts`, run by `barsByLine` for
+  each line of each played bar before the layout, ran `JSON.stringify`
+  over the slots of every part sharing that line, to see whether a tutti
+  bar's parts play it differently (`%` or `/` on a tutti line, grammar
+  7.4). A CPU profile put 96% of the call in it (95% in `stringify`
+  itself): slots × plays × lines, although the parser gives a bar played
+  again the same `slots` arrays each time, and a part on its own line has
+  nothing to compare.
+- **The fix.** Each part's array is compared with the line's first
+  (`alike`): slot by slot by identity first, then, only if that differs,
+  as text, as before, so arrays with equal content stay alike and every
+  drawing is byte-identical. Each pair's answer is kept, a boolean, for
+  the one `barsByLine` call, so a bar played again is not read again.
+  A tutti `%` gives each part its own array holding the same slot
+  objects, so it is settled with no text at all.
+- **What surprised us.** The first version kept each array's text for
+  the whole call. A tutti `%` after a tutti bar makes one array per part
+  per copied bar, so the kept text was parts × copied bars × slots, about
+  320 bytes a `C`: 100 parts and 50 `| D×2,480 | % |` systems (250 KB) went
+  past 4 GB, where main, which freed each bar's text, peaked at 1 GB. Now
+  nothing but booleans is kept, one per pair of arrays compared, at most
+  one per part share the parse holds; text is written only for a pair
+  whose slots are different objects with equal content (parts that wrote
+  the same chords separately, then a tutti `%`), two arrays at a time and
+  once per pair, since successive `%` and every replay share their arrays.
+- **Figures on the final commit** (two runs each, a busy machine). The
+  three charts above: 0.1 to 0.2 s, 0.3 s and 0.7 s (96 to 225 MB). The
+  100-part `%` chart: at 102 KB 2.8 to 3.3 s and 244 to 252 MB (main
+  9.0 s, 431 MB), at 250 KB 6.4 to 8.3 s and 478 to 505 MB (main 23.8 s,
+  1.0 GB). 8,000 parts on their own lines, one bar each (300 KB): 5.0 to
+  5.3 s and about 200 MB, main 5.2 s and 205 MB.
+- **Tests and checks.** `packages/render/tests/played-apart.test.ts`
+  counts the characters `JSON.stringify` writes in the layout: none for
+  parts on their own lines (10.4 million on main) or for tutti `%` copies
+  in 40 parts (64,402 with the slot-by-slot walk undone), and the same for
+  50 and 100 plays of a tutti bar played apart (3.3 and 6.6 million on
+  main). No public entry takes a parse, so the slots' own reads are not
+  counted. Byte-identical to main over the fixtures, `examples/` and
+  6,000 generated charts under four to six option sets each (1,135 with a
+  tutti bar played apart, 237 with arrays of equal content that are
+  different objects on one line); the old and new decision agree on
+  2,000,000 hand-built bars (null and missing parts and slots, holes,
+  `NaN`, key order, `toJSON`). The element grew 105 bytes gzipped.
+- **What remained.** The 100-part `%` chart is still parts × slots, in
+  the parse: about 71% of the call is barmark's `expand`
+  (`checkPushes`, `slotTimes`, `memberShares`, once per part and slot of
+  each bar), the rest drawing. The renderer itself reads each part's copy
+  once, slot by slot, as the parser made it. Every other neighbour (one
+  part, three lines a part, tutti `%` and `/`, a heading replay, `%`
+  bars, lyric rows, diagrams, `renderScoreHtml`) ran 4,000 slots × 2,500
+  plays in under 0.4 s.
+
+### Helpers still read every played bar's slots after the parse shared them (2026-12-16, `barmark`, `@barmark/score`)
+
+- **The symptom.** Once every `%` after one written bar shared one
+  `slots` array, one bar of 30,000 chords then 10,000 `%` (100 KB)
+  parsed in 0.4 s, but `pedalStates(parse.bars)` then took 6.5 to 8 s and
+  3.4 GB, and `scoreCost(parse)` 7 to 18 s.
+- **The cause.** Both walked every played bar's every slot: 300 million
+  reads for 10,000 bars sharing one array. In `pedalStates` that walk is
+  the whole call, and its 300 million booleans (one new row per bar) the
+  memory. The parser's own pedal walk (`pedalWarnings`) was already
+  cached per slots array; the exported one was not.
+- **The fix.** `pedalStates` (`packages/barmark/src/chart/pedal.ts`)
+  keeps, per slots array (a `WeakMap`), the row and the state at its end
+  for each way in: from up, from down, and tacet. A bar's row depends on
+  nothing else (its parts and words are not read). So a row is read once
+  per array and way in, and bars that share both share the row: under
+  10 ms on the same chart. Test: `tests/chart/pedal-shared.test.ts`
+  counts reads of a shared array through a `Proxy` (7,992 undone, at
+  most 16 fixed) and checks the rows' identities. `costUpTo`
+  (`packages/score/src/engrave.ts`) sums each slots array, each bar's
+  words and each lyric line's syllables once (`summedOnce`, a `WeakMap`
+  per kind): a played bar shares all three with its written bar, and each
+  sum depends only on the array and on `esc`, which is pure. 7 to 18 s
+  became 32 ms; the same bar under a repeated lyric row, about 10 s to 34 ms.
+  Test: `packages/score/tests/cost-shared.test.ts`, the same counting
+  (8,000 reads undone, 16 fixed; each of the three caches undone alone
+  fails its own case).
+- **What surprised us.** The written bar and the `%` bars after it do
+  not share one array (each `%` shares the first `%`'s copy), so a test
+  that assumed bar 1's array was everyone's failed for the wrong reason
+  first. And a tacet bar needs its own key even though no parse gives a
+  tacet bar and a playing bar one array: `@barmark/midi`'s part view
+  gives every tacet bar one stand-in array, and a caller could do the
+  same with a playing bar's.
+
+### Passes written out copied, and replays searched, everything written before them (2026-12-16, `@barmark/musicxml`)
+
+- **The symptom.** A 1.3 MB chart of 6,000 sections `## Bi x2` holding
+  `| C | x2`, after a D.C. al Coda over 300,000 bars no pass plays, spent
+  about 4 s of the export's own time (beside a 4 s parse) on main, now
+  under 1 s; a 405 KB chart replaying one section 9,000 times after
+  60,000 one-bar lines no pass plays took 46 to 69 s, now under 6 s.
+- **The cause.** Measured with `bun --cpu-prof-md`. Written-out passes
+  (`rewrite` in `measures.ts`): `w.out.slice(from)` and
+  `w.out.slice(0, from)` per section or bracket, the second only so
+  `hangUnplayed` could `findLast` in it: about 80% of the export's own
+  time; `occurrenceAt`'s `sections.find` per heading, about 7%. A bracket
+  also sliced its section's played bars to the section's end
+  (`occurrenceFrom`) before taking its own few. Replays: `needsPlayOrder`
+  ran `w.out.some` over every measure written (about 59% of that export's
+  own time), and `replayRepeats` ran `find` and two `findIndex` over
+  every line (about 22%).
+- **The fix.** `hangUnplayed` walks `w.out` by index, back from `from` only
+  to the last played measure (bars no pass plays since it, which the next
+  pass written out stops, so each is crossed at most twice); occurrences
+  are indexed by heading line once; brackets slice only the bars they
+  play; the walk counts, by written number, the measures in `out` with a
+  Fine or To Coda (`endMark`; `rewrite` takes cut measures back out,
+  which keeps the count true but changes no output today), and a
+  replay asks only about its own bars; each heading's index in the lines
+  and each replayed section's repeats are read once. Test:
+  `tests/written-out-walk-scale.test.ts`: the walks over the parse's
+  bars, sections and lines are counted read by read through a `Proxy`
+  (exact, and quick); the two over the measures being written are timed.
+  Timing alone held the cheap walks loosely: a copy costs about 1.4 ns a
+  measure against about 1.6 µs to write one, and the play limit keeps
+  their product small. Output byte-identical to main
+  over the corpus, every package's `.chart.md` and 3,000 generated charts.
+- **Not changed.** A chart of 300,000 bars no pass plays with no written-out
+  pass writes all of them: 232 MB of MusicXML in about 22 s and 3 GB. That
+  is linear, and the bars a chart writes once are not counted by
+  `MAX_WRITTEN_OUT` by design; `maxLength` is the bound for it.
+- **What surprised us.** The brief's shape was the milder one: the
+  replay's search, two lines from the one it named, cost ten times as
+  much on a third of the file.
+
+### A `%` copied its bar, and every cache keyed on the copy missed (2026-12-16, `barmark`)
+
+- **The symptom.** One bar of 20,000 chords then 5,000 `%` bars (60 KB)
+  parsed in about 20 s with a 2 GB peak; with 2,000 `%` after a bar of
+  20,000 groups or melody notes with syllables, 45 to 53 s and 4 GB.
+- **The cause.** `simile` in `expand.ts` made each `%` its own
+  `slots.map(unsung)`. The copying was the small part (about 3% of the
+  time in a profile). The rest came from three per-written-bar caches,
+  each keyed on the slots array's identity so that a bar a repeat plays
+  again is read once: the pushes (`perWritten(pushesIn)`, 44%), the words
+  (`writtenBar` in `verses.ts`, which times every slot for its
+  syllables, 40%) and the pedal (`effects` in `pedal.ts`, 10%). A new
+  array per `%` missed all three, so each `%` bar read every slot again.
+- **The fix.** The bar a `%` copies keeps its copy (`previous.copy`),
+  made the first time a `%` follows it: every `%` after one written bar
+  shares one array, so the caches hit as they do for repeated bars. The
+  60 KB chart takes 0.3 to 0.5 s and about 110 MB; the parse is
+  deep-equal to before (a differential against main over the examples,
+  the packages' chart fixtures, 2,242 chart strings from the tests and
+  1,800 generated charts). The `%` bars' `slots` are now shared, as
+  repeated bars' already were: no package changes a played bar's slots
+  in place.
+- **What surprised us.** The line the report pointed at was 3% of the
+  cost: an identity-keyed cache is only as good as the identities it is
+  given, and a copy made for correctness silently opted out of three of
+  them. Where it lives: `packages/barmark/src/chart/expand.ts`,
+  `packages/barmark/tests/chart/simile-scale.test.ts`. The render bundle's
+  size limit grew 11 bytes (`packages/render/tests/size.test.ts`).
+
+### The renderer drew every replay in full, with no bound on what it wrote (2026-12-12, `@barmark/render`)
+
+- **The symptom.** The rest of findings 34/33. Text a chart holds once
+  (words, syllables, marks, text lines, part names, error lines, plain
+  chords) was laid out and drawn again on every replay, repeat and `%`:
+  5,000 chords replayed 2,000 times (20 KB) wrote 471 million characters
+  in 22 s; 5,000 text lines replayed 5,000 times (35 KB) took 4 GB, and
+  10,000 × 9,999 (70 KB) had not finished after two minutes. Separately,
+  `layoutChart` threw a stack `RangeError` on a chart of 800,000 lines.
+- **The cause.** What the renderer writes is what the chart plays times
+  what each bar draws, and the model is built the same way: a replay lays
+  its section's lines out again (`layoutReplay`), so lines times replays
+  is built before anything could count it. The overflow was a section's
+  every item spread into `Math.max` (`blockOf`; also `fitOf`, `gutterOf`,
+  `systemCells` and the element's `inlineChartText`).
+- **A first fix predicted the markup from the model, and was wrong.** It
+  counted an upper bound per kind of thing before drawing (a charge per
+  row, cell, slot, chord and verse, six per character of text), loose by
+  three times, about 670 bytes of the bundle, and run on a model already
+  built in full: review found the 70 KB chart above still ran out of 4 GB
+  inside `layoutChart`. Two measured budgets replaced it.
+- **The fix.** `layoutChart` weighs each section as it is laid out
+  (`weightOf`: items, cells, slots, a cell's verse lines and the
+  characters of text they hold, no constant per kind) and stops past
+  `MAX_LAID`, 4,000,000, with `tooLarge: true` and no blocks or diagrams.
+  The renderer counts each section's, line's, bar's, slot's and chord
+  notes' markup as it draws it (`drawn` in `html.ts`: a piece's length is
+  counted, then replaced by the whole it is part of; a sentinel thrown and
+  caught in `drawnWithin`), and
+  stops past `MAX_DRAWN`, 60,000,000; the whole string is checked once
+  more, so the header, diagram strip and diagnostics count too. Past
+  either, the title and one message are drawn. The spreads are `most`
+  (a `reduce`).
+- **Review found two more, both a count the chart sets that nothing
+  counted.** A row's filler beside a wider row (`<span class="bm-empty">`,
+  `.repeat(columns - cells)`): 8,400 bars on one line then 5,600 lines of
+  one bar (67 KB) threw "Out of memory" out of `renderChart`, as on main;
+  4,000 × 8,000 was refused only by the final check, after 1.2 s and
+  1.7 GB. The room is now checked before the copies are made: 0.7 s and
+  190 MB, refused. And syllables: a replay placed its section's syllables
+  again (`onBeats` and `underSlots` in `verses.ts`: a step array per beat
+  holding every syllable, about 100 arrays and N references a replay, by
+  `heapStats`), which the weight, counting verse lines, did not see:
+  16,000 syllables replayed 9,999 times (96 KB) took 4.0 s and 2.4 GB in
+  `layoutChart`. A replay now shares the placing (`placedOnce`, keyed on
+  the slots and the parser's syllables, as replays share slots): 0.2 s and
+  110 MB, the same at 40,000. The other counts the chart sets are bounded:
+  an accidental's `.repeat` by the chord's written flats, the beat steps
+  by 96, every `join` by items the weight counts.
+- **A third review, and Vercel's review of the pull request, found a line
+  built whole before it was counted.** Counted per line, one line of a
+  note set of 1,000 notes then 5,000 `%` (23 KB) was refused after 4.0 s
+  and 839 MB, 3,000 and 9,000 (45 KB) after 17.5 s and 4.0 GB. Each bar,
+  each slot and each chord's notes is now counted as it is made: 0.8 s and
+  160 MB, 0.95 s and 170 MB. What is still built before it is counted is
+  one slot (a note set's notes, as long as the token written) and one
+  bar's spoken text (its label and its chord notes said, about ten
+  characters a slot). One bar of 450,000 slots (879 KB) is refused in
+  8.4 s and 1.05 GB, 9,999 bars of 45 slots (918 KB) in 6.5 s and 905 MB,
+  most of it the parse and layout of the input (3.9 s, 740 MB).
+- **Two key parts of the shared placing were found untested.** The bar's
+  length must be in it: a section replayed in 6/8 and then 2/4 places its
+  syllables apart (the reviewer's generator, 114 differences without it);
+  now pinned by a test. Whether a singer's melody is left out was in it
+  and could not matter: a verse's syllables are one singer's on one written
+  bar, left out the same way on every replay in one layout. It is gone.
+- **The values, measured.** The parser's bar limit comes before the
+  model's: at it 15 parts weigh 1.0 million, 25 parts 1.2 million, a part
+  with words and two verses 72,000. Each kind of line replayed to about
+  95 KB (rows, systems, lyric rows and syllables, sung rows, words, text,
+  errors, directives, tempo changes, headings, repeats, endings, `%`) lays
+  out in at most 0.34 s and 260 MB. With every option on, the costliest
+  found under 100 KB, each as on main: 1,000 lines of `中` replayed 1,600
+  times (12 KB), drawn just under `MAX_DRAWN` in 0.7 s and 630 MB, since
+  text outside Latin-1 makes the whole string two bytes a character
+  (120 MB for 60 million characters, before the pieces it was joined
+  from); `key: C`, `x`, `key: D`, `x` 300 times replayed 600 times
+  (8 KB), 0.6 s and 530 MB; 1,000 lines of `x` replayed 1,600 times
+  (10 KB), 0.6 s and 470 MB (Node 22: 0.9 s, 300 MB); 5,000 `key:` lines
+  replayed 9,999 times (83 KB), refused in 0.7 s and 360 MB. A
+  `MAX_DRAWN` of 50,000,000 would bring the first to about 530 MB
+  (estimated in proportion); it would refuse 15 parts past about 1,870
+  bars with every option on (2,240 now, scaled). Proposed, not made. Larger, as on main: 8,400 written rows of four bars (599 KB) in
+  3.6 s and 630 MB (Node 22: 2.9 s, 460 MB). The largest
+  ordinary charts that draw: 10,000 bars of four chords with words and
+  two verses (26 million characters with every option); 15 parts of about
+  7,500 bars (2,200 with every option on). That 15-part chart takes
+  8.6 s and 1.1 GB, as on main, of which the parse of its 2.15 MB is
+  6.3 s and 0.8 GB: lowering `MAX_DRAWN` would refuse it after the same
+  parse, so 60,000,000 stays. So do 665,000 empty replays (3.3 MB, 1.3 GB
+  in the parse and layout, as on main): linear in the input, which these
+  budgets do not bound.
+- **What surprised us.** That a budget counted "before anything is
+  drawn" still let the model be built: the costly part of lines times
+  replays was the layout, not the markup. And that the exact count is
+  smaller in the bundle than the prediction (645 bytes gzipped over
+  60,841 with every count, the filler check and shared syllables,
+  against 892) and
+  needs no proof that it bounds anything.
+- **The message was invisible.** Drawn as an error line with an empty
+  source, it showed an empty box, with the text only in a tooltip and
+  spoken; `<barmark-chart>`'s "Could not load" message had the same box.
+  It is now the line's text, spoken once. `@barmark/score`'s own copy
+  (`gridError` in `shell.ts`, for a chart it could not load) still draws
+  the empty box: queued.
+
+### MusicXML: text over unplayed bars, verses times bars, and spreads (2026-12-12, `@barmark/musicxml`)
+
+- **The symptoms.** Export: a chart whose jump puts it in play order,
+  with 100,000 text lines over bars no pass plays (1.5 MB), took 14 s
+  in `exportMusicXml` and 1.5 GB. Import: 2,000 verses each sung once
+  in a 2,000-bar replay (1 MB) ran past 120 s; the same in a 1,200-bar
+  first ending (330 KB), 15 s and 3.3 GB. A row of 700 endings each
+  `1-999`, one syllable of 700,000 elided parts (1.4 MB) and a note with
+  700,000 lyrics (20 MB) each gave "importer bug: Maximum call stack
+  size exceeded".
+- **The causes and fixes.** (1) `hangUnplayed` (`src/measures.ts`)
+  copied everything hung on an anchor for each unplayed bar; `hang` adds
+  to one array: 2.8 s and 790 MB, writing the text once. (2) A system's
+  or replay's rows give every verse a cell in every bar, so the chart
+  itself is verses times bars: it can't be sparse without changing
+  ordinary charts. The rows now share one budget, `lyricCellsFor` in
+  `import/write.ts`, charged before a row is built (`fitting` in
+  `import/verses.ts`); past it the lowest verses that fit are kept and
+  the self-check is told which were left out (one number a bar,
+  `keptTo`). The shapes above now take at most 1.2 s and 290 MB, the
+  costliest file found under the bound 1.1 s and 260 MB at 1 MB, 3.0 s
+  and 532 MB at 3.5 MB (in step with its size). (3) `Math.max(...)` and
+  `push(...)` of file-sized lists: `pushAll` and `most` (`src/arrays.ts`).
+- **A bound above the parser's is not one.** The first bound was the
+  parser's work for one part, 100,000. But the parser gives each stream
+  (a part, or each line of one) `workFor(streams)`, and a singer with
+  chords and a melody is two; bars and passes are charged from the same
+  budget. A file under that bound (250 verses over 400 bars) still ended
+  in "expansion stopped". The bound is now six of each bar's ten units
+  for the streams the chart writes, four left for the bar and its
+  passes, and a test holds it to the parser's own `workFor`. The
+  at-bound test had hidden this: `expect(x).not.toContain(
+  expect.stringContaining(…))` passes in Bun even when the string is
+  there. Assert the whole `diagnostics` instead.
+- **The parser charges plays, not cells.** The second bound still let a
+  replay followed by a D.C. through: the return sings the replay again,
+  and the singer's notes once more, so barmark charged twice what the
+  import had. Each system's rows are now charged for every later play of
+  their bars and each replay's for every play, read from the file's own
+  play order (`playCounts`, `import/order.ts`): exact for the shapes
+  tried, but for the four units a bar the bound keeps for bars and
+  passes. One undercount is known and queued: `playCounts` follows a
+  jump the import then leaves out (a D.S. before its segno), so the
+  counted repeats after it are charged one pass where barmark plays
+  them all (charged 48, barmark 72, in 1 of the reviewer's 6,600
+  files); the reserve absorbed it at scale. Count the plays from the
+  measures without the dropped marks. The counts first rode on each `BarInfo`, which made a
+  section's bars differ from its replay's, so a chart with a D.C. wrote
+  the replay out in full: the reviewer's differential caught it, ours
+  never generated a lyric staff with a D.C. and a replay. They now live
+  beside the bars (`Structure.plays`). And a measure written twice (bars
+  written out in played order) needs its rows' cut keyed by the written
+  bar, not the measure.
+- **A fallback that cost more than what it replaced.** A replay that sings
+  other words and found the budget spent fell back to its section's rows,
+  and was charged the section's verses for it: reread from the section
+  for every such replay (a 6 MB file, 50,000 verses replayed 4,000 times,
+  went from 3.9 s to 11.1 s), and charged after the section's rows were
+  written, so it could only overdraw: 20,000 verses replayed 100 times
+  (1.5 MB), which main imported clean, ended in "expansion stopped". The
+  fallback was meant to cost nothing and cost the most of anything on
+  the page. Now a first pass over the sections settles every replay
+  before a row is written (`settleReplays`, `import/write.ts`): one that
+  sings its section's words adds its plays to the section's bars, so
+  the section is cut to pay for it; one that sings other words sets
+  aside its lowest verse and always keeps it. That file now takes 0.9 s,
+  its 100 replays keep their rows and the section is cut with a warning.
+  A test counts the members of every Set and Map an import iterates, so
+  a per-replay reread of a Set or Map fails it whatever its speed; a
+  second counts the characters `JSON.stringify` writes, which holds the
+  kept words key (`singsOther`'s `known`: without it, 2.1 s became 10 s).
+  The guarantee is three units a bar for bars and passes, not four: a
+  system's notes are charged as written, not set aside, so 30,000
+  verses then a fermata bar replayed 4,000 times still ends in an
+  importer bug (as on main; the fourth review's finding).
+- **Our own fix was quadratic.** The first `fitting` marked each left-out
+  verse in each bar, verses times bars again (2.5 of 4 s in the
+  profile); a bar now keeps the highest verse kept.
+- **Still open.** The export's `rewrite` slices `w.out` per written-out
+  section; `withLines` memory is voices times measures; the parser's
+  expansion cap surfaces as "importer bug: expansion stopped".
+
+### A rehearsal mark's suggestion searched its words per token, and an unsung verse was kept per meter (2026-12-12, `barmark`)
+
+- **The symptom.** Two denial-of-service findings. A cell of a mark,
+  100,000 chords and their words (`| @A C "w" C "w" … |`, 600 KB) took
+  15.6 s to report that words don't go on a mark. A repeated bar with a
+  200,000-syllable verse 3 no pass sings, its section replayed in 128
+  meters (402 KB), took 3.4 s and 2.4 GB.
+- **The cause.** `withWords` (`src/chart/barLine.ts`), which writes the
+  error's suggestion, filtered all the cell's words for each token. And
+  `checkRows` (`src/chart/verses.ts`) read every row over a bar the
+  first time it played in a meter, for its warnings, and kept each read
+  in the bar's per-meter cache, sung or not: the unsung verse's
+  syllables were kept once per meter, 25.6 million of them.
+- **The fix.** The words are grouped by place once (0.15 s for the same
+  cell). `checkRows` now runs after the pass has read the verses it
+  sings, which are kept; it reads the other rows only when a voice's
+  notes can make one warn (a syllable where no note starts), and keeps
+  none of them: 0.05 s and 87 MB. With a voice part singing that bar the
+  check still runs in each meter, as the warnings need: 2.9 s and 265 MB.
+  Diagnostics are sorted by line, so moving the check after the reads
+  moves no warning. Tests: `rehearsal-scale.test.ts` and
+  `unsung-scale.test.ts`; a differential of the whole parse and the
+  printed text over the repository's 61 charts and 800 generated ones
+  (words, marks, several verses, replays in other meters, `%`, voice
+  parts) was identical to main, and so was the reviewer's over 49,119.
+- **A regression the review caught.** The first version checked before
+  the pass sang and kept nothing it checked, so a verse a voice sings
+  was read twice in each meter: verse 1 of 200,000 syllables under
+  `V | {C4} |` in 128 meters went from 3.4 s on main to 6.6 s. Checking
+  after the pass reads its verses brings it to 3.2 s (main 3.3 s in the same run). A test
+  holds the voiced read to the plain one's time.
+- **The size budget.** `@barmark/render`'s element bundles the parser
+  and was exactly at its gzipped budget (60,632 bytes) on main. The
+  first version of these fixes added 128 bytes and failed
+  `packages/render/tests/size.test.ts`; written more tightly (the check
+  after the pass's reads, words and tokens pushed into one array per
+  place) the element is 60,628 bytes. A parser fix can fail the renderer's size test: run it.
+- **What is left, and was not a defect.** A verse that passes do sing
+  is the parse's output, and it costs its syllables once for every meter
+  it is played in and, for a row that opens with `/`, once more for each
+  thing it can begin holding (a syllable, a breath): up to 128 meters (n
+  1 to 32 over 2, 4, 8, 16) times two, 256 times its length, not 128.
+  The same 200,000 syllables sung as verse 1 in 128 meters take 3.3 s
+  and 2.5 GB; `lyrics: | / a_a_… |` replayed after a `--` row and after
+  itself in each meter gives 25.7 million syllables from 205 KB (2.5 GB,
+  3.4 s), and 405 KB takes 10 s and peaks at 4.1 GB, on main as here. Nothing bounds
+  it; a budget on played syllables would be a new refusal, Kevin's to
+  decide. And one bar of 500,000 `C`
+  slots (1 MB) parses in 4.6 s, peak 773 MB: linear (8.5 to 10.5 µs a
+  slot from 50,000 to 500,000), about 670 bytes a slot kept in the
+  result. A profile puts 72% of the time in parsing each slot's chord
+  afresh (`parseChord`: symbol, intervals, Harte label, canonical text),
+  5% in playing it; what is kept is each slot's `ChordRecord`, which the
+  result returns. Bounding slots in a bar would be a grammar question.
+
+### The renderer redrew an unreadable token or an error line in full, and reread a replay's line once a replay (2026-12-12, `@barmark/render`)
+
+- **The symptom.** Three denial-of-service findings. An unreadable token of
+  100,000 characters followed by 5,000 `| % |` bars (130 KB) rendered a
+  billion characters of HTML in 1.1 s and 2.5 GB. With guitar diagrams, a
+  bar of 100,000 chords replayed 2,000 times took 118 s. With played
+  numbers, 10,000 sections over 80,000 rows took 4.7 s in `layoutChart`,
+  and any section replayed laid out in time that grew with the square of
+  its replays (4,000 replays with words: 1.4 s).
+- **The cause.** A `%` or a replay draws its slots again, and the slot of
+  an unreadable token carries the author's whole text: the bar, its
+  tooltip and its spoken name each wrote it out once a copy; a line with
+  an error, drawn as written, was written out whole on every replay. The
+  diagram strip built a candidate for every chord of every replayed bar
+  before it looked at the chords it had seen. `heardOn` filtered every
+  section for every row, and `playedOn`, `cellBars` and `layoutGroup`
+  read every bar of a line (or every section) once a replay.
+- **The fix.** `shorten` (`src/speech.ts`) cuts a text past a fixed length
+  and adds "…", never inside a surrogate pair or between a letter and its
+  marks. An unreadable slot's text is cut at 64, its message at 256, a
+  line drawn as written and its messages together at 1,024 (the longest
+  bar line in the repository is 287 characters). Each cut is a slice of
+  the start, so what a copy adds to the output is bounded by construction,
+  whatever the text holds. A first version recognised the token inside
+  the message to keep the message's reason; a note set with a syllable, a
+  voicing or a push mark slipped past it (a billion characters again), and
+  its memo of the last message missed a bar of two tokens (12 s), so it
+  went. The model keeps every text whole. `chartDiagrams` skips a bar
+  whose slots array it has read on a line of the same kind: a replay or a
+  repeat hands it the same array, a written `%` a new one, so a `%` is
+  still read each time (20,000 chords then 5,000 `| % |`: over 30 s, as on
+  main; its root is the parser copying the bar per `%`). In
+  `src/model.ts` sections are indexed by heading line once, a line's bars
+  (in play order, so sorted by index) are found by binary search, and a
+  line's first bar per written number is worked out once. The 130 KB
+  chart now writes 2.7 MB in 0.2 s; an error line of 125,000 characters
+  replayed 5,000 times, which ran out of 4 GB, writes 19 MB in 0.3 s; the
+  diagram chart takes 1.1 s, the sections chart 2.1 s, the replays 0.1 s,
+  most of each the parse (`layoutChart` reads the chart itself). Two of
+  the repairs cost a timing test nothing it could see beside the parse,
+  so a test counts the elements `find` and `filter` read instead.
+- **Not fixed: 34/33 is only partly closed.** Words on a bar, lyric
+  syllables, rehearsal marks, text lines, `###` notes and part names are
+  music or the writer's own text, drawn whole on every played bar or
+  system, so a 125 KB chart can still ask for a gigabyte of HTML through
+  them (4,000 to 8,000 times its size). Shortening them is not the fix; a
+  budget for the renderer's whole output is, in a round of its own. The
+  same budget is what bounds the number of copies, which this round does
+  not: 100 error lines of 1,100 characters replayed 5,000 times (136 KB)
+  still run out of 4 GB, 2,000 short error lines replayed 2,000 times
+  (34 KB) write 726 million characters, 1,900 unreadable tokens of 65
+  then 2,000 `| % |` (137 KB) 670 million, and 5,000 plain chords
+  replayed 2,000 times (20 KB) 471 million in 22 s, each as on main.
+- **The bundle.** The element's had no headroom: this round re-anchors it
+  once, from 60,632 to 60,841 bytes gzipped (209 more).
+
+### Lyric rows padded to a wide cell or a wide bar line printed a hundred times the file's text (2026-12-12, `@barmark/midi`)
+
+- **The symptom.** Findings 23 and 24. A 4.1 MB MIDI file, 100 verses
+  at tick 0 of one bar and then 20,000 lyric events of 200 characters in
+  verse 1, imported as a chart of 404,000,000 characters in 1.3 s and
+  1.4 GB; 75,000 events (15 MB) ran past 120 s. The review of the first
+  fix found the same padding from the other side: 100 one-letter verses
+  under 200 bar lines of busy 32/2 bars (1.8 MB) printed 111,000,000
+  characters (12 s, 1.5 GB), and with chords on every slot (4.1 MB)
+  197,000,000. And 400,000 to 700,000 syllables in one bar overflowed
+  the stack (`not-midi: internal error`).
+- **The cause.** Two factors multiplied. Syllables of one verse on one
+  slot are joined as an elision, with no bound on how many (an event's
+  text is cut at 200, so a cell is wide by count, not length); and
+  `printChart` pads every row under a bar line, and the bar line, to the
+  wider of the bar line's cells and the rows' cells. The existing bounds
+  (100 verses at a tick, 20,000 rows) count rows, not their width. The
+  first fix's estimate counted the lyric cells only, so wide bar lines
+  under one-letter rows went past it untouched: an estimate that is not
+  an upper bound is no bound. On a plain chart, `printChart` of one
+  4,000,000-character cell beside 99 short rows writes 404,000,000
+  characters (0.38 s, 980 MB), parsing that again takes 1.0 s (1.3 GB),
+  and `parseChart` of the input alone 0.01 s. The stack overflow was
+  `Math.max(0, ...offsets)` in `slotsFor`.
+- **The fix.** `withinChars` in `packages/midi/src/import/lyrics.ts`
+  counts an upper bound on what the kept rows and their bar lines will
+  print: per line, the widest label (`lyrics 100:`), a space and a
+  newline, the bar line as printed alone, and each bar's widest kept
+  cell (the printer widens a column only as far as a row's cell needs,
+  and a row is never longer than its bar line). Any verse that would
+  take the total past 10,000,000 is left out (`lyrics-dropped`). Over
+  400 generated files (143 line reading, 257 chord reading, wide and
+  narrow bars, verses skipping lines) the printed length never passed
+  the estimate: estimate over actual 1.002 to 1.84, median 1.25. A
+  300-bar song of 100 verses with 200 characters a bar counts 6,270,000
+  against 6,230,000 printed and keeps everything. The spreads became
+  loops (`src/import/extremes.ts` for `Math.max`/`Math.min` in the chord
+  reading, plain loops for `push`).
+- **What it does not bound.** Bar lines with no rows under them: the
+  note and event limits do (the busiest measured, 1,950,000 characters
+  in 7 s and 1.3 GB, on main too). Nor the time to read a busy note
+  line: with lyrics such a file still takes 9.6 to 14.7 s, about twice
+  its time without, because the lyric pass parses the chart again.
+- **The surprise.** The first fix's tests all used narrow bar lines,
+  so they could not see the factor it left out. Also, when the chart
+  under the rows has an error of its own, the self-check drops a verse
+  and prints again, up to 100 times: a test chart with an invalid chord
+  took 63 s that way.
+
+### The score's size check read shared text once a bar (2026-12-12, `@barmark/score`)
+
+- **The symptom.** Three denial-of-service findings (Vercel's 29, 30 and
+  32). A one-bar chart with a 100 KB heading of `&`, or 100 KB of words,
+  replayed past the parser's 10,000-bar stop took 20 s in `scoreCost`
+  (104 to 131 MB) before `engraveChart` refused it; a 1 MB heading passed 120 s.
+  The check meant to make a refusal cheap was the expensive part, and it
+  runs before the export, so the export's own work budget never came into
+  it. Our own probe found a third shape the findings did not name: a sung
+  syllable of two long parts (`aaa~bbb`), 21.7 s at 100 KB.
+- **The cause.** `escaped` matched a global regular expression over the
+  text each time it was asked, and every played bar of a replay shares its
+  heading, words and syllables with the others, so a text of L characters
+  played to N bars was read L times N (and the match built an array of
+  every `&`). A syllable's parts were joined first, a new string each bar,
+  so even a cache keyed by the string would have read it again to hash it.
+- **The fix** (`packages/score/src/engrave.ts`). The escaped length is
+  counted with a loop (no match array), and text of 64 characters or more
+  is remembered for the rest of the count, keyed by the string; a
+  syllable is the sum of its parts, never joined. `engraveChart` counts
+  with `costUpTo(parse, maxCost)`, which stops at the first bar past the
+  limit: every bar adds at least the characters it reads, so a refusal
+  reads about `maxCost` characters at most. `scoreCost` itself still
+  counts to the end. A differential against main over the repository's 75
+  charts, 30 generator shapes at sizes under and over the limit, and 600
+  generated charts (two seeds; long headings, words, `~` syllables,
+  lyrics, replays, repeats, parts) found every cost, every gate decision
+  at four limits and every `engraveChart` result equal. After: each
+  finding's chart at 100 KB and 1 MB is refused in under 0.2 s and
+  130 MB, parsing included.
+- **What surprised us.** The order the triage suggested (refuse a chart
+  with parser errors first) would have changed the answer: a chart that
+  is both too large and in error is refused as too large today. Making the
+  count cheap kept the answer and removed the need.
+
+### A lyric sheet writes every replay and every stacked verse in full, so its length had no bound (2026-12-11, `@barmark/lyricsheet`)
+
+- **The symptom.** Two denial-of-service findings. With `diagrams:
+  "guitar"`, one sung bar of 2,000 chords replayed by 3,000 headings (a
+  22 KB chart) took 5 s and 906 MB; at 20,000,000 chords written, 25 to
+  43 s and 3.4 GB. 32,000 verses stacked on one bar of a 1,000-bar section
+  (633 KB) took 28 s and 1.1 GB, writing 129 MB; at 10,000 bars it ran
+  past 120 s.
+- **The cause.** Three things. The define block kept a record for every
+  chord written and grouped them at the end (`out.uses`). The planner
+  gave every stacked verse its own copy of the section's bars and searched
+  all of it, words or not. And underneath both, the sheet itself: ChordPro
+  has no repeat and no stacking, so a section is written in full each time
+  it is played and each stacked verse over its whole section. That output
+  is what the chart says, and nothing bounded it: the parser's 10,000
+  played bars bound neither the chords in a bar nor the verses stacked on
+  it, and past a gigabyte the joined text would pass what a JavaScript
+  string holds (a `RangeError`, from a call documented never to throw).
+- **The fix.** `ChordUses` (`src/export/uses.ts`) keeps each name once
+  as chords arrive, with its voicings and, only where `report` reads
+  them (a voiced use; every use of a gap chord), the played bars a loss
+  can name: 6,000,000 chords written went from 906 to 172 MB. Stacked
+  verses share one array of the bars without their words, each verse's
+  words found once by position (`versesOf`, `versed` in `plan.ts`):
+  planning 32,000 verses on 1,000 bars went from 464 ms and 372 MB to
+  48 ms and 167 MB. Then a work budget (`src/export/budget.ts`): an
+  upper bound on the sheet's characters, counted from the plan before
+  any of the body is written, refused with `tooLarge: true` past
+  `MAX_WRITTEN` (2,000,000) plus the chart's own length (`limitFor`), as
+  the MusicXML and MIDI exports refuse. The costliest chart found just
+  under it (810 verses stacked over 810 one-bar lines that only hold,
+  17 KB: each line of each verse is charged 3 and writes nothing) took
+  1.1 s in `exportLyricsheet`, and 1.6 s and 3.3 s padded to 1 MB and
+  5 MB; every chart found took at most 170 MB peak for the whole Bun
+  process; the two findings' charts are refused in 0.15 s and 0.64 s,
+  parsing included.
+- **A bound that was not one, twice.** The count is meant to be at least
+  the characters written, and a test held it there over 2,000 seeded
+  charts. Vercel's review of the pull request and our own reviewer each
+  found the same hole the generator never drew: a grid joins the chords
+  of one beat with `~`, which the count left out, so a bar of 2,000
+  one-letter chords wrote nearly twice its count. Each grid chord is now
+  charged its `~`, and a test draws the dense bars. The first write-up
+  also said "at most 0.49 s" from the shapes the implementer had tried;
+  the reviewer's stacked verses over hold lines took twice that. A bound
+  claimed from a generator is a claim about the generator.
+- **What surprised us.** Only the memory of the define block was a
+  defect of the code; the time was the output's. A sparse planner alone
+  would have fixed nothing a user could measure (the writer then pays
+  the verses times the bars), and deduplicating uses alone left the
+  20,000,000-chord chart at 12 s. Both needed the budget, and the budget
+  needed the planner sparse first, or counting would have cost what
+  writing did. The first budget was then wrong both ways, as an
+  independent review showed: it charged a chord 1 whatever its name's
+  length, an occurrence 1 for the 40-odd characters of its start and end
+  lines, and nothing for the key, time and tempo lines before a line, so
+  charts under the limit still took 2 to 3 s and up to 900 MB (and
+  `ChordUses` keeping a bar per name and bar number brought the define
+  block's memory back through `%` bars); and it charged a run's text
+  once per written line where the writer writes it once per run, which
+  refused a real 64-line hymn with a 2 KB note. The second budget, in
+  "units close to characters", was still below the sheet for some
+  charts (an open repeat's `{comment: repeat ad lib.}`, a fermata's
+  `[*…]`, `N.C.` and `--` charged 1 and written as 8, the header and the
+  define block not charged at all), so a chart under the limit could
+  write several times the limit; and a limit of four times the chart's
+  length let padding buy four characters of sheet for each one. The
+  count is now an upper bound, each thing charged at its written length
+  or a fixed bound above it, and a property test
+  (`tests/budget-bound.test.ts`, with `tests/seeded.ts`) holds
+  `text.length <= count` over the fixtures, the examples and 2,000 seeded
+  charts, each with and without diagrams and for each part; it failed on
+  the second budget (a sheet 6.1 times its count). The limit is
+  additive. Exact counts on small charts (`tests/budget.test.ts`) keep
+  each charge from drifting upward unseen, and the change lines' carry
+  from one section to the next has its own test.
+
+### Numbers in a MusicXML file sized the import's work (2026-12-11, `@barmark/musicxml`)
+
+- **The symptom.** Files of a few hundred bytes took seconds and
+  gigabytes to import: `<root-alter>100000000</root-alter>` 9 s and
+  3.8 GB.
+- **The causes and fixes.** A number read from the file became a
+  repeat count. (1) Every alteration was spelled with `"#".repeat(alter)`:
+  a chord's root, bass and degrees, a note's pitch, a key's tonic, and a
+  root moved by a `<transpose>` whose `<diatonic>` disagrees with its
+  `<chromatic>` (that one was not in the review). `import/spell.ts` now
+  spells at most three sharps or flats (at concert pitch) and says when
+  it can't; the callers read such a chord as `?` and spell such a note by
+  its sound. A key's tonic takes one accidental (`key:`), so `tonicName`
+  has its own bound; a key past it is marked on its measure (`keyLost`)
+  and `reportKeys` warns only where the chart would have written it (the
+  first part with a key there, imported). A note outside octaves 0 to 8
+  is a loss too (`LEFT_OUT.octaves`), and is dropped only where notes are
+  written (`writtenPitches` in `cells.ts` and `voice.ts`), so the part's
+  reading (melody or not) is main's: turning it into a rest while reading
+  added a `--` to bars main wrote as chords alone. Spelling a huge
+  alteration by its sound first turned a clean, if absurd, chart into an
+  importer bug (`{C9}`), and a plain `<octave>9</octave>` already was one
+  on main.
+  (2) A line's index was `voice rank × staves + staff − 1`, and every
+  measure made that many lines, so `<staff>10000000</staff>` made ten
+  million empty lines per measure. Past `MAX_LINES` a part keeps only its
+  first line or the one that sings, so `lineLayout` (`import/read.ts`)
+  closes up the empty lines there, keeping their order and a count past
+  `MAX_LINES`; at four lines or fewer the layout is as before (the empty
+  line in a part on staves 1 and 3 still names the other one `3`).
+  (3) `endingNumbers` expanded `1-100000000` into an array, which
+  `order.ts` then spread into `Math.max`. It now keeps each number once,
+  up to 999 (`MOST_PASS`, the chart grammar's three digits), and reports
+  the rest as a loss (`LEFT_OUT.passes`). Still open, in `order.ts`
+  (another change was in it): a row of a thousand endings each `1-999`
+  spreads a million numbers into `Math.max`, a stack overflow reported as
+  an importer bug, 1.4 s at 400 KB.
+  (4) `verseOf` searched for a named verse's number from 1 every time;
+  the lowest free number only rises, so `PartState.free` remembers it.
+  (5) Not a number but the same review: `textLine` (`import/text.ts`)
+  probed each text line with a `parseChart` of the whole part header, so
+  parts × text lines was quadratic (1,900 parts, 1 MB, 46 s). A line
+  looks at the parts only for the word before its bar line, and finds at
+  most the one part that word names, so `headerFor` probes it after that
+  part's line alone (a plain line, after none); the parts' lines by label
+  are read once per header. The first version kept the whole header for a
+  line led by a label, which is the shape an attacker would choose
+  (`P7 | hello`: 63 s at 1 MB); now 1.4 s. Output-identical to main over
+  8,000 generated files, apart from one class it fixes: a line that reads
+  as `part: …` with an error is now escaped (`textLine` escapes on an
+  error, not only on another kind), where main wrote it and gave an
+  importer bug.
+- **What surprised us.** The review named `<root-alter>`; the same
+  `repeat` was in five more places, one reached only through a
+  transposition. Grep for `.repeat(` over anything a file sizes. And a
+  read-level test passed while the import gave an importer bug: test a
+  bound through `importMusicXml`, at the bound and one past it, and pin a
+  fixed expected chart, not the branch against itself (a review's mutants
+  of `MOST_ACCIDENTALS` and of `lineLayout`'s count passed every test).
+
+### `@barmark/listen` built per frame and per slot before it checked a length (2026-12-11)
+
+- **The symptom.** Two denial-of-service findings. `findGrid` and
+  `chartFromRecording` with `chords.frameSec: 1e-9` over 10 seconds of
+  features took 1.6 s and 830 MB, a run ending at frame 1e9 ran out of
+  4 GB, and 30,000 overlapping runs over 10 minutes at 1 ms frames took
+  7 s. `alignChart` with one bar of 1,000 chords played 10,000 times
+  took 2.4 s and 1.4 GB only to refuse `chart-too-long`; 50,000 chords a
+  bar ran out of memory.
+- **The causes.** `beatChords` kept a label for every chord frame the
+  beats read, about `duration / frameSec` of them, and wrote each run's
+  frames one by one (runs × frames when they overlap). `alignChart` built every pad (an object per
+  slot of every played bar) before `alignPath` checked the bars' seconds.
+- **The fix.** `alignChart` asks `pathRefusal` (`align/path.ts`) from each
+  bar's seconds (`chartBarTimes`, `align/bars.ts`) before any pad: the
+  same refusals in the same order, no new limit. A chart within the
+  recording's length can still be dense in slots (900,000 slots in 18 s of
+  chart: 2.7 s, 700 MB), so `chart-too-dense` refuses past 100,000 slots
+  played (the option `MAX_CHART_SLOTS`, `align/align.ts`), a row of the listen
+  design's §11.3. `beatChords` keeps no label per frame: each run is the
+  interval of whole frames the dense loop would have written, the
+  overlaps are settled into disjoint pieces (the later run winning, a
+  disjoint-set walk over the runs' ends, `grid/labels.ts`), and each beat
+  counts its vote from the pieces in its frames: the same results at
+  about runs × log(runs) + beats + pieces, whatever `frameSec` is. A first
+  round refused a `frameSec` finer than a hundredth of a feature frame
+  instead; review showed it refused real input (a recording shorter than
+  one chroma window has no feature frame, and 1 ms runs at 8 kHz), so it
+  is gone. The dense function is kept as the tests' oracle
+  (`tests/helpers/dense-beat-chords.ts`, 4,000 seeded inputs in
+  `beats-intervals.test.ts`).
+- **What surprised us.** The dense function's odd corners are part of
+  what it returns, so the intervals have to reproduce them: in frame mode
+  a run's start need not be whole, and the loop's `f++` from a fractional
+  start writes keys no beat reads until float rounding makes `f` whole
+  (from `1e-20` the first step gives exactly 1; from `2 + 2⁻⁵¹`, the step
+  to 4), which `firstWhole` replays in at most about 55 steps; a frame
+  below 0, or past a fractional last frame, that no run wrote held no
+  label at all, and a beat can vote for that.
+- **What is left.** Every refusal here comes before any pad is built, not
+  before any slot is read: `alignChart` parses the whole chart first, and
+  neither limit bounds the parse. One bar of 500,000 slots (a 1 MB chart)
+  took 4.5 s and 826 MB, nearly all of it `parseChart`, before
+  `chart-too-dense` refused it; 2.5 million slots (5 MB) took 24 s and
+  3.7 GB. The fix belongs to barmark's parser, not to listen; the README's
+  limits section says so.
+
+### Each part of an export read the chart again, and two table lookups were most of a read (2026-12-10, barmark and `@barmark/musicxml`)
+
+- **The symptom.** A 15-part, 500-bar big-band chart (100 KB) took 8 to 9
+  seconds to export as MusicXML, 4 MB of output. Four times the parts took
+  twelve to fifteen times as long. 1,500 parts and one bar of 4,000 notes
+  took 30 to 40 seconds; 2,000 parts that each sing a bar took nearly four
+  minutes. Every scale test passed: they grow bars, syllables and
+  repeats, and the parts tests time `parseChart`, which reads once.
+- **The causes.** Three, found with a CPU profile (`bun --cpu-prof`), not
+  by reading the export.
+  (1) `exportMusicXml` called `extractPart(text, label)` for every part
+  and every named line, and each call began with `readDocument(text)`:
+  sixteen reads of the whole text where one would do.
+  (2) Two thirds of one read was two lookups. `readDirection` compared a
+  cell with the ten directions by normalizing each constant spelling
+  again (two regular expressions each, twice), for every cell of every
+  bar; `toHarte` built a `Set` for each of the 24 Harte shorthands for
+  every chord.
+  (3) Each extract made a voice (`singing`) for every singer of the
+  chart and kept its own, and looked its part up by scanning the parts.
+- **The fix.** `readChart(text)` (`parse.ts`) reads once and gives
+  `parse()` and `part(label, line)`; `parseChart` and `extractPart` are
+  that with a reading of their own. What a reading keeps (`Singers`,
+  `verses.ts`) holds nothing of a performance: each parse makes its own
+  voices, since a voice remembers what it sang. The two tables are built
+  once (`EXACT` and `LOOSE` in `direction.ts`, `SHORTHANDS` in
+  `harte.ts`). The export asks one reading for every part, and with
+  `part` extracts only that one. The big-band chart exports in 0.6 to
+  0.9 seconds, the 1,500 parts in 0.2 to 1.5, the choir in 0.4.
+- **How it was checked.** Every parse, every extract and every export of
+  53 repository charts and 1,500 generated ones is byte for byte what
+  `main` gives, and of the review's own 49 charts and 1,200 generated
+  ones. With everything a reading shares frozen, five packages' tests
+  found no code that writes to it.
+- **What the review found.** The equivalence test could not see a voice
+  shared between two parses of a reading: no chart in it had output that
+  depends on what a voice remembers, and nor did the generators. A lyric
+  row that opens on a hold (`lyrics: | / la |`) does, and is in the test
+  now. A differential test proves only what its inputs can show: before
+  trusting one, break the thing it guards and watch it fail. Tests:
+  `packages/barmark/tests/chart/read-chart.test.ts`,
+  `read-speed.test.ts`, `packages/musicxml/tests/parts-scale.test.ts`.
+- **The lesson.** A function that takes the text is a function that reads
+  the text: calling it in a loop multiplies the most expensive step, and
+  nothing in its signature says so. When a caller needs several views of
+  one input, give it the read as a value. And profile before fixing: the
+  queued note said "extract lazily and charge as you go", which would
+  have left all three causes in place.
+
 ### A per-heading scan of every section made empty headings quadratic (2026-11-29, barmark)
 
 - **The symptom.** `parseChart` on N headings that play no bars (`## E1`,
@@ -1214,6 +2135,58 @@ When converting to a format that keeps written order, test the played
 order, not just the written marks.
 
 ## Design
+
+### A text event that starts with `@` turns a MIDI file into a karaoke file (2026-12-08, `@barmark/midi`)
+
+**Symptom:** writing a chart's text lines as text events, a replay's text
+line `@home` made the import write the description and every other text
+line as lyric rows.
+
+**Cause:** the import, as karaoke players do, reads a file with no lyric
+events but a track whose text events include an `@` header (`@T` the title)
+as a `.kar` file, its text events the lyrics (`src/import/lyrics.ts`,
+`lyricSource`).
+
+**Fix:** a text line that a reader would see start with `@` is written with
+a space before it (`src/smf/text.ts`, `notHeader`, used where the event is
+written). "Would see" matters: the import drops hidden characters
+(`HIDDEN`: controls, bidi marks, the zero-width space) before it looks for
+the `@`, so a first guard that tested the raw line was bypassed by a U+200B
+before it (found in review). `tests/roundtrip.test.ts` holds that text
+lines change nothing the import writes, with all three kinds of hidden
+character. A third way in, found by Vercel's review of the pull request: a
+UTF-8 decoder drops one leading byte order mark, which is not in `HIDDEN`,
+and an escaped text line (`\` then U+FEFF then `@home`) keeps its mark as
+far as the event. The guard drops a leading mark before it looks, as the
+decoder will. A guard that predicts a reader has to copy every step of the
+reader, the decoder's included, not only the one that looks like it.
+
+### A Segno or Coda waits for the next measure and a To Coda goes on the last, so with no bar between them the file swapped them (2026-12-08, `@barmark/musicxml`)
+
+**Symptom:** `| Segno | To Coda |` on a line of its own (or `| C | Segno |
+To Coda |`) came back from export and import without its jumps, and a bar
+barmark never plays played.
+
+**Cause:** the export hangs Segno and Coda on the start of the next measure
+and To Coda, Fine and the jumps on the end of the last (`measures.ts`,
+`directionCell`), so a sign written before a To Coda with no bar between
+them lands after it in the file, and a To Coda before the first bar had no
+measure at all. The D.S. then jumped forward, and the import, finding a
+structure it could not place, dropped all four with "can't place" warnings.
+
+**Fix:** such a chart is exported in play order, the existing fallback for
+jumps MusicXML can't hold, but only where the swap plays wrongly
+(`measures.ts`, `swapsWrongly`): a To Coda or Fine after a waiting sign; a
+D.S. straight after its waiting Segno when a Fine, To Coda (with a bar after
+it), repeat or replay of such a section follows, since the jump changes
+nothing else and the import drops a D.S. it finds before its Segno. A first
+version flattened every jump after a waiting sign; review's differential
+fuzz against main found 13 charts that had played and round-tripped with
+their signs and lost them, and one (a D.C. al Coda right after a Coda, then
+a heading) that no longer round-tripped. A jump is taken on the forward
+pass, before anything lands on a sign waiting before it, so only a stop
+after the sign, or what the jump arms, can play wrongly
+(`tests/review-fixes.test.ts`, "keeps its signs").
 
 ### In forced colours a Highlight fill hid its own HighlightText, and the mask icons vanished (2026-12-07, site, accessibility audit A1/A4)
 
@@ -1973,28 +2946,220 @@ and round-trip it through `format`.
 
 ## Tooling
 
-### A week of "Dorico didn't open the file" was a system dialog on the Mac; and the Dorico page showed one chart twice (2026-12-08, `scripts/score-dorico.ts`, mac-bench)
+### Some hosted runners start with no Ubuntu package source, and a retry on the same machine cannot help (2026-12-11, CI)
+
+**Symptom.** Three install steps failed in two days and each passed when
+the job was run again: Playwright's `install --with-deps` in `site`
+(2026-12-10 00:50 UTC) and in `browser` (14:32), and `apt-get install
+libxml2-utils` in `test (1)` (16:54), which printed `E: Unable to locate
+package libxml2-utils`. The third was on a release's merge commit, so the
+release check refused the commit ("ci has not passed on this commit") and
+the release stopped until the job was run again.
+
+**Cause.** GitHub's, and open upstream: actions/runner-images#15501. On
+some runners hosted in AWS with image ubuntu-26.04 20261207.23.1,
+`/etc/apt/sources.list.d/ubuntu.sources` is zero bytes. apt then knows
+only Microsoft's repository. `apt-get update` succeeds all the same (it
+contacts `packages.microsoft.com` and nothing else), and every Ubuntu
+package is "Unable to locate". Over the last 14 `ci` runs, 102 jobs that
+install a package: 91 on Azure, none failed; 11 on AWS, 3 failed. The cloud
+is in each job log's first lines ("Runner Image Provisioner", `Cloud:`).
+The time from the job's start to the step made no difference (8 to 31
+seconds, failures at 12, 12 and 31).
+
+**What we nearly did.** The plan was "update the package list before
+installing, and try the step again once". Neither would have helped:
+Playwright already runs `apt-get update` and it had succeeded, and a
+second try runs on the same machine with the same empty file. Running the
+job again worked only because it landed on another machine. The failing
+step's own output showed it (no line from an Ubuntu mirror), once it was
+read beside a passing job's.
+
+**Fix.** `scripts/ci-apt-sources.sh`, run with `sudo` before the first
+install step of `test`, `browser` and `site`: when the file is there and
+empty it writes the source again (through the runner's own mirror list,
+which the failing machines have) and updates apt; otherwise it prints one
+line and does nothing. A repair shows as a warning on the run.
+`packages/engraver/tests/ci-apt-sources.test.ts` runs the script on
+made-up machines and holds the three jobs to running it before they
+install. It was tried on real runners by emptying the file first (a
+throwaway branch): the install fails as above without the script and
+passes with it.
+
+**To remove.** When the upstream issue is closed and no run has shown the
+warning for a few weeks: the script, its three steps and its test.
+
+**Lesson.** Read a failed step's output beside a passing run's before
+choosing a fix, and ask where the retry would run.
+
+### What a chart keeps through Dorico and back, first full run (2026-12-08, `scripts/dorico-roundtrip.ts`, musicxml)
+
+- **The run.** Dorico Elements 6.2.31 (`mac-bench dorico --health`)
+  opened 18 charts exported with `exportMusicXml` (the seven examples,
+  Amazing Grace's lead sheet and the ten `rt-` charts in
+  `scripts/dorico-roundtrip-charts.ts`) and exported MusicXML again;
+  `importMusicXml` read each back and `scripts/dorico-roundtrip-compare.ts`
+  compared it with the chart in played order, the two charts' played
+  bars aligned first. Ten play the same, chords by meaning (Greensleeves,
+  Amazing Grace and its lead sheet, a pickup, first and second endings, a
+  key and meter change, two verses with a melisma, altered chords, a
+  fermata, a replayed section; Amazing Grace's lyrics differ, below);
+  eight differ.
+- **Kept everywhere:** every bar's chords by meaning wherever a part's
+  chords were its own, keys, meters and changes of either, tempi, a
+  pickup, first and second endings, fermatas, replays, melody lines,
+  two verses of lyrics and their melismas.
+- **Dorico's doing, known:** one part's chord symbols on every part
+  (Morning Song's piano gets the guitar's chords, in its tacet bars too;
+  `rt-two-parts`; Shenandoah's guitar pickup loses its `C` to the voice's
+  none); a chord named from its kind and degrees (`G5(7)` comes back
+  `G7(no3)`, 32 bars of Peaceful Dreams; `G7(#5)` comes back `Gaug7`;
+  same notes, respelled); a repeat's play count (`x3`, `x5` come back as
+  plain repeats: `rt-repeat-x3` loses its third pass, bars 9 to 12, its
+  closing `G | D` kept; Peaceful Dreams' outro loses passes three to five,
+  bars 141 to 152, its last bar kept; our "×3" words come back as words);
+  jump words written again ("D.S. al Coda" as text).
+- **Dorico's doing, new:**
+  - *Words at one place are merged into one direction.* Blues in F's
+    heading "Head" and its "swing", When the Saints' "Solos" and its
+    "solos", come back as one `<direction>` with two `<words>`; the import
+    then reads neither as a heading (the section is lost, the words stay).
+  - *The swing `<sound>` is dropped*: Blues in F comes back straight, its
+    word "swing" kept as plain text.
+  - *A text line* (our `placement="below"` words) comes back above the
+    staff merged with the bar's other words, so it imports as words on
+    bar 1 (Shenandoah, When the Saints), not a text line.
+  - *Typographic apostrophes*: `'Twas`, `'Tis` come back `‘Twas`, `‘Tis`
+    (as in November).
+  - *An `<extend>` after a hyphenated syllable is dropped*: Amazing
+    Grace's verse 2 `ap-_/` comes back `ap-` (10 extends ours, 9
+    Dorico's); the hyphen still carries the syllable on.
+  - *Part abbreviations are numbered*: Morning Song's `Gtr` comes back
+    `Gtr 1`, so the label is `Gtr1`.
+- **Ours, a defect in the import (fixed since, `lead.ts`):** Dorico writes a
+  To Coda and a D.S. al Coda that we put at the end of a bar as a
+  standalone `<sound tocoda>` / `<sound dalsegno>` at the start of the next
+  measure (with a bold "To Coda" or "Coda" beside its own symbol). The
+  import makes each jump act one bar late, so the play order changes:
+  - `rt-ds-al-coda` (8 written bars, `| C | F |` /
+    `| Segno | Am | Dm | To Coda | G7 | C | D.S. al Coda |` /
+    `| Coda | F | C |`) plays 12 bars instead of 10: two bars are added,
+    back bar 7 (`F`) and back bar 10 (`G7`); To Coda moved from after bar 4
+    to after bar 5 and D.S. al Coda from after bar 6 to after the added
+    bar 7. The smallest chart that shows it.
+  - When the Saints plays 74 bars instead of 72: an `F` added at back bars
+    53 and 68; To Coda moved from after bar 18 to after bar 19, D.S. al
+    Coda from after bar 52 to after the added bar 53.
+  - *The cause is the place of the `<sound>`, not Dorico's words*
+    (established in review): moving only our own two directions to the
+    start of the next measure reproduces it, and so do bare `<sound>`
+    elements there. `order.ts` (`walk`) and `marks.ts` (`addCell`) make a
+    jump act at the end of the measure that holds it. Dorico's file
+    validates against the XSD and is not ambiguous: offset 0 of the next
+    measure is the barline.
+  - *For whoever fixes it:* keep the fix narrow (a jump or To Coda
+    `<sound>` at offset 0 acts at the end of the previous measure), and run
+    it against the MuseScore fixtures.
+  - The bold "To Coda" and "Coda" also come back as section headings
+    (`## To Coda`, `## Coda` in the returned chart).
+  - *Fixed:* in a file Dorico wrote, a jump, To Coda or Fine `<sound>`
+    written at offset 0 of a measure, before any note, rest, harmony or
+    forward, now acts at the end of the measure before, with the words
+    there that spell it, unless the mark is in the first measure or the
+    measure before ends in a backward repeat
+    (`packages/musicxml/src/import/lead.ts`). Since 2026-12-11 a To Coda
+    or Fine moves after a backward repeat too, unless that measure is in
+    an ending: it acts only after the jump, when the repeat plays once.
+    The rest of them (a D.C. or D.S. after a backward repeat, which moved
+    there would be taken on the first pass; a To Coda or Fine after one
+    inside an ending) stay on their own measure marked `enter`: play
+    (`order.ts`) takes one on entering its measure, when it came through
+    the bar line before and not to a sign, and the chart writes it where
+    barmark plays it so: on a bar line of its own after the repeat
+    (`BarInfo.trail`), or leading a later ending's bar line
+    (`BarInfo.enter`). A bar line of cells alone belongs to the section
+    above it, which decided three things: under the *next* heading the
+    section would begin, play no bar and begin again after the jump;
+    under `## Verse x2` it would be played on every pass, so that section
+    keeps its `|: :|`; and a section it ends is no replay of one without
+    it. Still a bar late: a To Coda or Fine on the segno's own bar. The
+    review's random files (4,500, three seeds) found the new chart shape
+    `|2 To Coda | F |` does not survive our own export: `exportMusicXml`
+    writes a cell that leads a bar line at the end of the bar written
+    before it, which for a later ending is the first ending's last bar,
+    never reached after the jump (on main too, for a chart written by
+    hand; the import had never written one). Fixed the same day: a To
+    Coda or Fine that leads an ending's bar line sends the chart out in
+    play order (`leadsEnding`, `packages/musicxml/src/measures.ts`), as a
+    jump after a repeat's bar line already did. Other
+    writers are read as
+    before: ireal-musicxml writes a jump at the start of the measure it
+    ends. Read
+    from the saved files, `rt-ds-al-coda` plays 10 bars and When the
+    Saints 72, as written; no other chart changed. The bold "To Coda"
+    is no longer a heading and "D.S. al Coda" no longer comes back as
+    text; the bold "Coda" still comes back as `## Coda`.
+- **Ours, a limit of the import:** a heading in a file barmark didn't
+  write is recognised only from the list in `marks.ts`, and Dorico writes
+  headings as plain words: Peaceful Dreams' "Verse (Triads)" comes back as
+  words, its section lost (`## Verse (Triads)` over one bar would show
+  it; not run on its own).
+- **Our script:** the first run sent all 18 files in one mac-bench call;
+  the CLI's request gave up after about five minutes ("can't reach the
+  helper … The operation timed out") while the helper worked on, its
+  queue busy for twenty minutes more. The script now sends four files a
+  call (`BATCH`) and does not retry a call that got no answer. Two jobs
+  failed once at the Export dialog and passed on the second try:
+  When the Saints ("the folder picker didn't go to the job's folder") and
+  `rt-two-parts` ("MacBenchAX set: no text field 0").
+- **The comparison, fixed in review:** the first report matched bars by
+  their played index, so one bar inserted or lost mislabelled every later
+  bar (`rt-repeat-x3` printed "bar 9: D became G" and the closing bars
+  lost; When the Saints, 13 changed chords). The played bars are now
+  aligned first (`scripts/dorico-roundtrip-align.ts`: a weighted longest
+  common subsequence, the written bar number breaking ties among
+  identical bars, paired by index and said so past 2,000 bars a side).
+  Its headline compared chord names and called `rt-altered` (only
+  `G7(#5)` respelled `Gaug7`) different; it compares meaning now. It
+  also missed a later part's melody line, a gradual tempo change and
+  WHERE a jump, ending or fermata sits: structure is now compared by the
+  bar each mark acts on, and a moved mark is reported as moved. Sections
+  are matched by their first bar; the feel is compared (Blues in F comes
+  back straight). A test holds the headline and the list to agree.
+
+### A week of "Dorico didn't open the file" was the Mac's screen saver, twice misnamed; and the Dorico page showed one chart twice (2026-12-08, corrected 2026-12-09, `scripts/score-dorico.ts`, mac-bench)
 
 - **The symptom.** From 1 December every `mac-bench dorico` job failed
   with "Dorico didn't open the file within 30000 ms" while `--health`
   said `"dorico": "connected"`. A `--midi` job said "the frontmost app
   isn't one MacBenchAX may type into".
-- **The cause.** A macOS system dialog was up on the cloud Mac and held
-  everything behind it (Kevin saw it on the screen and closed it; the
-  jobs ran at once). Dorico keeps running and its remote control stays
-  connected behind such a dialog, but it opens nothing; the helper's
-  health check does not look at what is in front.
-- **A wrong diagnosis on the way.** Over SSH, `lsappinfo front` named
-  `loginwindow` and `ioreg` showed `CGSSessionScreenIsLocked` true, and
-  we called it the lock screen. The same `ioreg` output showed
-  `IOConsoleLocked` false, the screen-lock setting off and display sleep
-  0, which did not fit a locked screen; `loginwindow` also owns system
-  dialogs. Those readings say that something other than Dorico is in
-  front, not what it is: only the screen says that.
-- **The check.** Before a Dorico run, read only, over SSH:
-  `lsappinfo info -only name "$(lsappinfo front)"`. Anything but Dorico
-  in front means the job will fail: ask Kevin to look at the Mac's
-  screen, and report what the command printed, not a guess at the cause.
+- **The cause (corrected 2026-12-09).** The Mac's screen saver. It starts
+  after 20 minutes without input; `loginwindow`, which owns it, is then
+  the app in front, and Dorico, still running and still connected, opens
+  nothing behind it. It stops the moment anyone connects to the Mac's
+  screen, so nobody ever saw it. The Mac's own log has every start
+  ("starting screen saver due to user idle", at 1,200 s) and every stop,
+  each stop at a moment someone connected; it ran unbroken from
+  5 December 03:07 to 8 December 16:41 UTC. mac-bench's FINDINGS
+  (2026-12-09) has the commands.
+- **Two wrong diagnoses on the way.** First the lock screen: over SSH,
+  `lsappinfo front` named `loginwindow` and `ioreg` showed
+  `CGSSessionScreenIsLocked` true. The same output showed
+  `IOConsoleLocked` false and the screen-lock setting off, which did not
+  fit. Then a system dialog: Kevin connected, saw a permission dialog,
+  closed it, and the jobs ran at once. But connecting had already stopped
+  the screen saver, and the dialog was one window left open since the day
+  the permission was granted. Both times the thing in view took the
+  blame. What stops when you look cannot be found by looking: read the
+  machine's log for the moment it started.
+- **The check.** Before a Dorico run: `bin/mac-bench dorico --health`,
+  which names the app in front and exits 1 when it is a system window
+  (or, read only, over SSH:
+  `lsappinfo info -only name "$(lsappinfo front)"`). `loginwindow` in
+  front with nobody connected is the screen saver, and connecting to the
+  Mac's screen stops it. mac-bench's helper holds the display awake to
+  keep it from starting; its FINDINGS says what of that is confirmed.
+  Report what the command printed, not a guess at the cause.
 - **A second thing the run found: our script.** `score-dorico.ts` named
   its lead sheet `amazing-grace`, and `examples/amazing-grace.chart.md`
   arrived later with the same name. Each chart writes `name.musicxml`, so

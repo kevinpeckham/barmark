@@ -7,7 +7,7 @@
  */
 import { beatsOf, MAX_LINES } from "barmark";
 import { cmp, type Frac, ZERO } from "../rhythm.js";
-import { type Bar, type LineRead, noteSet, readLine } from "./cells.js";
+import { type Bar, type LineRead, leftOut, noteSet, readLine } from "./cells.js";
 import { placeBar } from "./grid.js";
 import {
 	enterEnding,
@@ -19,7 +19,7 @@ import {
 	wordsOf,
 } from "./lyrics.js";
 import type { Line } from "./merge.js";
-import type { Attack } from "./read.js";
+import { type Attack, writtenPitches } from "./read.js";
 import { snapOnsets } from "./snap.js";
 
 /** An attack of the melody as placed: its symbol (a note set with its syllable, or `--`), and its words. */
@@ -28,7 +28,7 @@ type Placed = { at: Frac; symbol: string; sung: SungEvent | null };
 /** A melody line read bar by bar: its cells, its words' onsets, and the measures whose rhythm snapped. */
 type VoiceRead = { cells: (string | null)[]; sung: SungEvent[][]; snapped: string[] };
 
-const newNote = (a: Attack) => a.kind === "notes" && !a.tieIn && a.pitches.length > 0;
+const newNote = (a: Attack) => a.kind === "notes" && !a.tieIn && writtenPitches(a).length > 0;
 
 /**
  * A bar's attacks as the melody writes them: a new note as its note set
@@ -41,9 +41,10 @@ function attacksOf(attacks: Attack[], holding: Holds, sing: boolean): Placed[] {
 		if (newNote(a)) {
 			const tokens = sing ? tokensAt(a.lyrics, holding) : new Map<number, string>();
 			const first = tokens.get(1);
-			const symbol = first === undefined ? noteSet(a.pitches) : `${noteSet(a.pitches)}:${first}`;
+			const set = noteSet(writtenPitches(a));
+			const symbol = first === undefined ? set : `${set}:${first}`;
 			out.push({ at: a.at, symbol, sung: { at: a.at, tokens, otherwise: "--" } });
-		} else if (a.kind !== "notes") {
+		} else if (a.kind !== "notes" || leftOut(a)) {
 			holding.on.clear();
 			if (out.at(-1)?.symbol !== "--") out.push({ at: a.at, symbol: "--", sung: null });
 		}

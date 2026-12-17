@@ -128,7 +128,7 @@ describe("looseFloors: a version beside one of our packages, however it is put",
 /** The floors the READMEs state today: a README that gains or drops one changes this on purpose. */
 const STATED: Record<string, string[]> = {
 	listen: ["barmark", "@barmark/sync"],
-	midi: ["barmark"],
+	midi: ["barmark", "@barmark/sync"],
 	sync: ["barmark"],
 };
 

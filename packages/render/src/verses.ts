@@ -139,15 +139,40 @@ function lastStartBy(starts: number[], at: number): number {
 	return lo - 1;
 }
 
+/**
+ * A verse's syllables in a bar, placed once for each written bar and its
+ * words, and shared by every replay that sings them again, as replays share
+ * slots: a replay that placed its own would hold every syllable again.
+ */
+const placed = new WeakMap<object, WeakMap<PlayedSyllable[], Map<string, Syllable[][]>>>();
+function placedOnce(
+	on: object,
+	sung: PlayedSyllable[],
+	how: string,
+	place: () => Syllable[][],
+): Syllable[][] {
+	const bySung = placed.get(on) ?? new WeakMap<PlayedSyllable[], Map<string, Syllable[][]>>();
+	placed.set(on, bySung);
+	const byHow = bySung.get(sung) ?? new Map<string, Syllable[][]>();
+	bySung.set(sung, byHow);
+	const out = byHow.get(how) ?? place();
+	byHow.set(how, out);
+	return out;
+}
+
 /** A verse's syllables in a bar under its slots: each on the slot sounding at its onset. */
 function underSlots(cell: CellModel, landing: Landing, key: string, verse: number): Syllable[][] {
 	if (cell.kind !== "slots" || !landing) return [];
 	const sung = verseIn(landing, key, verse);
-	const starts = slotStarts(cell.slots);
+	const length = barLength(landing.bar.meter);
+	return placedOnce(cell.slots, sung, `${length}`, () => slotted(cell.slots, sung, length));
+}
+
+function slotted(slots: Slot[], sung: PlayedSyllable[], length: number): Syllable[][] {
+	const starts = slotStarts(slots);
 	// A `%` drawn as itself has no slots to sit under: its syllables sit in a row.
 	if (!starts.length) return sung.length ? [sung.map((s) => s.syllable)] : [];
 	const out: Syllable[][] = starts.map(() => []);
-	const length = barLength(landing.bar.meter);
 	for (const s of sung) {
 		out[Math.max(0, lastStartBy(starts, s.at / length))]?.push(s.syllable);
 	}
@@ -176,8 +201,14 @@ function stepsFor(fractions: number[]): number {
 function onBeats(landing: Landing, key: string, verse: number, bare: boolean): Syllable[][] {
 	if (!landing) return [];
 	const heard = verseIn(landing, key, verse);
-	const sung = bare ? heard.filter((s) => s.syllable.kind !== "held") : heard;
 	const length = barLength(landing.bar.meter);
+	// Not keyed on `bare`: a verse's syllables are one singer's on one written bar, and whether that
+	// singer's melody is left out is the same for every replay of it in one layout.
+	return placedOnce(heard, heard, `${length}`, () => beats(heard, length, bare));
+}
+
+function beats(heard: PlayedSyllable[], length: number, bare: boolean): Syllable[][] {
+	const sung = bare ? heard.filter((s) => s.syllable.kind !== "held") : heard;
 	const steps = stepsFor(sung.map((s) => s.at / length));
 	const out: Syllable[][] = Array.from({ length: steps }, () => []);
 	for (const s of sung)

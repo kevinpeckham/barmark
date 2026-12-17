@@ -425,6 +425,8 @@ describe("directives inside a run of endings", () => {
 		question: false,
 		before: [],
 		after: [],
+		enter: [],
+		trail: [],
 		opens: false,
 		closes: null,
 		ending: null,

@@ -25,9 +25,48 @@ else console.error(result.diagnostics);
 Options: `part`, the label of one part to export alone, and `title`, a
 title for a chart that has none. `exportMusicXml` never throws. A chart with an error returns
 `{ ok: false, diagnostics }` and no XML; otherwise `{ ok: true, xml,
-diagnostics }`, where the diagnostics are warnings. The
-[`barmark` command](https://www.npmjs.com/package/@barmark/cli) does the
-same from a terminal: `barmark export --musicxml chart.md --out
+diagnostics }`, where the diagnostics are warnings.
+
+**Limits.** `maxLength` caps the MusicXML written, in characters (unset,
+none). Whatever it is set to, the export writes at most 250,000 notes,
+words and syllables beyond what it writes once (`MAX_WRITTEN_OUT` in
+`budget.ts`), over every part and line: the bars it writes a second time or
+more, where MusicXML can't hold the chart's repeats, replays or jumps; the
+bars a `%` copies; a bar every part plays (free only in the export's first
+part line to write it, paid by every other part and line, a first part's
+bare line beside its named lines too); and the notes a hold carries on,
+even in a bar written once. Every note counts, each pitch of a note set or
+voicing in each value it is written in, as do words, syllables, headings
+and rehearsal marks by their length, and a lyric staff each syllable and
+breath of every verse it reads and its rhythm by its values. A chart that needs more is refused with `{ ok: false, tooLarge:
+true }` and a diagnostic saying to play, copy or hold its busiest bars less
+or export one part. The part that would cross the limit is refused before
+it is built; in a chart of parts, the parts before it are built and written
+first, within the limit. The examples count at most 912 and a 15-part
+big-band chart of 500 bars with tutti bars 63,331.
+
+At the limit an export takes about 2 seconds and 450 MB on our machine
+under Bun (the standalone `barmark` binary; under Node, 380 MB), and writes
+up to 76 MB of MusicXML. The chart's own bars, written once, are not
+counted but for their holds, and come on top: what they take grows with
+the chart's own length. 10,000 bare bars of 32/2 (a 41 KB chart) take
+about 60 MB, 3 seconds and 370 MB more; with a chart at the limit, 115 MB,
+4 seconds and 590 MB in all; a 125 KB chart of bars under long lyric rows,
+written once, 95 MB, 4.5 seconds and 490 MB. Under Node, a chart too large
+to write at all (a string longer than JavaScript holds) is refused with
+`tooLarge` and a diagnostic saying to export one part or split the chart.
+Bun holds longer strings, so under Bun (the `barmark` binary) such a chart
+is written out: a 1.2 MB chart of bars under long lyric rows, written once,
+gives 593 MB of MusicXML at about 3 GB. Anyone exporting charts that are
+not their own should pass `maxLength`.
+
+Every part is extracted before anything is counted, from one reading of
+the chart: 1,500 parts and one bar of 4,000 notes take 0.2 to 1.5 seconds
+and about 160 MB, accepted or refused (30 to 40 seconds and up to 720 MB
+before 0.12.2, when each part read the text again).
+
+The [`barmark` command](https://www.npmjs.com/package/@barmark/cli) does
+the same from a terminal: `barmark export --musicxml chart.md --out
 chart.musicxml`.
 
 ## Import
@@ -81,6 +120,32 @@ imports one of them as note sets. The tests read real MuseScore 4 files as
 well as the export's own. `readMxl` unpacks a compressed `.mxl` (it needs
 `DecompressionStream("deflate-raw")`: Node 20.12 or later, Bun or a
 browser) and rejects a damaged or oversized archive with an `Error`.
+
+**Limits.** An ending keeps its numbers up to 999, each once, and the
+import warns about the rest. A name is spelled with at most three sharps or
+flats at concert pitch: past that a chord symbol comes in as `?` and a note
+is spelled by its sound; a key needs one at most on its tonic, so one past
+that (an alto sax in G♭ major, B𝄫 at concert pitch) is respelled as the key
+twelve fifths away (A major), its chord symbols on that key's nearest
+chromatic roots, their notes with them, and single notes as written,
+moved with the key,
+and one still past after that is left out, with a warning when it is the
+key the chart would write; a note
+outside octaves 0 to 8 (as spelled) is left out with a warning. A part with more than four lines is read as its first line or the
+line that sings, so the empty lines between high staff numbers make no
+lines of their own. Lyric rows give every verse a cell in each bar of
+its system or replay, and each verse is charged as barmark charges it, a
+unit a bar each time the bar is played again (every play, for a replay),
+from the file's play order. The rows keep within six of the parser's ten
+work units for each bar a stream may play (30,000 for a singer with
+chords and a melody, fewer with more parts), so barmark never stops for
+the verses the import keeps while the chart's bars and passes take at
+most three units a bar (they can take four; one unit short, a chart of
+thousands of one-bar sections each replayed can still stop). Past it a system or replay keeps its lowest
+verses that fit and leaves the rest unsung, with a warning naming the
+bound and each measure once. A replay that sings its section's words is
+charged to the section's rows before they are written; one that sings
+other words always keeps its lowest verse, set aside first.
 
 ## What it writes
 

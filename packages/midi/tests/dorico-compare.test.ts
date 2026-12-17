@@ -168,6 +168,7 @@ const PERF = (tracks: PerformedTrack[]): Performance => ({
 	],
 	keys: [{ at: { n: 0, d: 1 }, key: { tonic: "C", mode: "major" } }],
 	markers: [{ at: { n: 0, d: 1 }, text: "Verse" }],
+	texts: [],
 	tracks,
 	end: { n: 10, d: 1 },
 	losses: [],

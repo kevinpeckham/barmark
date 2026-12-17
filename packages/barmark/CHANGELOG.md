@@ -9,6 +9,128 @@ Releases follow the process in [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-16
+
+### Changed
+
+- **Expansion stops once a chart's words would place more than a million
+  syllables** (`MAX_PLACED_SYLLABLES`, exported beside
+  `MAX_EXPANDED_BARS`; the README's new "Limits" paragraph states both). A verse is placed again in every
+  meter and hold state its bars play in, since its syllables' onsets
+  differ in each, and the parse keeps every placing: one bar of a
+  100,000-syllable verse replayed in 128 meters (202 KB) took 2.4 s and
+  1.3 GB and kept 12.9 million syllables, and with a row opening with `/`
+  (placed once for each thing it can begin holding) 3.9 s and 2.3 GB.
+  Such a chart now stops with an error, "expansion stopped after N bars:
+  its sung words place too many syllables (1,000,000)", on the line of the
+  bar that would pass it, before that bar's syllables are placed: about
+  0.3 s and 210 MB. Plays that place a verse alike (a repeat, a replay in
+  the same meter) share one placing and count once, so a verse sung on
+  every pass costs nothing more. A placing made for a play that does not
+  sing it (a bar's notes under a replay with its own row) counts too. A chart of several parts shares the
+  budget between its streams as it shares the 10,000-bar cap. The
+  examples and fixtures place at most 66 syllables; a chart just under
+  the budget parses in about 0.2 s and 165 MB.
+
+### Fixed
+
+- **Many `%` bars after a long bar no longer take seconds and
+  gigabytes.** Each `%` made its own copy of the bar it repeats, and the
+  parse then read every copy's slots again for its pushes, its pedal and
+  its words, so the cost was the bar's slots times the `%` bars: one bar
+  of 20,000 chords then 5,000 `%` (60 KB) took about 20 s and 2 GB, and
+  with groups or a melody's syllables in the bar, 2,000 `%` took 45 to
+  53 s and 4 GB. Every `%` after one written bar now shares one copy,
+  read once, as a bar played again by a repeat already was: the 60 KB
+  chart takes 0.3 to 0.5 s and about 110 MB. The parse is the same; only
+  the `%` bars after one written bar now have one `slots` array between
+  them, and so the same slot objects and the same `members` of a group
+  in it: treat them as read-only, as for repeated bars.
+- **`pedalStates` no longer reads a bar again for every time it is
+  played.** It built a new row for every played bar, reading each of its
+  slots, so a bar played many times (by `%`, a repeat or a replay) cost
+  its slots times its plays: one bar of 30,000 chords then 10,000 `%`
+  (100 KB) took 6.5 to 8 s and 3.4 GB after its 0.4 s parse. A row depends
+  only on the bar's slots, whether it is tacet and whether the pedal is
+  down coming in, so bars with the same `slots` array that come in alike
+  now share one row, read once: the same chart takes under 10 ms beyond
+  the parse. The rows are the same; only bars that share a `slots` array
+  may now share their row too: treat the rows as read-only.
+- **A long bar played in many meters no longer takes seconds.** Each
+  meter a bar was played in (by `%` bars after `time:` lines, or by its
+  section replayed under them) timed all its slots again twice, for its
+  pushes and for its words, though only the pushes and the syllables
+  need it: one bar of 48,500 chords then 128 meters each with a `%` bar
+  (99 KB) took 3.4 to 4.5 s and 210 MB. A bar's slots are now read once,
+  and a meter costs its pushes and, for a melody or syllables on its
+  notes, one plain pass: the chart takes about 0.6 s and 140 MB. The
+  parse is the same.
+- **A long melody under a long lyric row no longer takes a minute.**
+  Whether each syllable falls where the voice starts a note was found by
+  searching every note's onset, so a voice of 12,500 notes under a row of
+  25,000 syllables cost about 0.8 s in each meter the bar played in, sung
+  or not: replayed in 124 meters (102 KB) it took 97 s, and three verses
+  over the same notes in five meters 20 s. The syllables and the onsets
+  are now walked once together, with the same answers: 0.45 s and 0.15 s.
+  A verse no pass sings is still checked in each meter, since where its
+  syllables fall near a note can differ from one meter to the next; the
+  check now costs the verse's length and the notes before each of its
+  cells, so many short verses under one long bar still cost verses times
+  notes in each meter (2,400 verses under 12,500 notes in 124 meters,
+  101 KB: about 3 s, where it took 7 s).
+
+## [0.30.1] - 2026-12-15
+
+### Fixed
+
+- **A rehearsal mark sharing its cell with many words no longer takes
+  seconds to report.** The error's suggestion put each word back in its
+  place by searching all the cell's words for every token, so a 600 KB
+  cell (`| @A C "w" C "w" … |`, 100,000 chords each with its words) took
+  about 16 s; it now takes about 0.15 s, with the same error and the same
+  suggestion.
+- **A verse no pass sings is no longer kept once for every meter its bar
+  is replayed in.** A repeated bar with a 200,000-syllable verse 3 that
+  no pass sings, its section replayed in 128 meters (a 402 KB chart),
+  took 3.4 s and 2.4 GB; it now takes 0.05 s and 87 MB. When a voice
+  part sings the bar, its notes are still checked against that verse in
+  each meter, for the same warnings, but nothing is kept (2.9 s, 265 MB for
+  the same shape). The parse, and every warning, are unchanged. A verse
+  that is sung is still timed afresh in every meter it plays in (and, if
+  its row opens with `/`, for each thing it can begin holding): that is
+  the parse's result, and no limit is added for it.
+
+## [0.30.0] - 2026-12-10
+
+### Added
+
+- **`readChart(text)`: a chart read once, for several parses of it.**
+  It gives a `ChartReading` with `parse()`, the whole chart as
+  `parseChart` gives it, and `part(label, lineName?)`, one part or one
+  of its lines as `extractPart` gives it, without reading the text
+  again for each. An export that writes every part of a 15-part chart
+  asked `extractPart` fifteen times, and each call read the whole text:
+  every part from one reading takes about a fifteenth of the time. The
+  parses of one reading share what was read (lines, cells, chords,
+  credits, diagnostics), so read them and don't change them;
+  `parseChart` and `extractPart` still give values that share nothing.
+
+### Changed
+
+- **A chart of notes is parsed about three times as fast.** Two lookups
+  that every cell and every chord goes through did their whole table's
+  work each time: a cell was compared with the ten directions by
+  spelling each of them out again, twice, and a chord's Harte label
+  built every shorthand's note set again. `parseChart` on a 100 KB
+  big-band chart (15 parts, 500 bars) took 450 ms and takes 150; the
+  reading of its text, the first step, went from 370 ms to 140. What is
+  read is unchanged.
+- **Extracting a part no longer makes a voice for every singer of the
+  chart.** Each extract set up every singing part's words and kept its
+  own: with the text read again for each, 2,000 parts that each sing a
+  bar took nearly four minutes to export as MusicXML. From one reading
+  they take under half a second.
+
 ## [0.29.1] - 2026-12-02
 
 ### Changed
@@ -1118,7 +1240,10 @@ The first working release: the reference parser and printer for the
 
 - **A placeholder package that holds the `barmark` name** while the spec and parser are written.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.29.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.31.0...HEAD
+[0.31.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.30.1...barmark-v0.31.0
+[0.30.1]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.30.0...barmark-v0.30.1
+[0.30.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.29.1...barmark-v0.30.0
 [0.29.1]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.29.0...barmark-v0.29.1
 [0.29.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.28.0...barmark-v0.29.0
 [0.28.0]: https://github.com/kevinpeckham/barmark/compare/barmark-v0.27.0...barmark-v0.28.0

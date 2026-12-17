@@ -186,7 +186,7 @@ type MidiLossCode =
 type MidiLoss = { code: MidiLossCode; message: string; bar?: number };
 type MidiExportResult =
   | { ok: true; bytes: Uint8Array; diagnostics: ChartDiagnostic[]; losses: MidiLoss[] } // warnings only
-  | { ok: false; diagnostics: ChartDiagnostic[] };                                     // at least one error
+  | { ok: false; diagnostics: ChartDiagnostic[]; tooLarge?: true };                    // at least one error; tooLarge: past the limit (3.10)
 function exportMidi(text: string, options?: MidiExportOptions): MidiExportResult;
 
 type MidiImportOptions = {
@@ -197,6 +197,8 @@ type MidiImportOptions = {
   /** As sync's BuildOptions. */
   simile?: boolean;
   barsPerLine?: number;
+  /** Read the key from the chords when no key signature is kept (default false; 5.4). */
+  readKey?: boolean;
 };
 type MidiImportDiagnostic = {
   severity: "error" | "warning" | "info";
@@ -447,6 +449,20 @@ chart's MIDI is for (a guide, not an arrangement).
   heading's marker comes first.
 - **Words on a bar** (`"solo"`): a text event (0x01) on the line's
   track, at the slot they precede.
+- **Text lines** (the description, `###` notes, prose; added 2026-12-08,
+  after a round-trip review found them dropped): a text event (0x01) on
+  the conductor track, each once, at its place in play order: before the
+  first play of the bar after it; after the first play of the bar before
+  it when a heading or the chart's end comes first; at a replay's first
+  bar under a replay heading; after the played bar written before it when
+  no pass plays the bar after it. A `###` note is written without its
+  `###`, as the MusicXML export shows it (in italics there, which a text
+  event can't say): grammar 1 makes it text, the markup only its style.
+  A line a reader would see start with
+  `@` (once 5.1's hidden characters are gone) is written with a space
+  before it: a karaoke reader (and this import, 5.8) takes a
+  text event starting with `@` for a header, and the file's text events
+  for its lyrics. The import reads none of them.
 - **Lyrics:** each played syllable (`PlayedBar.lyrics`) as a lyric event
   (0x05) on the singing part's singing line's track (the chart's first
   line's when no part sings), at its onset. Several verses on one note
@@ -466,6 +482,45 @@ with no bars is `{ ok: false }` with the error "the chart has no bars to
 export", and `part` naming no declared label (matched in any case) is
 `{ ok: false }` with "no part labelled X" before the chart's own
 diagnostics, both at line 0.
+
+### 3.10 The export's limit
+
+Added 2026-12-09, after a 2 KB chart (one 1,000-slot bar `x400`) wrote
+12.8 MB with a 1.22 GB peak; revised the same day after a review found
+small charts under the first limit that still cost gigabytes or minutes.
+As `exportMusicXml` bounds the bars it writes out again
+(`MAX_WRITTEN_OUT`), `exportMidi` charges a work budget,
+`MAX_PLAYED_EVENTS` (250,000, internal, not exported, as MusicXML's is
+not), before the performance builds anything that grows with what is
+played: in `perform`'s internal `performWithin`, once the played bars and
+the track plans are known and before the tempo map, a bar at a time over
+every track. A slot a track plays costs one and one more for each pitch
+its chord or note set names; a slot the pedal's walk reads (per track)
+one; a word, syllable, rehearsal mark or section heading one and its
+length in UTF-16 units as the file writes it (a syllable's elided parts
+joined by `‿`, with its space); a bar under a rit. or accel. one for each
+beat `tempo:` counts in it (a tempo point each); a fermata one. Past the
+budget an internal `TooMuchWork` is thrown and caught at the export's
+edge, which returns `{ ok: false, tooLarge: true, diagnostics: [one error
+at line 0] }`: "the chart would play more than 250,000 notes and events
+in MIDI (its repeats, replays and jumps played out, on every track): play
+its busiest bars fewer times, or export one part".
+
+The examples cost under 1,000, the longest fixture 9,600 and the 1,000-bar
+scale chart 78,000. At the limit, measured under Node and Bun on a loaded
+machine, what the limit counts exports in 0.3 to 0.9 s: dense bars, 100
+piano parts, pedalled and swung chords at 180 to 270 MB, writing 1.6 to
+2 MB; lyrics and words of plain or non-ASCII text at 100 to 150 MB,
+writing 0.5 to 0.8 MB. Text a chart holds once (a part's name, the title,
+credits, text lines) is not counted: it is written as it is, once per
+track that carries it. Five loops were made linear so that time follows
+the charge: the fermatas merged into the tempo map in one pass, each
+lyric row's singer resolved once from labels and tracks indexed once,
+a hold's length added once to the notes it holds, and a melodic line's
+note-set scan reading each written bar's slots once (the parse shares
+them between plays). The public `perform` is unchanged and unbounded;
+its README says to use `exportMidi`, or bound the chart, for charts from
+someone else.
 
 ## 4. The performance
 
@@ -612,6 +667,24 @@ examples slot by slot.
   write C major at tick 0 by default, and a wrong key would misspell
   every chord. No key signature: no `key:` line (grammar 7: a converter
   that doesn't know leaves it out).
+- **Key read from the chords** (`readKey`, Kevin, 2026-12-09; off by
+  default). When no key signature is kept (none, or every one
+  `key-doubtful`, so a doubtful signature may be replaced by the read),
+  the import reads the key from its own chords. Sync spells no symbol
+  for a key, so the import reads first and names after: the chords are
+  named and built once with no key (into a scratch report), barmark's
+  `keyFromChart` reads that chart, and when its `home` key is sure
+  (`homeMargin` at least `KEY_SURE`, 0.1) it becomes the starting key,
+  one key at tick 0, and the chords are named and built again under it,
+  exactly as under a kept signature (a D♭ file's IV is `Gb`, not the
+  keyless `F#`); info `key-read`. Unsure, the chart is built again with
+  no key and info `key-unsure` says none was written. Only the home key
+  is written, never a key change. Sync is not asked to read (its
+  `readKey` is never passed on): it would read symbols the import named
+  with no key, and could not rename them. A file written as one line of
+  notes reads no key: the line reading hands sync a placeholder run, `C`,
+  which must not become `key: C`, and reading a key from the line's own
+  notes is out of scope; `readKey` does nothing there.
 - **Meter:** each bar's meter; a change becomes a `time:` line before
   its bar (sync's meter changes). A pickup's meter is not a change: sync
   writes the pickup's `[k/d]` itself, and the starting meter is the
@@ -990,6 +1063,8 @@ which the grammar allows.
 | `meta-invalid` | warning | a tempo, time or key signature barmark can't use |
 | `meter-mid-bar` | warning | a time signature inside a bar |
 | `key-doubtful` | warning | a key signature the notes don't fit |
+| `key-read` | info | `readKey`: the key read from the chords was written (5.4) |
+| `key-unsure` | info | `readKey`: the chords don't settle a key; none written (5.4) |
 | `harmony-from-melody` | warning | only melody streams; used anyway |
 | `track-unknown` | warning | an `options.tracks` entry matching nothing |
 | `chord-unnamed` | warning | `?` written for unnameable notes |
@@ -1033,8 +1108,11 @@ others:
   diagnostics and losses go to standard error; with chart errors nothing
   is written, as `--musicxml` behaves. The flag follows the existing
   `--musicxml` (open question 5).
-- `barmark import song.mid [--out file.chart.md] [--tracks 1,Piano]`,
-  chosen by the extension `.mid` or `.midi`. Diagnostics on standard
+- `barmark import song.mid [--out file.chart.md] [--tracks 1,Piano]
+  [--read-key]`, chosen by the extension `.mid` or `.midi`. `--read-key`
+  is the import's `readKey` (5.4); with a MusicXML score it is a usage
+  error, as `--chords` and `--tracks` are (a score keeps the key it
+  declares). Diagnostics on standard
   error as `file: bar N (track T): severity: message`, control
   characters shown as U+FFFD as `import` already does; exit 1 when the
   import produced nothing.

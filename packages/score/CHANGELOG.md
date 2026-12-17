@@ -8,6 +8,52 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- **With `chord-notes`, the grid's bars are one tab stop, moved through
+  with the arrow keys**, as in `@barmark/render`'s `<barmark-chart>`: Tab
+  reaches the grid's bars with chord symbols once and the next Tab leaves;
+  Right, Left, Down, Up, Home and End move among them; each is named by
+  its own spoken sentence. The element makes its bars one stop again after
+  each drawing of the grid. The keys, the single stop and the name come
+  from `@barmark/render`'s element code: with an older `@barmark/render`
+  the grid behaves as before, each bar with a chord symbol a tab stop.
+
+## [0.12.3] - 2026-12-16
+
+### Fixed
+
+- `<barmark-score>` with a `src` that could not be loaded drew an empty
+  box where the grid would be: the message ("Could not load …") was only
+  a tooltip and screen-reader text. The message is now the box's visible
+  text, as `<barmark-chart>` shows it since `@barmark/render` 0.28.0, and
+  is still said once.
+- `scoreCost` read a bar's slots, words and lyric syllables again for
+  every time the bar is played: one bar of 30,000 chords then 10,000 `%`
+  (100 KB) took 7 to 18 s after its 0.4 s parse, the same bar under a
+  lyric row of 20,000 syllables repeated 5,000 times about 10 s, and a bar
+  of 20,000 words repeated 5,000 times 3 to 4.4 s. Each array is now read once
+  however often it plays, and each of those takes under 50 ms beyond the
+  parse. Every chart costs the same as before, to the unit, and the same
+  charts are refused. `engraveChart` and `<barmark-score>` stop counting
+  at their budget and were not slow.
+
+## [0.12.2] - 2026-12-15
+
+### Fixed
+
+- The size check before a score is engraved (`scoreCost`, run first by
+  `engraveChart` and `<barmark-score>`) read a long heading, a bar's long
+  words or a long sung syllable again for every bar that plays it: a
+  100 KB heading or words replayed to 10,000 bars took about 20 s before
+  the chart was refused, and a 1 MB one over two minutes. Each long text
+  is now read once, and `engraveChart` stops counting at the first bar
+  past `maxCost`: the same charts refuse in under 0.2 s, parsing
+  included. The cost of every chart, and which charts are refused, are
+  unchanged.
+
+## [0.12.1] - 2026-12-09
+
+### Changed
+
 - README: the attributes table's last column is headed "What it
   does", where it was empty (barmark.dev's package page drew an empty
   table header, an accessibility finding, A18).
@@ -477,7 +523,10 @@ First release.
   needs no config; Vite 7 needs `optimizeDeps.exclude` and
   `worker.format: "es"`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.3...HEAD
+[0.12.3]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.2...score-v0.12.3
+[0.12.2]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.1...score-v0.12.2
+[0.12.1]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.0...score-v0.12.1
 [0.12.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.11.1...score-v0.12.0
 [0.11.1]: https://github.com/kevinpeckham/barmark/compare/score-v0.11.0...score-v0.11.1
 [0.11.0]: https://github.com/kevinpeckham/barmark/compare/score-v0.10.3...score-v0.11.0

@@ -99,6 +99,19 @@ function frameOf(chords: Record<string, unknown>): number | null {
 	return typeof f === "number" && Number.isFinite(f) && f > 0 ? f : null;
 }
 
+/**
+ * The valid runs as given, in seconds, neither settled nor cut: what the
+ * key read takes. Reports nothing (`symbolRuns` reports the same runs).
+ */
+export function givenRuns(
+	chords: unknown,
+): { start: Seconds; end: Seconds; text: string; kind: "label" | "symbol" }[] {
+	if (!isRecord(chords) || !Array.isArray(chords.runs)) return [];
+	const frame = frameOf(chords);
+	if (frame === null) return [];
+	return (chords.runs as unknown[]).flatMap((v, i) => readRun(v, frame, i) ?? []);
+}
+
 type Reader = { items: Item[]; invalid: number; unknown: Set<string> };
 
 /** The key in force at a time, and the times (sorted) at which a key change starts. */

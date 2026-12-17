@@ -4,6 +4,7 @@
  * break a beam.
  */
 import type { Meter } from "barmark";
+import { most } from "./arrays.js";
 import { barLength, beatLength, type Frac, halved, type NoteValue } from "./rhythm.js";
 
 export type Beam = "begin" | "continue" | "end" | "forward hook" | "backward hook";
@@ -70,7 +71,7 @@ function level(run: number[], depth: number, values: Beamed[], out: Beam[][]): v
 export function beamsOf(values: Beamed[], meter: Meter): Beam[][] {
 	const out: Beam[][] = values.map(() => []);
 	for (const run of runs(values, groups(values, meter))) {
-		const deepest = Math.max(...run.map((i) => levelOf(values[i])));
+		const deepest = most(run.map((i) => levelOf(values[i])));
 		for (let depth = 1; depth <= deepest; depth++) level(run, depth, values, out);
 	}
 	return out;

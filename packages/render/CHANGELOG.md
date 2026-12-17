@@ -8,9 +8,144 @@ package uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- **With `chord-notes`, a chart's bars are one tab stop, moved through with
+  the arrow keys.** In `<barmark-chart chord-notes>` (and `<barmark-score>`'s
+  grid) every bar holding a chord symbol was a tab stop of its own, so a
+  60-bar chart took 60 presses of Tab to get past. Now the chart is one
+  stop (a roving `tabindex`, set by the element's script): Tab lands on its
+  first such bar, or the one that last had focus, and the next Tab leaves
+  the chart. Inside it, Right and Left go to the next and previous bar with
+  a chord symbol, across rows and sections; Down and Up to the nearest one
+  on the line below or above, as drawn (a wrapped row's next line, a
+  system's next part); Home and End to the first and last. At an end
+  nothing moves and the key is left to the page; with Ctrl, Alt, Meta or
+  Shift held the keys are not the chart's. A click or tap on a bar makes it
+  the stop. This holds through every redraw and for a chart drawn on the
+  server that the element takes over, and stops when `chord-notes` is
+  removed. The static HTML from `renderChart`, with no script, is
+  unchanged: there each such bar is still a tab stop, so all stay
+  reachable. The notes box, the label on hover, Escape and print are
+  unchanged, and so is everything about a chart without `chord-notes`.
+  With a screen reader in browse mode (NVDA, JAWS), which keeps the arrow
+  keys for reading, Tab now reaches one bar and the others' notes need the
+  reader's focus mode; this was not tried with a real screen reader.
+- **Each bar that takes focus with chord notes is named.** It was a group
+  with no name; it is now named by its own spoken sentence
+  (`aria-labelledby`, pointing at the bar's `.bm-sr` text, which takes an
+  id beside the description's), and still described by its notes, so
+  focus on it reads as "bar 9: A seven sus four", a group, with the notes
+  as its description. Checked in Chromium's accessibility tree; no real
+  screen reader was used.
+
+## [0.28.1] - 2026-12-16
+
+### Fixed
+
+- **A chart of parts whose long bar is played many times draws quickly.**
+  Each played bar compared its parts' slots by writing them out as text,
+  once a play, so 1,500 slots in each of two parts' lines repeated 3,333
+  times (21 KB) took 4 to 10 s in `renderChartUnwrapped`, 4,000 slots
+  repeated 2,500 times (56 KB) 15 to 25 s, and 15,000 (210 KB) more than
+  two minutes in `@barmark/score`'s `renderScoreHtml`. Now 0.1 to 0.2 s,
+  0.3 s and 0.7 s. A tutti `%` in a chart of 100 parts (250 KB) drew in
+  24 s and 1 GB, now 6 to 8 s and about 500 MB, most of it the parse. Every drawing is
+  unchanged.
+
+## [0.28.0] - 2026-12-15
+
+### Changed
+
+- **A chart too large to draw is refused.** The renderer lays out and
+  draws every replay, repeat and `%` in full, so a short chart could ask
+  for hundreds of millions of characters: 5,000 chords replayed 2,000
+  times (20 KB) wrote 471 million in 22 s, and 10,000 text lines replayed
+  9,999 times (70 KB) had not finished after two minutes. Two budgets
+  now bound it.
+  `layoutChart` weighs each section as it lays it out (its items, cells,
+  slots and verse lines, and the characters of text they hold) and stops
+  past 4,000,000 (`MAX_LAID`), returning a model with `tooLarge: true` and
+  no blocks or diagrams; the renderer counts its markup as it draws each
+  section, line, bar, slot and chord's notes, checks a row's filler beside
+  a wider row before making it, and stops past 60,000,000 characters: a
+  note set of 1,000 notes then 5,000 `%` (23 KB) wrote 280 million
+  characters in 3.5 s and 1.1 GB, and is now refused in 0.8 s and 160 MB. A replay now shares its
+  section's syllables, placed once, as it shares its slots: 16,000
+  syllables replayed 9,999 times (96 KB) took 4.0 s and 2.4 GB in
+  `layoutChart`, now 0.2 s and 110 MB. Past either budget,
+  `renderChart`, `renderChartUnwrapped`, `<barmark-chart>` and
+  `<barmark-score>`'s grid draw the chart's title (shortened past 64
+  characters) and one line in the error style: "This chart is too large
+  to draw: with every replay, repeat and % written out, it is too long to
+  show." Both refusals take under a second on the charts above. A chart
+  just under the limit still costs what it costs on main: the most found
+  under 100 KB, with every option on, is 1,000 lines of `中` replayed
+  1,600 times (12 KB), 0.7 s and 630 MB (text outside Latin-1 makes the
+  whole string two bytes a character, 120 MB for 60 million).
+  Ordinary charts draw as before, byte for byte: the parser's own bar
+  limit stops a written chart long before the model's budget (15 parts
+  at that limit weigh 1.0 million, a part with words and two verses
+  72,000), and 10,000 bars of four chords with words and two verses draw
+  26 million characters with every option on. A chart of 15 parts draws
+  up to about 7,500 bars of four chords (2,200 with every option on).
+- **The message shown in place of a chart is now visible.** It was only
+  the line's tooltip and its spoken text, in an empty box; it is now the
+  line's text, spoken once. This also shows `<barmark-chart>`'s "Could
+  not load …" message, which had the same empty box.
+- **`layoutChart` no longer throws on a chart of 800,000 lines** (a stack
+  overflow: each section's widest row was found with a spread into
+  `Math.max`); nor does `renderChart` with `columns: "row"`, nor
+  `<barmark-chart>` reading such a chart from its script.
+- **An unreadable slot's text is drawn shortened past 64 characters**: its
+  first 64 and "…", in the bar and in each `%` or replay that copies it,
+  and in what a screen reader says; its message (the tooltip, and the
+  error said after the bar) past 256. Each copy drew the whole text again,
+  so a chart of 130 KB (a token of 100,000 characters, then 5,000 `| % |`
+  bars) asked for a billion characters of HTML, 1.1 s and 2.5 GB; it now
+  writes 2.7 MB in 0.2 s. A real chord or note set is far shorter and
+  draws as before; `layoutChart` keeps the text and the message whole.
+- **A line with an error is drawn shortened past 1,024 characters**, its
+  messages together too, in the box, its tooltip and what is said: each
+  replay drew it whole, and a 150 KB chart (a line of 125,000 characters
+  with an empty bar, replayed 5,000 times) ran out of 4 GB; it now writes
+  19 MB in 0.3 s. The longest bar line in barmark's own charts is 287
+  characters.
+### Fixed
+
+- **A row finds its own bars and its section by search.** Each row read
+  every section of the chart, and each replay of a section read every
+  pass of its lines. A chart of 10,000 sections over 80,000 rows took
+  4.7 s in `layoutChart` with `barNumbers: "played"`, now 2.1 s, most of
+  it reading the chart; a section with words replayed 4,000 times took
+  1.4 s, now 0.1 s.
+- **Guitar diagrams read a replayed or repeated bar's chords once**. A
+  bar of 100,000 chords replayed 2,000 times
+  took 118 s and 625 MB in `layoutChart` with `chordDiagrams: "guitar"`; it
+  now takes 1.1 s, most of it reading the chart. A written `%` is still
+  read each time (the parser gives each its own copy of the bar): 20,000
+  chords then 5,000 `| % |` take over 30 s, as on main.
+
+## [0.27.1] - 2026-12-09
+
+### Changed
+
 - README: the Options and attributes table's last column is headed "What it
   does", where it was empty (barmark.dev's package page drew an empty
   table header, an accessibility finding, A18).
+
+### Fixed
+
+- **A chart that scrolls sideways can be reached and scrolled from the
+  keyboard** (accessibility audit A3, WCAG 2.1.1). Where `<barmark-chart>`
+  still scrolls inside its box (a system wider than the box, or a browser
+  without the wrap's CSS features), the chart becomes a tab stop named
+  after its title, "Amazing Grace, chord chart" ("Chord chart" without
+  one), described as "scrolls sideways", for as long as it scrolls. A
+  chart that stops scrolling while it has the focus keeps it, out of the
+  tab order, until it loses it. A chart that fits is not a tab stop and is
+  not named, and the markup `renderChart` writes is unchanged. A bar with
+  the focus keeps it through a new drawing whether or not the chart
+  scrolls before or after. `<barmark-score>`'s grid view is its own
+  element and does not do this yet.
 
 ## [0.27.0] - 2026-12-07
 
@@ -915,7 +1050,10 @@ that needs no script or as the `<barmark-chart>` web component. Requires
   zoom without sideways scrolling, the element renders and re-renders, and
   a screen reader hears "bar 9: D". Run them with `bun run test:browser`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.27.0...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.28.1...HEAD
+[0.28.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.28.0...render-v0.28.1
+[0.28.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.27.1...render-v0.28.0
+[0.27.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.27.0...render-v0.27.1
 [0.27.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.26.1...render-v0.27.0
 [0.26.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.26.0...render-v0.26.1
 [0.26.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.25.0...render-v0.26.0

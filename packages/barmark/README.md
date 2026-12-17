@@ -49,6 +49,7 @@ import {
 	printParsed,
 	printPart,
 	projectPart,
+	readChart,
 	spellPitch,
 	transposeChart,
 } from "barmark";
@@ -108,6 +109,21 @@ printPart(text, "Pno"); // the same as text: tacet bars written N.C.
 projectPart(chart.lines, chart.parts, "Pno"); // one part's lines
 ```
 
+For more than one of these from the same text, read it once:
+
+```ts
+const reading = readChart(text); // the text read once
+reading.parse(); // what parseChart(text) gives
+reading.part("Pno"); // what extractPart(text, "Pno") gives
+reading.part("Pno", "LH"); // and a line of it (below)
+```
+
+Each call gives a new parse, and none reads the text again: writing
+every part of a 15-part chart this way takes about a fifteenth of the
+time. The parses of one reading share what was read (lines, cells,
+chords, credits, diagnostics), so read them and don't change them;
+`parseChart` and `extractPart` still give values that share nothing.
+
 A part can also write up to four **lines** that play together, a
 pianist's two hands (grammar 7.6), and name its instrument and clef
 (7.3):
@@ -128,7 +144,7 @@ sets only. `+` presses the sustain pedal and `*` lifts it (2.9);
 ```ts
 chart.bars[0].parts[0].lines; // [{ name: "RH", line, slots }, { name: "LH", … }]
 extractPart(text, "Pno", "LH"); // one line alone, resting where it isn't written
-pedalStates(chart.bars); // whether the pedal is down after each slot
+pedalStates(chart.bars); // whether the pedal is down after each slot (bars alike share a row: read-only)
 ```
 
 `printChart` sorts a system into score order and lines up its pipes.
@@ -220,6 +236,14 @@ an object. It has two kinds of field:
     number).
 - **`diagnostics`:** every error and warning, with its line. `parseChart`
   never throws; a chart with errors still parses what it can.
+
+**Limits.** Playing a chart out stops at 10,000 played bars
+(`MAX_EXPANDED_BARS`) and at 1,000,000 placed syllables
+(`MAX_PLACED_SYLLABLES`: a verse is placed once for each meter and hold it
+is sung in), each divided evenly between a chart's parts and their lines.
+Past either, the parse keeps the bars played so far and adds one error,
+"expansion stopped …", on the line where play stopped. Repeats that play
+too often and directive lines applied too often stop it the same way.
 
 The parse is tens to hundreds of times the size of the text, a few
 kilobytes for each bar played: a 700-byte song whose repeats and replays

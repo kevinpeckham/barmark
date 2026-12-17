@@ -44,6 +44,8 @@ export type Performance = {
 	tempos: { at: Quarters; qpm: number }[];
 	keys: { at: Quarters; key: Key }[];
 	markers: { at: Quarters; text: string }[];
+	/** The chart's text lines (the description, notes and prose), each once, at its place in play order. */
+	texts: { at: Quarters; text: string }[];
 	tracks: PerformedTrack[];
 	end: Quarters;
 	losses: MidiLoss[];

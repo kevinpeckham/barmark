@@ -180,8 +180,8 @@ function roundBeat<A>(
 	for (const { tick, attacks } of items) {
 		const point = nearestPoint(tick, beat, n, last);
 		const held = placed.at(-1);
-		if (point === n) carry.push(...attacks);
-		else if (held?.point === point) held.attacks.push(...attacks);
+		if (point === n) for (const a of attacks) carry.push(a);
+		else if (held?.point === point) for (const a of attacks) held.attacks.push(a);
 		else placed.push({ point, attacks: [...attacks] });
 	}
 	return { ...reduce(placed, n, divisions), carry, rounded: true };

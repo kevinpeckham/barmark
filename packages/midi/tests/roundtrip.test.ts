@@ -14,6 +14,27 @@ describe("round trip", () => {
 		}
 	});
 
+	test("text lines in the file change nothing the import writes", () => {
+		const bare = "## Verse\n| C | G |\n\n## Chorus\n| D |\n\n## Verse\n";
+		const texts =
+			"A slow one.\n## Verse\nsoftly\n| C | G |\nend\n\n## Chorus\n| D |\n\n## Verse\n@home\n";
+		expect(throughMidi(texts)).toBe(throughMidi(bare));
+	});
+
+	// The import drops hidden characters before it looks for a karaoke header's `@`,
+	// so a text line whose `@` follows one is a header to it too.
+	test.each([
+		["a zero-width space", "\u200b"],
+		["a bidi embedding", "\u202a"],
+		["a control character", "\u0001"],
+	])("a text line whose @ follows %s is no karaoke header", (_name, hidden) => {
+		expect(throughMidi(`${hidden}@home\n| C | G |\nfoot text\n`)).toBe(throughMidi("| C | G |\n"));
+	});
+
+	test("an escaped text line whose @ follows a byte order mark is no karaoke header: a UTF-8 reader drops the mark", () => {
+		expect(throughMidi("\\\ufeff@home\n| C | G |\nfoot text\n")).toBe(throughMidi("| C | G |\n"));
+	});
+
 	test("every chart sounds the same on every beat", () => {
 		const charts: [string, string][] = [["at a glance", AT_A_GLANCE], ...corpus()];
 		const misses: string[] = [];

@@ -91,25 +91,21 @@ function chartTooLong(chartSeconds: number, recordingSeconds: number): Refused {
 }
 
 /**
- * The chart's played bars placed in the recording by the warping alone:
- * the app's `alignChartPath`. In order: `invalid-input` (`field: "bars"`)
- * when the bar seconds do not sum to a finite length, the render's chroma
- * frames from the bar seconds (`too-short` when it or the recording has none), `too-long`
- * when the step table's cells, (chart frames + 1) × (recording frames + 1),
- * exceed `DTW_MAX_CELLS`, and `chart-too-long` when the chart's seconds are
- * more than twice the recording's, all before any render or allocation;
- * then the step table, the streamed render into its
- * chromagram, the right chart's warping (`chart-too-long` when no path
- * fits: the chart runs more than twice the recording), the tritone control
- * on the same table, and the bar starts mapped through the path.
- * `features` is a record `readFeatures` accepted; the render runs at its
- * rate. `repair` is null and `barStarts` the path's own.
+ * `alignPath`'s refusals that the bar seconds alone decide, in its order,
+ * or null when none holds: `invalid-input` (`field: "bars"`) when the bar
+ * seconds do not sum to a finite length, the render's chroma frames from
+ * the bar seconds (`too-short` when it or the recording has none),
+ * `too-long` when the step table's cells, (chart frames + 1) × (recording
+ * frames + 1), exceed `DTW_MAX_CELLS`, and `chart-too-long` when the
+ * chart's seconds are more than twice the recording's. `alignChart` asks
+ * this before it builds any pad, so a chart that cannot fit costs its
+ * bars, not its slots.
  */
-export function alignPath(
-	bars: PadBar[],
+export function pathRefusal(
+	bars: readonly { seconds: number }[],
 	features: Features,
 	s: Settings,
-): Ok<PathResult> | Refused {
+): Refused | null {
 	const rate = features.sampleRate;
 	const length = renderLength(bars, rate);
 	// A bar of non-finite seconds makes the length NaN or ∞, which every comparison below lets by.
@@ -139,6 +135,30 @@ export function alignPath(
 	// The warping's steps let the chart run at most twice the recording's speed, so a chart more
 	// than twice as long has no path: refused here, before hours of it are rendered.
 	if (length / rate > 2 * features.duration) return chartTooLong(length / rate, features.duration);
+	return null;
+}
+
+/**
+ * The chart's played bars placed in the recording by the warping alone:
+ * the app's `alignChartPath`. In order: `pathRefusal` (all before any
+ * render or allocation); then the step table, the streamed render into its
+ * chromagram, the right chart's warping (`chart-too-long` when no path
+ * fits: the chart runs more than twice the recording), the tritone control
+ * on the same table, and the bar starts mapped through the path.
+ * `features` is a record `readFeatures` accepted; the render runs at its
+ * rate. `repair` is null and `barStarts` the path's own.
+ */
+export function alignPath(
+	bars: PadBar[],
+	features: Features,
+	s: Settings,
+): Ok<PathResult> | Refused {
+	const refusedEarly = pathRefusal(bars, features, s);
+	if (refusedEarly !== null) return refusedEarly;
+	const rate = features.sampleRate;
+	const length = renderLength(bars, rate);
+	const n = chromaFrameCount(length, rate);
+	const m = features.frames;
 	const steps = dtwTable(n, m);
 	const stream = chromaStream(rate, length);
 	const { barStarts } = renderChartPads(bars, rate, (chunk) => stream.push(chunk));

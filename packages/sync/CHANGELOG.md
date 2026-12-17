@@ -6,6 +6,20 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
+### Added
+
+- **`readKey`: the key read from the chords.** A new build option, off by
+  default. When the input gives no usable key and no key change, the
+  builder reads the home key from the chord runs (barmark's
+  `keyFromChords`, in the recording's seconds) and writes it as `key:`
+  when the read is sure (its margin at least `KEY_SURE`, 0.1), spelling
+  the chords for it as for a key you pass. Two new info diagnostics say
+  what happened: `key-read` names the key and its margin, and
+  `key-unsure` names the likeliest key and its runner-up when nothing is
+  written. A key you give always wins. Requires `barmark` 0.29.0.
+
 ## [0.4.6] - 2026-12-02
 
 ### Changed
@@ -138,7 +152,8 @@ exports: `keyFromText`, `conventionalKey`, `printKey`, `spellPitch`).
   times the runs' own confidence; `?` is 0), and the confidences the input
   gave for `key`, `meter`, `tempo` and `sections`. The shape may change.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.6...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/sync-v0.5.0...HEAD
+[0.5.0]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.6...sync-v0.5.0
 [0.4.6]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.5...sync-v0.4.6
 [0.4.5]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.4...sync-v0.4.5
 [0.4.4]: https://github.com/kevinpeckham/barmark/compare/sync-v0.4.3...sync-v0.4.4

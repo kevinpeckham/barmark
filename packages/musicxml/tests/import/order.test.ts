@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Losses } from "../../src/import/losses.js";
-import { playedOrder } from "../../src/import/order.js";
+import { playedOrder, reachedBars } from "../../src/import/order.js";
 import { readScore } from "../../src/import/read.js";
 import { parseXml } from "../../src/import/tree.js";
 import { exportMusicXml } from "../../src/index.js";
@@ -8,12 +8,12 @@ import { corpus } from "../charts.js";
 import { play } from "../play.js";
 import { attributes, measure, measuresOf, note, xml } from "./helpers.js";
 
-/** The written bar numbers a part's measures play, in played order. */
+/** The page numbers (`text`) of the measures a part plays, in played order. */
 function shownInOrder(text: string, part: number): number[] {
 	const root = parseXml(text);
 	const score = root ? readScore(root, new Losses()) : null;
 	const measures = score?.parts[part]?.measures ?? [];
-	return (playedOrder(measures) ?? []).map((i) => Number(measures[i]?.written));
+	return (playedOrder(measures) ?? []).map((i) => Number(measures[i]?.shown));
 }
 
 describe("played order", () => {
@@ -42,6 +42,31 @@ describe("played order", () => {
 			xml`${measure(1, attributes("<divisions>1</divisions>") + bar)}${measure(2, segno + bar)}${measure(3, `${bar}<sound dalsegno="segno"/>`)}`,
 		);
 		expect(playedOrder(ms)).toEqual([0, 1, 2, 1, 2]);
+	});
+});
+
+describe("the bars play reaches, for the self-check", () => {
+	// A vamp played a hundred times runs past the played order's cap (64 bars
+	// here), but the walk for the self-check goes on to barmark's own cap and
+	// still finds the bar after the D.C. al Fine, which never plays.
+	const bar = note("C", 4, 4);
+	const vamp = (...rest: string[]) =>
+		measuresOf(
+			xml`${[
+				`${attributes("<divisions>1</divisions>")}<barline location="left"><repeat direction="forward"/></barline>${bar}<barline location="right"><repeat direction="backward" times="100"/></barline>`,
+				...rest,
+			]
+				.map((b, i) => measure(i + 1, b))
+				.join("")}`,
+		);
+	test("past the played order's cap, a bar no pass plays is still found", () => {
+		const ms = vamp(`${bar}<sound fine="yes"/>`, `${bar}<sound dacapo="yes"/>`, bar);
+		expect(playedOrder(ms)).toBeNull();
+		expect(reachedBars(ms)).toEqual(new Set([0, 1, 2]));
+	});
+	test("past barmark's own cap too, nothing is known", () => {
+		const ms = vamp(bar).map((m, i) => (i === 0 ? { ...m, repeatEnd: { times: 20_000 } } : m));
+		expect(reachedBars(ms)).toBeNull();
 	});
 });
 

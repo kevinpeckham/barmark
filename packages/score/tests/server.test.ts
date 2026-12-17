@@ -37,6 +37,17 @@ describe("renderScoreHtml", () => {
 		expect(inner.querySelector(".bms-score")).toBeNull();
 	});
 
+	test("a chart too large to draw shows render's message in the grid", () => {
+		// 5,000 chords replayed 2,000 times: past @barmark/render's budget.
+		const big = `# Big\n## A\n| ${"C ".repeat(5000)}|\n${"## A\n".repeat(2000)}`;
+		const { inner } = parse(renderScoreHtml(big));
+		expect(inner.querySelector(".bms-grid")?.innerHTML).toBe(renderChartUnwrapped(big));
+		expect(inner.querySelector(".bm-error code")?.textContent).toStartWith(
+			"This chart is too large to draw",
+		);
+		expect(inner.querySelectorAll(".bm-bar")).toHaveLength(0);
+	});
+
 	test('switch: false writes switch="off" on the element only', () => {
 		const html = renderScoreHtml(chart, { switch: false });
 		expect(html).toMatch(/^<barmark-score[^>]* switch="off">/);

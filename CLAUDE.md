@@ -68,7 +68,8 @@ Fallow, CI, Swamp), the grammar, `examples/`, the scripts and FINDINGS.md.
   - `src/chords/`: chord symbols, note sets, intervals, Harte labels
   - `src/chart/`: the chart reader (`document.ts`, `barLine.ts`,
     `directives.ts`), play-order expansion (`expand.ts`), `parseChart`
-    (`parse.ts`), the canonical printer (`print.ts`) and the key read
+    (`parse.ts`; `readChart` there reads a chart once for its whole parse
+    and each part's), the canonical printer (`print.ts`) and the key read
     from chords (`keyFromChords.ts`: `keyFromChords` and `keyFromChart`,
     a port of Stem Shovel's rule, the app's arithmetic in the app's order)
   - `tests/`: `bun test`; `tests/chart/fixtures.ts` reads the spec's own
@@ -307,6 +308,18 @@ Fallow, CI, Swamp), the grammar, `examples/`, the scripts and FINDINGS.md.
   `index.html` (`scripts/score-dorico-page.ts`, tested in
   `packages/score/tests/score-dorico-page.test.ts`); advice for a person,
   not a gate; VM only, never in CI
+- `scripts/dorico-roundtrip.ts [--keep] [name…]`: what survives a chart's
+  round trip through Dorico: the examples, the lead sheet and the small
+  charts in `scripts/dorico-roundtrip-charts.ts` exported, opened and
+  exported again by Dorico (mac-bench `dorico --export musicxml`, the
+  dialog's timing failure tried up to three times), imported and compared
+  with the chart, the played bars aligned first
+  (`scripts/dorico-roundtrip-align.ts`), chords by meaning, marks by the
+  bar they act on (`scripts/dorico-roundtrip-compare.ts` and `-items.ts`,
+  tested in `packages/musicxml/tests/dorico-roundtrip-*.test.ts`), Dorico's
+  known behaviours named and our own round trip's losses marked; the
+  Dorico scripts share `scripts/dorico-run.ts`; advice for a person, not
+  a gate; VM only, never in CI
 - `examples/`: real charts, each parsing cleanly and printing unchanged
   (Peaceful Dreams; Morning Song, the several-parts example the tests read)
 - `site/`: barmark.dev (SvelteKit, UnoCSS, prerendered). **Not a workspace
@@ -318,6 +331,11 @@ Fallow, CI, Swamp), the grammar, `examples/`, the scripts and FINDINGS.md.
 - `scripts/test-shard.ts <n>`: one of the four shards of `bun test` that
   CI runs as parallel jobs; a new package must be
   added to its `SHARDS` (every shard fails until it is)
+- `scripts/ci-apt-sources.sh`: CI only, run with `sudo` before a job's
+  first `apt-get install` or `playwright install --with-deps`: writes the
+  Ubuntu package source again on a hosted runner that started with an empty
+  one (actions/runner-images#15501; a test holds every such job to it);
+  to be removed when that is fixed (FINDINGS, 2026-12-11)
 - `scripts/ci-passed.ts [--wait <minutes>] [--json] [<commit>]`: did CI
   pass on this exact commit (the `ci` run its push to `main` started, every
   job but `site-versions` and `workflow-lint`)? A release does not run the

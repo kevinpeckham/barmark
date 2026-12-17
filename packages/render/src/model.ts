@@ -54,6 +54,10 @@ type Context = {
 	written: Map<number, Group>;
 	/** The played bars of each line, by the line they are written on: in a chart of several parts, each part's own. */
 	bars: Map<number, DrawnBar[]>;
+	/** Each line's first bar for each written number among all its bars (`firstByWritten`), by line number, worked out when first asked. */
+	firsts: Map<number, Map<number, PlayedBar>>;
+	/** The parser's section occurrences, by their heading's line number, in order. */
+	sections: Map<number, SectionOccurrence[]>;
 	/** Each bar line's first written number, by its line number (`playedStarts`); none for a row no pass plays. */
 	starts: Map<number, number>;
 	/** The beat a tempo counts at each directive line, by its line number. */
@@ -111,20 +115,49 @@ export const meloffChanged = (model: ChartModel) => meloffModels.has(model);
 /** A played bar as drawn: `perPart` marks a tutti bar its parts play differently. */
 type DrawnBar = PlayedBar & { perPart?: true };
 
-/** Whether a tutti bar's parts play different slots, as `%` or `/` on a tutti line can. */
-const playedApart = (b: PlayedBar, line: number) => {
-	const own = (b.parts ?? []).filter((p) => p?.line === line).map((p) => JSON.stringify(p?.slots));
-	return new Set(own).size > 1;
+/** Pairs of slots arrays compared, by the first: whether they write the same text. */
+type Compared = Map<Slot[], Map<Slot[], boolean>>;
+
+/** Whether two slots arrays write the same text: holding the same slots, without reading them; each pair once. */
+function alike(a: Slot[], b: Slot[], seen: Compared): boolean {
+	let known = seen.get(a);
+	if (!known) {
+		known = new Map();
+		seen.set(a, known);
+	}
+	let same = known.get(b);
+	if (same === undefined) {
+		same = !!a && !!b && a.length === b.length;
+		for (let i = 0; same && i < a.length; i++) same = a[i] === b[i];
+		same ||= JSON.stringify(a) === JSON.stringify(b);
+		known.set(b, same);
+	}
+	return same;
+}
+
+/**
+ * Whether a tutti bar's parts play different slots, as `%` or `/` on a tutti line can.
+ * A bar played again has the same slots arrays, so a pair is compared once, and a `%`
+ * copies the same slots into each part's array, so it writes no text.
+ */
+const playedApart = (b: PlayedBar, line: number, seen: Compared) => {
+	let first: { slots: Slot[] } | undefined;
+	for (const p of b.parts ?? [])
+		if (p?.line === line) {
+			if (!first) first = p;
+			else if (!alike(first.slots, p.slots, seen)) return true;
+		}
+	return false;
 };
 
 /** What each line written plays in a bar: each part's share, or each of its lines' (barmark's grammar 7.4, 7.6). */
 const sharesOf = (b: PlayedBar): (PartBar | LineBar)[] =>
 	b.lines ?? (b.parts ?? []).flatMap((p): (PartBar | LineBar)[] => p?.lines ?? [p]);
 
-/** Played bars grouped by their line, in play order: each line then finds its own without reading every bar. */
-function indexByLine(bars: DrawnBar[]): Map<number, DrawnBar[]> {
-	const out = new Map<number, DrawnBar[]>();
-	for (const b of bars) {
+/** Played bars, or section occurrences, grouped by their line, in order: each line then finds its own without reading them all. */
+function indexByLine<T extends { line: number }>(items: T[]): Map<number, T[]> {
+	const out = new Map<number, T[]>();
+	for (const b of items) {
 		const list = out.get(b.line);
 		if (list) list.push(b);
 		else out.set(b.line, [b]);
@@ -150,13 +183,14 @@ function playedStarts(lines: Line[], bars: Map<number, DrawnBar[]>): Map<number,
 function barsByLine(parse: ChartParse): DrawnBar[] {
 	if (parse.parts.length < 2 && !parse.parts.some((p) => p.lines)) return parse.bars;
 	const seen = new Set<string>();
+	const compared: Compared = new Map();
 	return parse.bars.flatMap((b) =>
 		sharesOf(b).flatMap((p) => {
 			const key = `${b.index}:${p?.line}`;
 			if (!p || seen.has(key)) return [];
 			seen.add(key);
 			const { words: _w, parts: _p, tacet: _t, lines: _l, ...shared } = b;
-			const apart = playedApart(b, p.line) ? { perPart: true as const } : {};
+			const apart = playedApart(b, p.line, compared) ? { perPart: true as const } : {};
 			return [
 				{ ...shared, ...apart, line: p.line, slots: p.slots, ...(p.words && { words: p.words }) },
 			];
@@ -179,7 +213,41 @@ function parseFor(text: string, part: string | undefined): ChartParse {
 	return { ...whole, diagnostics: [missing, ...whole.diagnostics] };
 }
 
-export function layoutChart(text: string, options: LayoutOptions = {}): ChartModel {
+/**
+ * The most a chart's model may weigh (`weightOf`): its items, cells and slots
+ * and the characters of text they hold, every replay's laid out. The layout
+ * stops past it, so a short chart that replays many lines many times is not
+ * built in full (see FINDINGS, "The renderer drew every replay in full").
+ */
+export const MAX_LAID = 4_000_000;
+
+export const layoutChart = (text: string, options: LayoutOptions = {}): ChartModel =>
+	layoutWithin(text, options, MAX_LAID)[0];
+
+/** What a row weighs: itself, each cell, slot and verse's line in a cell; a line with an error, its text. */
+function rowWeight(r: RowItem | ErrorItem): number {
+	if (r.kind === "error") return 1 + r.source.length;
+	const verses = (r.verses?.length ?? 0) + (r.lyrics?.length ?? 0);
+	return r.cells.reduce((n, c) => n + 1 + verses + (c.kind === "slots" ? c.slots.length : 0), 1);
+}
+
+/** What a laid-out section weighs: its heading, and each item's weight with the text it holds. */
+export function weightOf(b: SectionBlock): number {
+	let n = 1 + (b.heading?.length ?? 0);
+	for (const i of b.items)
+		if (i.kind === "text") n += 1 + i.text.length;
+		else if (i.kind === "system")
+			for (const p of i.rows) n += p.label.length + p.name.length + rowWeight(p.row);
+		else n += i.kind === "directive" ? 1 : rowWeight(i);
+	return n;
+}
+
+/** `layoutChart`, stopping once the sections laid out weigh more than `limit`; and what they weighed. */
+export function layoutWithin(
+	text: string,
+	options: LayoutOptions,
+	limit: number,
+): [ChartModel, number] {
 	const parse = parseFor(text, options.part);
 	const { header, body } = splitHeader(parse.lines);
 	const groups = groupLines(body);
@@ -190,6 +258,8 @@ export function layoutChart(text: string, options: LayoutOptions = {}): ChartMod
 		...errorsByLine(parse),
 		written: new Map(groups.flatMap((g) => (g.heading ? [[g.heading.line, g] as const] : []))),
 		bars,
+		firsts: new Map(),
+		sections: indexByLine(parse.sections),
 		starts: playedStarts(parse.lines, bars),
 		beats: tempoBeats(parse.lines),
 		melody: options.melody !== false,
@@ -198,7 +268,14 @@ export function layoutChart(text: string, options: LayoutOptions = {}): ChartMod
 		numbering: options.barNumbers === "played" ? numberingOf(parse) : null,
 		pageShift: 0,
 	};
-	const blocks = groups.map((g) => layoutGroup(g, ctx));
+	const blocks: SectionBlock[] = [];
+	let weight = 0;
+	for (const g of groups) {
+		const block = layoutGroup(g, ctx);
+		weight += weightOf(block);
+		blocks.push(block);
+		if (weight > limit) break;
+	}
 	// A chart that writes its own rehearsal marks keeps them alone: letters beside them would mark each place twice.
 	if (options.rehearsalLetters && !parse.bars.some((b) => b.rehearsal !== undefined))
 		letterBlocks(blocks);
@@ -211,10 +288,12 @@ export function layoutChart(text: string, options: LayoutOptions = {}): ChartMod
 		tempoBeat: headerBeat(parse.lines, ctx.beats),
 		blocks,
 		diagnostics: parse.diagnostics,
-		diagrams: options.chordDiagrams === "guitar" ? chartDiagrams(blocks, parse) : [],
+		diagrams:
+			options.chordDiagrams === "guitar" && weight <= limit ? chartDiagrams(blocks, parse) : [],
 	};
 	if (ctx.changed) meloffModels.add(model);
-	return model;
+	// Past the budget nothing of the chart is drawn but its title.
+	return [weight > limit ? { ...model, blocks: [], diagrams: [], tooLarge: true } : model, weight];
 }
 
 /** The beat the header's tempo counts: its directives' (they share the next bar line), or the default. */
@@ -300,9 +379,13 @@ function groupLines(lines: Line[]): Group[] {
 /** What a section's rows add to their written numbers: the parser counts the bars on the page, a replay's going on from the count (barmark's grammar A.7). */
 const pageShiftOf = (h: SectionLine | null) => h?.pageShift ?? 0;
 
+/** The heading's first section occurrence, the one its rows draw: none for a section no pass plays. */
+const occurrenceOf = (h: SectionLine | null, ctx: Context) =>
+	h ? ctx.sections.get(h.line)?.[0] : undefined;
+
 function layoutGroup(group: Group, ctx: Context): SectionBlock {
 	const h = group.heading;
-	const occurrence = h ? ctx.parse.sections.find((s) => s.line === h.line) : undefined;
+	const occurrence = occurrenceOf(h, ctx);
 	// A heading with an error is drawn as written, like any line with an error.
 	const broken = h !== null && ctx.errors.has(h.line);
 	const written = occurrence?.replayOf != null ? ctx.written.get(occurrence.replayOf) : undefined;
@@ -375,8 +458,8 @@ function substituteText(items: BlockItem[], own: BlockItem[]): BlockItem[] {
 		out.findLastIndex((i) => i.kind === "row" || i.kind === "system"),
 		out.findLastIndex((i) => i.kind === "text"),
 	);
-	out.splice(after + 1, 0, ...queue);
-	return out;
+	// Not `splice(…, ...queue)`: a replay's own text lines are as many as it writes.
+	return [...out.slice(0, after + 1), ...queue, ...out.slice(after + 1)];
 }
 
 /** The row's last bar, marked cut. */
@@ -406,12 +489,19 @@ function markCut(items: BlockItem[]): BlockItem[] {
 	return items.map((it, i) => (i === r ? cut : it));
 }
 
+/** The largest of `values`, or `least`: a loop, as a spread of a chart's rows would overflow the stack. */
+export const most = (values: number[], least: number) =>
+	values.reduce((a, b) => Math.max(a, b), least);
+
 /** How many cells an item's widest row has. */
 const widthOf = (i: BlockItem) =>
 	i.kind === "row"
 		? i.cells.length
 		: i.kind === "system"
-			? Math.max(0, ...i.rows.map((p) => (p.row.kind === "row" ? p.row.cells.length : 0)))
+			? most(
+					i.rows.map((p) => (p.row.kind === "row" ? p.row.cells.length : 0)),
+					0,
+				)
 			: 0;
 
 /** How many bars an item's widest row has: its `slots` cells, not its fermatas, directions or rehearsal marks. */
@@ -420,7 +510,10 @@ const barsOf = (i: BlockItem) =>
 	i.kind === "row"
 		? barsIn(i.cells)
 		: i.kind === "system"
-			? Math.max(0, ...i.rows.map((p) => (p.row.kind === "row" ? barsIn(p.row.cells) : 0)))
+			? most(
+					i.rows.map((p) => (p.row.kind === "row" ? barsIn(p.row.cells) : 0)),
+					0,
+				)
 			: 0;
 
 function blockOf(
@@ -433,8 +526,8 @@ function blockOf(
 		repeat: h?.repeat ?? null,
 		form: occurrence?.form ?? null,
 		rehearsal: null,
-		columns: Math.max(0, ...items.map(widthOf)),
-		bars: Math.max(0, ...items.map(barsOf)),
+		columns: most(items.map(widthOf), 0),
+		bars: most(items.map(barsOf), 0),
 		items,
 	};
 }
@@ -638,7 +731,7 @@ function cellBars(l: BarsLine, played: PlayedBar[], ctx: Context): (PlayedBar | 
 	const start = ctx.starts.get(l.line);
 	if (start === undefined) return l.cells.map(() => undefined);
 	const here = firstByWritten(played);
-	const anywhere = firstByWritten(barsOn(l.line, ctx));
+	const anywhere = firstsOn(l.line, ctx);
 	let written = start;
 	return l.cells.map((cell) => {
 		if (cell.kind !== "slots" && cell.kind !== "simile") return undefined;
@@ -811,6 +904,31 @@ const lastSlots = (cells: CellModel[]) =>
 /** Every bar a line plays, in play order. */
 const barsOn = (line: number, ctx: Context): DrawnBar[] => ctx.bars.get(line) ?? [];
 
+/** `firstByWritten` of every bar a line plays, worked out once a line: each replay of it asks. */
+function firstsOn(line: number, ctx: Context): Map<number, PlayedBar> {
+	let firsts = ctx.firsts.get(line);
+	if (!firsts) {
+		firsts = firstByWritten(barsOn(line, ctx));
+		ctx.firsts.set(line, firsts);
+	}
+	return firsts;
+}
+
+/** Where the first of `bars` (in play order, so by index) at or after `index` is: a search, not a walk. */
+function indexAt(bars: PlayedBar[], index: number): number {
+	let [lo, hi] = [0, bars.length];
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if ((bars[mid]?.index ?? 0) < index) lo = mid + 1;
+		else hi = mid;
+	}
+	return lo;
+}
+
+/** The bars among `bars` played from `first` to `last`: a replay finds its own without reading the others'. */
+const within = <T extends PlayedBar>(bars: T[], first: number, last: number) =>
+	bars.slice(indexAt(bars, first), indexAt(bars, last + 1));
+
 /** The bars a line plays within its section occurrence, in play order. */
 function playedOn(
 	line: number,
@@ -818,8 +936,7 @@ function playedOn(
 	ctx: Context,
 ): PlayedBar[] {
 	const first = occurrence?.firstBar ?? 1;
-	const last = occurrence?.lastBar ?? Number.POSITIVE_INFINITY;
-	return barsOn(line, ctx).filter((b) => b.index >= first && b.index <= last);
+	return within(barsOn(line, ctx), first, occurrence?.lastBar ?? Number.POSITIVE_INFINITY);
 }
 
 /** A row's repeat marks and ending, the line it continues an ending on included (barmark's grammar 5.1). */
@@ -873,13 +990,10 @@ function pageNumber(line: number, ctx: Context): number | null {
  */
 function heardOn(line: number, occurrence: SectionOccurrence | undefined, ctx: Context) {
 	const all = barsOn(line, ctx);
-	if (!occurrence) return all;
-	const drawn = ctx.parse.sections.filter((s) => s.line === occurrence.line);
-	return all.filter((b) =>
-		drawn.some(
-			(s) =>
-				s.firstBar !== null && s.lastBar !== null && b.index >= s.firstBar && b.index <= s.lastBar,
-		),
+	if (!occurrence || !all.length) return all;
+	// The occurrences come in play order and never share a bar, so their bars do too.
+	return (ctx.sections.get(occurrence.line) ?? []).flatMap((s) =>
+		s.firstBar !== null && s.lastBar !== null ? within(all, s.firstBar, s.lastBar) : [],
 	);
 }
 
