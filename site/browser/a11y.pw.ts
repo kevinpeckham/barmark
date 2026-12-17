@@ -45,6 +45,29 @@ const contrast = (page: Page, a: string, b: string) =>
 		[a, b],
 	);
 
+/** The guitar diagrams' choice, and one of its options. */
+const diagramGroup = (page: Page) => page.getByRole("radiogroup", { name: "Guitar diagrams" });
+const diagramRadio = (page: Page, name: "Off" | "On" | "Large") =>
+	diagramGroup(page).getByRole("radio", { name, exact: true });
+
+/** Chooses an option, repeated until the page's script has run and the home page's chart has its strip. */
+const chooseDiagrams = (page: Page, name: "On" | "Large") =>
+	expect(async () => {
+		await diagramRadio(page, name).click();
+		await expect
+			.poll(
+				() =>
+					page.evaluate(
+						() =>
+							!!document
+								.querySelector("main barmark-score")
+								?.shadowRoot?.querySelector(".bm-diagrams"),
+					),
+				{ timeout: 1_000 },
+			)
+			.toBe(true);
+	}).toPass({ timeout: 15_000 });
+
 /** Tabs (from the top of the page) until `target` has focus, so :focus-visible applies. */
 async function tabTo(page: Page, target: Locator) {
 	await page.locator("body").press("Home");
@@ -66,7 +89,6 @@ test.describe("A1: icons stay visible in forced colours", () => {
 			page.getByRole("button", { name: "Previous example" }),
 			page.getByRole("button", { name: "Next example" }),
 			page.getByRole("button", { name: /^Key:/ }),
-			page.getByRole("button", { name: "Guitar diagrams" }),
 		];
 		for (const button of buttons) {
 			const icon = button.locator('[class*="i-ph-"]').first();
@@ -79,6 +101,11 @@ test.describe("A1: icons stay visible in forced colours", () => {
 			});
 			expect(drawn).not.toBe(ground);
 		}
+		// The guitar diagrams' caption is no button: its icon is drawn in the caption's text colour.
+		const caption = diagramGroup(page).locator("[data-caption]");
+		const drawn = await style(caption.locator(".i-ph-guitar"), "backgroundColor");
+		expect(drawn).toBe(await style(caption, "color"));
+		expect(drawn).not.toBe(await systemColour(page, "Canvas"));
 	});
 
 	test("an icon in neither a link nor a button is drawn in the text colour", async ({ page }) => {
@@ -98,7 +125,7 @@ test.describe("A1: icons stay visible in forced colours", () => {
 });
 
 test.describe("A4: a chosen option shows in forced colours", () => {
-	test("the view, the spelling and the guitar switch use Highlight when chosen", async ({
+	test("the view, the spelling and the guitar diagrams use Highlight when chosen", async ({
 		page,
 	}) => {
 		await page.emulateMedia({ forcedColors: "active" });
@@ -112,15 +139,16 @@ test.describe("A4: a chosen option shows in forced colours", () => {
 		expect(await style(label("Score"), "backgroundColor")).not.toBe(highlight);
 		expect(await style(label("Names"), "backgroundColor")).toBe(highlight);
 		expect(await style(label("Roman"), "backgroundColor")).not.toBe(highlight);
-		const diagrams = page.getByRole("button", { name: "Guitar diagrams" });
-		expect(await style(diagrams, "backgroundColor")).not.toBe(highlight);
-		await diagrams.click();
-		await expect(diagrams).toHaveAttribute("aria-pressed", "true");
-		expect(await style(diagrams, "backgroundColor")).toBe(highlight);
-		expect(await style(diagrams, "color")).toBe(highlightText);
-		expect(await style(diagrams.locator(".i-ph-guitar"), "backgroundColor")).toBe(highlightText);
+		const diagram = (name: "Off" | "On" | "Large") => diagramRadio(page, name).locator("xpath=..");
+		expect(await style(diagram("Off"), "backgroundColor")).toBe(highlight);
+		expect(await style(diagram("Large"), "backgroundColor")).not.toBe(highlight);
+		await chooseDiagrams(page, "Large");
+		await expect(diagramRadio(page, "Large")).toBeChecked();
+		expect(await style(diagram("Large"), "backgroundColor")).toBe(highlight);
+		expect(await style(diagram("Large"), "color")).toBe(highlightText);
+		expect(await style(diagram("Off"), "backgroundColor")).not.toBe(highlight);
 		// Left to forcing, the browser draws its Canvas backplate behind the text and hides it.
-		for (const chosen of [label("Grid"), label("Names"), diagrams])
+		for (const chosen of [label("Grid"), label("Names"), diagram("Large")])
 			expect(await chosen.evaluate((el) => getComputedStyle(el).forcedColorAdjust)).toBe("none");
 	});
 
@@ -148,14 +176,15 @@ test.describe("A4: a chosen option shows in forced colours", () => {
 
 test.describe("A4: a chosen control's focus ring shows in forced colours", () => {
 	for (const colorScheme of ["light", "dark"] as const) {
-		test(`${colorScheme} palette: the inset ring on a chosen option, the outside ring on a pressed button`, async ({
+		test(`${colorScheme} palette: the inset ring on a chosen option, the guitar diagrams' too`, async ({
 			page,
 		}) => {
 			await page.emulateMedia({ forcedColors: "active", colorScheme });
 			await page.goto("/");
 			const canvas = await systemColour(page, "Canvas");
-			// Grid and Names are chosen: their ring is inset, on the Highlight fill.
-			for (const name of ["Grid", "Names"]) {
+			// Grid, Names and Large are chosen: their ring is inset, on the Highlight fill.
+			await chooseDiagrams(page, "Large");
+			for (const name of ["Grid", "Names", "Large"]) {
 				const radio = page.getByRole("radio", { name });
 				await tabTo(page, radio);
 				const label = page.locator("label", { has: radio });
@@ -167,14 +196,11 @@ test.describe("A4: a chosen control's focus ring shows in forced colours", () =>
 				});
 				expect(await contrast(page, ring, fill)).toBeGreaterThanOrEqual(3);
 			}
-			// A pressed Guitar diagrams: its ring is outside, on the page.
-			const diagrams = page.getByRole("button", { name: "Guitar diagrams" });
-			await diagrams.click();
-			await expect(diagrams).toHaveAttribute("aria-pressed", "true");
-			await tabTo(page, diagrams);
-			expect(
-				await contrast(page, await style(diagrams, "outlineColor"), canvas),
-			).toBeGreaterThanOrEqual(3);
+			// An unchosen option's inset ring sits on the page's Canvas.
+			const regular = diagramRadio(page, "On");
+			await regular.focus();
+			const ring = await style(regular.locator("xpath=.."), "outlineColor");
+			expect(await contrast(page, ring, canvas)).toBeGreaterThanOrEqual(3);
 		});
 
 		test(`${colorScheme} palette: a pressed category chip's ring`, async ({ page }) => {
@@ -475,19 +501,29 @@ test.describe("A17: a control set aside says why, in text a keyboard reaches", (
 	test("home: Guitar diagrams under Score", async ({ page }) => {
 		await page.goto("/");
 		await pressScore(page);
-		const toggle = page.getByRole("button", { name: "Guitar diagrams" });
-		await setAside(page, toggle, /switch to Grid/);
-		// It does nothing, by click or by key (force: Playwright waits for an enabled control).
-		await toggle.click({ force: true });
-		await toggle.press("Enter");
-		await toggle.press("Space");
-		await expect(toggle).toHaveAttribute("aria-pressed", "false");
+		const off = diagramRadio(page, "Off");
+		await setAside(page, off, /switch to Grid/);
+		for (const name of ["On", "Large"] as const)
+			await expect(diagramRadio(page, name)).toHaveAccessibleDescription(/switch to Grid/);
+		// It does nothing, by click or by key (force: Playwright waits for an enabled control):
+		// each of these would change the choice if it were not held.
+		await diagramRadio(page, "Large").click({ force: true });
+		await expect(off).toBeChecked();
+		await off.focus();
+		await off.press("ArrowRight");
+		await expect(off).toBeChecked();
+		await expect(diagramRadio(page, "On")).not.toBeChecked();
+		await off.press("ArrowLeft");
+		await expect(off).toBeChecked();
+		await expect(diagramRadio(page, "Large")).not.toBeChecked();
+		// Nor is the chart asked for diagrams.
+		await expect(page.locator("main barmark-score")).not.toHaveAttribute("chord-diagrams");
 		// Grid brings it back, with no reason left on it.
 		await page.getByRole("radio", { name: "Grid" }).click();
-		await expect(toggle).not.toHaveAttribute("aria-disabled", /.*/);
-		await expect(toggle).not.toHaveAttribute("aria-describedby", /.*/);
-		await toggle.click();
-		await expect(toggle).toHaveAttribute("aria-pressed", "true");
+		await expect(off).not.toHaveAttribute("aria-disabled", /.*/);
+		await expect(off).not.toHaveAttribute("aria-describedby", /.*/);
+		await diagramRadio(page, "Large").click();
+		await expect(diagramRadio(page, "Large")).toBeChecked();
 	});
 
 	test("home: the chord spelling under Score", async ({ page }) => {
@@ -499,6 +535,12 @@ test.describe("A17: a control set aside says why, in text a keyboard reaches", (
 		await expect(spelling.getByRole("radio", { name: "Roman" })).toHaveAccessibleDescription(
 			/switch to Grid/,
 		);
+		// The pointer gets the reason, not an option's own tooltip.
+		for (const name of ["Names", "Nashville", "Roman"])
+			await expect(spelling.getByRole("radio", { name }).locator("xpath=..")).not.toHaveAttribute(
+				"title",
+				/.*/,
+			);
 		// Neither a click nor an arrow key changes it.
 		await spelling.getByRole("radio", { name: "Roman" }).click({ force: true });
 		await expect(names).toBeChecked();
@@ -525,11 +567,16 @@ test.describe("A17: a control set aside says why, in text a keyboard reaches", (
 	}) => {
 		await page.goto("/");
 		await pressScore(page);
-		const toggle = page.getByRole("button", { name: "Guitar diagrams" });
-		await tabTo(page, toggle);
-		expect(await toggle.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
-		expect(await drawnAt(toggle)).toBe(1);
-		expect(await drawnAt(toggle.getByText("Guitar diagrams"))).toBeLessThanOrEqual(0.4);
+		// The guitar diagrams' chosen option: its ring is its label's, inset, and full strength;
+		// the caption and the other options are dimmed.
+		const off = diagramRadio(page, "Off");
+		await tabTo(page, off);
+		const chosen = off.locator("xpath=..");
+		expect(await chosen.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+		expect(await drawnAt(chosen)).toBe(1);
+		const group = diagramGroup(page);
+		expect(await drawnAt(group.locator("[data-caption]"))).toBeLessThanOrEqual(0.4);
+		expect(await drawnAt(group.getByText("On"))).toBeLessThanOrEqual(0.4);
 		// An unchecked radio's ring is its label's, inset.
 		const spelling = page.getByRole("radiogroup", { name: "Chord spelling" });
 		await tabTo(page, spelling.getByRole("radio", { name: "Names" }));
@@ -544,10 +591,10 @@ test.describe("A17: a control set aside says why, in text a keyboard reaches", (
 	test("Try It: Guitar diagrams under Score", async ({ page }) => {
 		await page.goto(`/try?q=${encodeURIComponent("| D | A |")}`);
 		await pressScore(page, "[data-reading]");
-		const toggle = page.getByRole("button", { name: "Guitar diagrams" });
-		await setAside(page, toggle, /switch to Grid/);
-		await toggle.click({ force: true });
-		await expect(toggle).toHaveAttribute("aria-pressed", "false");
+		const off = diagramRadio(page, "Off");
+		await setAside(page, off, /switch to Grid/);
+		await diagramRadio(page, "On").click({ force: true });
+		await expect(off).toBeChecked();
 	});
 });
 

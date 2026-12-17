@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { DIAGRAMS_LARGE } from "../src/lib/diagrams.ts";
 import { EXAMPLES } from "../src/lib/examples.ts";
 
 /** The text inside the first rendered chart's shadow root on the page. */
@@ -57,6 +58,31 @@ const diagramLabels = (page: Page, scope = "main") =>
 					(d) => d.getAttribute("aria-label") ?? "",
 				)
 			: null;
+	}, scope);
+
+type DiagramOption = "Off" | "On" | "Large";
+/** The page's guitar diagrams choice (the home page's render window, Try It's reading window). */
+const diagramGroup = (page: Page) => page.getByRole("radiogroup", { name: "Guitar diagrams" });
+const diagramRadio = (page: Page, name: DiagramOption) =>
+	diagramGroup(page).getByRole("radio", { name, exact: true });
+
+/** Chooses an option, repeated until the page's script has run and the chart draws (or drops) its strip. */
+const chooseDiagrams = (page: Page, name: DiagramOption, scope = "main") =>
+	expect(async () => {
+		await diagramRadio(page, name).check();
+		const strip = expect.poll(() => diagramLabels(page, scope), { timeout: 1_000 });
+		await (name === "Off" ? strip.toBeNull() : strip.not.toBeNull());
+	}).toPass({ timeout: 15_000 });
+
+/** The first guitar diagram's drawn box, [width, height] in pixels, in the first chart under `scope`; null without one. */
+const diagramBox = (page: Page, scope = "main") =>
+	page.evaluate((selector) => {
+		const svg = document
+			.querySelector(`${selector} :is(barmark-chart, barmark-score)`)
+			?.shadowRoot?.querySelector(".bm-diagrams .bm-diagram-svg");
+		if (!svg) return null;
+		const r = svg.getBoundingClientRect();
+		return [r.width, r.height];
 	}, scope);
 
 /** CSS colours as sRGB bytes [r, g, b, a], whatever form the browser writes them in (rgb, oklab, color()). */
@@ -696,15 +722,10 @@ test.describe("home: the examples", () => {
 		page,
 	}) => {
 		await page.goto("/");
-		const toggle = page.getByRole("button", { name: "Guitar diagrams" });
-		await expect(async () => {
-			await toggle.click();
-			await expect(toggle).toHaveAttribute("aria-pressed", "true", { timeout: 1_000 });
-		}).toPass({ timeout: 15_000 });
-		await expect.poll(() => diagramLabels(page)).not.toBeNull();
+		await chooseDiagrams(page, "On");
 		await expect.poll(async () => (await diagramLabels(page))?.[0]).toMatch(/^A minor: /);
 		await flip(page, "Next", "Amazing Grace");
-		await expect(toggle).toHaveAttribute("aria-pressed", "true");
+		await expect(diagramRadio(page, "On")).toBeChecked();
 		await expect.poll(() => chartText(page)).toContain("Amazing Grace");
 		// Amazing Grace opens on its pickup, D.
 		await expect.poll(async () => (await diagramLabels(page))?.[0]).toMatch(/^D: /);
@@ -753,16 +774,14 @@ test.describe("home: the examples", () => {
 			}
 			await flip(page, "Next", titles[0] ?? "");
 			// With the guitar diagrams on, the strip wraps or scrolls inside the window too.
-			const toggle = page.getByRole("button", { name: "Guitar diagrams" });
-			await toggle.click();
-			await expect.poll(() => diagramLabels(page)).not.toBeNull();
+			await chooseDiagrams(page, "On");
 			for (const [i, title] of titles.entries()) {
 				if (i > 0) await flip(page, "Next", title);
 				await expect.poll(() => chartText(page)).toContain(title);
 				expect([title, "diagrams", await scrolls(page)]).toEqual([title, "diagrams", false]);
 			}
 			await flip(page, "Next", titles[0] ?? "");
-			await toggle.click();
+			await chooseDiagrams(page, "Off");
 			await pressScore(page);
 			for (const [i, title] of titles.entries()) {
 				if (i > 0) await flip(page, "Next", title);
@@ -774,7 +793,6 @@ test.describe("home: the examples", () => {
 });
 
 test.describe("home: guitar diagrams", () => {
-	const toggle = (page: Page) => page.getByRole("button", { name: "Guitar diagrams" });
 	let errors: string[] = [];
 	test.beforeEach(({ page }) => {
 		errors = watchErrors(page);
@@ -783,22 +801,19 @@ test.describe("home: guitar diagrams", () => {
 		expect(errors).toEqual([]);
 	});
 
-	test("the switch draws a diagram for each distinct chord, and takes them away again", async ({
+	test("On draws a diagram for each distinct chord, and Off takes them away again", async ({
 		page,
 	}) => {
 		await page.goto("/");
 		await flip(page, "Next", "Amazing Grace");
 		// Amazing Grace opens in the score; the diagrams are the grid's.
 		await pressGrid(page);
-		await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
+		await expect(diagramRadio(page, "Off")).toBeChecked();
 		expect(await diagramLabels(page)).toBeNull();
 		const chords = new Set(await gridChords(page));
-		// A press made before the page's script runs is lost: repeat it until the chart redraws.
-		await expect(async () => {
-			await toggle(page).click();
-			await expect.poll(() => diagramLabels(page), { timeout: 1_000 }).not.toBeNull();
-		}).toPass({ timeout: 15_000 });
-		await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
+		// Choose, and wait until the chart redraws with its strip.
+		await chooseDiagrams(page, "On");
+		await expect(diagramRadio(page, "On")).toBeChecked();
 		const labels = (await diagramLabels(page)) ?? [];
 		expect(labels).toHaveLength(chords.size);
 		// In the order the chart first plays them: Amazing Grace opens on its pickup, D.
@@ -810,35 +825,34 @@ test.describe("home: guitar diagrams", () => {
 		await expect
 			.poll(async () => (await diagramLabels(page))?.at(-1))
 			.toMatch(/^F sharp minor seven flat five: /);
-		await toggle(page).click();
-		await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
+		await diagramRadio(page, "Off").check();
 		await expect.poll(() => diagramLabels(page)).toBeNull();
 		await expect.poll(() => chartText(page)).toContain("Amazing Grace");
 	});
 
-	test("the diagrams are the grid's: Score sets the switch aside, Grid brings it back", async ({
+	test("the diagrams are the grid's: Score sets the choice aside, Grid brings it back", async ({
 		page,
 	}) => {
 		await page.goto("/");
 		await pressScore(page);
-		await expect(toggle(page)).toBeDisabled();
-		// The reason describes the button, so assistive technology reaches it (A17).
-		await expect(toggle(page)).toHaveAccessibleDescription(/switch to Grid/);
+		for (const name of ["Off", "On", "Large"] as const) {
+			await expect(diagramRadio(page, name)).toBeDisabled();
+			// The reason describes each radio, so assistive technology reaches it (A17).
+			await expect(diagramRadio(page, name)).toHaveAccessibleDescription(/switch to Grid/);
+		}
+		await expect(diagramGroup(page)).toHaveAttribute("title", /switch to Grid/);
 		await pressGrid(page);
-		await expect(toggle(page)).not.toHaveAttribute("aria-describedby");
-		await expect(toggle(page)).toBeEnabled();
-		await toggle(page).click();
-		await expect.poll(() => diagramLabels(page)).not.toBeNull();
+		await expect(diagramRadio(page, "Off")).not.toHaveAttribute("aria-describedby");
+		await expect(diagramRadio(page, "Off")).toBeEnabled();
+		await expect(diagramGroup(page)).not.toHaveAttribute("title");
+		await chooseDiagrams(page, "On");
 	});
 
 	test("the strip wears the home page's light panel: dark strings and dots on the light ground", async ({
 		page,
 	}) => {
 		await page.goto("/");
-		await expect(async () => {
-			await toggle(page).click();
-			await expect.poll(() => diagramLabels(page), { timeout: 1_000 }).not.toBeNull();
-		}).toPass({ timeout: 15_000 });
+		await chooseDiagrams(page, "On");
 		const [dot, ground] = await page.evaluate(() => {
 			const score = document.querySelector("main barmark-score");
 			const el = score?.shadowRoot?.querySelector(".bm-dg-dot");
@@ -857,16 +871,18 @@ test.describe("home: guitar diagrams", () => {
 		expect(groundRgba?.[3]).toBeGreaterThan(220);
 	});
 
-	test("on, then off, before the element arrives: the latest press wins", async ({ page }) => {
+	test("Large, then Off, before the element arrives: the latest choice wins", async ({ page }) => {
 		const release = await holdScoreElement(page);
 		await page.goto("/");
 		await hydrated(page);
-		await toggle(page).click();
-		await toggle(page).click();
-		await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
+		await diagramRadio(page, "Large").check();
+		await diagramRadio(page, "Off").check();
+		await expect(diagramRadio(page, "Off")).toBeChecked();
 		release();
 		await settledElement(page);
-		await expect(page.locator("main barmark-score")).not.toHaveAttribute("chord-diagrams");
+		const score = page.locator("main barmark-score");
+		await expect(score).not.toHaveAttribute("chord-diagrams");
+		await expect(score.locator("xpath=..")).not.toHaveClass(/barmark-diagrams-large/);
 		expect(await diagramLabels(page)).toBeNull();
 	});
 
@@ -894,7 +910,7 @@ test.describe("home: guitar diagrams", () => {
 		expect(numerals).toEqual(["roman"]);
 	});
 
-	test("the keyboard's focus ring shows on the switch, on, and on the checked spelling", async ({
+	test("the keyboard's focus ring shows on the chosen diagrams option and on the checked spelling", async ({
 		page,
 	}) => {
 		await page.goto("/");
@@ -911,10 +927,11 @@ test.describe("home: guitar diagrams", () => {
 			const [c, b] = await toRgba(page, [color, bg]);
 			return Number.parseFloat(offset) > 0 || JSON.stringify(c) !== JSON.stringify(b);
 		};
-		await toggle(page).focus();
-		await page.keyboard.press("Space");
-		await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
-		expect(await ringShows(toggle(page))).toBe(true);
+		await diagramRadio(page, "Off").focus();
+		await page.keyboard.press("ArrowRight");
+		const regular = diagramRadio(page, "On");
+		await expect(regular).toBeChecked();
+		expect(await ringShows(regular, regular.locator("xpath=.."))).toBe(true);
 		const names = page
 			.getByRole("radiogroup", { name: "Chord spelling" })
 			.getByRole("radio", { name: "Names" });
@@ -925,53 +942,225 @@ test.describe("home: guitar diagrams", () => {
 
 	test.describe("on a phone", () => {
 		test.use({ viewport: { width: 390, height: 800 } });
-		test("the switch wraps with the other controls, and the strip never scrolls the page", async ({
+		test("the choice wraps with the other controls, and a large strip never scrolls the page, for any example", async ({
 			page,
 		}) => {
 			await page.goto("/");
-			await expect(async () => {
-				await toggle(page).click();
-				await expect.poll(() => diagramLabels(page), { timeout: 1_000 }).not.toBeNull();
-			}).toPass({ timeout: 15_000 });
-			const [scroll, client] = await page.evaluate(() => [
-				document.documentElement.scrollWidth,
-				document.documentElement.clientWidth,
-			]);
-			expect(scroll).toBeLessThanOrEqual(client);
-			const box = await toggle(page).boundingBox();
-			expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(client);
+			// Grid for every example: Amazing Grace would otherwise open in the score, which has no strip.
+			await pressGrid(page);
+			await chooseDiagrams(page, "Large");
+			const [client] = await page.evaluate(() => [document.documentElement.clientWidth]);
+			const group = await diagramGroup(page).boundingBox();
+			expect((group?.x ?? 0) + (group?.width ?? 0)).toBeLessThanOrEqual(client ?? 0);
+			for (const [i, example] of EXAMPLES.entries()) {
+				if (i > 0) await flip(page, "Next", example.title);
+				await expect.poll(() => chartText(page)).toContain(example.title);
+				await expect.poll(() => diagramLabels(page)).not.toBeNull();
+				await expect(diagramRadio(page, "Large")).toBeChecked();
+				const [scroll, width] = await page.evaluate(() => [
+					document.documentElement.scrollWidth,
+					document.documentElement.clientWidth,
+				]);
+				expect([example.title, scroll]).toEqual([example.title, width]);
+			}
 		});
 	});
 });
 
-test.describe("the switch's focus ring stays inside its window", () => {
+test.describe("the guitar diagrams' choice", () => {
+	/** Each page that offers it: where its chart is, and an edit that keeps the chart a chart. */
+	const PAGES = [
+		{
+			name: "home",
+			path: "/",
+			scope: "main",
+			edit: async (page: Page) => {
+				const source = page.getByRole("textbox", { name: "Barmark source of the chart" });
+				await source.press("ControlOrMeta+End");
+				await source.pressSequentially("\n| F#m7b5 |");
+			},
+		},
+		{
+			name: "Try It",
+			path: `/try?q=${encodeURIComponent("| D | A |")}`,
+			scope: "[data-reading]",
+			edit: async (page: Page) => {
+				const box = page.getByRole("textbox", { name: "Barmark to read" });
+				await box.press("ControlOrMeta+End");
+				await box.pressSequentially("\n| F#m7b5 |");
+			},
+		},
+	];
+	let errors: string[] = [];
+	test.beforeEach(({ page }) => {
+		errors = watchErrors(page);
+	});
+	test.afterEach(() => {
+		expect(errors).toEqual([]);
+	});
+
+	/** Waits until the first diagram is drawn at `factor` times `regular`'s size, within a pixel each way. */
+	const sizedAt = (page: Page, scope: string, regular: number[], factor: number) =>
+		expect
+			.poll(async () => {
+				const [w = 0, h = 0] = (await diagramBox(page, scope)) ?? [];
+				const [rw = 0, rh = 0] = regular;
+				return Math.abs(w - rw * factor) <= 1 && Math.abs(h - rh * factor) <= 1;
+			})
+			.toBe(true);
+
+	for (const { name, path, scope, edit } of PAGES) {
+		test(`${name}: On shows the strip, Large draws it one and a half times the size, Off removes it`, async ({
+			page,
+		}) => {
+			await page.goto(path);
+			await expect(diagramRadio(page, "Off")).toBeChecked();
+			expect(await diagramLabels(page, scope)).toBeNull();
+			await chooseDiagrams(page, "On", scope);
+			const labels = await diagramLabels(page, scope);
+			const regular = (await diagramBox(page, scope)) ?? [];
+			// The renderer's own size, about 42 by 52.
+			expect(regular[0]).toBeGreaterThan(30);
+			await chooseDiagrams(page, "Large", scope);
+			await sizedAt(page, scope, regular, DIAGRAMS_LARGE);
+			// The same strip: the same chords, only larger.
+			expect(await diagramLabels(page, scope)).toEqual(labels);
+			await chooseDiagrams(page, "On", scope);
+			await sizedAt(page, scope, regular, 1);
+			await chooseDiagrams(page, "Off", scope);
+			// Not kept in the link.
+			if (name === "Try It") await expect(page).toHaveURL(/^[^#]*\?q=[^&]*$/);
+		});
+
+		test(`${name}: arrow keys move within the group, and Tab leaves it`, async ({ page }) => {
+			await page.goto(path);
+			// Once the page's script runs, a choice draws: the keys below are then the page's.
+			await chooseDiagrams(page, "On", scope);
+			await chooseDiagrams(page, "Off", scope);
+			await diagramRadio(page, "Off").focus();
+			await page.keyboard.press("ArrowRight");
+			await expect(diagramRadio(page, "On")).toBeFocused();
+			await expect(diagramRadio(page, "On")).toBeChecked();
+			await expect.poll(() => diagramLabels(page, scope)).not.toBeNull();
+			const regular = (await diagramBox(page, scope)) ?? [];
+			await page.keyboard.press("ArrowRight");
+			await expect(diagramRadio(page, "Large")).toBeFocused();
+			await expect(diagramRadio(page, "Large")).toBeChecked();
+			await sizedAt(page, scope, regular, DIAGRAMS_LARGE);
+			await page.keyboard.press("ArrowLeft");
+			await expect(diagramRadio(page, "On")).toBeChecked();
+			await sizedAt(page, scope, regular, 1);
+			await page.keyboard.press("ArrowLeft");
+			await expect(diagramRadio(page, "Off")).toBeChecked();
+			await expect.poll(() => diagramLabels(page, scope)).toBeNull();
+			// One tab stop: Tab goes on past the group.
+			await page.keyboard.press("Tab");
+			expect(await diagramGroup(page).evaluate((g) => g.contains(document.activeElement))).toBe(
+				false,
+			);
+		});
+
+		test(`${name}: in the Score view the choice is set aside, its reason its description`, async ({
+			page,
+		}) => {
+			await page.goto(path);
+			await chooseDiagrams(page, "Large", scope);
+			await pressScore(page, scope);
+			for (const option of ["Off", "On", "Large"] as const) {
+				const radio = diagramRadio(page, option);
+				await expect(radio).toHaveAttribute("aria-disabled", "true");
+				await expect(radio).not.toHaveAttribute("disabled", /.*/);
+				await expect(radio).toHaveAccessibleDescription(
+					"Guitar diagrams are the grid's: switch to Grid to use them",
+				);
+				// No tooltip of its own: the pointer gets the group's reason wherever it is.
+				await expect(radio.locator("xpath=..")).not.toHaveAttribute("title", /.*/);
+			}
+			await expect(diagramGroup(page)).toHaveAttribute(
+				"title",
+				"Guitar diagrams are the grid's: switch to Grid to use them",
+			);
+			// Neither a click nor an arrow key changes it.
+			await diagramRadio(page, "On").click({ force: true });
+			await diagramRadio(page, "Large").focus();
+			await page.keyboard.press("ArrowLeft");
+			await expect(diagramRadio(page, "Large")).toBeChecked();
+			// Grid brings it back, still Large.
+			await pressGrid(page, scope);
+			await expect(diagramRadio(page, "Large")).not.toHaveAttribute("aria-disabled", /.*/);
+			await expect(diagramRadio(page, "Large").locator("xpath=..")).toHaveAttribute(
+				"title",
+				"Guitar diagrams half as large again",
+			);
+			await expect.poll(() => diagramLabels(page, scope)).not.toBeNull();
+		});
+
+		test(`${name}: a choice survives an edit of the chart's text`, async ({ page }) => {
+			await page.goto(path);
+			await chooseDiagrams(page, "On", scope);
+			const regular = (await diagramBox(page, scope)) ?? [];
+			await chooseDiagrams(page, "Large", scope);
+			await sizedAt(page, scope, regular, DIAGRAMS_LARGE);
+			await edit(page);
+			await expect
+				.poll(async () => (await diagramLabels(page, scope))?.at(-1))
+				.toMatch(/^F sharp minor seven flat five: /);
+			await expect(diagramRadio(page, "Large")).toBeChecked();
+			await sizedAt(page, scope, regular, DIAGRAMS_LARGE);
+		});
+	}
+});
+
+test.describe("the home render window's bar", () => {
+	// On main before the choice, the bar at these widths was the window's label on one row and
+	// the controls on one more (71px at 1280, 1366 and 1440; 47px, all on one row, at 1920).
+	for (const width of [1280, 1366, 1440, 1920])
+		test(`its controls take one row at ${width} wide`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto("/");
+			const tops = await page
+				.locator("section.device-window", { has: page.getByRole("heading", { name: /^Rendered/ }) })
+				.locator("header.window-bar [role=radiogroup], header.window-bar button")
+				.evaluateAll((els) => [
+					...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))),
+				]);
+			expect(tops).toHaveLength(1);
+		});
+});
+
+test.describe("the diagrams choice's focus ring stays inside its window", () => {
 	for (const width of [1280, 390])
 		for (const path of ["/", `/try?q=${encodeURIComponent("| D | A |")}`])
 			test(`${path.split("?")[0]} at ${width} wide`, async ({ page }) => {
 				await page.setViewportSize({ width, height: 900 });
 				await page.goto(path);
-				const toggle = page.getByRole("button", { name: "Guitar diagrams" });
-				await expect(toggle).toBeVisible();
-				await toggle.focus();
-				const [ring, bar, win] = await toggle.evaluate((el) => {
-					const s = getComputedStyle(el);
-					const reach = Number.parseFloat(s.outlineOffset) + Number.parseFloat(s.outlineWidth);
-					const r = el.getBoundingClientRect();
-					const header = el.closest("header")?.getBoundingClientRect();
-					const section = el.closest("section")?.getBoundingClientRect();
-					const box = (b?: DOMRect) => (b ? [b.left, b.top, b.right, b.bottom] : []);
-					return [
-						[r.left - reach, r.top - reach, r.right + reach, r.bottom + reach],
-						box(header),
-						box(section),
-					];
-				});
-				const [l, t, r, b] = ring as number[];
-				for (const outer of [bar, win] as number[][]) {
-					expect(l).toBeGreaterThanOrEqual(outer[0] ?? 0);
-					expect(t).toBeGreaterThanOrEqual(outer[1] ?? 0);
-					expect(r).toBeLessThanOrEqual(outer[2] ?? 0);
-					expect(b).toBeLessThanOrEqual(outer[3] ?? 0);
+				const group = diagramGroup(page);
+				await expect(group).toBeVisible();
+				// Each option's ring is its label's, inset; the group must sit inside the bar and the window.
+				for (const name of ["Off", "On", "Large"] as const) {
+					const radio = diagramRadio(page, name);
+					await radio.focus();
+					const [ring, bar, win] = await radio.evaluate((input) => {
+						const el = input.parentElement as HTMLElement;
+						const s = getComputedStyle(el);
+						const reach = Number.parseFloat(s.outlineOffset) + Number.parseFloat(s.outlineWidth);
+						const r = el.getBoundingClientRect();
+						const header = el.closest("header")?.getBoundingClientRect();
+						const section = el.closest("section")?.getBoundingClientRect();
+						const box = (b?: DOMRect) => (b ? [b.left, b.top, b.right, b.bottom] : []);
+						return [
+							[r.left - reach, r.top - reach, r.right + reach, r.bottom + reach],
+							box(header),
+							box(section),
+						];
+					});
+					const [l, t, r, b] = ring as number[];
+					for (const outer of [bar, win] as number[][]) {
+						expect(l).toBeGreaterThanOrEqual(outer[0] ?? 0);
+						expect(t).toBeGreaterThanOrEqual(outer[1] ?? 0);
+						expect(r).toBeLessThanOrEqual(outer[2] ?? 0);
+						expect(b).toBeLessThanOrEqual(outer[3] ?? 0);
+					}
 				}
 			});
 });
@@ -1186,18 +1375,15 @@ test.describe("try it", () => {
 		await box(page).fill("{E}");
 		await expect(reading(page)).toContainText("note E");
 		await expect.poll(() => diagramLabels(page, "[data-reading]")).toBeNull();
-		await expect(page.getByRole("button", { name: "Guitar diagrams" })).toHaveCount(0);
+		await expect(diagramGroup(page)).toHaveCount(0);
 	});
 
-	test("a chart shows the diagram switch, off, and the switch draws the strip", async ({
-		page,
-	}) => {
+	test("a chart shows the diagrams choice, Off, and On draws the strip", async ({ page }) => {
 		await page.goto("/try");
-		const toggle = page.getByRole("button", { name: "Guitar diagrams" });
 		await untilUrl(page, () => page.getByRole("button", { name: "Gtr + Pno" }).click(), /q=part/);
-		await expect(toggle).toHaveAttribute("aria-pressed", "false");
+		await expect(diagramRadio(page, "Off")).toBeChecked();
 		expect(await diagramLabels(page, "[data-reading]")).toBeNull();
-		await toggle.click();
+		await diagramRadio(page, "On").check();
 		await expect
 			.poll(() => diagramLabels(page, "[data-reading]"))
 			.toEqual([
@@ -1209,11 +1395,28 @@ test.describe("try it", () => {
 			]);
 		// Not kept in the link.
 		await expect(page).toHaveURL(/^[^#]*\?q=part[^&]*$/);
-		await toggle.click();
+		await diagramRadio(page, "Off").check();
 		await expect.poll(() => diagramLabels(page, "[data-reading]")).toBeNull();
-		// A chord takes the switch away.
+		// A chord takes the choice away.
 		await box(page).fill("C");
-		await expect(toggle).toHaveCount(0);
+		await expect(diagramGroup(page)).toHaveCount(0);
+	});
+
+	test("a chord's diagram stays the regular size, Large chosen for a chart or not", async ({
+		page,
+	}) => {
+		await page.goto("/try");
+		await expect.poll(() => diagramLabels(page, "[data-reading]")).not.toBeNull();
+		const regular = (await diagramBox(page, "[data-reading]")) ?? [];
+		await untilUrl(page, () => box(page).fill("| D | A |"), /q=%7C/);
+		await chooseDiagrams(page, "Large", "[data-reading]");
+		await box(page).fill("Cø");
+		await expect(diagramGroup(page)).toHaveCount(0);
+		await expect.poll(() => diagramLabels(page, "[data-reading]")).not.toBeNull();
+		expect(await diagramBox(page, "[data-reading]")).toEqual(regular);
+		// Back to a chart, the choice is still Large.
+		await box(page).fill("| D | A |");
+		await expect(diagramRadio(page, "Large")).toBeChecked();
 	});
 
 	test("a shared link to a chord shows its diagram once the page is ready", async ({ page }) => {
@@ -1224,22 +1427,25 @@ test.describe("try it", () => {
 			.toEqual(["G seven altered: 3, 2, 3, muted, muted, muted, altered tones not shown"]);
 	});
 
-	test("the window's bar keeps its height whether the reading is a chord or a chart", async ({
-		page,
-	}) => {
-		await page.goto("/try");
-		const bar = page
-			.locator("section.device-window", {
-				has: page.getByRole("heading", { name: "Barmark reads" }),
-			})
-			.locator("header");
-		await untilUrl(page, () => box(page).fill("C"), /q=C$/);
-		const chord = (await bar.boundingBox())?.height;
-		await box(page).fill("| D | A |");
-		await expect(page.getByRole("button", { name: "Guitar diagrams" })).toBeVisible();
-		const chart = (await bar.boundingBox())?.height;
-		expect(chart).toBe(chord);
-	});
+	for (const width of [1280, 432, 390, 360, 320])
+		test(`the window's bar keeps its height whether the reading is a chord or a chart, ${width} wide`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto("/try");
+			const bar = page
+				.locator("section.device-window", {
+					has: page.getByRole("heading", { name: "Barmark reads" }),
+				})
+				.locator("header.window-bar");
+			await untilUrl(page, () => box(page).fill("C"), /q=C$/);
+			await expect(diagramGroup(page)).toHaveCount(0);
+			const chord = (await bar.boundingBox())?.height;
+			await box(page).fill("| D | A |");
+			await expect(diagramGroup(page)).toBeVisible();
+			const chart = (await bar.boundingBox())?.height;
+			expect(chart).toBe(chord);
+		});
 
 	test("a long paste does not freeze the page", async ({ page }) => {
 		await page.goto("/try");
@@ -2022,19 +2228,18 @@ test.describe("the score", () => {
 			.toContain("Retyped");
 	});
 
-	test("Try It's diagram switch is the grid's: Score sets it aside, and a new chart starts on Grid", async ({
+	test("Try It's diagrams choice is the grid's: Score sets it aside, and a new chart starts on Grid", async ({
 		page,
 	}) => {
 		await page.goto(`/try?q=${encodeURIComponent("| D | A |")}`);
 		const box = page.getByRole("textbox", { name: "Barmark to read" });
-		const toggle = page.getByRole("button", { name: "Guitar diagrams" });
 		await pressScore(page, "[data-reading]");
-		await expect(toggle).toBeDisabled();
-		// A chord takes the chart away; the next chart opens on Grid, its switch usable again.
+		await expect(diagramRadio(page, "Off")).toBeDisabled();
+		// A chord takes the chart away; the next chart opens on Grid, its choice usable again.
 		await box.fill("C");
-		await expect(toggle).toHaveCount(0);
+		await expect(diagramGroup(page)).toHaveCount(0);
 		await box.fill("| D | A |");
-		await expect(toggle).toBeEnabled();
+		await expect(diagramRadio(page, "Off")).toBeEnabled();
 	});
 
 	test.describe("on a phone", () => {
