@@ -12,8 +12,10 @@ package uses [semantic versioning](https://semver.org/).
   bars instead of scrolling sideways.** Where a system's label column and
   its widest bar together are wider than the chart's box (Shenandoah on a
   320 to 360 px phone), the label column goes: on every line of the
-  system, each part's label, then that line's bar number, sit on a short
-  line of their own above that part's bars, and the bars take the box's
+  system, that line's bar number, then each part's label, sit on a short
+  line of their own above that part's bars (the number in a slot as wide as
+  the number gutter, so the labels line up; a label longer than the box is
+  cut at its edge), and the bars take the box's
   whole width, less a little room for verse numbers where a part has
   several verses. Parts stay one under another and lines of the system
   keep their wider gap. The labels and numbers are drawn, as a later line's

@@ -488,8 +488,10 @@ bars, and its later lines show no number. A bar is never
 drawn narrower than its chords: where the label column and the widest bar
 together are wider than the box (Shenandoah's `Vox.Mel` label on a 320 to
 360 px phone, though its widest bar alone fits), the system drops its label
-column, and each part's label, then its bar number, take a short line
-above its bars on every line, the bars a line counted from the box's whole
+column, and each part's bar number, then its label, take a short line
+above its bars on every line (the number in a slot as wide as the number
+gutter of a chart without parts, so every part's label starts at the same
+place; with bar numbers off, at the left edge), the bars a line counted from the box's whole
 width (less a little room for verse numbers, where a part sings several
 verses). That test uses the estimates the bars a line come from, which run
 a little high, and must hold in the browser that draws bars widest, so a

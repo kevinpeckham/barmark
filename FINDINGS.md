@@ -2205,6 +2205,29 @@ harness, are where to start.
 
 **Fix:** none yet; the README names both as still scrolling. Queued.
 
+### A label drawn as the number's `::marker` could not ship: Safari draws no marker `content` (2026-12-17, `@barmark/render`)
+
+**Symptom:** the labels-above change first put each part's label on its
+label line as the bar number's list marker (`display:list-item` on the
+number's `::after`, the label in `::after::marker`), so the label and
+number sat one after the other at any length. It passed in Chromium and
+Firefox, but review stopped it: Safari honours only colour and font on
+`::marker`, not `content`, so an iPhone at 375 or 390 px would draw the
+number and lose the label, worse than the label column it replaced.
+
+**Cause:** we tested only in the browsers this VM can launch. WebKit does
+not start here, so a feature that only WebKit lacks passed every gate; and
+a nested pseudo-element was newer than anything the stylesheet relied on.
+
+**Fix:** the label line is built from what main's `SYSTEM_WRAP_CSS`
+already needs: the number's `::after` becomes a slot as wide as the number
+gutter (`--bm-ns`, right-aligned, 0 with numbers off) and the label's
+`::before` starts at its end, cut at the box's edge (`overflow:hidden`),
+both placed by widths the stylesheet already computes. The rule we keep:
+in `@barmark/render`'s stylesheet, a feature main's stylesheet does not
+already use needs a check of its WebKit support, written down, before it
+ships, since no gate here runs WebKit.
+
 ### A text event that starts with `@` turns a MIDI file into a karaoke file (2026-12-08, `@barmark/midi`)
 
 **Symptom:** writing a chart's text lines as text events, a replay's text

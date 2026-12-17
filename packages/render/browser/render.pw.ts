@@ -1303,8 +1303,6 @@ test.describe("wrapped lines", () => {
 		number: Text | null;
 		others: number;
 		bar: { left: number; top: number };
-		/** With the labels above: the label line's drawn width, and its measure's. */
-		drawn?: number[];
 	};
 
 	/**
@@ -1340,40 +1338,6 @@ test.describe("wrapped lines", () => {
 			probe.remove();
 			return shown;
 		};
-		// With the labels above, one line of generated text: the label (in the
-		// label's type), a gap, the number. Measured by a span of that text, given
-		// the line's computed style, the label's type from the label's own
-		// generated text; `drawn` the line's own width, which the span's must match.
-		const above = (bar: Element) => {
-			const drawn = drawnOf(bar);
-			const style = getComputedStyle(drawn, "::after");
-			if (Number(style.opacity) === 0) return null;
-			const type = getComputedStyle(drawn, "::before");
-			const probe = document.createElement("span");
-			for (const name of style) probe.style.setProperty(name, style.getPropertyValue(name));
-			Object.assign(probe.style, {
-				display: "block",
-				width: "max-content",
-				minWidth: "0",
-				maxWidth: "none",
-			});
-			const label = document.createElement("span");
-			for (const name of ["font-family", "font-weight", "color"])
-				label.style.setProperty(name, type.getPropertyValue(name));
-			// The generated text's string; none where a cell has no number.
-			const text = (content: string) => (content.startsWith('"') ? JSON.parse(content) : "");
-			label.textContent = text(type.content);
-			const number = document.createTextNode(text(style.content));
-			probe.append(label, " ", number);
-			bar.append(probe);
-			const shown = {
-				label: at(label, label.textContent ?? "", bar),
-				number: number.data ? at(number, number.data, bar) : null,
-				drawn: [Number.parseFloat(style.width), probe.getBoundingClientRect().width],
-			};
-			probe.remove();
-			return shown;
-		};
 		const gutter = (row: Element, bar: Element) => {
 			const number = row.querySelector(":scope>.bm-bar-number");
 			const label = number?.querySelector(".bm-part-label");
@@ -1400,9 +1364,8 @@ test.describe("wrapped lines", () => {
 					.filter((b) => generated(b, "::before") || generated(b, "::after")).length;
 				const system = row.closest(".bm-system");
 				const labelsAbove = system && Number.parseFloat(getComputedStyle(system).paddingTop) > 0;
-				const shown = labelsAbove
-					? above(first)
-					: k === 0 && !generated(first, "::before")
+				const shown =
+					k === 0 && !labelsAbove && !generated(first, "::before")
 						? gutter(row, first)
 						: { label: generated(first, "::before"), number: generated(first, "::after") };
 				const { left, top } = first.getBoundingClientRect();
@@ -2391,19 +2354,17 @@ test.describe("wrapped lines", () => {
 		) as Promise<Box[]>;
 
 	/**
-	 * A line's label and number placed: above its first bar, the label from its
-	 * left edge, the number just after it (a small gap, never over it), drawn as
-	 * measured, nothing inside the line.
+	 * A line's label and number placed: above its first bar, inside the line's
+	 * width from its left edge, the number (if any) just before the label (a
+	 * small gap, never over it), nothing inside the line.
 	 */
 	const placedAbove = (line: Line, label: Text) => {
-		const after = (line.number?.left ?? label.right + 1) - label.right;
-		const [drawn = 0, measured = 0] = line.drawn ?? [];
+		const before = label.left - (line.number?.right ?? label.left - 1);
 		return [
 			[label.bottom > 0.5, "label not above its bar"],
-			[Math.abs(label.left - line.bar.left) > 8, "label not at its left edge"],
+			[label.left < line.bar.left - 0.5, "label left of its bar"],
 			[(line.number?.bottom ?? 0) > 0.5, "number not above its bar"],
-			[after < 0.5 || after > 8, `number ${after.toFixed(1)}px after its label`],
-			[Math.abs(drawn - measured) > 1, `label line drawn ${drawn}px, measured ${measured}px`],
+			[before < 0.5 || before > 12, `number ${before.toFixed(1)}px before its label`],
 			[line.others > 0, "text inside the line"],
 		] as const;
 	};
@@ -2434,6 +2395,10 @@ test.describe("wrapped lines", () => {
 		);
 		const rows = ((await inChart(page, linesIn)) as Line[][]).slice(-parts.length);
 		const bars = await systemBars(page);
+		// One slot for the number on every part's line: the labels line up.
+		const lefts = rows.flat().map((l) => l.label?.left ?? 0);
+		const unaligned =
+			Math.max(...lefts) - Math.min(...lefts) > 0.5 ? [`${at}: labels start at ${lefts}`] : [];
 		const texts = rows.flat().flatMap(textsOf);
 		const crossing = texts.flatMap((t, i) =>
 			[...bars, ...texts.slice(i + 1)]
@@ -2447,6 +2412,7 @@ test.describe("wrapped lines", () => {
 				),
 			),
 			...crossing,
+			...unaligned,
 		];
 	};
 
@@ -2593,7 +2559,7 @@ test.describe("wrapped lines", () => {
 		}
 	});
 
-	test("with the labels above, each line's number follows its label, whatever the label's length", async ({
+	test("with the labels above, the number sits in its slot before the label, and labels line up", async ({
 		page,
 	}) => {
 		const bars = "| C | F | G | Am |";
@@ -2601,14 +2567,20 @@ test.describe("wrapped lines", () => {
 		for (const [text, options] of [
 			[VOICE, ""],
 			[VOICE, "&numbers=played"],
+			[VOICE, "&numbers=off"],
 			[long, "&numbers=played"],
 			[long, "&columns=row&numbers=played"],
+			[long, "&numbers=off"],
 		] as const)
 			for (const width of text === VOICE ? [240, 280, 320] : [240, 280]) {
 				await openAt(page, `text=${encodeURIComponent(text)}${options}`, width);
 				const at = `${text.slice(2, 6)}${options} at ${width}px`;
 				expect(await chartScrolls(page), at).toBe(false);
 				expect(await labelsAbove(page, at)).toEqual([]);
+				// With no numbers there is no slot: each label starts at its line's left edge.
+				if (options === "&numbers=off")
+					for (const line of ((await inChart(page, linesIn)) as Line[][]).flat())
+						expect(Math.abs((line.label?.left ?? 0) - line.bar.left), at).toBeLessThanOrEqual(8);
 			}
 	});
 
