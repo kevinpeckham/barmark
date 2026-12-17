@@ -3847,6 +3847,12 @@ test.describe("chord notes in the element: one tab stop, moved through with the 
 		expect(await stops(page, host)).toEqual(Array(7).fill("0"));
 		expect(await press(page, "Home")).toBe(false);
 		expect(await focusedAt(page, host)).toBe(6);
+		// Turned on again with no drawing and no focus in the chart: one stop at once, the last bar focused.
+		await page
+			.locator(host)
+			.evaluate((h) => (h.shadowRoot?.activeElement as HTMLElement | null)?.blur());
+		await page.locator(host).evaluate((h) => h.setAttribute("chord-notes", ""));
+		expect(await stops(page, host)).toEqual([...Array(6).fill("-1"), "0"]);
 	});
 
 	for (const split of ["before", "mid"])
@@ -3861,6 +3867,29 @@ test.describe("chord notes in the element: one tab stop, moved through with the 
 			await page.keyboard.press("Shift+Tab");
 			await expect(page.locator(".bm-bar[tabindex]").first()).toBeFocused();
 		});
+
+	test("taken out of the page and put back, or moved, the chart is still one stop and Right moves one bar", async ({
+		page,
+	}) => {
+		const bars = await chart(page, SONG);
+		await bars.nth(2).focus();
+		await page.locator("#rove").evaluate((h) => {
+			const parent = h.parentElement as HTMLElement;
+			h.remove();
+			parent.insertBefore(h, parent.lastElementChild);
+		});
+		expect(await stops(page)).toEqual(["-1", "-1", "0", ...Array(8).fill("-1")]);
+		await bars.nth(2).focus();
+		await moves(page, [["ArrowRight", 3]]);
+		// Moved elsewhere in the document in one step (disconnected and connected again).
+		await page.locator("#rove").evaluate((h) => document.body.append(h));
+		expect(await stops(page)).toEqual([...Array(3).fill("-1"), "0", ...Array(7).fill("-1")]);
+		await bars.nth(3).focus();
+		await moves(page, [["ArrowRight", 4]]);
+		await page.locator("#before").focus();
+		await page.keyboard.press("Tab");
+		await expect(page.locator("#after")).toBeFocused();
+	});
 
 	test("the static HTML from renderChart, with no element script, keeps every noted bar a stop", async ({
 		page,

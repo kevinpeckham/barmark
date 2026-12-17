@@ -79,4 +79,22 @@ describe("lineNeighbour: the bar on the next or previous visual line, nearest by
 		expect(lineNeighbour(uneven, 1, true)).toBe(3);
 		expect(lineNeighbour(uneven, 3, false)).toBe(1);
 	});
+
+	test("nearest by the bars' centres, not their left edges: bars of different widths", () => {
+		// From a bar centred at 50: a wide bar starting at the same left edge (centre 150) and a
+		// narrow one starting at 60 (centre 70). By left edge the wide one; by centre the narrow one.
+		const widths = [box(0, 0, 100), box(0, 40, 300), box(60, 40, 20)];
+		expect(lineNeighbour(widths, 0, true)).toBe(2);
+		expect(lineNeighbour([box(0, 0, 100), box(60, 40, 20), box(0, 40, 300)], 0, true)).toBe(1);
+	});
+
+	test("tops within a pixel are one line (subpixel layout); 3px apart are two", () => {
+		// Below a bar centred at 250: one line at 40 and 40.6, and another bar at 43.
+		const tops = [box(200, 0), box(0, 40), box(210, 40.6), box(200, 43)];
+		// 43 is a line of its own, though its bar is nearer: the line at 40 comes first, and of it the bar at 40.6.
+		expect(lineNeighbour(tops, 0, true)).toBe(2);
+		// A bar 0.6px lower than the one it starts from is on its line, not below it.
+		expect(lineNeighbour([box(0, 0), box(0, 0.6)], 0, true)).toBe(-1);
+		expect(lineNeighbour([box(0, 0), box(0, 3)], 0, true)).toBe(1);
+	});
 });
