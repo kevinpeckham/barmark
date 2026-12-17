@@ -307,9 +307,13 @@ and Windows High Contrast keeps bar lines and marks visible.
   whole. The markup stays part by part, so a screen reader still reads each
   part's bars in order and Tab (with `chordNotes`) follows that order, while
   the eye reads a wrapped system line by line. A system whose label column
-  and widest bar together are wider than the box, or a system in a browser
-  older than Chrome 125, Firefox 118 or Safari 16, makes the chart, on
-  screen, a region that scrolls sideways.
+  and widest bar together are wider than the box draws each part's label
+  and bar number on a short line above that part's bars, on every line, so
+  its bars take the box's whole width; those labels and numbers are drawn,
+  not written, so nothing new is spoken. A single bar wider than the box on
+  its own (very large text), or a system in a browser older than Chrome
+  125, Firefox 118 or Safari 16, still makes the chart, on screen, a region
+  that scrolls sideways.
   Chromium and Firefox let the keyboard reach such a region by default (Tab
   stops on it, then the arrow keys scroll it); Safari does not. The chart
   adds no `tabindex` of its own, since that would change its markup.
@@ -455,8 +459,13 @@ large text), a plain row's first number takes a line of its own above its
 bars, and its later lines show no number. A bar is never
 drawn narrower than its chords: where the label column and the widest bar
 together are wider than the box (Shenandoah's `Vox.Mel` label on a 320 to
-360 px phone, though its widest bar alone fits), the chart scrolls sideways
-inside its own box, and no chord runs into the next bar. Where a single
+360 px phone, though its widest bar alone fits), the system drops its label
+column, and each part's label and bar number take a short line above its
+bars on every line, the bars a line counted from the box's whole width.
+That test uses the estimates the bars a line come from, which run a
+little high, so it can choose labels above where the label column would
+just have fitted (Shenandoah takes them up to 391 px; on 0.28 it scrolled up
+to between 340 and 360 px). Where a single
 chord is wider than the box (very large text on a phone), its bar is too,
 and the page scrolls by the difference, where flexible wrapping let the
 chord run past its bar line. Text, notes, directives and unreadable rows

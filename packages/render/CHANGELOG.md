@@ -6,6 +6,20 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **A system too narrow for its label column puts the labels above its
+  bars instead of scrolling sideways.** Where a system's label column and
+  its widest bar together are wider than the chart's box (Shenandoah on a
+  320 to 360 px phone), the label column goes: on every line of the
+  system, each part's label and that line's bar number sit on a short line
+  of their own above that part's bars, and the bars take the box's whole
+  width. Parts stay one under another and lines of the system keep their
+  wider gap. The labels and numbers are drawn, as a later line's were, so
+  nothing new is spoken and the markup is unchanged. Printed charts do the
+  same. Everywhere else a system draws exactly as before; a single bar
+  wider than the box on its own still scrolls.
+
 ## [0.28.1] - 2026-12-16
 
 ### Fixed

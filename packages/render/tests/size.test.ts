@@ -166,8 +166,12 @@ const ROOT = join(import.meta.dir, "../../..");
  * Then 62,338 (103 more) for the renderer, the same day: a tutti bar's
  * parts' slots arrays compared slot by slot before as text, each pair
  * once (`playedApart`, `alike`), not once a play; 105 alone, on main.
+ * Then 62,481 (143 more) once a system too narrow for its label column
+ * draws each part's label and number above its bars on every line (the
+ * rules at the stylesheet's end: the test, the label line's room, the
+ * moved generated text, the gutter at no size, an unreadable row's span).
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (55,588) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (55,731) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -190,7 +194,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 55_588;
+const BEFORE_DIAGRAMS = 55_731;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;
