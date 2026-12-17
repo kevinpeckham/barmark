@@ -3872,7 +3872,8 @@ test.describe("chord notes in the element: one tab stop, moved through with the 
 		page,
 	}) => {
 		const bars = await chart(page, SONG);
-		await bars.nth(2).focus();
+		await bars.nth(1).focus();
+		await moves(page, [["ArrowRight", 2]]);
 		await page.locator("#rove").evaluate((h) => {
 			const parent = h.parentElement as HTMLElement;
 			h.remove();
