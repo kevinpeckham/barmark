@@ -65,7 +65,7 @@ let spelling: (typeof SPELLINGS)[number]["id"] = $state("names");
 /** The key the chart is drawn in, as Stem Shovel's Key menu offers it: a viewing choice, not kept (a demo). */
 let semitones = $state(0);
 const key = $derived(chartKey(text));
-/** The grid's guitar chord diagrams, off, regular or large: a viewing choice like the key, off on the prerendered page, not kept. */
+/** The grid's guitar chord diagrams, off, on or large: a viewing choice like the key, off on the prerendered page, not kept in the link. */
 let diagrams: Diagrams = $state("off");
 const drawn = $derived(diagramLook(diagrams));
 /** The render window's two views: the header's switch, in place of the element's own. */

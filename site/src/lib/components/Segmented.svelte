@@ -10,6 +10,7 @@ let {
 	title,
 	onreach,
 	caption,
+	captionTitle,
 }: {
 	/** The group's accessible name. */
 	label: string;
@@ -18,6 +19,8 @@ let {
 	 * hidden from a screen reader, which hears `label`.
 	 */
 	caption?: Snippet;
+	/** The caption's tooltip, for a caption a pointer cannot read (an icon alone). */
+	captionTitle?: string;
 	/** The radios' shared name. */
 	name: string;
 	options: readonly { id: T; label: string; title?: string }[];
@@ -68,15 +71,17 @@ const text = $derived(disabled ? "opacity-32 [label:has(:checked)>&]:opacity-100
 		<span
 			data-caption
 			aria-hidden="true"
-			class="inline-flex items-center gap-1.5 px-2.5 py-1 border-r {disabled
+			title={captionTitle}
+			class="inline-flex items-center gap-1.5 px-2 py-1 border-r {disabled
 				? 'border-white/18 opacity-32'
 				: 'border-white/45 opacity-80'}">{@render caption()}</span
 		>
 	{/if}
 	{#each options as o (o.id)}
 		<!-- The group clips an outside ring, so the ring is inset: accent on the dark items, dark on the accent-filled one. -->
+		<!-- Set aside, an option has no title of its own: the group's reason is the tooltip wherever the pointer is. -->
 		<label
-			title={o.title}
+			title={disabled ? undefined : o.title}
 			class="relative px-2.5 py-1 cursor-pointer {item} has-[:focus-visible]:(outline-2 outline-accent -outline-offset-2)"
 			onpointerenter={() => onreach?.(o.id)}
 			ontouchstart={() => onreach?.(o.id)}

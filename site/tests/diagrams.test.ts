@@ -10,15 +10,15 @@ import {
 import { build, out } from "./built.ts";
 
 describe("the guitar diagrams' choice", () => {
-	test("is Off, Regular or Large, in that order", () => {
+	test("is Off, On or Large, in that order", () => {
 		expect(DIAGRAM_CHOICES.map((c) => [c.id, c.label])).toEqual([
 			["off", "Off"],
-			["regular", "Regular"],
+			["regular", "On"],
 			["large", "Large"],
 		]);
 	});
 
-	test("Off draws no diagrams, Regular draws them, Large draws them with the large marker", () => {
+	test("Off draws no diagrams, On draws them, Large draws them with the large marker", () => {
 		expect(diagramLook("off")).toEqual({ diagrams: false, large: false });
 		expect(diagramLook("regular")).toEqual({ diagrams: true, large: false });
 		expect(diagramLook("large")).toEqual({ diagrams: true, large: true });

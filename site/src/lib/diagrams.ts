@@ -1,11 +1,12 @@
 /**
  * The guitar chord diagrams a chart draws, as the home page and Try It offer
- * them: off, at the renderer's own size, or large. A viewing choice: off on
- * the prerendered page, and never kept in the link.
+ * them: off, on (the renderer's own size), or large. A viewing choice: off on
+ * the prerendered page, and not kept in the link (a browser may restore a checked
+ * radio on reload or Back, as it does View and Chord spelling).
  */
 export const DIAGRAM_CHOICES = [
 	{ id: "off", label: "Off", title: "No guitar diagrams" },
-	{ id: "regular", label: "Regular", title: "Guitar diagrams at their usual size" },
+	{ id: "regular", label: "On", title: "Guitar diagrams at their usual size" },
 	{ id: "large", label: "Large", title: "Guitar diagrams half as large again" },
 ] as const;
 

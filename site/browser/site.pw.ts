@@ -60,7 +60,7 @@ const diagramLabels = (page: Page, scope = "main") =>
 			: null;
 	}, scope);
 
-type DiagramOption = "Off" | "Regular" | "Large";
+type DiagramOption = "Off" | "On" | "Large";
 /** The page's guitar diagrams choice (the home page's render window, Try It's reading window). */
 const diagramGroup = (page: Page) => page.getByRole("radiogroup", { name: "Guitar diagrams" });
 const diagramRadio = (page: Page, name: DiagramOption) =>
@@ -722,10 +722,10 @@ test.describe("home: the examples", () => {
 		page,
 	}) => {
 		await page.goto("/");
-		await chooseDiagrams(page, "Regular");
+		await chooseDiagrams(page, "On");
 		await expect.poll(async () => (await diagramLabels(page))?.[0]).toMatch(/^A minor: /);
 		await flip(page, "Next", "Amazing Grace");
-		await expect(diagramRadio(page, "Regular")).toBeChecked();
+		await expect(diagramRadio(page, "On")).toBeChecked();
 		await expect.poll(() => chartText(page)).toContain("Amazing Grace");
 		// Amazing Grace opens on its pickup, D.
 		await expect.poll(async () => (await diagramLabels(page))?.[0]).toMatch(/^D: /);
@@ -774,7 +774,7 @@ test.describe("home: the examples", () => {
 			}
 			await flip(page, "Next", titles[0] ?? "");
 			// With the guitar diagrams on, the strip wraps or scrolls inside the window too.
-			await chooseDiagrams(page, "Regular");
+			await chooseDiagrams(page, "On");
 			for (const [i, title] of titles.entries()) {
 				if (i > 0) await flip(page, "Next", title);
 				await expect.poll(() => chartText(page)).toContain(title);
@@ -801,7 +801,7 @@ test.describe("home: guitar diagrams", () => {
 		expect(errors).toEqual([]);
 	});
 
-	test("Regular draws a diagram for each distinct chord, and Off takes them away again", async ({
+	test("On draws a diagram for each distinct chord, and Off takes them away again", async ({
 		page,
 	}) => {
 		await page.goto("/");
@@ -811,9 +811,9 @@ test.describe("home: guitar diagrams", () => {
 		await expect(diagramRadio(page, "Off")).toBeChecked();
 		expect(await diagramLabels(page)).toBeNull();
 		const chords = new Set(await gridChords(page));
-		// A choice made before the page's script runs is lost: repeat it until the chart redraws.
-		await chooseDiagrams(page, "Regular");
-		await expect(diagramRadio(page, "Regular")).toBeChecked();
+		// Choose, and wait until the chart redraws with its strip.
+		await chooseDiagrams(page, "On");
+		await expect(diagramRadio(page, "On")).toBeChecked();
 		const labels = (await diagramLabels(page)) ?? [];
 		expect(labels).toHaveLength(chords.size);
 		// In the order the chart first plays them: Amazing Grace opens on its pickup, D.
@@ -835,7 +835,7 @@ test.describe("home: guitar diagrams", () => {
 	}) => {
 		await page.goto("/");
 		await pressScore(page);
-		for (const name of ["Off", "Regular", "Large"] as const) {
+		for (const name of ["Off", "On", "Large"] as const) {
 			await expect(diagramRadio(page, name)).toBeDisabled();
 			// The reason describes each radio, so assistive technology reaches it (A17).
 			await expect(diagramRadio(page, name)).toHaveAccessibleDescription(/switch to Grid/);
@@ -845,14 +845,14 @@ test.describe("home: guitar diagrams", () => {
 		await expect(diagramRadio(page, "Off")).not.toHaveAttribute("aria-describedby");
 		await expect(diagramRadio(page, "Off")).toBeEnabled();
 		await expect(diagramGroup(page)).not.toHaveAttribute("title");
-		await chooseDiagrams(page, "Regular");
+		await chooseDiagrams(page, "On");
 	});
 
 	test("the strip wears the home page's light panel: dark strings and dots on the light ground", async ({
 		page,
 	}) => {
 		await page.goto("/");
-		await chooseDiagrams(page, "Regular");
+		await chooseDiagrams(page, "On");
 		const [dot, ground] = await page.evaluate(() => {
 			const score = document.querySelector("main barmark-score");
 			const el = score?.shadowRoot?.querySelector(".bm-dg-dot");
@@ -929,7 +929,7 @@ test.describe("home: guitar diagrams", () => {
 		};
 		await diagramRadio(page, "Off").focus();
 		await page.keyboard.press("ArrowRight");
-		const regular = diagramRadio(page, "Regular");
+		const regular = diagramRadio(page, "On");
 		await expect(regular).toBeChecked();
 		expect(await ringShows(regular, regular.locator("xpath=.."))).toBe(true);
 		const names = page
@@ -1010,13 +1010,13 @@ test.describe("the guitar diagrams' choice", () => {
 			.toBe(true);
 
 	for (const { name, path, scope, edit } of PAGES) {
-		test(`${name}: Regular shows the strip, Large draws it one and a half times the size, Off removes it`, async ({
+		test(`${name}: On shows the strip, Large draws it one and a half times the size, Off removes it`, async ({
 			page,
 		}) => {
 			await page.goto(path);
 			await expect(diagramRadio(page, "Off")).toBeChecked();
 			expect(await diagramLabels(page, scope)).toBeNull();
-			await chooseDiagrams(page, "Regular", scope);
+			await chooseDiagrams(page, "On", scope);
 			const labels = await diagramLabels(page, scope);
 			const regular = (await diagramBox(page, scope)) ?? [];
 			// The renderer's own size, about 42 by 52.
@@ -1025,7 +1025,7 @@ test.describe("the guitar diagrams' choice", () => {
 			await sizedAt(page, scope, regular, DIAGRAMS_LARGE);
 			// The same strip: the same chords, only larger.
 			expect(await diagramLabels(page, scope)).toEqual(labels);
-			await chooseDiagrams(page, "Regular", scope);
+			await chooseDiagrams(page, "On", scope);
 			await sizedAt(page, scope, regular, 1);
 			await chooseDiagrams(page, "Off", scope);
 			// Not kept in the link.
@@ -1035,12 +1035,12 @@ test.describe("the guitar diagrams' choice", () => {
 		test(`${name}: arrow keys move within the group, and Tab leaves it`, async ({ page }) => {
 			await page.goto(path);
 			// Once the page's script runs, a choice draws: the keys below are then the page's.
-			await chooseDiagrams(page, "Regular", scope);
+			await chooseDiagrams(page, "On", scope);
 			await chooseDiagrams(page, "Off", scope);
 			await diagramRadio(page, "Off").focus();
 			await page.keyboard.press("ArrowRight");
-			await expect(diagramRadio(page, "Regular")).toBeFocused();
-			await expect(diagramRadio(page, "Regular")).toBeChecked();
+			await expect(diagramRadio(page, "On")).toBeFocused();
+			await expect(diagramRadio(page, "On")).toBeChecked();
 			await expect.poll(() => diagramLabels(page, scope)).not.toBeNull();
 			const regular = (await diagramBox(page, scope)) ?? [];
 			await page.keyboard.press("ArrowRight");
@@ -1048,7 +1048,7 @@ test.describe("the guitar diagrams' choice", () => {
 			await expect(diagramRadio(page, "Large")).toBeChecked();
 			await sizedAt(page, scope, regular, DIAGRAMS_LARGE);
 			await page.keyboard.press("ArrowLeft");
-			await expect(diagramRadio(page, "Regular")).toBeChecked();
+			await expect(diagramRadio(page, "On")).toBeChecked();
 			await sizedAt(page, scope, regular, 1);
 			await page.keyboard.press("ArrowLeft");
 			await expect(diagramRadio(page, "Off")).toBeChecked();
@@ -1066,28 +1066,38 @@ test.describe("the guitar diagrams' choice", () => {
 			await page.goto(path);
 			await chooseDiagrams(page, "Large", scope);
 			await pressScore(page, scope);
-			for (const option of ["Off", "Regular", "Large"] as const) {
+			for (const option of ["Off", "On", "Large"] as const) {
 				const radio = diagramRadio(page, option);
 				await expect(radio).toHaveAttribute("aria-disabled", "true");
 				await expect(radio).not.toHaveAttribute("disabled", /.*/);
 				await expect(radio).toHaveAccessibleDescription(
 					"Guitar diagrams are the grid's: switch to Grid to use them",
 				);
+				// No tooltip of its own: the pointer gets the group's reason wherever it is.
+				await expect(radio.locator("xpath=..")).not.toHaveAttribute("title", /.*/);
 			}
+			await expect(diagramGroup(page)).toHaveAttribute(
+				"title",
+				"Guitar diagrams are the grid's: switch to Grid to use them",
+			);
 			// Neither a click nor an arrow key changes it.
-			await diagramRadio(page, "Regular").click({ force: true });
+			await diagramRadio(page, "On").click({ force: true });
 			await diagramRadio(page, "Large").focus();
 			await page.keyboard.press("ArrowLeft");
 			await expect(diagramRadio(page, "Large")).toBeChecked();
 			// Grid brings it back, still Large.
 			await pressGrid(page, scope);
 			await expect(diagramRadio(page, "Large")).not.toHaveAttribute("aria-disabled", /.*/);
+			await expect(diagramRadio(page, "Large").locator("xpath=..")).toHaveAttribute(
+				"title",
+				"Guitar diagrams half as large again",
+			);
 			await expect.poll(() => diagramLabels(page, scope)).not.toBeNull();
 		});
 
 		test(`${name}: a choice survives an edit of the chart's text`, async ({ page }) => {
 			await page.goto(path);
-			await chooseDiagrams(page, "Regular", scope);
+			await chooseDiagrams(page, "On", scope);
 			const regular = (await diagramBox(page, scope)) ?? [];
 			await chooseDiagrams(page, "Large", scope);
 			await sizedAt(page, scope, regular, DIAGRAMS_LARGE);
@@ -1101,6 +1111,23 @@ test.describe("the guitar diagrams' choice", () => {
 	}
 });
 
+test.describe("the home render window's bar", () => {
+	// On main before the choice, the bar at these widths was the window's label on one row and
+	// the controls on one more (71px at 1280, 1366 and 1440; 47px, all on one row, at 1920).
+	for (const width of [1280, 1366, 1440, 1920])
+		test(`its controls take one row at ${width} wide`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto("/");
+			const tops = await page
+				.locator("section.device-window", { has: page.getByRole("heading", { name: /^Rendered/ }) })
+				.locator("header.window-bar [role=radiogroup], header.window-bar button")
+				.evaluateAll((els) => [
+					...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))),
+				]);
+			expect(tops).toHaveLength(1);
+		});
+});
+
 test.describe("the diagrams choice's focus ring stays inside its window", () => {
 	for (const width of [1280, 390])
 		for (const path of ["/", `/try?q=${encodeURIComponent("| D | A |")}`])
@@ -1110,7 +1137,7 @@ test.describe("the diagrams choice's focus ring stays inside its window", () => 
 				const group = diagramGroup(page);
 				await expect(group).toBeVisible();
 				// Each option's ring is its label's, inset; the group must sit inside the bar and the window.
-				for (const name of ["Off", "Regular", "Large"] as const) {
+				for (const name of ["Off", "On", "Large"] as const) {
 					const radio = diagramRadio(page, name);
 					await radio.focus();
 					const [ring, bar, win] = await radio.evaluate((input) => {
@@ -1351,12 +1378,12 @@ test.describe("try it", () => {
 		await expect(diagramGroup(page)).toHaveCount(0);
 	});
 
-	test("a chart shows the diagrams choice, Off, and Regular draws the strip", async ({ page }) => {
+	test("a chart shows the diagrams choice, Off, and On draws the strip", async ({ page }) => {
 		await page.goto("/try");
 		await untilUrl(page, () => page.getByRole("button", { name: "Gtr + Pno" }).click(), /q=part/);
 		await expect(diagramRadio(page, "Off")).toBeChecked();
 		expect(await diagramLabels(page, "[data-reading]")).toBeNull();
-		await diagramRadio(page, "Regular").check();
+		await diagramRadio(page, "On").check();
 		await expect
 			.poll(() => diagramLabels(page, "[data-reading]"))
 			.toEqual([
@@ -1400,22 +1427,25 @@ test.describe("try it", () => {
 			.toEqual(["G seven altered: 3, 2, 3, muted, muted, muted, altered tones not shown"]);
 	});
 
-	test("the window's bar keeps its height whether the reading is a chord or a chart", async ({
-		page,
-	}) => {
-		await page.goto("/try");
-		const bar = page
-			.locator("section.device-window", {
-				has: page.getByRole("heading", { name: "Barmark reads" }),
-			})
-			.locator("header");
-		await untilUrl(page, () => box(page).fill("C"), /q=C$/);
-		const chord = (await bar.boundingBox())?.height;
-		await box(page).fill("| D | A |");
-		await expect(diagramGroup(page)).toBeVisible();
-		const chart = (await bar.boundingBox())?.height;
-		expect(chart).toBe(chord);
-	});
+	for (const width of [1280, 432, 390, 360, 320])
+		test(`the window's bar keeps its height whether the reading is a chord or a chart, ${width} wide`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto("/try");
+			const bar = page
+				.locator("section.device-window", {
+					has: page.getByRole("heading", { name: "Barmark reads" }),
+				})
+				.locator("header.window-bar");
+			await untilUrl(page, () => box(page).fill("C"), /q=C$/);
+			await expect(diagramGroup(page)).toHaveCount(0);
+			const chord = (await bar.boundingBox())?.height;
+			await box(page).fill("| D | A |");
+			await expect(diagramGroup(page)).toBeVisible();
+			const chart = (await bar.boundingBox())?.height;
+			expect(chart).toBe(chord);
+		});
 
 	test("a long paste does not freeze the page", async ({ page }) => {
 		await page.goto("/try");

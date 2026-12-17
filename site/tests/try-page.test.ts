@@ -41,7 +41,13 @@ describe("/try, prerendered", () => {
 		expect(shadow).toContain('aria-label="C minor seven flat five: muted, 3, 4, 3, 4, muted"');
 	});
 	test("a chord has no diagram choice: that is a chart's; its own diagram is the regular size", () => {
-		expect(doc.querySelector('main [role="radiogroup"][aria-label="Guitar diagrams"]')).toBeNull();
+		// Kept in the bar, so the bar wraps as it does for a chart, but hidden and out of reach.
+		const choice = doc.querySelector("[data-diagram-choice]");
+		expect(
+			choice?.querySelector('[role="radiogroup"][aria-label="Guitar diagrams"]'),
+		).not.toBeNull();
+		expect(choice?.classList.contains("invisible")).toBe(true);
+		expect(choice?.hasAttribute("inert")).toBe(true);
 		const chart = doc.querySelector("[data-reading] barmark-chart");
 		expect(chart?.parentElement?.classList.contains("barmark-diagrams-large")).toBe(false);
 	});

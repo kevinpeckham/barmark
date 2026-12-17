@@ -40,7 +40,7 @@ const query = $derived(guideQuery(reading, settled));
 /** null: too long to keep in the link. */
 const link = $derived(linkQuery(settled));
 const rows = $derived(Math.min(8, text.split("\n").length));
-/** A chart's guitar chord diagrams, off, regular or large: a viewing choice, off at first and never kept in the link. */
+/** A chart's guitar chord diagrams, off, on or large: a viewing choice, off at first and not kept in the link. */
 let diagrams: Diagrams = $state("off");
 const drawn = $derived(diagramLook(diagrams));
 const isChart = $derived(reading.kind === "chart");
@@ -133,11 +133,13 @@ const chip =
 
 		<Window title="Barmark reads">
 			{#snippet controls()}
-				<!-- The choice's height (text-xs line, py-1, border) is kept for every reading, so the bar never jumps. -->
-				<div class="flex items-center min-h-[calc(1.5rem+2px)]">
-					{#if isChart}
-						<DiagramChoice bind:value={diagrams} disabled={view === "score"} />
-					{/if}
+				<!--
+					The choice keeps its place for every reading, hidden and inert unless the reading is a
+					chart: the bar wraps the same for a chord as for a chart, so it never jumps (at 320px
+					wide the choice takes a row of its own, kept for a chord too).
+				-->
+				<div data-diagram-choice class="flex items-center" class:invisible={!isChart} inert={!isChart}>
+					<DiagramChoice bind:value={diagrams} disabled={view === "score"} />
 				</div>
 			{/snippet}
 			<TryReading

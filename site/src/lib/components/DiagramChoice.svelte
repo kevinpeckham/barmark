@@ -13,7 +13,7 @@ let {
 } = $props();
 </script>
 
-<!-- Set aside, every radio stays a tab stop, described by the reason (A17), as the chord spelling's do. -->
+<!-- Set aside, the group stays a tab stop (its checked radio) and every radio is described by the reason (A17), as the chord spelling's are. -->
 <Segmented
 	label="Guitar diagrams"
 	name="diagrams"
@@ -21,6 +21,8 @@ let {
 	bind:value
 	{disabled}
 	title={disabled ? DIAGRAMS_ASIDE : undefined}
+	captionTitle="Guitar diagrams"
 >
-	{#snippet caption()}<span class="i-ph-guitar" aria-hidden="true"></span>Diagrams{/snippet}
+	<!-- The guitar alone, to keep the group narrow: its tooltip names it for a pointer, the group's name for a screen reader. -->
+	{#snippet caption()}<span class="i-ph-guitar"></span>{/snippet}
 </Segmented>

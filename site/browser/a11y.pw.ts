@@ -47,11 +47,11 @@ const contrast = (page: Page, a: string, b: string) =>
 
 /** The guitar diagrams' choice, and one of its options. */
 const diagramGroup = (page: Page) => page.getByRole("radiogroup", { name: "Guitar diagrams" });
-const diagramRadio = (page: Page, name: "Off" | "Regular" | "Large") =>
+const diagramRadio = (page: Page, name: "Off" | "On" | "Large") =>
 	diagramGroup(page).getByRole("radio", { name, exact: true });
 
 /** Chooses an option, repeated until the page's script has run and the home page's chart has its strip. */
-const chooseDiagrams = (page: Page, name: "Regular" | "Large") =>
+const chooseDiagrams = (page: Page, name: "On" | "Large") =>
 	expect(async () => {
 		await diagramRadio(page, name).click();
 		await expect
@@ -139,8 +139,7 @@ test.describe("A4: a chosen option shows in forced colours", () => {
 		expect(await style(label("Score"), "backgroundColor")).not.toBe(highlight);
 		expect(await style(label("Names"), "backgroundColor")).toBe(highlight);
 		expect(await style(label("Roman"), "backgroundColor")).not.toBe(highlight);
-		const diagram = (name: "Off" | "Regular" | "Large") =>
-			diagramRadio(page, name).locator("xpath=..");
+		const diagram = (name: "Off" | "On" | "Large") => diagramRadio(page, name).locator("xpath=..");
 		expect(await style(diagram("Off"), "backgroundColor")).toBe(highlight);
 		expect(await style(diagram("Large"), "backgroundColor")).not.toBe(highlight);
 		await chooseDiagrams(page, "Large");
@@ -198,7 +197,7 @@ test.describe("A4: a chosen control's focus ring shows in forced colours", () =>
 				expect(await contrast(page, ring, fill)).toBeGreaterThanOrEqual(3);
 			}
 			// An unchosen option's inset ring sits on the page's Canvas.
-			const regular = diagramRadio(page, "Regular");
+			const regular = diagramRadio(page, "On");
 			await regular.focus();
 			const ring = await style(regular.locator("xpath=.."), "outlineColor");
 			expect(await contrast(page, ring, canvas)).toBeGreaterThanOrEqual(3);
@@ -504,13 +503,21 @@ test.describe("A17: a control set aside says why, in text a keyboard reaches", (
 		await pressScore(page);
 		const off = diagramRadio(page, "Off");
 		await setAside(page, off, /switch to Grid/);
-		for (const name of ["Regular", "Large"] as const)
+		for (const name of ["On", "Large"] as const)
 			await expect(diagramRadio(page, name)).toHaveAccessibleDescription(/switch to Grid/);
-		// It does nothing, by click or by key (force: Playwright waits for an enabled control).
+		// It does nothing, by click or by key (force: Playwright waits for an enabled control):
+		// each of these would change the choice if it were not held.
 		await diagramRadio(page, "Large").click({ force: true });
-		await off.press("ArrowRight");
-		await off.press("Space");
 		await expect(off).toBeChecked();
+		await off.focus();
+		await off.press("ArrowRight");
+		await expect(off).toBeChecked();
+		await expect(diagramRadio(page, "On")).not.toBeChecked();
+		await off.press("ArrowLeft");
+		await expect(off).toBeChecked();
+		await expect(diagramRadio(page, "Large")).not.toBeChecked();
+		// Nor is the chart asked for diagrams.
+		await expect(page.locator("main barmark-score")).not.toHaveAttribute("chord-diagrams");
 		// Grid brings it back, with no reason left on it.
 		await page.getByRole("radio", { name: "Grid" }).click();
 		await expect(off).not.toHaveAttribute("aria-disabled", /.*/);
@@ -528,6 +535,12 @@ test.describe("A17: a control set aside says why, in text a keyboard reaches", (
 		await expect(spelling.getByRole("radio", { name: "Roman" })).toHaveAccessibleDescription(
 			/switch to Grid/,
 		);
+		// The pointer gets the reason, not an option's own tooltip.
+		for (const name of ["Names", "Nashville", "Roman"])
+			await expect(spelling.getByRole("radio", { name }).locator("xpath=..")).not.toHaveAttribute(
+				"title",
+				/.*/,
+			);
 		// Neither a click nor an arrow key changes it.
 		await spelling.getByRole("radio", { name: "Roman" }).click({ force: true });
 		await expect(names).toBeChecked();
@@ -563,7 +576,7 @@ test.describe("A17: a control set aside says why, in text a keyboard reaches", (
 		expect(await drawnAt(chosen)).toBe(1);
 		const group = diagramGroup(page);
 		expect(await drawnAt(group.locator("[data-caption]"))).toBeLessThanOrEqual(0.4);
-		expect(await drawnAt(group.getByText("Regular"))).toBeLessThanOrEqual(0.4);
+		expect(await drawnAt(group.getByText("On"))).toBeLessThanOrEqual(0.4);
 		// An unchecked radio's ring is its label's, inset.
 		const spelling = page.getByRole("radiogroup", { name: "Chord spelling" });
 		await tabTo(page, spelling.getByRole("radio", { name: "Names" }));
@@ -580,7 +593,7 @@ test.describe("A17: a control set aside says why, in text a keyboard reaches", (
 		await pressScore(page, "[data-reading]");
 		const off = diagramRadio(page, "Off");
 		await setAside(page, off, /switch to Grid/);
-		await diagramRadio(page, "Regular").click({ force: true });
+		await diagramRadio(page, "On").click({ force: true });
 		await expect(off).toBeChecked();
 	});
 });

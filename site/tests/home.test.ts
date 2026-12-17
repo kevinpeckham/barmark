@@ -114,7 +114,7 @@ describe("the home page, prerendered", () => {
 		const radios = [...(group?.querySelectorAll('input[type="radio"]') ?? [])];
 		expect(radios.map((r) => r.closest("label")?.textContent?.trim())).toEqual([
 			"Off",
-			"Regular",
+			"On",
 			"Large",
 		]);
 		expect(radios.map((r) => r.getAttribute("value"))).toEqual(["off", "regular", "large"]);
@@ -123,11 +123,12 @@ describe("the home page, prerendered", () => {
 		expect(radios.some((r) => r.hasAttribute("disabled") || r.hasAttribute("aria-disabled"))).toBe(
 			false,
 		);
-		// A sighted reader sees what Off, Regular and Large are of: the guitar and "Diagrams",
+		// A sighted reader sees what Off, On and Large are of: the guitar, named by its tooltip,
 		// hidden from a screen reader, which hears the group's own name.
 		const caption = group?.querySelector("[data-caption]");
 		expect(caption?.getAttribute("aria-hidden")).toBe("true");
-		expect(caption?.textContent?.trim()).toBe("Diagrams");
+		expect(caption?.getAttribute("title")).toBe("Guitar diagrams");
+		expect(caption?.textContent?.trim()).toBe("");
 		expect(caption?.querySelector(".i-ph-guitar")).not.toBeNull();
 		// No button is left of the old switch.
 		expect(
