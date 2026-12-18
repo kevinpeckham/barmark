@@ -128,8 +128,11 @@ describe("chartHtml", () => {
 			scoreHtml("| C7 |", { theme: "light", ownSwitch: false, view: "score" }),
 		]) {
 			expect(host(html)).toMatch(/ chord-notes[ =>]/);
-			// The bar with chords is a tab stop described by their notes.
-			expect(html).toMatch(/tabindex="0" role="group" aria-describedby="/);
+			// The bar with chords is a tab stop, named by its spoken sentence and described by its
+			// chords' notes. (In a browser the element's script then makes a chart one tab stop.)
+			expect(html).toMatch(
+				/tabindex="0" role="group" aria-labelledby="[^"]+-name" aria-describedby="/,
+			);
 		}
 	});
 	test("a chart can leave a lead sheet's melody out of the grid: chords and words stay", () => {

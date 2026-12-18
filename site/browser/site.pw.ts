@@ -2509,6 +2509,31 @@ test.describe("chord notes", () => {
 			}
 		});
 
+	// The element's script makes a chart's noted bars one tab stop (@barmark/render 0.29.0); without
+	// it every bar with a chord would be one, hundreds on the guide.
+	for (const path of ["/", "/syntax"])
+		test(`${path}: each chart is one tab stop, however many of its bars hold chords`, async ({
+			page,
+		}) => {
+			await page.goto(path);
+			await expect
+				.poll(() =>
+					page.evaluate(() => {
+						const roots = [...document.querySelectorAll("barmark-chart, barmark-score")].map(
+							(host) => host.shadowRoot,
+						);
+						const count = (selector: string) =>
+							roots.map((root) => root?.querySelectorAll(selector).length ?? 0);
+						return {
+							// Some chart here has several bars that take focus, so the test can fail.
+							several: count(".bm-bar[tabindex]").some((n) => n > 1),
+							chartsWithMoreThanOneStop: count('.bm-bar[tabindex="0"]').filter((n) => n > 1).length,
+						};
+					}),
+				)
+				.toEqual({ several: true, chartsWithMoreThanOneStop: 0 });
+		});
+
 	test("Try It: a chart redrawn after an edit keeps its chord notes", async ({ page }) => {
 		await page.goto(`/try?q=${encodeURIComponent("| D | A |")}`);
 		await page.getByLabel("Barmark to read").fill("| G7 | C |");
