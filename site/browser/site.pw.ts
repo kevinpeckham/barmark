@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { DIAGRAMS_LARGE } from "../src/lib/diagrams.ts";
 import { EXAMPLES } from "../src/lib/examples.ts";
 
@@ -34,13 +34,16 @@ const scoreChords = (page: Page) =>
 		].map((g) => g.textContent?.replace(/\s+/g, "") ?? ""),
 	);
 
-/** The chord names the grid draws, in order: not a melody's pitch names (`.bm-pitch`). */
+/**
+ * The chord names the grid draws, in order: not a melody's pitch names (`.bm-pitch`), nor the
+ * copies in a bar's chord-notes box (`.bm-bar-notes`).
+ */
 const gridChords = (page: Page) =>
 	page.evaluate(() =>
 		[
 			...(document
 				.querySelector("main :is(barmark-chart, barmark-score)")
-				?.shadowRoot?.querySelectorAll(".bm-chord:not(.bm-pitch)") ?? []),
+				?.shadowRoot?.querySelectorAll(".bm-chord:not(.bm-pitch, .bm-bar-notes *)") ?? []),
 		].map((c) => c.textContent ?? ""),
 	);
 
@@ -2380,4 +2383,163 @@ test("the footer's Verovio licence and its GPL are served as text", async ({ pag
 		expect(res.headers()["content-type"]).toContain("text/plain");
 		expect(await res.text()).toContain("GENERAL PUBLIC LICENSE");
 	}
+});
+
+test.describe("chord notes", () => {
+	/** A colour's alpha as the page resolves it: 1 for an opaque ground. */
+	const alpha = (loc: Locator) =>
+		loc.evaluate((el) => {
+			const c = getComputedStyle(el).backgroundColor;
+			const g = document.createElement("canvas").getContext("2d");
+			if (!g) throw new Error("no canvas");
+			g.fillStyle = c;
+			g.fillRect(0, 0, 1, 1);
+			return (g.getImageData(0, 0, 1, 1).data[3] ?? 0) / 255;
+		});
+
+	test("home: pointing at a chord shows its notes on an opaque ground; moving away or Escape hides them", async ({
+		page,
+	}) => {
+		await page.goto("/");
+		const noted = page.locator("main barmark-score .bm-noted").first();
+		const label = noted.locator(".bm-cn");
+		await expect(label).toBeHidden();
+		await noted.hover();
+		await expect(label).toBeVisible();
+		await expect(label).not.toHaveText("");
+		expect(await alpha(label)).toBe(1);
+		await page.getByRole("heading", { level: 1 }).hover();
+		await expect(label).toBeHidden();
+		await expect(async () => {
+			await noted.hover();
+			await expect(label).toBeVisible({ timeout: 500 });
+			// Escape is the element's: its script has to have run.
+			await page.keyboard.press("Escape");
+			await expect(label).toBeHidden({ timeout: 500 });
+		}).toPass({ timeout: 15_000 });
+	});
+
+	test("/syntax: a focused bar shows its chords' box on an opaque ground", async ({ page }) => {
+		await page.goto("/syntax");
+		const bar = page.locator("[data-rendered] barmark-chart .bm-bar[tabindex]").first();
+		await bar.focus();
+		const box = bar.locator(".bm-bar-notes");
+		await expect(box).toBeVisible();
+		expect(await alpha(box)).toBe(1);
+	});
+
+	/**
+	 * For each guide example shown, with its first chord bar focused: where its notes box is
+	 * cut off or covered. The box must lie inside what its scroller shows (a scroller that
+	 * clips, its own rectangle; one that does not, nothing to clip), the scroller must not
+	 * scroll down to it, and each corner of the box must be the box when the page is hit
+	 * there (toBeVisible does not see clipping). [] when every box shows whole.
+	 */
+	const cutBoxes = (page: Page) =>
+		page.evaluate(async () => {
+			await document.fonts.ready;
+			const out: string[] = [];
+			const rows = [...document.querySelectorAll("tr[data-row]")].filter((r) =>
+				r.checkVisibility(),
+			);
+			for (const row of rows) {
+				const scroller = row.querySelector<HTMLElement>("[data-rendered]");
+				const host = scroller?.querySelector("barmark-chart");
+				const bar = host?.shadowRoot?.querySelector<HTMLElement>(".bm-bar[tabindex]");
+				if (!scroller || !host?.shadowRoot || !bar) continue;
+				bar.scrollIntoView({ block: "center" });
+				bar.focus();
+				const box = bar.querySelector(".bm-bar-notes")?.getBoundingClientRect();
+				const id = row.getAttribute("data-row");
+				if (!box || box.height === 0) {
+					out.push(`${id}: no box`);
+					continue;
+				}
+				const cs = getComputedStyle(scroller);
+				if (cs.overflowX !== "visible" || cs.overflowY !== "visible") {
+					const r = scroller.getBoundingClientRect();
+					const inside =
+						box.left >= r.left - 0.5 &&
+						box.right <= r.left + scroller.clientWidth + 0.5 &&
+						box.top >= r.top - 0.5 &&
+						box.bottom <= r.top + scroller.clientHeight + 0.5;
+					if (!inside)
+						out.push(
+							`${id}: outside its scroller by ${(box.bottom - r.top - scroller.clientHeight).toFixed(1)} px`,
+						);
+					if (scroller.scrollHeight > scroller.clientHeight + 1)
+						out.push(`${id}: scroller scrolls down`);
+				}
+				const notes = bar.querySelector(".bm-bar-notes");
+				for (const [x, y] of [
+					[box.left + 2, box.top + 2],
+					[box.right - 2, box.top + 2],
+					[box.left + 2, box.bottom - 2],
+					[box.right - 2, box.bottom - 2],
+				] as const) {
+					// At 1280 px the guide's table is wider than the page (as before chord notes): a
+					// corner past the page's edge is the table's problem, not the box's.
+					if (x > innerWidth || y > innerHeight) continue;
+					const hit = host.shadowRoot.elementFromPoint(x, y);
+					if (!hit || !notes?.contains(hit)) {
+						out.push(`${id}: corner (${x.toFixed(0)}, ${y.toFixed(0)}) is not the box`);
+						break;
+					}
+				}
+			}
+			return { checked: rows.length, out };
+		});
+
+	for (const width of [1280, 390])
+		test(`at ${width} px every guide example's notes box shows whole, on /syntax and on Try It`, async ({
+			page,
+		}) => {
+			test.setTimeout(60_000);
+			await page.setViewportSize({ width, height: 900 });
+			// Try It opens on a chord, with the guide's chord rows under it.
+			for (const path of ["/syntax", "/try"]) {
+				await page.goto(path);
+				// Rechecked until the page's script has marked which scrollers scroll.
+				await expect
+					.poll(async () => {
+						const r = await cutBoxes(page);
+						return r.checked > 5 ? r.out : ["too few rows"];
+					})
+					.toEqual([]);
+			}
+		});
+
+	// The element's script makes a chart's noted bars one tab stop (@barmark/render 0.29.0); without
+	// it every bar with a chord would be one, hundreds on the guide.
+	for (const path of ["/", "/syntax"])
+		test(`${path}: each chart is one tab stop, however many of its bars hold chords`, async ({
+			page,
+		}) => {
+			await page.goto(path);
+			await expect
+				.poll(() =>
+					page.evaluate(() => {
+						const roots = [...document.querySelectorAll("barmark-chart, barmark-score")].map(
+							(host) => host.shadowRoot,
+						);
+						const count = (selector: string) =>
+							roots.map((root) => root?.querySelectorAll(selector).length ?? 0);
+						return {
+							// Some chart here has several bars that take focus, so the test can fail.
+							several: count(".bm-bar[tabindex]").some((n) => n > 1),
+							chartsWithMoreThanOneStop: count('.bm-bar[tabindex="0"]').filter((n) => n > 1).length,
+						};
+					}),
+				)
+				.toEqual({ several: true, chartsWithMoreThanOneStop: 0 });
+		});
+
+	test("Try It: a chart redrawn after an edit keeps its chord notes", async ({ page }) => {
+		await page.goto(`/try?q=${encodeURIComponent("| D | A |")}`);
+		await page.getByLabel("Barmark to read").fill("| G7 | C |");
+		const noted = page.locator("[data-reading] .bm-noted").first();
+		await expect(noted).toContainText("G");
+		await noted.hover();
+		await expect(noted.locator(".bm-cn")).toBeVisible();
+	});
 });

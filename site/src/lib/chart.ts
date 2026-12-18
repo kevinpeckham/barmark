@@ -3,7 +3,9 @@ import { renderScoreHtml } from "@barmark/score/server";
 
 // The site's charts wrap, as the renderer does by default: a section or a system wider than its box
 // breaks onto more lines (Kevin, 2026-12-04; before, they kept their rows and the box scrolled).
-const options = { rehearsalLetters: true } as const;
+// Every chart shows its chords' notes: pointing at a chord, or focusing or tapping its bar
+// (Kevin, 2026-12-08). <barmark-score> passes the attribute to its grid.
+const options = { rehearsalLetters: true, chordNotes: true } as const;
 
 /** A chart's ground: the site's dark page, or a light panel (the home page's). */
 export type Theme = "dark" | "light";

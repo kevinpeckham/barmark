@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { parseHTML } from "linkedom";
 import { renderReadme } from "../src/lib/packages/readme.ts";
 import { diagnosticText, read } from "../src/lib/try/read.ts";
-import { page } from "./built.ts";
+import { ALL_PAGES, page } from "./built.ts";
 
 describe("the site navigation marks the page it is on (A14)", () => {
 	// A package's own page is inside Packages: that link is current, but not the page itself.
@@ -56,4 +56,13 @@ describe("the READMEs' tables name every column (A18)", () => {
 			expect(headers.length).toBeGreaterThan(0);
 			expect(headers.filter((th) => !th.textContent?.trim()).map((th) => th.outerHTML)).toEqual([]);
 		});
+});
+
+describe("every chart the site prerenders shows its chords' notes", () => {
+	for (const path of ALL_PAGES)
+		test(path, () => {
+			const charts = [...page(path).querySelectorAll("barmark-chart, barmark-score")];
+			const without = charts.filter((c) => !c.hasAttribute("chord-notes")).map((c) => c.tagName);
+			expect(without).toEqual([]);
+		}, 120_000);
 });
