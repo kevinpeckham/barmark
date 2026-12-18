@@ -6,6 +6,21 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`<barmark-score>` defined before the page's markup takes over a
+  server-drawn chart.** When the element was already defined as the
+  browser reached a chart from `renderScoreHtml` (its module loaded early,
+  or a page still streaming), it drew an empty grid of its own at the
+  start tag, the browser could not attach the server's shadow root ("A
+  second declarative shadow root cannot be created on a host" in the
+  console, the `<template>` left as a child) and the element drew the
+  chart again. It now waits while the page is still being parsed and it
+  has no chart yet, and takes the server's markup over as it does when
+  defined afterwards: nothing redrawn, nothing in the console, and
+  `view="score"` honoured. An element with no chart at all draws its
+  empty grid once the page is parsed.
+
 ## [0.12.4] - 2026-12-18
 
 ### Changed

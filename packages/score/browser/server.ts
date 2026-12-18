@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { fontFaceCss } from "@barmark/render";
 import type { BunPlugin } from "bun";
 import { renderScoreHtml } from "../src/server.js";
-import { viewOf } from "../src/switch.js";
+import { type ScoreView, viewOf } from "../src/switch.js";
 import {
 	ENGRAVER_CDN_INTEGRITY,
 	ENGRAVER_WASM_INTEGRITY,
@@ -245,6 +245,108 @@ const serverPage = (url: URL) =>
 	);
 
 /*
+ * The early pages: `<barmark-score>` defined before the parser reaches its
+ * markup, for real. The response is written in chunks: the head, whose async
+ * module imports the element and then asks for /early-ready/<token>; the
+ * markup only once that request has come (or after EARLY_WAIT_MS); with
+ * `hold`, the document's end only once the page asks for
+ * /early-release/<token> (`window.release()`), so a test can look at the
+ * page while it is still being parsed. A classic script before the markup
+ * records whether the element was defined there (`window.definedAtMarkup`),
+ * and one after each element records when its end tag was parsed and when
+ * its grid, then its first bar, were first drawn (`window.marks[id]`).
+ */
+const EARLY_WAIT_MS = 10_000;
+const waiting = new Map<string, () => void>();
+
+/** A promise settled when `/early-<what>/<token>` is asked for, or after the wait. */
+function heard(what: string, token: string, ms = EARLY_WAIT_MS): Promise<void> {
+	return new Promise((resolve) => {
+		const done = () => {
+			waiting.delete(`${what}/${token}`);
+			resolve();
+		};
+		waiting.set(`${what}/${token}`, done);
+		setTimeout(done, ms);
+	});
+}
+
+/** Answers `/early-ready/<token>` and `/early-release/<token>`, settling what waits on it. */
+function early(req: Request): Response {
+	const [, what, token] =
+		/^\/early-(ready|release)\/([\w-]+)$/.exec(new URL(req.url).pathname) ?? [];
+	waiting.get(`${what}/${token}`)?.();
+	return new Response(null, { status: 204 });
+}
+
+/**
+ * Called after each element's end tag: records when that was, then when its
+ * grid and its first bar were first drawn (checked every task), in
+ * `window.marks[id]`.
+ */
+const MARK = `<script>window.marks={};window.mark=(id)=>{const el=document.getElementById(id);const m={end:performance.now(),grid:null,bars:null};window.marks[id]=m;const look=()=>{const at=(s)=>el.shadowRoot?.querySelector(s)?performance.now():null;m.grid??=at(".bm-chart");m.bars??=at(".bm-bar");if(m.bars===null)setTimeout(look,0)};look()}</script>`;
+/**
+ * Counts, from the head on, each shadow root attached to a `<barmark-score>`
+ * and each write of a whole root or grid inside one (`window.writes`):
+ * a server-drawn root taken over has neither.
+ */
+const COUNT_WRITES = `<script>window.writes={attach:0,root:0,grid:0};(()=>{const a=Element.prototype.attachShadow;Element.prototype.attachShadow=function(o){if(this.localName==="barmark-score")writes.attach++;return a.call(this,o)};const hostOf=(n)=>n.getRootNode().host;for(const P of [Element.prototype,ShadowRoot.prototype]){const d=Object.getOwnPropertyDescriptor(P,"innerHTML");Object.defineProperty(P,"innerHTML",{...d,set(v){if(this instanceof ShadowRoot&&this.host.localName==="barmark-score")writes.root++;else if(this.classList?.contains("bms-grid")&&hostOf(this)?.localName==="barmark-score")writes.grid++;d.set.call(this,v)}})}})()</script>`;
+const marked = (id: string, markup: string) =>
+	`${markup}<script>window.mark(${JSON.stringify(id)})</script>`;
+
+/** A server-drawn chart, with an id so a test and `window.marks` can name it. */
+const drawn = (id: string, view: ScoreView = "grid") =>
+	marked(
+		id,
+		renderScoreHtml(CHART, { theme: "dark", view }).replace(
+			"<barmark-score",
+			`<barmark-score id="${id}"`,
+		),
+	);
+
+/** What each early page draws, by `kind`. */
+const EARLY: Record<string, string> = {
+	server: drawn("a"),
+	"server-score": drawn("a", "score"),
+	two: drawn("a") + drawn("b"),
+	empty: marked("e", '<barmark-score id="e"></barmark-score>'),
+	script: marked("c", scoreElement("", CHART)(0).replace('id="s0"', 'id="c"')),
+	src: marked("c", '<barmark-score id="c" src="/chart.md"></barmark-score>'),
+	text: marked(
+		"c",
+		`<barmark-score id="c"></barmark-score><script>document.getElementById("c").text=${JSON.stringify(CHART)}</script>`,
+	),
+	// Taken out of the page while it waits for a source; kept on window to look at.
+	removed: `<barmark-score id="r"></barmark-score><script>window.removed=document.getElementById("r");window.removed.remove()</script>`,
+};
+
+function earlyPage(url: URL): Response {
+	const p = url.searchParams;
+	const markup = EARLY[p.get("kind") ?? ""];
+	if (markup === undefined) return new Response("unknown kind", { status: 400 });
+	const token = crypto.randomUUID();
+	const encoder = new TextEncoder();
+	const head = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:1em}barmark-score{display:block}${fontFaceCss("/render/fonts/Edwin-Roman.otf")}</style><script type="importmap">${JSON.stringify({ imports: IMPORTS })}</script><script type="module" async>import "/score/element.js";fetch("/early-ready/${token}")</script><script>window.release=()=>fetch("/early-release/${token}")</script>${COUNT_WRITES}${MARK}</head><body>`;
+	const ready = heard("ready", token);
+	const released = p.has("hold") ? heard("release", token, 30_000) : Promise.resolve();
+	const body = new ReadableStream<Uint8Array>({
+		async start(controller) {
+			controller.enqueue(encoder.encode(head));
+			await ready;
+			controller.enqueue(
+				encoder.encode(
+					`<script>window.definedAtMarkup=!!customElements.get("barmark-score")</script>${markup}`,
+				),
+			);
+			await released;
+			controller.enqueue(encoder.encode("<p>end</p></body></html>"));
+			controller.close();
+		},
+	});
+	return new Response(body, { headers: { "content-type": "text/html; charset=utf-8" } });
+}
+
+/*
  * The loading scenarios, a closed list: how each answers the lighter
  * build's .wasm beside its worker. `ok` serves it as application/wasm;
  * `nowasm` answers 404; `hang` never answers; `badwasm` serves it cut
@@ -337,6 +439,10 @@ const server = Bun.serve({
 	routes: {
 		"/score": (req) => scorePage(new URL(req.url)),
 		"/server": (req) => serverPage(new URL(req.url)),
+		"/early": (req) => earlyPage(new URL(req.url)),
+		"/early-ready/:token": early,
+		"/early-release/:token": early,
+		"/chart.md": () => new Response(CHART, { headers: { "content-type": "text/markdown" } }),
 		"/score/worker.js": new Response(worker, { headers: { "content-type": JS } }),
 		// The package's own copy, the lighter build, asks for this beside the worker: the `ok` answer.
 		"/score/verovio-module.wasm": WASM_ANSWERS.ok,

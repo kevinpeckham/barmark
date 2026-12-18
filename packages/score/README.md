@@ -419,7 +419,8 @@ its own Grid / Score switch out. It never
 loads Verovio: it draws the bar grid and the Grid / Score switch in a
 declarative shadow root, so the chart shows before any script runs. The
 score is engraved once `<barmark-score>` upgrades in the browser, taking
-over the markup without redrawing the grid. Like `renderChart`, insert it
+over the markup without redrawing the grid, whether the element is defined
+before the browser reaches the markup or after. Like `renderChart`, insert it
 by parsing HTML (or `setHTMLUnsafe`), not `innerHTML`.
 
 ## Engraving directly

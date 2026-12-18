@@ -227,6 +227,9 @@ function defineElement(): void {
 		/** The pending idle preload's cancel, if one is armed. */
 		#idle: (() => void) | null = null;
 
+		/** What stops waiting for the document to be parsed; null while not waiting. */
+		#parsing: AbortController | null = null;
+
 		/** What stops listening for chord notes' Escape; null while the element does not show them. */
 		#notes: (() => void) | null = null;
 
@@ -247,6 +250,7 @@ function defineElement(): void {
 			this.#notes = syncChordNotes(this, this.#notes);
 			this.#idle?.();
 			this.#idle = null;
+			this.#stopWaiting();
 			this.#observer.disconnect();
 			this.#resize?.disconnect();
 			this.#resize = null;
@@ -303,12 +307,45 @@ function defineElement(): void {
 			const script = this.querySelector('script[type="text/barmark"]');
 			const from = { text: this.#text, src: this.#src(), script: script !== null };
 			const source = chartSource(from);
+			if (source === "none" && this.#waitForParse()) return;
+			this.#stopWaiting();
 			const grid = await this.#grid(source, script, options);
 			if (ticket === this.#renders) {
 				this.#draw(source, grid, options);
 				this.#chart = grid.text;
 				this.#applyView();
 			}
+		}
+
+		/**
+		 * Whether to wait, drawing nothing: an element not yet drawn with no
+		 * source, in a document still being parsed. Defined before the parser
+		 * reaches its markup, it meets its start tag first: a root attached now
+		 * would leave no place for a server-drawn one, which follows. It draws
+		 * when a source arrives (the child observer, `text`, `src`) or once the
+		 * document is parsed, whichever is first; out of the page, it waits for
+		 * neither.
+		 */
+		#waitForParse(): boolean {
+			const doc = this.ownerDocument;
+			if (this.#drawn || doc.readyState !== "loading") return false;
+			if (this.isConnected && !this.#parsing) {
+				this.#parsing = new AbortController();
+				const parsed = () => {
+					this.#parsing = null;
+					this.#schedule();
+				};
+				doc.addEventListener("DOMContentLoaded", parsed, {
+					once: true,
+					signal: this.#parsing.signal,
+				});
+			}
+			return true;
+		}
+
+		#stopWaiting() {
+			this.#parsing?.abort();
+			this.#parsing = null;
 		}
 
 		async #grid(

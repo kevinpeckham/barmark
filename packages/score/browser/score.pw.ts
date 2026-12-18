@@ -732,3 +732,105 @@ test("with chord-notes the grid's noted bars are one tab stop, moved through wit
 	await expect(fresh.locator(".bms-grid .bm-bar[tabindex]")).toHaveCount(4);
 	expect(await stops(fresh)).toEqual(["0", "-1", "-1", "-1"]);
 });
+
+/** Every console message and page error, from now on. */
+function consoleAll(page: Page): string[] {
+	const seen: string[] = [];
+	page.on("console", (m) => seen.push(`${m.type()}: ${m.text()}`));
+	page.on("pageerror", (e) => seen.push(`pageerror: ${e.message}`));
+	return seen;
+}
+
+type Writes = { attach: number; root: number; grid: number };
+const writes = (page: Page) =>
+	page.evaluate(() => (window as unknown as { writes: Writes }).writes);
+
+/** Opens an early page (the element defined before the parser reaches its markup) and checks it was. */
+async function openEarly(page: Page, query: string) {
+	await page.goto(`/early?${query}`, { waitUntil: "commit" });
+	await expect
+		.poll(() => page.evaluate(() => (window as { definedAtMarkup?: boolean }).definedAtMarkup))
+		.toBe(true);
+}
+
+/** The host's children that are templates: a declarative root the parser could not attach. */
+const templates = (el: Locator) =>
+	el.evaluate((h) => h.querySelectorAll(":scope > template").length);
+
+test("defined before a server-drawn chart, the element takes over the server's shadow root", async ({
+	page,
+}) => {
+	const messages = consoleAll(page);
+	await openEarly(page, "kind=server");
+	await page.waitForLoadState("load");
+	const el = page.locator("#a");
+	await expect(el.locator(".bms-grid .bm-chart")).toBeVisible();
+	await expect(el.getByRole("radio", { name: "Grid" })).toHaveAttribute("aria-checked", "true");
+	expect(await templates(el)).toBe(0);
+	expect(await writes(page)).toEqual({ attach: 0, root: 0, grid: 0 });
+	await switchToScore(el);
+	await expect(el.locator(".bms-grid")).toBeHidden();
+	expect(messages).toEqual([]);
+});
+
+test('defined before a server-drawn chart with view="score", the element shows the score', async ({
+	page,
+}) => {
+	const messages = consoleAll(page);
+	await openEarly(page, "kind=server-score");
+	const el = page.locator("#a");
+	await expect(scoreSvg(el)).toBeVisible({ timeout: 20_000 });
+	await expect(el.getByRole("radio", { name: "Score" })).toHaveAttribute("aria-checked", "true");
+	await expect(el.locator(".bms-grid")).toBeHidden();
+	expect(await templates(el)).toBe(0);
+	expect(await writes(page)).toEqual({ attach: 0, root: 0, grid: 0 });
+	expect(messages).toEqual([]);
+});
+
+test("defined before two server-drawn charts, each takes over its own root", async ({ page }) => {
+	const messages = consoleAll(page);
+	await openEarly(page, "kind=two");
+	await page.waitForLoadState("load");
+	const [a, b] = [page.locator("#a"), page.locator("#b")];
+	for (const el of [a, b]) {
+		await expect(el.locator(".bms-grid .bm-chart")).toBeVisible();
+		expect(await templates(el)).toBe(0);
+	}
+	expect(await writes(page)).toEqual({ attach: 0, root: 0, grid: 0 });
+	await switchToScore(b);
+	await expect(a.locator(".bms-grid .bm-chart")).toBeVisible();
+	await expect(a.locator(".bms-pane")).toBeHidden();
+	expect(messages).toEqual([]);
+});
+
+test("defined early, an element with no source waits for the page to be parsed, then draws its empty grid once", async ({
+	page,
+}) => {
+	await openEarly(page, "kind=empty&hold");
+	const el = page.locator("#e");
+	await expect
+		.poll(() => page.evaluate(() => (window as { marks?: Record<string, unknown> }).marks?.e))
+		.toBeTruthy();
+	// Still parsing: a few tasks later, nothing is attached or drawn.
+	await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+	expect(await page.evaluate(() => document.readyState)).toBe("loading");
+	expect(await el.evaluate((h) => h.shadowRoot === null)).toBe(true);
+	await page.evaluate(() => (window as unknown as { release: () => void }).release());
+	await page.waitForLoadState("domcontentloaded");
+	await expect(el.locator(".bms-grid .bm-chart")).toBeAttached();
+	await expect(el.getByRole("radiogroup", { name: "View" })).toBeVisible();
+	await page.waitForLoadState("load");
+	expect(await writes(page)).toEqual({ attach: 1, root: 1, grid: 0 });
+});
+
+test("an element taken out of the page while it waits for a source leaves nothing listening", async ({
+	page,
+}) => {
+	await openEarly(page, "kind=removed");
+	await page.waitForLoadState("load");
+	// Had it still listened for the end of parsing, it would have drawn there.
+	expect(
+		await page.evaluate(() => (window as unknown as { removed: Element }).removed.shadowRoot),
+	).toBeNull();
+	expect(await writes(page)).toEqual({ attach: 0, root: 0, grid: 0 });
+});
