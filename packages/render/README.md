@@ -491,9 +491,18 @@ together are wider than the box (Shenandoah's `Vox.Mel` label on a 320 to
 column, and each part's bar number, then its label, take a short line
 above its bars on every line (the number in a slot as wide as the number
 gutter of a chart without parts, so every part's label starts at the same
-place; with bar numbers off, at the left edge), the bars a line counted from the box's whole
-width (less a little room for verse numbers, where a part sings several
-verses). That test uses the estimates the bars a line come from, which run
+place; with bar numbers off, at the left edge; a label longer than the
+box is cut at its edge), the bars a line counted from the box's whole
+width. Where a part sings several verses (a voice line, or lyric rows under
+a chord part), the system keeps room left of its bars for the verse
+numbers, up to what "99." takes, as far as the bars leave it free. A
+verse's one digit then fits inside the chart's own padding at any width;
+"10." and up are cut by a few pixels where the widest bar fills the box
+(Shenandoah's first bar on a 240 to 260 px phone, up to 280 px in
+Firefox). A chart with no padding of its own (`renderChartUnwrapped`, or a
+page's rule) has no such margin: where its widest bar fills the box, the
+numbers are cut, one digit too (by up to about 20 px in Firefox at 240 to
+300 px). That test uses the estimates the bars a line come from, which run
 a little high, and must hold in the browser that draws bars widest, so a
 system can take its labels above a little before the label column would
 stop fitting. Where a single

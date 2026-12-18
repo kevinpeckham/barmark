@@ -2205,6 +2205,58 @@ harness, are where to start.
 
 **Fix:** none yet; the README names both as still scrolling. Queued.
 
+### A grid track's fixed maximum is reached in full when its grid is sized for its max-content (2026-12-18, `@barmark/render`)
+
+**Symptom:** review found a new sideways scroll: a system with numbered
+verses and an unreadable part row scrolled 13 px at 370 to 400 px in
+Chromium, where main did not. Then, giving the verse numbers room "up to 2em,
+as far as the bars leave it free" (`minmax(estimate, 2em)` for the emptied
+label column), the same chart at 240 px scrolled 29 px where the chart
+without lyrics did not; and a fixed maximum there made a played chart that
+keeps its labels draw its label column narrower than main's `auto` did.
+
+**Cause:** two. The unreadable row keeps main's `max-width:100cqi` but
+starts at the second column, so with the verse room in the first it ran
+past the box by that room. And a section's grid is `width:max-content`: a
+system in it is sized for its max-content first, where there is no free
+space to share out, so a `minmax(…, 2em)` track simply takes its 2em, and
+the grid then widens to hold it. "As far as the bars leave it free" holds
+only where the track is sized in a definite width.
+
+**Fix:** a system with its labels above is never wider than the box
+(`max-width:calc(100cqi + (1 - var(--bm-a)) * 999vw)`, so as before at
+`--bm-a` 0); its tracks are then sized in the box. The column keeps its
+`auto` maximum and holds an empty grid item (the system's `::before`),
+`VERSE_ROOM` wide with the labels above and no width otherwise, so it grows
+only into what is really free, and is as on main where the labels stay. The unreadable row's limit is the box
+less the verse room. Tests: "the room for verse numbers widens nothing past
+the box, whatever rows the system holds" (an unreadable row, a tutti row, a
+count, cells after the last bar) and "a voice line's and a lyric row's verse
+numbers are inside the box where there is room".
+
+### A label line placed by `left` and `right` scrolled on a right-to-left page (2026-12-18, `@barmark/render`)
+
+**Symptom:** on a page with `dir="rtl"`, Shenandoah's labels-above chart
+scrolled 42 px (Firefox 78) at 240 to 390 px; the first version of the
+change had not, at 320 px.
+
+**Cause:** the number's slot and the label's box were placed by `right`
+and `left`, from the bar's physical left edge, which on a right-to-left
+line is its end: the label's box, as wide as the box less the slot, ran off
+the line's end, the side a right-to-left box scrolls to.
+
+**Fix:** the label line is placed by logical insets (`inset-inline-start`,
+`inset-inline-end`, `padding-inline-start`), and the bars' nudge off the
+padding too, so on a right-to-left page the number and label start at the
+line's right. Test: "on a right-to-left page, the labels above stay inside
+the box" (320 px). Known and left: at 240 to 270 px a right-to-left
+Shenandoah still scrolls (Chromium 11 px at 240; Firefox 47 and 17 px),
+where the verse numbers, placed by main's physical `right:100%`, fall off
+the left; main scrolls 224 to 260 px there. The change also reaches what keeps
+the gutter (a system with its label column, a plain row): on a
+right-to-left page a later line's label and number, placed by
+`inset-inline-end` now, sit at the line's start too.
+
 ### A label drawn as the number's `::marker` could not ship: Safari draws no marker `content` (2026-12-17, `@barmark/render`)
 
 **Symptom:** the labels-above change first put each part's label on its

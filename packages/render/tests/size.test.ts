@@ -181,9 +181,13 @@ const ROOT = join(import.meta.dir, "../../..");
  * the label clipped at the box, a start repeat's wider bar line allowed
  * for), a page's `::part()` rules cannot bring the hidden gutter back
  * (`!important` limits and margins) and a part's numbered verses keep room
- * left of the bars (`--bm-ve`).
+ * left of the bars (`--bm-ve`). Then 63,264 (65 more) once that room
+ * reaches a lyric row's numbers and grows into what the bars leave free
+ * (an empty grid item `VERSE_ROOM` wide, the system no wider than the box), an unreadable row is no
+ * wider than the box less that room, the bars step off the padding by
+ * their bar line, and the label line is placed by logical insets.
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (56,449) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (56,514) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -206,7 +210,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 56_449;
+const BEFORE_DIAGRAMS = 56_514;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;

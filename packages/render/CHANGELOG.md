@@ -16,11 +16,13 @@ package uses [semantic versioning](https://semver.org/).
   line of their own above that part's bars (the number in a slot as wide as
   the number gutter, so the labels line up; a label longer than the box is
   cut at its edge), and the bars take the box's
-  whole width, less a little room for verse numbers where a part has
-  several verses. Parts stay one under another and lines of the system
+  whole width, less room for verse numbers (to "99.", as far as the bars
+  leave it free) where a part sings several verses. Parts stay one under another and lines of the system
   keep their wider gap. The labels and numbers are drawn, as a later line's
   were, so nothing new is spoken and the markup is unchanged; a page's
-  `::part(bar-number)` rules do not bring the label column back. Printed
+  `::part(bar-number)` rules do not bring the label column back. On a
+  right-to-left page the number and label start at the line's right, as a
+  wrapped line's gutter label and number now do too. Printed
   charts do the same. The fit is estimated and has to hold in the browser
   that draws bars widest, so a system may take the new layout a little
   before it strictly has to; otherwise it draws as before. A single bar

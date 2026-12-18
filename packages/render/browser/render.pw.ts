@@ -2620,6 +2620,166 @@ test.describe("wrapped lines", () => {
 				}
 	});
 
+	/** Verse numbers that are cut by the chart's box: their text and how far, by the box's edges. */
+	const versesOut = (page: Page) =>
+		inChart(page, (root) => {
+			const box = (root.querySelector(".bm-chart") as Element).getBoundingClientRect();
+			return [...root.querySelectorAll(".bm-verse")]
+				.map((v) => [v.textContent, v.getBoundingClientRect()] as const)
+				.filter(([, r]) => r.left < box.left - 0.01 || r.right > box.right + 0.01)
+				.map(([t, r]) => `${t} by ${Math.max(box.left - r.left, r.right - box.right).toFixed(1)}`);
+		});
+
+	/** A voice line with two verses over two bars, and a guitar line; `rows` for the rest. */
+	const sung = (
+		rows: string,
+		voice = "Vocalist | {C4}:Shen- {C4}:an- {E4}:do- {G4}:ah | {C2}:la |",
+	) =>
+		`# R\npart: Vocalist = Voice\npart: Gtr = Guitar\npart: Bs = Bass\n## A\n${voice}\n${rows}lyrics 2: | da da da da | da |\n`;
+
+	test("with the labels above, the room for verse numbers widens nothing past the box, whatever rows the system holds", async ({
+		page,
+	}) => {
+		const charts = {
+			unreadable: sung(
+				"Gtr | C | G |\nBs | C | G | Am7(b5)/G D7(b9)/F# | C | C | F | G | Am | Dm |\n",
+			),
+			tutti: sung("Gtr | C | G |\nBs | C | G |\n").replace("## A\n", "## A\n| C | F | G | C |\n"),
+			counted: sung(
+				"Gtr |: C | G :| x3\nBs |: C | G :| x3\n",
+				"Vocalist |: {C4}:Shen- {C4}:an- {E4}:do- {G4}:ah | {C2}:la :| x3",
+			),
+			trailing: sung(
+				"Gtr | C | G | ... | D.C. |\nBs | C | G | ... | D.C. |\n",
+				"Vocalist | {C4}:Shen- {C4}:an- {E4}:do- {G4}:ah | {C2}:la | ... | D.C. |",
+			),
+		};
+		for (const [name, text] of Object.entries(charts))
+			for (const width of [240, 280, 320, 340, 360, 380, 400]) {
+				await openAt(page, `text=${encodeURIComponent(text)}`, width);
+				const at = `${name} at ${width}px`;
+				expect(await chartScrolls(page), at).toBe(false);
+				expect(await labelsAbove(page, at)).toEqual([]);
+			}
+	});
+
+	// A lyric row under a chord part numbers its verses too; where the bars leave room, numbers to 99
+	// are inside the box, and a verse's one digit is wherever the chart has its own padding.
+	test("with the labels above, a voice line's and a lyric row's verse numbers are inside the box where there is room", async ({
+		page,
+	}) => {
+		const lyricRow =
+			"# C\npart: Vocalist12 = Voice\npart: Gtr = Guitar\n## A\nVocalist12 | C | F | G | C |\nGtr | C | F | G | C |\nlyrics 10: | la la | la la | la | la |\nlyrics 11: | la la | la la | la | la |\n";
+		const tutti = sung("Gtr | C | G |\nBs | C | G |\n").replace(
+			"## A\n",
+			"## A\n| C | F | G | C |\n",
+		);
+		for (const [name, text, widths] of [
+			["lyric row", lyricRow, [260, 280, 300]],
+			["voice line", VERSES, [280, 300]],
+			["one digit", tutti, [240, 260, 280, 300]],
+		] as const)
+			for (const width of widths) {
+				await openAt(page, `text=${encodeURIComponent(text)}`, width);
+				const at = `${name} at ${width}px`;
+				expect(await versesOut(page), at).toEqual([]);
+				expect(await chartScrolls(page), at).toBe(false);
+			}
+	});
+
+	// The count stays beside its line's last bar only with a tenth to spare on the bar: here, in a 300px
+	// box, it has not, and it goes under the bar (beside it, Firefox, drawing the bar wider, scrolls).
+	test("with the labels above, a count with less than a tenth to spare goes under its bar", async ({
+		page,
+	}) => {
+		const text = sung("Gtr |: C :| x3\n", "Vocalist |: {C4}:Shen- {C4}:an- {E4}:do- {G4}:ah :| x3");
+		await openAt(page, `text=${encodeURIComponent(text)}`, 300);
+		expect(await chartScrolls(page)).toBe(false);
+		const below = await inChart(page, (root) =>
+			[...root.querySelectorAll(".bm-system>.bm-row:has(.bm-repeat)")].map((row) => {
+				const bar = (row.querySelector(".bm-bar") as Element).getBoundingClientRect();
+				const count = (row.querySelector(".bm-repeat") as Element).getBoundingClientRect();
+				return count.top >= bar.bottom - 0.5;
+			}),
+		);
+		expect(below.length).toBeGreaterThanOrEqual(2);
+		expect(below.every(Boolean)).toBe(true);
+	});
+
+	test("with the labels above, a label longer than the box is cut at its edge", async ({
+		page,
+	}) => {
+		// Sixteen of the widest letter: wider than the box with the number's slot, though its estimated
+		// column (0.62 a character) fits, so the system is otherwise drawn within the box.
+		const long = "W".repeat(16);
+		const text = `# Cut\npart: ${long} = Keys\npart: Bs = Bass\n## A\n${long} | C | F | G | Am |\nBs | C | F | G | Am |\n`;
+		for (const width of [240, 260]) {
+			await openAt(page, `text=${encodeURIComponent(text)}`, width);
+			const at = `${width}px`;
+			expect(await chartScrolls(page), at).toBe(false);
+			// The label's box, each line's: none past the chart's content edge.
+			const past = await inChart(page, (root) => {
+				const chart = root.querySelector(".bm-chart") as Element;
+				const edge =
+					chart.getBoundingClientRect().right -
+					Number.parseFloat(getComputedStyle(chart).paddingRight);
+				if (
+					!(
+						Number.parseFloat(
+							getComputedStyle(root.querySelector(".bm-system") as Element).paddingTop,
+						) > 0
+					)
+				)
+					return ["labels not above"];
+				return [...root.querySelectorAll(".bm-part-row .bm-bar-body")].flatMap((body) => {
+					const style = getComputedStyle(body, "::before");
+					if (Number(style.opacity) === 0) return [];
+					const right =
+						(body.closest(".bm-bar") as Element).getBoundingClientRect().left +
+						Number.parseFloat(style.left) +
+						Number.parseFloat(style.width);
+					return right > edge + 0.5
+						? [`label to ${(right - edge).toFixed(1)}px past the edge`]
+						: [];
+				});
+			});
+			expect(past, at).toEqual([]);
+		}
+	});
+
+	// Each label starts in its line's first bar, at its right, and stays inside the box.
+	test("on a right-to-left page, the labels above stay inside the box", async ({ page }) => {
+		await openAt(page, "file=shenandoah", 320);
+		await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+		expect(await chartScrolls(page)).toBe(false);
+		const out = await inChart(page, (root) => {
+			const box = (root.querySelector(".bm-chart") as Element).getBoundingClientRect();
+			if (
+				!(
+					Number.parseFloat(
+						getComputedStyle(root.querySelector(".bm-system") as Element).paddingTop,
+					) > 0
+				)
+			)
+				return ["labels not above"];
+			const shown = [...root.querySelectorAll(".bm-part-row .bm-bar-body")].flatMap((body) => {
+				const style = getComputedStyle(body, "::before");
+				if (Number(style.opacity) === 0) return [];
+				// Placed from the line's start, its right edge here (with both insets set, the end's is ignored).
+				const bar = (body.closest(".bm-bar") as Element).getBoundingClientRect().right;
+				const right = bar - Number.parseFloat(style.right);
+				return [[right - Number.parseFloat(style.width), right, bar]];
+			});
+			if (shown.length < 3) return ["labels missing"];
+			return shown
+				.filter(
+					([l = 0, r = 0, bar = 0]) => l < box.left - 0.5 || r > Math.min(box.right, bar) + 0.5,
+				)
+				.map(([l = 0, r = 0]) => `label at ${l.toFixed(1)} to ${r.toFixed(1)}`);
+		});
+		expect(out).toEqual([]);
+	});
+
 	/** A system with a repeat count and cells after its last bar, every part. */
 	const TAILED =
 		"# Tailed\npart: Gtr = N0\npart: Keys = N1\npart: Keyboards2Lh = N2\n## A\nGtr |: C | {C2} | Am7 D7 | G | G7 C | ... | D.C. :| x12\nKeys |: Am | {C2} | F | Am7(b5)/G D7(b9)/F# | {G1} {D2} | ... | D.C. :| x12\nKeyboards2Lh |: {G1} {D2} | Cmaj7 | C / G / | Ebmaj7(#11) Abmaj7 | C / G / | ... | D.C. :| x3\n";
