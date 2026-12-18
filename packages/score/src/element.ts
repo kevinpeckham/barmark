@@ -408,7 +408,7 @@ function defineElement(): void {
 			if (place < 0) return;
 			const bars = this.#notedBars();
 			const bar = bars[Math.min(place, bars.length - 1)];
-			if (bar && this.shadowRoot?.activeElement !== bar) bar.focus();
+			if (bar && this.shadowRoot?.activeElement !== bar) bar.focus({ preventScroll: true });
 		}
 
 		/** New grid markup, or with no source of its own, the drawn grid takes the theme. */

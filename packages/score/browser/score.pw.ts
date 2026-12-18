@@ -966,3 +966,23 @@ test("a server-drawn switch is not printed, with JavaScript disabled", async ({ 
 	await expect(page.locator("barmark-score .bms-grid .bm-chart")).toBeVisible();
 	await context.close();
 });
+
+test("a redraw of the grid gives the bar its focus back without scrolling the page", async ({
+	page,
+}) => {
+	const el = (await openNoted(page)).first();
+	await page.evaluate(() => {
+		const tall = Object.assign(document.createElement("div"), { style: "height:5000px" });
+		document.body.append(tall);
+	});
+	await focusThirdBar(el);
+	await page.evaluate(() => window.scrollTo(0, 2400));
+	await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(2400);
+	await expect(el.locator(".bms-grid .bm-chart")).not.toContainText("V7");
+	await el.evaluate((h) => h.setAttribute("numerals", "roman"));
+	// Drawn again: D7 is now V7.
+	await expect(el.locator(".bms-grid .bm-chart")).toContainText("V7");
+	await expect(el.locator(".bms-grid .bm-bar[tabindex]").nth(2)).toBeFocused();
+	expect(await focusIn(el)).toEqual({ document: "barmark-score", bar: 2, visible: true, stops: 1 });
+	expect(await page.evaluate(() => window.scrollY)).toBe(2400);
+});
