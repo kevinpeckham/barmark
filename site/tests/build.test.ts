@@ -15,7 +15,7 @@ describe("the site builds", () => {
 		expect(pkg.dependencies).toEqual({
 			barmark: "0.31.0",
 			"@barmark/render": "0.29.0",
-			"@barmark/score": "0.12.4",
+			"@barmark/score": "0.12.5",
 			"@vercel/analytics": "2.0.1",
 			"@vercel/speed-insights": "2.0.0",
 		});
