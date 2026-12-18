@@ -26,6 +26,10 @@ package uses [semantic versioning](https://semver.org/).
   bars with chord symbols (the last of them if there are fewer now), with
   its focus ring and its chord notes shown, and that bar stays the grid's
   one tab stop. A redraw never takes focus from anywhere else.
+- **The Grid / Score switch is no longer printed.** It printed above the
+  chart; in print it is now not drawn and takes no room, in both views,
+  and what prints is the view shown. `renderScoreHtml`'s markup carries
+  the same rule.
 
 ## [0.12.4] - 2026-12-18
 

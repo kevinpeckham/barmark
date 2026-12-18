@@ -48,6 +48,11 @@ describe("renderScoreHtml", () => {
 		expect(inner.querySelectorAll(".bm-bar")).toHaveLength(0);
 	});
 
+	test("the server's markup hides the switch in print, as the element's does", () => {
+		const style = parse(renderScoreHtml(chart)).inner.querySelector("style")?.textContent ?? "";
+		expect(style).toContain("@media print{.bms-switch{display:none}}");
+	});
+
 	test('switch: false writes switch="off" on the element only', () => {
 		const html = renderScoreHtml(chart, { switch: false });
 		expect(html).toMatch(/^<barmark-score[^>]* switch="off">/);

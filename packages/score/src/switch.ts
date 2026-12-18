@@ -26,7 +26,7 @@ const colours = ({ ink, rule }: { ink: string; rule: string }) =>
 	`--bms-ink:var(--barmark-ink,${ink});--bms-rule:var(--barmark-rule,${rule});`;
 const AUTO = ':host(:not([theme="light"]):not([theme="dark"]))';
 
-/** The switch's own look, in its theme's colours and render's label font. */
+/** The switch's own look, in its theme's colours and render's label font; never printed (the view shown is). */
 export const switchStyles = `:host{${colours(SWITCH_PALETTES.light)}}
 :host([theme="dark"]){${colours(SWITCH_PALETTES.dark)}}
 @media (prefers-color-scheme:dark){${AUTO}{${colours(SWITCH_PALETTES.dark)}}}
@@ -38,4 +38,5 @@ export const switchStyles = `:host{${colours(SWITCH_PALETTES.light)}}
 .bms-switch button[aria-checked="true"]{font-weight:bold;text-decoration:underline}
 .bms-switch button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 .bms-switch button[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
-.bms-note{margin:0 0 .5rem;font-size:.875em;color:var(--bms-ink)}`;
+.bms-note{margin:0 0 .5rem;font-size:.875em;color:var(--bms-ink)}
+@media print{.bms-switch{display:none}}`;

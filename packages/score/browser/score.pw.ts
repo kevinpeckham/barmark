@@ -215,9 +215,13 @@ test("resizing reflows the score", async ({ page }) => {
 	await expect(el.locator(".bms-pane")).not.toHaveAttribute("aria-busy", "true");
 });
 
-/** The Grid radio's text colour and the switch's border, as computed. */
+/**
+ * The Grid radio's text colour and the switch's border, as computed. Found by
+ * its markup, not its role: in print the switch is not drawn, and its
+ * colours (which the failure note shares) are still read.
+ */
 const switchColours = (el: Locator) =>
-	el.getByRole("radio", { name: "Grid" }).evaluate((b) => ({
+	el.locator('.bms-switch [data-view="grid"]').evaluate((b) => ({
 		ink: getComputedStyle(b).color,
 		rule: getComputedStyle(b.parentElement as Element).borderTopColor,
 	}));
@@ -921,4 +925,44 @@ test("a redraw of the grid takes no focus it did not have", async ({ page }) => 
 	await redraw(b, "light");
 	await expect(b.locator(".bms-grid .bm-chart")).toHaveAttribute("data-theme", "light");
 	expect(await page.evaluate(() => document.activeElement?.localName)).toBe("body");
+});
+
+/** Whether the switch is drawn: its display, and the box it takes. */
+const switchDrawn = (el: Locator) =>
+	el.locator(".bms-switch").evaluate((s) => ({
+		display: getComputedStyle(s).display,
+		height: s.getBoundingClientRect().height,
+	}));
+
+test("in print the switch is not drawn and takes no room; the view shown prints", async ({
+	page,
+}) => {
+	await page.goto("/score");
+	const el = page.locator("barmark-score");
+	await expect(el.locator(".bms-grid .bm-chart")).toBeVisible();
+	const top = () => el.locator(".bms-grid").evaluate((g) => g.getBoundingClientRect().top);
+	const host = await el.evaluate((h) => h.getBoundingClientRect().top);
+	expect(await top()).toBeGreaterThan(host + 10);
+	await page.emulateMedia({ media: "print" });
+	expect(await switchDrawn(el)).toEqual({ display: "none", height: 0 });
+	// The grid moves up into the switch's place.
+	expect(await top()).toBe(host);
+	await expect(el.locator(".bms-grid .bm-chart")).toBeVisible();
+	await page.emulateMedia({ media: "screen" });
+	expect((await switchDrawn(el)).display).toBe("inline-flex");
+	await switchToScore(el);
+	await page.emulateMedia({ media: "print" });
+	expect(await switchDrawn(el)).toEqual({ display: "none", height: 0 });
+	await expect(scoreSvg(el)).toBeVisible();
+	await expect(el.locator(".bms-grid")).toBeHidden();
+});
+
+test("a server-drawn switch is not printed, with JavaScript disabled", async ({ browser }) => {
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const page = await context.newPage();
+	await page.goto("/server");
+	await page.emulateMedia({ media: "print" });
+	expect(await switchDrawn(page.locator("barmark-score"))).toEqual({ display: "none", height: 0 });
+	await expect(page.locator("barmark-score .bms-grid .bm-chart")).toBeVisible();
+	await context.close();
 });
