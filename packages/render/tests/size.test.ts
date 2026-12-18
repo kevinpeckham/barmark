@@ -171,9 +171,23 @@ const ROOT = join(import.meta.dir, "../../..");
  * `moveTo` and `lineNeighbour`, 143 of it Down and Up alone) and each is
  * named by its own sentence (`aria-labelledby`). Then 62,787 (36 more)
  * once a chart parsed after the element is defined roves again on
- * `DOMContentLoaded`.
+ * `DOMContentLoaded`. Then 62,949 (162 more) once a system too narrow
+ * for its label column draws each part's label and number above its bars
+ * on every line (the rules at the stylesheet's end: the test, the label
+ * line's room, the moved generated text, the gutter at no size, an
+ * unreadable row's span, a tenth to spare for the cells after the last
+ * bar). Then 63,199 (250 more) once, on that label line, the number
+ * sits in a slot as wide as the number gutter before the label (`--bm-ns`,
+ * the label clipped at the box, a start repeat's wider bar line allowed
+ * for), a page's `::part()` rules cannot bring the hidden gutter back
+ * (`!important` limits and margins) and a part's numbered verses keep room
+ * left of the bars (`--bm-ve`). Then 63,264 (65 more) once that room
+ * reaches a lyric row's numbers and grows into what the bars leave free
+ * (an empty grid item `VERSE_ROOM` wide, the system no wider than the box), an unreadable row is no
+ * wider than the box less that room, the bars step off the padding by
+ * their bar line, and the label line is placed by logical insets.
  * The limit is set to exactly that measurement, with no headroom
- * on purpose, so BEFORE_DIAGRAMS (56,037) is a re-anchored limit:
+ * on purpose, so BEFORE_DIAGRAMS (56,514) is a re-anchored limit:
  * the measured size less the diagrams' 6,750, not a measurement of the
  * bundle before diagrams.
  *
@@ -196,7 +210,7 @@ const ROOT = join(import.meta.dir, "../../..");
  * numbers and the reason in the commit. BUDGET is the product owner's and changes only on his
  * say.
  */
-const BEFORE_DIAGRAMS = 56_037;
+const BEFORE_DIAGRAMS = 56_514;
 // Kevin's decision (design §6.2): 5,500 at first, raised on 2026-11-13 once the
 // built feature measured 6,539 bytes and no trimming could close the gap.
 const BUDGET = 6_750;

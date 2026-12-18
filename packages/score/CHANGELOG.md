@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.12.4] - 2026-12-18
+
 ### Changed
 
 - **With `chord-notes`, the grid's bars are one tab stop, moved through
@@ -523,7 +525,8 @@ First release.
   needs no config; Vite 7 needs `optimizeDeps.exclude` and
   `worker.format: "es"`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.3...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.4...HEAD
+[0.12.4]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.3...score-v0.12.4
 [0.12.3]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.2...score-v0.12.3
 [0.12.2]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.1...score-v0.12.2
 [0.12.1]: https://github.com/kevinpeckham/barmark/compare/score-v0.12.0...score-v0.12.1

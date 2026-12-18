@@ -6,8 +6,30 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-18
+
 ### Changed
 
+- **A system too narrow for its label column puts the labels above its
+  bars instead of scrolling sideways.** Where a system's label column and
+  its widest bar together are wider than the chart's box (Shenandoah on a
+  320 to 360 px phone), the label column goes: on every line of the
+  system, that line's bar number, then each part's label, sit on a short
+  line of their own above that part's bars (the number in a slot as wide as
+  the number gutter, so the labels line up; a label longer than the box is
+  cut at its edge), and the bars take the box's
+  whole width, less room for verse numbers (to "99.", as far as the bars
+  leave it free) where a part sings several verses. Parts stay one under another and lines of the system
+  keep their wider gap. The labels and numbers are drawn, as a later line's
+  were, so nothing new is spoken and the markup is unchanged; a page's
+  `::part(bar-number)` rules do not bring the label column back. On a
+  right-to-left page the number and label start at the line's right, as a
+  wrapped line's gutter label and number now do too. Printed
+  charts do the same. The fit is estimated and has to hold in the browser
+  that draws bars widest, so a system may take the new layout a little
+  before it strictly has to; otherwise it draws as before. A single bar
+  wider than the box on its own still scrolls, as do the two layouts the
+  README names.
 - **With `chord-notes`, a chart's bars are one tab stop, moved through with
   the arrow keys.** In `<barmark-chart chord-notes>` (and `<barmark-score>`'s
   grid) every bar holding a chord symbol was a tab stop of its own, so a
@@ -1050,7 +1072,8 @@ that needs no script or as the `<barmark-chart>` web component. Requires
   zoom without sideways scrolling, the element renders and re-renders, and
   a screen reader hears "bar 9: D". Run them with `bun run test:browser`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.28.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.29.0...HEAD
+[0.29.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.28.1...render-v0.29.0
 [0.28.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.28.0...render-v0.28.1
 [0.28.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.27.1...render-v0.28.0
 [0.27.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.27.0...render-v0.27.1
