@@ -6,6 +6,16 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.24.7] - 2026-12-18
+
+### Changed
+
+- `render`'s page: a system (a chart with parts) too narrow for its label
+  column now puts each part's bar number and label on a line above its
+  bars instead of scrolling sideways, on a phone-width screen and in
+  print (@barmark/render 0.29.0 has the details).
+- Uses @barmark/render 0.29.0 and @barmark/score 0.12.4.
+
 ## [0.24.6] - 2026-12-16
 
 ### Changed
@@ -819,7 +829,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.6...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.7...HEAD
+[0.24.7]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.6...cli-v0.24.7
 [0.24.6]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.5...cli-v0.24.6
 [0.24.5]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.4...cli-v0.24.5
 [0.24.4]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.3...cli-v0.24.4

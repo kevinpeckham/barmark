@@ -6,6 +6,8 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-18
+
 ### Changed
 
 - **A system too narrow for its label column puts the labels above its
@@ -1070,7 +1072,8 @@ that needs no script or as the `<barmark-chart>` web component. Requires
   zoom without sideways scrolling, the element renders and re-renders, and
   a screen reader hears "bar 9: D". Run them with `bun run test:browser`.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.28.1...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/render-v0.29.0...HEAD
+[0.29.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.28.1...render-v0.29.0
 [0.28.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.28.0...render-v0.28.1
 [0.28.0]: https://github.com/kevinpeckham/barmark/compare/render-v0.27.1...render-v0.28.0
 [0.27.1]: https://github.com/kevinpeckham/barmark/compare/render-v0.27.0...render-v0.27.1
