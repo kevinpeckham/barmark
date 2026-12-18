@@ -6,6 +6,32 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`<barmark-score>` defined before the page's markup takes over a
+  server-drawn chart.** When the element was already defined as the
+  browser reached a chart from `renderScoreHtml` (its module loaded early,
+  or a page still streaming), it drew an empty grid of its own at the
+  start tag, the browser could not attach the server's shadow root ("A
+  second declarative shadow root cannot be created on a host" in the
+  console, the `<template>` left as a child) and the element drew the
+  chart again. It now waits while the page is still being parsed and it
+  has no chart yet, and takes the server's markup over as it does when
+  defined afterwards: nothing redrawn, nothing in the console, and
+  `view="score"` honoured. An element with no chart at all draws its
+  empty grid once the page is parsed.
+- **With `chord-notes`, a focused bar keeps the focus when the grid is
+  drawn again** (a new chart, theme or other option): focus went to the
+  page's `<body>`. It now stays on the bar at the same place among the
+  bars with chord symbols (the last of them if there are fewer now), with
+  its focus ring and its chord notes shown, and that bar stays the grid's
+  one tab stop. A redraw never takes focus from anywhere else, and
+  never scrolls the page.
+- **The Grid / Score switch is no longer printed.** It printed above the
+  chart; in print it is now not drawn and takes no room, in both views,
+  and what prints is the view shown. `renderScoreHtml`'s markup carries
+  the same rule.
+
 ## [0.12.4] - 2026-12-18
 
 ### Changed

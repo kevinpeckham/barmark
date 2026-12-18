@@ -215,9 +215,13 @@ test("resizing reflows the score", async ({ page }) => {
 	await expect(el.locator(".bms-pane")).not.toHaveAttribute("aria-busy", "true");
 });
 
-/** The Grid radio's text colour and the switch's border, as computed. */
+/**
+ * The Grid radio's text colour and the switch's border, as computed. Found by
+ * its markup, not its role: in print the switch is not drawn, and its
+ * colours (which the failure note shares) are still read.
+ */
 const switchColours = (el: Locator) =>
-	el.getByRole("radio", { name: "Grid" }).evaluate((b) => ({
+	el.locator('.bms-switch [data-view="grid"]').evaluate((b) => ({
 		ink: getComputedStyle(b).color,
 		rule: getComputedStyle(b.parentElement as Element).borderTopColor,
 	}));
@@ -731,4 +735,292 @@ test("with chord-notes the grid's noted bars are one tab stop, moved through wit
 	});
 	await expect(fresh.locator(".bms-grid .bm-bar[tabindex]")).toHaveCount(4);
 	expect(await stops(fresh)).toEqual(["0", "-1", "-1", "-1"]);
+});
+
+/** Every console message and page error, from now on. */
+function consoleAll(page: Page): string[] {
+	const seen: string[] = [];
+	page.on("console", (m) => seen.push(`${m.type()}: ${m.text()}`));
+	page.on("pageerror", (e) => seen.push(`pageerror: ${e.message}`));
+	return seen;
+}
+
+type Writes = { attach: number; root: number; grid: number };
+const writes = (page: Page) =>
+	page.evaluate(() => (window as unknown as { writes: Writes }).writes);
+
+/** Opens an early page (the element defined before the parser reaches its markup) and checks it was. */
+async function openEarly(page: Page, query: string) {
+	await page.goto(`/early?${query}`, { waitUntil: "commit" });
+	await expect
+		.poll(() => page.evaluate(() => (window as { definedAtMarkup?: boolean }).definedAtMarkup))
+		.toBe(true);
+}
+
+/** The host's children that are templates: a declarative root the parser could not attach. */
+const templates = (el: Locator) =>
+	el.evaluate((h) => h.querySelectorAll(":scope > template").length);
+
+test("defined before a server-drawn chart, the element takes over the server's shadow root", async ({
+	page,
+}) => {
+	const messages = consoleAll(page);
+	await openEarly(page, "kind=server");
+	await page.waitForLoadState("load");
+	const el = page.locator("#a");
+	await expect(el.locator(".bms-grid .bm-chart")).toBeVisible();
+	await expect(el.getByRole("radio", { name: "Grid" })).toHaveAttribute("aria-checked", "true");
+	expect(await templates(el)).toBe(0);
+	expect(await writes(page)).toEqual({ attach: 0, root: 0, grid: 0 });
+	await switchToScore(el);
+	await expect(el.locator(".bms-grid")).toBeHidden();
+	expect(messages).toEqual([]);
+});
+
+test('defined before a server-drawn chart with view="score", the element shows the score', async ({
+	page,
+}) => {
+	const messages = consoleAll(page);
+	await openEarly(page, "kind=server-score");
+	const el = page.locator("#a");
+	await expect(scoreSvg(el)).toBeVisible({ timeout: 20_000 });
+	await expect(el.getByRole("radio", { name: "Score" })).toHaveAttribute("aria-checked", "true");
+	await expect(el.locator(".bms-grid")).toBeHidden();
+	expect(await templates(el)).toBe(0);
+	expect(await writes(page)).toEqual({ attach: 0, root: 0, grid: 0 });
+	expect(messages).toEqual([]);
+});
+
+test("defined before two server-drawn charts, each takes over its own root", async ({ page }) => {
+	const messages = consoleAll(page);
+	await openEarly(page, "kind=two");
+	await page.waitForLoadState("load");
+	const [a, b] = [page.locator("#a"), page.locator("#b")];
+	for (const el of [a, b]) {
+		await expect(el.locator(".bms-grid .bm-chart")).toBeVisible();
+		expect(await templates(el)).toBe(0);
+	}
+	expect(await writes(page)).toEqual({ attach: 0, root: 0, grid: 0 });
+	await switchToScore(b);
+	await expect(a.locator(".bms-grid .bm-chart")).toBeVisible();
+	await expect(a.locator(".bms-pane")).toBeHidden();
+	expect(messages).toEqual([]);
+});
+
+/**
+ * Opens the held early page with an element that has no source, past its end
+ * tag: a few tasks later the page is still parsing and nothing is attached.
+ */
+async function openWaiting(page: Page): Promise<Locator> {
+	await openEarly(page, "kind=empty&hold");
+	const el = page.locator("#e");
+	await expect
+		.poll(() => page.evaluate(() => (window as { marks?: Record<string, unknown> }).marks?.e))
+		.toBeTruthy();
+	await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+	expect(await page.evaluate(() => document.readyState)).toBe("loading");
+	expect(await el.evaluate((h) => h.shadowRoot === null)).toBe(true);
+	return el;
+}
+
+test("defined early, an element with no source waits for the page to be parsed, then draws its empty grid once", async ({
+	page,
+}) => {
+	const el = await openWaiting(page);
+	await page.evaluate(() => (window as unknown as { release: () => void }).release());
+	await page.waitForLoadState("domcontentloaded");
+	await expect(el.locator(".bms-grid .bm-chart")).toBeAttached();
+	await expect(el.getByRole("radiogroup", { name: "View" })).toBeVisible();
+	await page.waitForLoadState("load");
+	expect(await writes(page)).toEqual({ attach: 1, root: 1, grid: 0 });
+});
+
+test("an element taken out of the page while it waits for a source leaves nothing listening", async ({
+	page,
+}) => {
+	await openEarly(page, "kind=removed");
+	await page.waitForLoadState("load");
+	// Had it still listened for the end of parsing, it would have drawn there.
+	expect(
+		await page.evaluate(() => (window as unknown as { removed: Element }).removed.shadowRoot),
+	).toBeNull();
+	expect(await writes(page)).toEqual({ attach: 0, root: 0, grid: 0 });
+});
+
+/** Where focus is: the document's element, the place among `host`'s noted bars of its focused one, and the bars' stops. */
+const focusIn = (host: Locator) =>
+	host.evaluate((h) => {
+		const bars = [...(h.shadowRoot?.querySelectorAll(".bms-grid .bm-bar[tabindex]") ?? [])];
+		const active = h.shadowRoot?.activeElement ?? null;
+		return {
+			document: document.activeElement?.localName ?? null,
+			bar: active ? bars.indexOf(active) : null,
+			visible: active?.matches(":focus-visible") ?? null,
+			stops: bars.filter((b) => b.getAttribute("tabindex") === "0").length,
+		};
+	});
+
+/** Opens `/score?query` with chord notes on every element, and waits for their noted bars. */
+async function openNoted(page: Page, query = "") {
+	await page.goto(`/score${query}`);
+	const els = page.locator("barmark-score");
+	await els.evaluateAll((hosts) => {
+		for (const h of hosts) h.setAttribute("chord-notes", "");
+	});
+	await expect(els.first().locator(".bms-grid .bm-bar[tabindex]").first()).toBeAttached();
+	return els;
+}
+
+/** Gives the keyboard's focus to `el`'s third noted bar: the first bar focused, then Right twice. */
+async function focusThirdBar(el: Locator) {
+	await el.locator(".bms-grid .bm-bar[tabindex]").first().focus();
+	await el.page().keyboard.press("ArrowRight");
+	await el.page().keyboard.press("ArrowRight");
+	expect(await focusIn(el)).toEqual({ document: "barmark-score", bar: 2, visible: true, stops: 1 });
+}
+
+/** A redraw of the grid: a new theme, and so new markup. */
+const redraw = (el: Locator, theme: string) =>
+	el.evaluate((h, t) => h.setAttribute("theme", t), theme);
+
+test("a redraw of the grid keeps the focused bar focused, at its place among the noted bars", async ({
+	page,
+}) => {
+	const el = (await openNoted(page)).first();
+	await focusThirdBar(el);
+	await redraw(el, "dark");
+	await expect(el.locator(".bms-grid .bm-chart")).toHaveAttribute("data-theme", "dark");
+	const bars = el.locator(".bms-grid .bm-bar[tabindex]");
+	await expect(bars.nth(2)).toBeFocused();
+	expect(await focusIn(el)).toEqual({ document: "barmark-score", bar: 2, visible: true, stops: 1 });
+	// Its chord notes show, as after an arrow key brings focus there.
+	await expect(bars.nth(2).locator(".bm-bar-notes")).toBeVisible();
+	await page.keyboard.press("ArrowRight");
+	await expect(bars.nth(3)).toBeFocused();
+	// Fewer noted bars now: the last of them.
+	await setText(el, "# Two\n| C | F |\n");
+	await expect(bars).toHaveCount(2);
+	await expect(bars.nth(1)).toBeFocused();
+	expect(await focusIn(el)).toEqual({ document: "barmark-score", bar: 1, visible: true, stops: 1 });
+	// None left: focus is not moved anywhere.
+	await setText(el, "# None\n");
+	await expect(bars).toHaveCount(0);
+	expect(await page.evaluate(() => document.activeElement?.localName)).toBe("body");
+});
+
+test("a redraw of the grid takes no focus it did not have", async ({ page }) => {
+	const [a, b] = [page.locator("#s0"), page.locator("#s1")];
+	await openNoted(page, "?count=2");
+	// On the switch: the switch is not redrawn, and focus stays there.
+	const grid = a.getByRole("radio", { name: "Grid" });
+	await grid.focus();
+	await redraw(a, "dark");
+	await expect(a.locator(".bms-grid .bm-chart")).toHaveAttribute("data-theme", "dark");
+	await expect(grid).toBeFocused();
+	// On the other chart's bar: each chart's redraw leaves it there.
+	await focusThirdBar(b);
+	await redraw(a, "light");
+	await expect(a.locator(".bms-grid .bm-chart")).toHaveAttribute("data-theme", "light");
+	expect(await focusIn(b)).toEqual({ document: "barmark-score", bar: 2, visible: true, stops: 1 });
+	expect((await focusIn(a)).bar).toBeNull();
+	await redraw(b, "dark");
+	await expect(b.locator(".bms-grid .bm-chart")).toHaveAttribute("data-theme", "dark");
+	expect(await focusIn(b)).toEqual({ document: "barmark-score", bar: 2, visible: true, stops: 1 });
+	expect((await focusIn(a)).bar).toBeNull();
+	// Nowhere: nothing is focused by a redraw.
+	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+	await redraw(a, "dark");
+	await redraw(b, "light");
+	await expect(b.locator(".bms-grid .bm-chart")).toHaveAttribute("data-theme", "light");
+	expect(await page.evaluate(() => document.activeElement?.localName)).toBe("body");
+});
+
+/** Whether the switch is drawn: its display, and the box it takes. */
+const switchDrawn = (el: Locator) =>
+	el.locator(".bms-switch").evaluate((s) => ({
+		display: getComputedStyle(s).display,
+		height: s.getBoundingClientRect().height,
+	}));
+
+test("in print the switch is not drawn and takes no room; the view shown prints", async ({
+	page,
+}) => {
+	await page.goto("/score");
+	const el = page.locator("barmark-score");
+	await expect(el.locator(".bms-grid .bm-chart")).toBeVisible();
+	const top = () => el.locator(".bms-grid").evaluate((g) => g.getBoundingClientRect().top);
+	const host = await el.evaluate((h) => h.getBoundingClientRect().top);
+	expect(await top()).toBeGreaterThan(host + 10);
+	await page.emulateMedia({ media: "print" });
+	expect(await switchDrawn(el)).toEqual({ display: "none", height: 0 });
+	// The grid moves up into the switch's place.
+	expect(await top()).toBe(host);
+	await expect(el.locator(".bms-grid .bm-chart")).toBeVisible();
+	await page.emulateMedia({ media: "screen" });
+	expect((await switchDrawn(el)).display).toBe("inline-flex");
+	await switchToScore(el);
+	await page.emulateMedia({ media: "print" });
+	expect(await switchDrawn(el)).toEqual({ display: "none", height: 0 });
+	await expect(scoreSvg(el)).toBeVisible();
+	await expect(el.locator(".bms-grid")).toBeHidden();
+});
+
+test("a server-drawn switch is not printed, with JavaScript disabled", async ({ browser }) => {
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const page = await context.newPage();
+	await page.goto("/server");
+	await page.emulateMedia({ media: "print" });
+	expect(await switchDrawn(page.locator("barmark-score"))).toEqual({ display: "none", height: 0 });
+	await expect(page.locator("barmark-score .bms-grid .bm-chart")).toBeVisible();
+	await context.close();
+});
+
+test("a redraw of the grid gives the bar its focus back without scrolling the page", async ({
+	page,
+}) => {
+	const el = (await openNoted(page)).first();
+	await page.evaluate(() => {
+		const tall = Object.assign(document.createElement("div"), { style: "height:5000px" });
+		document.body.append(tall);
+	});
+	await focusThirdBar(el);
+	await page.evaluate(() => window.scrollTo(0, 2400));
+	await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(2400);
+	await expect(el.locator(".bms-grid .bm-chart")).not.toContainText("V7");
+	await el.evaluate((h) => h.setAttribute("numerals", "roman"));
+	// Drawn again: D7 is now V7.
+	await expect(el.locator(".bms-grid .bm-chart")).toContainText("V7");
+	await expect(el.locator(".bms-grid .bm-bar[tabindex]").nth(2)).toBeFocused();
+	expect(await focusIn(el)).toEqual({ document: "barmark-score", bar: 2, visible: true, stops: 1 });
+	expect(await page.evaluate(() => window.scrollY)).toBe(2400);
+});
+
+test("defined early, an element with no source draws its empty grid when loading is stopped", async ({
+	page,
+}) => {
+	const el = await openWaiting(page);
+	// Stopped while it waits: Chromium leaves `loading` without a DOMContentLoaded.
+	await page.evaluate(() => window.stop());
+	await expect.poll(() => page.evaluate(() => document.readyState)).not.toBe("loading");
+	await expect(el.locator(".bms-grid .bm-chart")).toBeAttached();
+	expect(await writes(page)).toEqual({ attach: 1, root: 1, grid: 0 });
+});
+
+test("defined between a server-drawn root and its script child, the element keeps the server's grid", async ({
+	page,
+}) => {
+	const messages = consoleAll(page);
+	await page.goto("/early?kind=split");
+	await page.waitForLoadState("load");
+	// Defined with the server's root in place and no chart source yet.
+	expect(await page.evaluate(() => (window as { atDefine?: object }).atDefine)).toEqual({
+		root: true,
+		script: false,
+	});
+	const el = page.locator("#a");
+	await expect(el.locator(".bms-grid .bm-chart")).toBeVisible();
+	expect(await templates(el)).toBe(0);
+	expect(await writes(page)).toEqual({ attach: 0, root: 0, grid: 0 });
+	await switchToScore(el);
+	expect(messages).toEqual([]);
 });

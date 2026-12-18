@@ -227,6 +227,9 @@ function defineElement(): void {
 		/** The pending idle preload's cancel, if one is armed. */
 		#idle: (() => void) | null = null;
 
+		/** What stops waiting for the document to be parsed; null while not waiting. */
+		#parsing: AbortController | null = null;
+
 		/** What stops listening for chord notes' Escape; null while the element does not show them. */
 		#notes: (() => void) | null = null;
 
@@ -247,6 +250,7 @@ function defineElement(): void {
 			this.#notes = syncChordNotes(this, this.#notes);
 			this.#idle?.();
 			this.#idle = null;
+			this.#stopWaiting();
 			this.#observer.disconnect();
 			this.#resize?.disconnect();
 			this.#resize = null;
@@ -303,12 +307,46 @@ function defineElement(): void {
 			const script = this.querySelector('script[type="text/barmark"]');
 			const from = { text: this.#text, src: this.#src(), script: script !== null };
 			const source = chartSource(from);
+			if (source === "none" && this.#waitForParse()) return;
+			this.#stopWaiting();
 			const grid = await this.#grid(source, script, options);
 			if (ticket === this.#renders) {
 				this.#draw(source, grid, options);
 				this.#chart = grid.text;
 				this.#applyView();
 			}
+		}
+
+		/**
+		 * Whether to wait, drawing nothing: an element not yet drawn with no
+		 * source, in a document still being parsed. Defined before the parser
+		 * reaches its markup, it meets its start tag first: a root attached now
+		 * would leave no place for a server-drawn one, which follows. It draws
+		 * when a source arrives (the child observer, `text`, `src`) or once the
+		 * document leaves "loading", whichever is first; out of the page, it
+		 * waits for neither. `readystatechange`, not `DOMContentLoaded`: a load
+		 * stopped while parsing (`window.stop()`) fires only the first in Chromium.
+		 */
+		#waitForParse(): boolean {
+			const doc = this.ownerDocument;
+			if (this.#drawn || doc.readyState !== "loading") return false;
+			if (this.isConnected && !this.#parsing) {
+				this.#parsing = new AbortController();
+				const parsed = () => {
+					this.#parsing = null;
+					this.#schedule();
+				};
+				doc.addEventListener("readystatechange", parsed, {
+					once: true,
+					signal: this.#parsing.signal,
+				});
+			}
+			return true;
+		}
+
+		#stopWaiting() {
+			this.#parsing?.abort();
+			this.#parsing = null;
 		}
 
 		async #grid(
@@ -340,6 +378,8 @@ function defineElement(): void {
 			const hydrating = !this.#drawn && source === "script";
 			this.#drawn = true;
 			const { switcher, grid: pane, pane: score } = this.#parts();
+			// A noted bar with focus keeps it through a new drawing: the bar at its place (`#refocus`).
+			const focused = this.#notedBars().indexOf(this.shadowRoot?.activeElement as HTMLElement);
 			if (pane && switcher && score) {
 				if (!hydrating) this.#redraw(pane, grid.html, options);
 			} else {
@@ -349,7 +389,27 @@ function defineElement(): void {
 			}
 			// The grid's noted bars become one tab stop again (`syncChordNotes`).
 			this.#notes = syncChordNotes(this, this.#notes);
+			this.#refocus(focused);
 			this.#wire();
+		}
+
+		/** The grid's bars with chord notes, in order: each takes focus (`syncChordNotes`). */
+		#notedBars(): HTMLElement[] {
+			return [
+				...(this.shadowRoot?.querySelectorAll<HTMLElement>(".bms-grid .bm-bar[tabindex]") ?? []),
+			];
+		}
+
+		/**
+		 * Focus back on the noted bar at `place` (the last if there are fewer now),
+		 * when one had it before the drawing (`place` is -1 otherwise); still on
+		 * it when the drawing kept it, and given to no other element.
+		 */
+		#refocus(place: number) {
+			if (place < 0) return;
+			const bars = this.#notedBars();
+			const bar = bars[Math.min(place, bars.length - 1)];
+			if (bar && this.shadowRoot?.activeElement !== bar) bar.focus({ preventScroll: true });
 		}
 
 		/** New grid markup, or with no source of its own, the drawn grid takes the theme. */
