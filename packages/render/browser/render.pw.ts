@@ -2747,11 +2747,16 @@ test.describe("wrapped lines", () => {
 		}
 	});
 
-	// Each label starts in its line's first bar, at its right, and stays inside the box.
-	test("on a right-to-left page, the labels above stay inside the box", async ({ page }) => {
-		await openAt(page, "file=shenandoah", 320);
+	/** A chart at 320px on a right-to-left page, which must not scroll. */
+	const openRtl = async (page: Page, query: string) => {
+		await openAt(page, query, 320);
 		await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
 		expect(await chartScrolls(page)).toBe(false);
+	};
+
+	// Each label starts in its line's first bar, at its right, and stays inside the box.
+	test("on a right-to-left page, the labels above stay inside the box", async ({ page }) => {
+		await openRtl(page, "file=shenandoah");
 		const out = await inChart(page, (root) => {
 			const box = (root.querySelector(".bm-chart") as Element).getBoundingClientRect();
 			if (
@@ -2787,9 +2792,7 @@ test.describe("wrapped lines", () => {
 		page,
 	}) => {
 		const text = "# Plain\n## A\n| C | F | G | Am | Dm | G7 | C | F | G | Am | Dm | G7 |\n";
-		await openAt(page, `text=${encodeURIComponent(text)}`, 320);
-		await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
-		expect(await chartScrolls(page)).toBe(false);
+		await openRtl(page, `text=${encodeURIComponent(text)}`);
 		const out = await inChart(page, (root) => {
 			const box = (root.querySelector(".bm-chart") as Element).getBoundingClientRect();
 			const shown = [...root.querySelectorAll(".bm-grid>.bm-row>.bm-bar")].flatMap((bar) => {
