@@ -320,24 +320,61 @@ const EARLY: Record<string, string> = {
 	removed: `<barmark-score id="r"></barmark-score><script>window.removed=document.getElementById("r");window.removed.remove()</script>`,
 };
 
+/**
+ * The `split` page: a server-drawn chart written up to its `</template>`,
+ * the element defined only then (the head's module asks for
+ * /early-go/<token>, answered once that part is written), and the rest, its
+ * `<script type="text/barmark">` child, once it is. What the element held
+ * when it was defined is `window.atDefine`.
+ */
+const SPLIT = drawn("a");
+const SPLIT_AT = SPLIT.indexOf("</template>") + "</template>".length;
+const gates = new Map<string, Promise<void>>();
+
+/** Answers `/early-go/<token>` once the page's first part is written. */
+const go = async (req: Request) => {
+	const token = new URL(req.url).pathname.split("/").at(-1) ?? "";
+	await gates.get(token);
+	return new Response(null, { status: 204 });
+};
+
+/** The head's module: the element imported at once, or for `split` once the server says go. */
+const defineScript = (token: string, split: boolean) =>
+	split
+		? `<script type="module" async>await fetch("/early-go/${token}");await import("/score/element.js");const el=document.getElementById("a");window.atDefine={root:!!el?.shadowRoot,script:!!el?.querySelector("script")};fetch("/early-ready/${token}")</script>`
+		: `<script type="module" async>import "/score/element.js";fetch("/early-ready/${token}")</script>`;
+
 function earlyPage(url: URL): Response {
 	const p = url.searchParams;
-	const markup = EARLY[p.get("kind") ?? ""];
+	const kind = p.get("kind") ?? "";
+	const split = kind === "split";
+	const markup = split ? SPLIT : EARLY[kind];
 	if (markup === undefined) return new Response("unknown kind", { status: 400 });
 	const token = crypto.randomUUID();
 	const encoder = new TextEncoder();
-	const head = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:1em}barmark-score{display:block}${fontFaceCss("/render/fonts/Edwin-Roman.otf")}</style><script type="importmap">${JSON.stringify({ imports: IMPORTS })}</script><script type="module" async>import "/score/element.js";fetch("/early-ready/${token}")</script><script>window.release=()=>fetch("/early-release/${token}")</script>${COUNT_WRITES}${MARK}</head><body>`;
+	const head = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:1em}barmark-score{display:block}${fontFaceCss("/render/fonts/Edwin-Roman.otf")}</style><script type="importmap">${JSON.stringify({ imports: IMPORTS })}</script>${defineScript(token, split)}<script>window.release=()=>fetch("/early-release/${token}")</script>${COUNT_WRITES}${MARK}</head><body>`;
 	const ready = heard("ready", token);
 	const released = p.has("hold") ? heard("release", token, 30_000) : Promise.resolve();
+	let open = () => {};
+	gates.set(token, new Promise<void>((r) => (open = r)));
 	const body = new ReadableStream<Uint8Array>({
 		async start(controller) {
 			controller.enqueue(encoder.encode(head));
-			await ready;
-			controller.enqueue(
-				encoder.encode(
-					`<script>window.definedAtMarkup=!!customElements.get("barmark-score")</script>${markup}`,
-				),
-			);
+			if (split) {
+				controller.enqueue(encoder.encode(markup.slice(0, SPLIT_AT)));
+				open();
+				await ready;
+				controller.enqueue(encoder.encode(markup.slice(SPLIT_AT)));
+			} else {
+				open();
+				await ready;
+				controller.enqueue(
+					encoder.encode(
+						`<script>window.definedAtMarkup=!!customElements.get("barmark-score")</script>${markup}`,
+					),
+				);
+			}
+			gates.delete(token);
 			await released;
 			controller.enqueue(encoder.encode("<p>end</p></body></html>"));
 			controller.close();
@@ -441,6 +478,7 @@ const server = Bun.serve({
 		"/server": (req) => serverPage(new URL(req.url)),
 		"/early": (req) => earlyPage(new URL(req.url)),
 		"/early-ready/:token": early,
+		"/early-go/:token": go,
 		"/early-release/:token": early,
 		"/chart.md": () => new Response(CHART, { headers: { "content-type": "text/markdown" } }),
 		"/score/worker.js": new Response(worker, { headers: { "content-type": JS } }),

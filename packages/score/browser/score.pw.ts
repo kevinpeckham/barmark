@@ -807,18 +807,26 @@ test("defined before two server-drawn charts, each takes over its own root", asy
 	expect(messages).toEqual([]);
 });
 
-test("defined early, an element with no source waits for the page to be parsed, then draws its empty grid once", async ({
-	page,
-}) => {
+/**
+ * Opens the held early page with an element that has no source, past its end
+ * tag: a few tasks later the page is still parsing and nothing is attached.
+ */
+async function openWaiting(page: Page): Promise<Locator> {
 	await openEarly(page, "kind=empty&hold");
 	const el = page.locator("#e");
 	await expect
 		.poll(() => page.evaluate(() => (window as { marks?: Record<string, unknown> }).marks?.e))
 		.toBeTruthy();
-	// Still parsing: a few tasks later, nothing is attached or drawn.
 	await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
 	expect(await page.evaluate(() => document.readyState)).toBe("loading");
 	expect(await el.evaluate((h) => h.shadowRoot === null)).toBe(true);
+	return el;
+}
+
+test("defined early, an element with no source waits for the page to be parsed, then draws its empty grid once", async ({
+	page,
+}) => {
+	const el = await openWaiting(page);
 	await page.evaluate(() => (window as unknown as { release: () => void }).release());
 	await page.waitForLoadState("domcontentloaded");
 	await expect(el.locator(".bms-grid .bm-chart")).toBeAttached();
@@ -990,16 +998,29 @@ test("a redraw of the grid gives the bar its focus back without scrolling the pa
 test("defined early, an element with no source draws its empty grid when loading is stopped", async ({
 	page,
 }) => {
-	await openEarly(page, "kind=empty&hold");
-	const el = page.locator("#e");
-	await expect
-		.poll(() => page.evaluate(() => (window as { marks?: Record<string, unknown> }).marks?.e))
-		.toBeTruthy();
-	expect(await page.evaluate(() => document.readyState)).toBe("loading");
-	expect(await el.evaluate((h) => h.shadowRoot === null)).toBe(true);
+	const el = await openWaiting(page);
 	// Stopped while it waits: Chromium leaves `loading` without a DOMContentLoaded.
 	await page.evaluate(() => window.stop());
 	await expect.poll(() => page.evaluate(() => document.readyState)).not.toBe("loading");
 	await expect(el.locator(".bms-grid .bm-chart")).toBeAttached();
 	expect(await writes(page)).toEqual({ attach: 1, root: 1, grid: 0 });
+});
+
+test("defined between a server-drawn root and its script child, the element keeps the server's grid", async ({
+	page,
+}) => {
+	const messages = consoleAll(page);
+	await page.goto("/early?kind=split");
+	await page.waitForLoadState("load");
+	// Defined with the server's root in place and no chart source yet.
+	expect(await page.evaluate(() => (window as { atDefine?: object }).atDefine)).toEqual({
+		root: true,
+		script: false,
+	});
+	const el = page.locator("#a");
+	await expect(el.locator(".bms-grid .bm-chart")).toBeVisible();
+	expect(await templates(el)).toBe(0);
+	expect(await writes(page)).toEqual({ attach: 0, root: 0, grid: 0 });
+	await switchToScore(el);
+	expect(messages).toEqual([]);
 });
