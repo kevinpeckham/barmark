@@ -377,6 +377,8 @@ function defineElement(): void {
 			const hydrating = !this.#drawn && source === "script";
 			this.#drawn = true;
 			const { switcher, grid: pane, pane: score } = this.#parts();
+			// A noted bar with focus keeps it through a new drawing: the bar at its place (`#refocus`).
+			const focused = this.#notedBars().indexOf(this.shadowRoot?.activeElement as HTMLElement);
 			if (pane && switcher && score) {
 				if (!hydrating) this.#redraw(pane, grid.html, options);
 			} else {
@@ -386,7 +388,27 @@ function defineElement(): void {
 			}
 			// The grid's noted bars become one tab stop again (`syncChordNotes`).
 			this.#notes = syncChordNotes(this, this.#notes);
+			this.#refocus(focused);
 			this.#wire();
+		}
+
+		/** The grid's bars with chord notes, in order: each takes focus (`syncChordNotes`). */
+		#notedBars(): HTMLElement[] {
+			return [
+				...(this.shadowRoot?.querySelectorAll<HTMLElement>(".bms-grid .bm-bar[tabindex]") ?? []),
+			];
+		}
+
+		/**
+		 * Focus back on the noted bar at `place` (the last if there are fewer now),
+		 * when one had it before the drawing (`place` is -1 otherwise); still on
+		 * it when the drawing kept it, and given to no other element.
+		 */
+		#refocus(place: number) {
+			if (place < 0) return;
+			const bars = this.#notedBars();
+			const bar = bars[Math.min(place, bars.length - 1)];
+			if (bar && this.shadowRoot?.activeElement !== bar) bar.focus();
 		}
 
 		/** New grid markup, or with no source of its own, the drawn grid takes the theme. */

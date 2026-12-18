@@ -834,3 +834,91 @@ test("an element taken out of the page while it waits for a source leaves nothin
 	).toBeNull();
 	expect(await writes(page)).toEqual({ attach: 0, root: 0, grid: 0 });
 });
+
+/** Where focus is: the document's element, the place among `host`'s noted bars of its focused one, and the bars' stops. */
+const focusIn = (host: Locator) =>
+	host.evaluate((h) => {
+		const bars = [...(h.shadowRoot?.querySelectorAll(".bms-grid .bm-bar[tabindex]") ?? [])];
+		const active = h.shadowRoot?.activeElement ?? null;
+		return {
+			document: document.activeElement?.localName ?? null,
+			bar: active ? bars.indexOf(active) : null,
+			visible: active?.matches(":focus-visible") ?? null,
+			stops: bars.filter((b) => b.getAttribute("tabindex") === "0").length,
+		};
+	});
+
+/** Opens `/score?query` with chord notes on every element, and waits for their noted bars. */
+async function openNoted(page: Page, query = "") {
+	await page.goto(`/score${query}`);
+	const els = page.locator("barmark-score");
+	await els.evaluateAll((hosts) => {
+		for (const h of hosts) h.setAttribute("chord-notes", "");
+	});
+	await expect(els.first().locator(".bms-grid .bm-bar[tabindex]").first()).toBeAttached();
+	return els;
+}
+
+/** Gives the keyboard's focus to `el`'s third noted bar: the first bar focused, then Right twice. */
+async function focusThirdBar(el: Locator) {
+	await el.locator(".bms-grid .bm-bar[tabindex]").first().focus();
+	await el.page().keyboard.press("ArrowRight");
+	await el.page().keyboard.press("ArrowRight");
+	expect(await focusIn(el)).toEqual({ document: "barmark-score", bar: 2, visible: true, stops: 1 });
+}
+
+/** A redraw of the grid: a new theme, and so new markup. */
+const redraw = (el: Locator, theme: string) =>
+	el.evaluate((h, t) => h.setAttribute("theme", t), theme);
+
+test("a redraw of the grid keeps the focused bar focused, at its place among the noted bars", async ({
+	page,
+}) => {
+	const el = (await openNoted(page)).first();
+	await focusThirdBar(el);
+	await redraw(el, "dark");
+	await expect(el.locator(".bms-grid .bm-chart")).toHaveAttribute("data-theme", "dark");
+	const bars = el.locator(".bms-grid .bm-bar[tabindex]");
+	await expect(bars.nth(2)).toBeFocused();
+	expect(await focusIn(el)).toEqual({ document: "barmark-score", bar: 2, visible: true, stops: 1 });
+	// Its chord notes show, as after an arrow key brings focus there.
+	await expect(bars.nth(2).locator(".bm-bar-notes")).toBeVisible();
+	await page.keyboard.press("ArrowRight");
+	await expect(bars.nth(3)).toBeFocused();
+	// Fewer noted bars now: the last of them.
+	await setText(el, "# Two\n| C | F |\n");
+	await expect(bars).toHaveCount(2);
+	await expect(bars.nth(1)).toBeFocused();
+	expect(await focusIn(el)).toEqual({ document: "barmark-score", bar: 1, visible: true, stops: 1 });
+	// None left: focus is not moved anywhere.
+	await setText(el, "# None\n");
+	await expect(bars).toHaveCount(0);
+	expect(await page.evaluate(() => document.activeElement?.localName)).toBe("body");
+});
+
+test("a redraw of the grid takes no focus it did not have", async ({ page }) => {
+	const [a, b] = [page.locator("#s0"), page.locator("#s1")];
+	await openNoted(page, "?count=2");
+	// On the switch: the switch is not redrawn, and focus stays there.
+	const grid = a.getByRole("radio", { name: "Grid" });
+	await grid.focus();
+	await redraw(a, "dark");
+	await expect(a.locator(".bms-grid .bm-chart")).toHaveAttribute("data-theme", "dark");
+	await expect(grid).toBeFocused();
+	// On the other chart's bar: each chart's redraw leaves it there.
+	await focusThirdBar(b);
+	await redraw(a, "light");
+	await expect(a.locator(".bms-grid .bm-chart")).toHaveAttribute("data-theme", "light");
+	expect(await focusIn(b)).toEqual({ document: "barmark-score", bar: 2, visible: true, stops: 1 });
+	expect((await focusIn(a)).bar).toBeNull();
+	await redraw(b, "dark");
+	await expect(b.locator(".bms-grid .bm-chart")).toHaveAttribute("data-theme", "dark");
+	expect(await focusIn(b)).toEqual({ document: "barmark-score", bar: 2, visible: true, stops: 1 });
+	expect((await focusIn(a)).bar).toBeNull();
+	// Nowhere: nothing is focused by a redraw.
+	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+	await redraw(a, "dark");
+	await redraw(b, "light");
+	await expect(b.locator(".bms-grid .bm-chart")).toHaveAttribute("data-theme", "light");
+	expect(await page.evaluate(() => document.activeElement?.localName)).toBe("body");
+});

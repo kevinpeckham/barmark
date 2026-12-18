@@ -20,6 +20,12 @@ package uses [semantic versioning](https://semver.org/).
   defined afterwards: nothing redrawn, nothing in the console, and
   `view="score"` honoured. An element with no chart at all draws its
   empty grid once the page is parsed.
+- **With `chord-notes`, a focused bar keeps the focus when the grid is
+  drawn again** (a new chart, theme or other option): focus went to the
+  page's `<body>`. It now stays on the bar at the same place among the
+  bars with chord symbols (the last of them if there are fewer now), with
+  its focus ring and its chord notes shown, and that bar stays the grid's
+  one tab stop. A redraw never takes focus from anywhere else.
 
 ## [0.12.4] - 2026-12-18
 
