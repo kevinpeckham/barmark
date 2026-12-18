@@ -986,3 +986,20 @@ test("a redraw of the grid gives the bar its focus back without scrolling the pa
 	expect(await focusIn(el)).toEqual({ document: "barmark-score", bar: 2, visible: true, stops: 1 });
 	expect(await page.evaluate(() => window.scrollY)).toBe(2400);
 });
+
+test("defined early, an element with no source draws its empty grid when loading is stopped", async ({
+	page,
+}) => {
+	await openEarly(page, "kind=empty&hold");
+	const el = page.locator("#e");
+	await expect
+		.poll(() => page.evaluate(() => (window as { marks?: Record<string, unknown> }).marks?.e))
+		.toBeTruthy();
+	expect(await page.evaluate(() => document.readyState)).toBe("loading");
+	expect(await el.evaluate((h) => h.shadowRoot === null)).toBe(true);
+	// Stopped while it waits: Chromium leaves `loading` without a DOMContentLoaded.
+	await page.evaluate(() => window.stop());
+	await expect.poll(() => page.evaluate(() => document.readyState)).not.toBe("loading");
+	await expect(el.locator(".bms-grid .bm-chart")).toBeAttached();
+	expect(await writes(page)).toEqual({ attach: 1, root: 1, grid: 0 });
+});

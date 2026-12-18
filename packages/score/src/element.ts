@@ -323,8 +323,9 @@ function defineElement(): void {
 		 * reaches its markup, it meets its start tag first: a root attached now
 		 * would leave no place for a server-drawn one, which follows. It draws
 		 * when a source arrives (the child observer, `text`, `src`) or once the
-		 * document is parsed, whichever is first; out of the page, it waits for
-		 * neither.
+		 * document leaves "loading", whichever is first; out of the page, it
+		 * waits for neither. `readystatechange`, not `DOMContentLoaded`: a load
+		 * stopped while parsing (`window.stop()`) fires only the first in Chromium.
 		 */
 		#waitForParse(): boolean {
 			const doc = this.ownerDocument;
@@ -335,7 +336,7 @@ function defineElement(): void {
 					this.#parsing = null;
 					this.#schedule();
 				};
-				doc.addEventListener("DOMContentLoaded", parsed, {
+				doc.addEventListener("readystatechange", parsed, {
 					once: true,
 					signal: this.#parsing.signal,
 				});
