@@ -6,6 +6,15 @@ package uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.24.8] - 2026-12-18
+
+### Changed
+
+- Uses @barmark/score 0.12.5 (fixes to the `<barmark-score>` element: a
+  server-drawn chart taken over when the element is defined first, focus
+  kept through a redraw, the Grid / Score switch out of print). `render
+  --score`'s page has no switch and draws the same as before.
+
 ## [0.24.7] - 2026-12-18
 
 ### Changed
@@ -829,7 +838,8 @@ The first release of the `barmark` command. Uses `barmark` 0.8.0 and
 - **The `barmark` command:** `check`, `format`, `render` and `transpose`
   for `.chart.md` files, on npm and as standalone binaries.
 
-[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.7...HEAD
+[Unreleased]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.8...HEAD
+[0.24.8]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.7...cli-v0.24.8
 [0.24.7]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.6...cli-v0.24.7
 [0.24.6]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.5...cli-v0.24.6
 [0.24.5]: https://github.com/kevinpeckham/barmark/compare/cli-v0.24.4...cli-v0.24.5
