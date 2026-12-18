@@ -1131,6 +1131,44 @@ test.describe("the home render window's bar", () => {
 		});
 });
 
+test.describe("the diagrams choice's caption", () => {
+	const paths = ["/", `/try?q=${encodeURIComponent("| D | A |")}`];
+	const word = (page: Page) => diagramGroup(page).locator("[data-caption-word]");
+
+	// A pointer that hovers reads the guitar's tooltip, and the word would cost the home bar a row
+	// at 1280 and 1366 wide ("the home render window's bar" holds that).
+	for (const path of paths)
+		test(`${path.split("?")[0]}: with a mouse, the guitar alone`, async ({ page }) => {
+			await page.goto(path);
+			await expect(diagramGroup(page)).toBeVisible();
+			await expect(word(page)).toBeHidden();
+		});
+
+	test.describe("on a touch screen", () => {
+		// No tooltip there: the guitar alone would leave Off, On and Large unnamed.
+		test.use({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+		for (const path of paths)
+			test(`${path.split("?")[0]}: the word beside the guitar, and the page does not scroll`, async ({
+				page,
+			}) => {
+				await page.goto(path);
+				await expect(word(page)).toBeVisible();
+				await expect(word(page)).toHaveText("Diagrams");
+				// Still not a screen reader's: it hears the group's name.
+				expect(await word(page).evaluate((w) => w.closest("[aria-hidden=true]") !== null)).toBe(
+					true,
+				);
+				const [scroll, client, right] = await diagramGroup(page).evaluate((g) => [
+					document.documentElement.scrollWidth,
+					document.documentElement.clientWidth,
+					g.getBoundingClientRect().right,
+				]);
+				expect(scroll).toBe(client);
+				expect(right).toBeLessThanOrEqual(client ?? 0);
+			});
+	});
+});
+
 test.describe("the diagrams choice's focus ring stays inside its window", () => {
 	for (const width of [1280, 390])
 		for (const path of ["/", `/try?q=${encodeURIComponent("| D | A |")}`])

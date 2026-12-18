@@ -23,6 +23,23 @@ let {
 	title={disabled ? DIAGRAMS_ASIDE : undefined}
 	captionTitle="Guitar diagrams"
 >
-	<!-- The guitar alone, to keep the group narrow: its tooltip names it for a pointer, the group's name for a screen reader. -->
-	{#snippet caption()}<span class="i-ph-guitar"></span>{/snippet}
+	<!--
+		The guitar alone where a pointer hovers, to keep the group narrow: its tooltip names it.
+		A touch screen has no tooltip, so the word is drawn there. A screen reader hears the
+		group's name either way.
+	-->
+	{#snippet caption()}<span class="i-ph-guitar"></span><span data-caption-word>Diagrams</span
+		>{/snippet}
 </Segmented>
+
+<style>
+	[data-caption-word] {
+		display: none;
+	}
+	/* Either says no tooltip: some touch browsers claim a hover they do not have. */
+	@media (hover: none), (pointer: coarse) {
+		[data-caption-word] {
+			display: inline;
+		}
+	}
+</style>
