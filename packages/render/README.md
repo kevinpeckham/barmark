@@ -501,8 +501,8 @@ verse's one digit then fits inside the chart's own padding at any width;
 (Shenandoah's first bar on a 240 to 260 px phone, up to 280 px in
 Firefox). A chart with no padding of its own (`renderChartUnwrapped`, or a
 page's rule) has no such margin: where its widest bar fills the box, the
-numbers are cut, one digit too (by up to about 20 px in Firefox at 240 to
-300 px). That test uses the estimates the bars a line come from, which run
+numbers are cut, one digit too (in Firefox, which draws bars wider, that
+happens on phones up to about 300 px). That test uses the estimates the bars a line come from, which run
 a little high, and must hold in the browser that draws bars widest, so a
 system can take its labels above a little before the label column would
 stop fitting. Where a single

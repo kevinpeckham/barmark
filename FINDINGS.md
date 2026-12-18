@@ -2249,13 +2249,24 @@ the line's end, the side a right-to-left box scrolls to.
 `inset-inline-end`, `padding-inline-start`), and the bars' nudge off the
 padding too, so on a right-to-left page the number and label start at the
 line's right. Test: "on a right-to-left page, the labels above stay inside
-the box" (320 px). Known and left: at 240 to 270 px a right-to-left
-Shenandoah still scrolls (Chromium 11 px at 240; Firefox 47 and 17 px),
-where the verse numbers, placed by main's physical `right:100%`, fall off
-the left; main scrolls 224 to 260 px there. The change also reaches what keeps
+the box" (320 px). Known and left: on the narrowest phones a right-to-left
+Shenandoah still scrolls a little (when measured: Chromium at 240 px only,
+Firefox up to 280 px), where the verse numbers, placed by main's physical
+`right:100%`, fall off the left; main scrolls far more there. The change also reaches what keeps
 the gutter (a system with its label column, a plain row): on a
 right-to-left page a later line's label and number, placed by
-`inset-inline-end` now, sit at the line's start too.
+`inset-inline-end` now, sit at the line's start too (test: "on a
+right-to-left page, a wrapped plain row's later number sits at its line's
+start").
+
+Known and queued, not fixed: on a right-to-left page a later line's number
+now touches its bar line, and overlaps a final double bar line by about
+2 px (Morning Song at 260 px, bar 16): the gap beside the number is still a
+physical `margin-right`. And a WebKit risk: the verse room relies on the
+capped system's first column growing only into free space; if WebKit sizes
+that column for its max-content, a system with numbered verses could
+newly scroll, by up to the room (about 13 px when measured). Not run in
+WebKit here.
 
 ### A label drawn as the number's `::marker` could not ship: Safari draws no marker `content` (2026-12-17, `@barmark/render`)
 

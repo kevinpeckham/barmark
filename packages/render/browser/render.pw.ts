@@ -2780,6 +2780,36 @@ test.describe("wrapped lines", () => {
 		expect(out).toEqual([]);
 	});
 
+	// The gutter's text is placed from the line's end (`inset-inline-end`), outside the gate too: on a
+	// right-to-left page a later line's number is at the line's start, in the gutter, not over a bar
+	// (its box reaches about 2px over its bar line, known: see FINDINGS).
+	test("on a right-to-left page, a wrapped plain row's later number sits at its line's start", async ({
+		page,
+	}) => {
+		const text = "# Plain\n## A\n| C | F | G | Am | Dm | G7 | C | F | G | Am | Dm | G7 |\n";
+		await openAt(page, `text=${encodeURIComponent(text)}`, 320);
+		await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+		expect(await chartScrolls(page)).toBe(false);
+		const out = await inChart(page, (root) => {
+			const box = (root.querySelector(".bm-chart") as Element).getBoundingClientRect();
+			const shown = [...root.querySelectorAll(".bm-grid>.bm-row>.bm-bar")].flatMap((bar) => {
+				const style = getComputedStyle(bar.querySelector(".bm-bar-body") as Element, "::after");
+				if (Number(style.opacity) === 0 || !style.content.startsWith('"')) return [];
+				const r = bar.getBoundingClientRect();
+				const left = r.left + Number.parseFloat(style.left);
+				return [[left, left + Number.parseFloat(style.width), r.right]];
+			});
+			if (shown.length < 1) return ["no later number"];
+			return shown
+				.filter(([l = 0, r = 0, bar = 0]) => l < bar - 3 || r > box.right + 0.5)
+				.map(
+					([l = 0, r = 0, bar = 0]) =>
+						`number at ${l.toFixed(1)} to ${r.toFixed(1)}, its bar ends at ${bar.toFixed(1)}`,
+				);
+		});
+		expect(out).toEqual([]);
+	});
+
 	/** A system with a repeat count and cells after its last bar, every part. */
 	const TAILED =
 		"# Tailed\npart: Gtr = N0\npart: Keys = N1\npart: Keyboards2Lh = N2\n## A\nGtr |: C | {C2} | Am7 D7 | G | G7 C | ... | D.C. :| x12\nKeys |: Am | {C2} | F | Am7(b5)/G D7(b9)/F# | {G1} {D2} | ... | D.C. :| x12\nKeyboards2Lh |: {G1} {D2} | Cmaj7 | C / G / | Ebmaj7(#11) Abmaj7 | C / G / | ... | D.C. :| x3\n";
