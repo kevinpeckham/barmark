@@ -324,9 +324,13 @@ and Windows High Contrast keeps bar lines and marks visible.
   whole. The markup stays part by part, so a screen reader still reads each
   part's bars in order and the keys (with `chordNotes`: Tab in the static HTML, Right in the elements) follow that order, while
   the eye reads a wrapped system line by line. A system whose label column
-  and widest bar together are wider than the box, or a system in a browser
-  older than Chrome 125, Firefox 118 or Safari 16, makes the chart, on
-  screen, a region that scrolls sideways.
+  and widest bar together are wider than the box draws each part's label
+  and bar number on a short line above that part's bars, on every line, so
+  its bars take the box's whole width; those labels and numbers are drawn,
+  not written, so nothing new is spoken. A single bar wider than the box on
+  its own (very large text), or a system in a browser older than Chrome
+  125, Firefox 118 or Safari 16, still makes the chart, on screen, a region
+  that scrolls sideways.
   Chromium and Firefox let the keyboard reach such a region by default (Tab
   stops on it, then the arrow keys scroll it); Safari does not. The chart
   adds no `tabindex` of its own, since that would change its markup.
@@ -483,11 +487,32 @@ large text), a plain row's first number takes a line of its own above its
 bars, and its later lines show no number. A bar is never
 drawn narrower than its chords: where the label column and the widest bar
 together are wider than the box (Shenandoah's `Vox.Mel` label on a 320 to
-360 px phone, though its widest bar alone fits), the chart scrolls sideways
-inside its own box, and no chord runs into the next bar. Where a single
+360 px phone, though its widest bar alone fits), the system drops its label
+column, and each part's bar number, then its label, take a short line
+above its bars on every line (the number in a slot as wide as the number
+gutter of a chart without parts, so every part's label starts at the same
+place; with bar numbers off, at the left edge; a label longer than the
+box is cut at its edge), the bars a line counted from the box's whole
+width. Where a part sings several verses (a voice line, or lyric rows under
+a chord part), the system keeps room left of its bars for the verse
+numbers, up to what "99." takes, as far as the bars leave it free. A
+verse's one digit then fits inside the chart's own padding at any width;
+"10." and up are cut by a few pixels where the widest bar fills the box
+(Shenandoah's first bar on a 240 to 260 px phone, up to 280 px in
+Firefox). A chart with no padding of its own (`renderChartUnwrapped`, or a
+page's rule) has no such margin: where its widest bar fills the box, the
+numbers are cut, one digit too (in Firefox, which draws bars wider, that
+happens on phones up to about 300 px). That test uses the estimates the bars a line come from, which run
+a little high, and must hold in the browser that draws bars widest, so a
+system can take its labels above a little before the label column would
+stop fitting. Where a single
 chord is wider than the box (very large text on a phone), its bar is too,
 and the page scrolls by the difference, where flexible wrapping let the
-chord run past its bar line. Text, notes, directives and unreadable rows
+chord run past its bar line. Two layouts that scrolled in 0.28 still do: a
+section with a row every part plays (a bare `| C | F |` row) beside a
+system with a long label column (a label of 8 characters or more, at
+about 430 to 480 px), and a system just wider than its own fit step (one
+bar beside a 14-character label, at about 360 to 380 px). Text, notes, directives and unreadable rows
 beside or inside a system still wrap at the chart's box. A printed chart
 wraps its systems the same way. With `wrap: false` nothing wraps. Wrapping
 needs `subgrid`, `mod()` and `round()` (Chrome 125, Firefox 118, Safari
@@ -495,7 +520,11 @@ needs `subgrid`, `mod()` and `round()` (Chrome 125, Firefox 118, Safari
 sideways instead, and wraps a plain row where its bars run out of room,
 with no number on its later lines. `::part(bar-number)` styles the first
 line's number only: a later line's number is generated text and takes the
-stylesheet's own size and colour. Only the layout changes: the markup stays part by part
+stylesheet's own size and colour. Where a system's labels are above its
+bars, every line's label and number are generated text, so neither
+`::part(bar-number)` nor a rule on the label inside it reaches them there;
+the label column those rules style is not drawn, and no rule on it brings
+it back. Only the layout changes: the markup stays part by part
 (it gains attributes the stylesheet reads), and what a screen reader hears
 is the same.
 

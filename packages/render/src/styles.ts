@@ -276,8 +276,9 @@ export const ROW_COLUMNS_CSS = minify(rowCss);
  * rules, selecting with `:has()`, so no chart's markup changes and a chart
  * without systems is styled byte for byte as before. Where the system wrap's
  * rules (below, at the stylesheet's end) are supported, a system too wide
- * wraps instead, and these rules are what is left where the label column
- * and the widest bar together are wider than the box.
+ * wraps instead (with its labels above its bars where the label column and
+ * the widest bar together are wider than the box), and these rules are what
+ * is left where one bar alone is wider than the box.
  */
 const HAS_SYSTEM = ":has(>.bm-system)";
 const WRAPS = '.bm-chart:not([data-wrap="off"])';
@@ -286,7 +287,7 @@ const systemFitCss = `
 @media screen{
 ${WRAPS}:has(.bm-system){overflow-x:auto;position:relative}
 .bm-grid${HAS_SYSTEM}{max-width:none}
-${WRAPS} .bm-grid${HAS_SYSTEM} .bm-error{max-width:100cqi}
+${WRAPS} .bm-grid${HAS_SYSTEM} .bm-error{max-width:calc(100cqi - var(--bm-a,0) * var(--bm-vr,0) * 1em)}
 ${SPANS}.bm-text{max-width:calc(100cqi - ${at(SIZES.text, GUTTER)})}
 ${SPANS}.bm-directive{max-width:calc(100cqi - ${at(SIZES.directive, GUTTER)})}
 ${WRAPS}[data-bar-numbers="off"] .bm-grid${HAS_SYSTEM}>:is(.bm-text,.bm-directive){max-width:100cqi}
@@ -481,7 +482,47 @@ export const CHORD_NOTES_CSS = minify(chordNotesCss);
  * row, its cells and the number drawn on a cell (in a smaller type) read the
  * same count (`--bm-n`, and `--bm-k`, a cell's place on its line). Where even one bar beside the gutter is
  * wider than the box (large text), a plain row's gutter takes a line of its
- * own (`--bm-f` 0) and its bars go under it. A later line starts with a bar
+ * own (`--bm-f` 0) and its bars go under it. A system at its fit step makes
+ * the same test (`--bm-f`, by the same estimates); where its label column and
+ * its widest bar do not fit (`--bm-a` 1, never off the fit step), the label
+ * column goes: every line's first cell, the first line's too, draws its
+ * part's label and number on a line of their own above the part's bars,
+ * kept free by a row gap and the system's top padding of `ABOVE`: both
+ * generated texts move up a line, the number's into a slot at the cell's
+ * left edge as wide as the gutter a chart with no parts gives its numbers
+ * (`--bm-ns`: `GUTTER`, a played chart's wider one, 0 with numbers off),
+ * right-aligned in it as in the gutter, and the label's from the slot's end
+ * to the box's, cut there. Every part's line has the same slot, so the
+ * labels line up whether a line has a number or not, and the two never
+ * meet; a start repeat's wider bar line (`--bm-rs`) is allowed for, so its
+ * line's texts start where the others do. Only widths and positions the
+ * stylesheet already computes are used. The gutter, whose
+ * label and number a page may style (`::part(bar-number)`, `part-label`),
+ * is put far off the box's start with no size and no room, by `!important`
+ * limits and margins that a page's `::part()` rules cannot outweigh (in the
+ * cascade a shadow tree's `!important` wins over the page's). Where a part
+ * sings numbered verses (a voice line's `.bm-verse-numbers`, or a lyric
+ * row's numbers under a chord part), the emptied label column keeps room
+ * for their numbers: at least what the widest bar leaves by the estimate
+ * with a tenth to spare (`--bm-ve`, taken from the room the bars a line are
+ * counted from), and up to `VERSE_ROOM` where the bars as drawn leave it:
+ * the system's `::before`, empty, `VERSE_ROOM` wide in the first column,
+ * is what that column's `auto` grows to. That only works because such a
+ * system is never wider than the box (`max-width`): its tracks are then
+ * sized in the box, so the column grows only into what is really free,
+ * never past the box (sized for its max-content, a section's grid would
+ * give the column all of it). Where the labels stay, the item has no width
+ * and the column is as before. Its bars move
+ * off the box's edge by their bar line's width, so a verse's one digit fits
+ * in the chart's own padding where the bars leave no room. An unreadable
+ * part row spans every column but the emptied label column, the cells after
+ * the last bar included, no wider than the box less the verse room (so it
+ * widens no column past the box), and the bars a line are
+ * counted from the box's whole width (`--bm-fm`, which the plain row's
+ * `--bm-free` leaves as it was). There the cells after the last bar and the
+ * repeat count stay on its line only with a tenth to spare on the widest bar
+ * (`--bm-xb` and `--bm-q`): with the room the label column gave up, an
+ * estimate that runs short would otherwise run them past the box. A later line starts with a bar
  * line: a plain row's cell draws one where it starts a line (`--bm-k` 0, or
  * off the fit step its own first-cell rule, `--bm-k0`). That rule leaves out
  * a `|:` cell, which keeps its sign: the fit step's flexible-wrap rule sets
@@ -493,9 +534,9 @@ export const CHORD_NOTES_CSS = minify(chordNotesCss);
  * line (`--bm-on` is 1 at the system's own fit step, where it wraps; off it
  * the system keeps every cell on one line and the count the last column, on
  * its row even where one bar and the count are wider than the box). A bar's track is
- * never narrower than its content (`minmax(max-content,auto)`): where the
- * label column and the widest bar are wider than the box, the chart scrolls
- * inside its box (the rules above). Gated on `subgrid`, `mod()` and
+ * never narrower than its content (`minmax(max-content,auto)`): where one
+ * bar alone is wider than the box, or the estimates fall short, the chart
+ * scrolls inside its box (the rules above). Gated on `subgrid`, `mod()` and
  * `round()` (Chrome 125, Firefox 118, Safari 16): an older browser keeps the
  * sideways scroll, and a plain row its flex wrapping. In print too, where
  * nothing scrolls. Appended at the stylesheet's very end.
@@ -503,6 +544,10 @@ export const CHORD_NOTES_CSS = minify(chordNotesCss);
 const SYS = `${WRAPS} .bm-system`;
 /** The gap before a wrapped system's later line, in chord sizes: three times a row's. */
 const LINE_GAP = ROW_GAP * 3;
+/** The room a part's label line takes above its bars where the label column does not fit, in chord sizes. */
+const ABOVE = 1;
+/** The room verse numbers to 99 take left of a system's bars where its label column does not fit, in chord sizes. */
+const VERSE_ROOM = 2;
 const LINE = "var(--bm-ln)";
 /** A plain row, or a system's part row: what holds a line's cells. */
 const LINES = `${WRAPS} :is(.bm-grid>.bm-row,.bm-system>*)`;
@@ -545,49 +590,54 @@ const ROOM_STEPS = Array.from({ length: 51 }, (_, i) => 10 + i);
 const REPEAT_START = `${WRAPS} .bm-row>div.bm-bar[data-repeat-start]{border-left-style:double;border-left-width:.25em}`;
 const sysWrapCss = `
 @supports (grid-template-columns:subgrid) and (order:mod(3,2)) and (order:round(down,3.5,1)){
-.bm-chart{--bm-gn:${GUTTER};--bm-gw:calc(var(--bm-gn) * 1em)}
+.bm-chart{--bm-ns:${GUTTER};--bm-gn:var(--bm-ns);--bm-gw:calc(var(--bm-gn) * 1em)}
 .bm-chart[data-parts]{--bm-gn:${LABELS}}
-.bm-chart[data-bar-numbers="off"]:not([data-parts]){--bm-gn:0}
-${PLAYED}{--bm-gn:max(${GUTTER},var(--bm-played-width) * ${SIZES.barNumber} + ${0.5 * SIZES.barNumber})}
+.bm-chart[data-bar-numbers="off"]{--bm-ns:0}
+${PLAYED}{--bm-ns:max(${GUTTER},var(--bm-played-width) * ${SIZES.barNumber} + ${0.5 * SIZES.barNumber})}
 ${PLAYED}[data-parts]{--bm-gn:max(${LABELS},(var(--bm-label-chars) * .62 + var(--bm-played-width) + 1.4) * ${SIZES.barNumber})}
 .bm-grid{--bm-pr:0}
-${SYS}{display:grid;grid-column:1/-1;justify-content:start;--bm-f:1;--bm-n:calc(var(--bm-c) + var(--bm-e,0));--bm-on:min(var(--bm-m,0),1);--bm-t:minmax(max-content,auto)}
+${SYS}{display:grid;grid-column:1/-1;justify-content:start;--bm-n:calc(var(--bm-c) + var(--bm-e,0));--bm-on:min(var(--bm-m,0),1);--bm-a:calc((1 - var(--bm-f)) * var(--bm-on));--bm-fm:calc(var(--bm-free) + (1 - var(--bm-f)) * (var(--bm-gn) - var(--bm-ve,0)));row-gap:calc(var(--bm-a) * ${em(ABOVE)});padding-top:calc(var(--bm-a) * ${em(ABOVE)});max-width:calc(100cqi + (1 - var(--bm-a)) * 999vw);--bm-t:minmax(max-content,auto)}
 ${WRAPS}:not([data-columns="row"]) .bm-system{grid-template-columns:subgrid}
 ${SYS} .bm-empty{display:none}
-${SYS} .bm-bar{max-width:none;margin-left:0}
+${SYS} .bm-bar{max-width:none;margin-left:0;inset-inline-start:calc(var(--bm-a,0) * .075em)}
 ${SYS} .bm-bar :is(.bm-bar-body,.bm-group,.bm-notes){flex-wrap:nowrap}
 ${SYS} .bm-bar-body>:not(.bm-meter,.bm-cut){flex:1 1 0;min-width:max-content}
 ${LINES}>.bm-bar{--bm-k:mod(var(--bm-i),var(--bm-n));--bm-ln:round(down,var(--bm-i)/var(--bm-n),1);grid-column:calc(var(--bm-k) + 2);grid-row:calc(var(--bm-ln) * var(--bm-parts,1) + var(--bm-p,1 - var(--bm-f)) + 1)}
 ${LINES}>.bm-bar:not([data-repeat-start]){border-left:calc((1 - min(var(--bm-k,var(--bm-k0)),1)) * .075em) solid var(--bm-rule)}
 ${SYS}>*>.bm-bar-number{grid-area:calc(var(--bm-p) + 1)/1}
-${SYS}>.bm-error{grid-row:calc(var(--bm-p) + 1)}
-${LINES}>.bm-repeat{--bm-vi:var(--bm-z);--bm-q:clamp(1 - var(--bm-on,1),round(down,(var(--bm-room0) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-w) - var(--bm-g))/1000 + 1,1) + 1 - min(var(--bm-g),1),1);--bm-ln:calc(round(down,var(--bm-vi)/var(--bm-n),1) + 1 - var(--bm-q,1));--bm-col:calc(var(--bm-q,1) * (mod(var(--bm-vi),var(--bm-n)) + 1 + var(--bm-xe,0)) + 2);grid-column:var(--bm-col);grid-row:calc(var(--bm-ln) * var(--bm-parts,1) + var(--bm-p,1 - var(--bm-f)) + 1)}
+${SYS}>.bm-row>.bm-bar-number{--bm-hd:calc(var(--bm-a,0) * 999vw);max-width:calc(999vw - var(--bm-hd))!important;max-height:calc(999vw - var(--bm-hd))!important;margin-inline-start:calc(var(--bm-hd) * -1)!important;margin-block-end:calc(var(--bm-hd) * -1)!important}
+${SYS}:has(.bm-verse-numbers,.bm-beats>.bm-verse){--bm-vr:${VERSE_ROOM};--bm-ve:clamp(0,var(--bm-room0) + var(--bm-gn) - var(--bm-w) * 1.1,${VERSE_ROOM})}
+${SYS}:has(.bm-verse-numbers,.bm-beats>.bm-verse)::before{content:"";grid-area:1/1;width:calc(var(--bm-a) * ${em(VERSE_ROOM)})}
+${SYS}>.bm-error{grid-row:calc(var(--bm-p) + 1);grid-column:calc(1 + var(--bm-a,0))/calc(var(--bm-a,0) * (var(--bm-n) + 4 + var(--bm-e,0)) - 1)}
+${LINES}>.bm-repeat{--bm-vi:var(--bm-z);--bm-q:clamp(1 - var(--bm-on,1),round(down,(var(--bm-room0) + (1 - var(--bm-f)) * (var(--bm-gn) - var(--bm-ve,0)) - var(--bm-w) * (1 + var(--bm-a,0) * .1) - var(--bm-g))/1000 + 1,1) + 1 - min(var(--bm-g),1),1);--bm-ln:calc(round(down,var(--bm-vi)/var(--bm-n),1) + 1 - var(--bm-q,1));--bm-col:calc(var(--bm-q,1) * (mod(var(--bm-vi),var(--bm-n)) + 1 + var(--bm-xe,0)) + 2);grid-column:var(--bm-col);grid-row:calc(var(--bm-ln) * var(--bm-parts,1) + var(--bm-p,1 - var(--bm-f)) + 1)}
 ${SYS}>.bm-row>.bm-repeat{grid-column:calc(var(--bm-on,0) * var(--bm-col) + (1 - var(--bm-on,0)) * (var(--bm-cols) + 2))}
 ${SYS}>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(min(${LINE},1) * ${em(LINE_GAP)})}
 ${WRAPS} :is(.bm-row,.bm-system,.bm-error)+.bm-system>.bm-row:first-child>:is(.bm-bar,.bm-repeat){margin-top:calc(${em(ROW_GAP * 2)} + min(${LINE},1) * ${em(LINE_GAP - ROW_GAP * 2)})}
-${WRAPS} ${OWN}{--bm-room0:calc(max(var(--bm-pr),var(--bm-room)) - var(--bm-gn));--bm-free:calc(var(--bm-room0) - var(--bm-g));--bm-z:calc(var(--bm-c) - 1);--bm-o:clamp(0,round(down,(var(--bm-free) - (var(--bm-u) + var(--bm-h,0)) * 1.1)/1000 + 1,1),1);--bm-mo:max(round(down,var(--bm-free)/var(--bm-w),1),var(--bm-o) * var(--bm-c))}
-${PLAIN}{--bm-t:minmax(min-content,max-content);justify-content:start;--bm-f:clamp(0,round(down,var(--bm-room0)/var(--bm-w),1),1)}
+${WRAPS} ${OWN}{--bm-room0:calc(max(var(--bm-pr),var(--bm-room)) - var(--bm-gn));--bm-free:calc(var(--bm-room0) - var(--bm-g));--bm-z:calc(var(--bm-c) - 1);--bm-o:clamp(0,round(down,(var(--bm-fm,var(--bm-free)) - (var(--bm-u) + var(--bm-h,0)) * 1.1)/1000 + 1,1),1);--bm-mo:max(round(down,var(--bm-fm,var(--bm-free))/var(--bm-w),1),var(--bm-o) * var(--bm-c));--bm-f:clamp(0,round(down,var(--bm-room0)/var(--bm-w),1),1)}
+${PLAIN}{--bm-t:minmax(min-content,max-content);justify-content:start}
 ${PLAIN}>.bm-bar{margin-left:0;max-width:none;--bm-k0:1}
 ${PLAIN}>div.bm-bar:first-of-type{--bm-k0:0}
 ${PLAIN}>.bm-bar-number{grid-area:1/1/2/calc(2 + (1 - var(--bm-f)) * var(--bm-n))}
 ${PLAIN}>.bm-repeat{padding-left:calc(.4em - min(var(--bm-n,0),1) * .4em)}
-${WRAPS} ${OWN}[style*="--bm-e:"]{--bm-kl:mod(var(--bm-z),var(--bm-n));--bm-xb:calc(var(--bm-kl) * var(--bm-w) + var(--bm-wl) + var(--bm-h));--bm-x:clamp(var(--bm-o),round(down,(var(--bm-free) + (1 - var(--bm-f)) * var(--bm-gn) - var(--bm-xb))/1000 + 1,1),1);--bm-s:calc((1 - var(--bm-x)) * clamp(0,var(--bm-kl) + var(--bm-e) - var(--bm-n) + 1,1) * clamp(0,var(--bm-n) - var(--bm-e),1) * (var(--bm-n) - var(--bm-kl)))}
-${WRAPS} .bm-grid>.bm-system[style*="--bm-e:"]{--bm-xb:calc(min(var(--bm-kl) + var(--bm-e) + 1,var(--bm-n)) * var(--bm-w) + clamp(0,var(--bm-kl) + var(--bm-e) + 1 - var(--bm-n),1) * var(--bm-h))}
+${WRAPS} ${OWN}[style*="--bm-e:"]{--bm-kl:mod(var(--bm-z),var(--bm-n));--bm-xb:calc(var(--bm-kl) * var(--bm-w) + var(--bm-wl) + var(--bm-h));--bm-x:clamp(var(--bm-o),round(down,(var(--bm-free) + (1 - var(--bm-f)) * (var(--bm-gn) - var(--bm-ve,0)) - var(--bm-xb))/1000 + 1,1),1);--bm-s:calc((1 - var(--bm-x)) * clamp(0,var(--bm-kl) + var(--bm-e) - var(--bm-n) + 1,1) * clamp(0,var(--bm-n) - var(--bm-e),1) * (var(--bm-n) - var(--bm-kl)))}
+${WRAPS} .bm-grid>.bm-system[style*="--bm-e:"]{--bm-xb:calc((min(var(--bm-kl) + var(--bm-e) + 1,var(--bm-n)) * var(--bm-w) + clamp(0,var(--bm-kl) + var(--bm-e) + 1 - var(--bm-n),1) * var(--bm-h)) * (1 + var(--bm-a) * .1))}
 ${LINES}>.bm-bar[style*="--bm-r:"]{--bm-vi:calc(var(--bm-z) + var(--bm-s,0) + var(--bm-r));--bm-k:calc(var(--bm-x,1) * (var(--bm-kl) + var(--bm-r)) + (1 - var(--bm-x,1)) * mod(var(--bm-vi),var(--bm-n)));--bm-ln:calc(var(--bm-x,1) * round(down,var(--bm-z)/var(--bm-n),1) + (1 - var(--bm-x,1)) * round(down,var(--bm-vi)/var(--bm-n),1))}
 ${WRAPS} :is(.bm-grid>.bm-row[style*="--bm-e:"],.bm-system[style*="--bm-e:"]>*)>.bm-repeat{--bm-vi:calc(var(--bm-z) + (1 - var(--bm-x,1)) * (var(--bm-s,0) + var(--bm-e)));--bm-xe:calc(var(--bm-x,1) * var(--bm-e))}
 ${PLAIN} .bm-times{margin-left:calc(min(var(--bm-n,0),1) * ${at(SIZES.repeat, 0.4)})}
-${GUTTER_TEXT}{position:absolute;box-sizing:border-box;top:0;right:100%;width:calc(var(--bm-gw) / ${SIZES.barNumber});padding-top:${at(SIZES.barNumber, 0.65)};font:${em(SIZES.barNumber)}/${Number((1.3 / SIZES.barNumber).toFixed(3))} ${SANS};color:var(--bm-muted);margin-right:round(down,${at(SIZES.barNumber, 0.075)},1px);white-space:nowrap;pointer-events:none;opacity:calc((1 - min(var(--bm-k,1),1)) * min(var(--bm-i,0),1) * var(--bm-f,1))}
+${GUTTER_TEXT}{--bm-v:calc((1 - min(var(--bm-k,1),1)) * max(min(var(--bm-i,0),1) * var(--bm-f,1),var(--bm-a,0)));position:absolute;box-sizing:border-box;top:calc(var(--bm-a,0) * ${at(SIZES.barNumber, -(0.65 + 1.3))});inset-inline-end:calc(100% - var(--bm-a,0) * var(--bm-v) * var(--bm-gw) / ${SIZES.barNumber});width:calc(var(--bm-gw) / ${SIZES.barNumber});padding-top:${at(SIZES.barNumber, 0.65)};font:${em(SIZES.barNumber)}/${Number((1.3 / SIZES.barNumber).toFixed(3))} ${SANS};color:var(--bm-muted);--bm-mr:round(down,${at(SIZES.barNumber, 0.075)},1px);margin-right:var(--bm-mr);white-space:nowrap;pointer-events:none;opacity:var(--bm-v)}
 ${WRAPS} .bm-row>.bm-mark>.bm-box::before,${WRAPS} .bm-row>.bm-mark>.bm-box::after{font-size:${em(Number((SIZES.barNumber / MARK_BOX).toFixed(4)))}}
-${WRAPS} ${DRAWN}::before{content:var(--bm-lb);padding-left:.35em;font-family:${LABEL};font-weight:600;color:var(--bm-ink)}
+${WRAPS} ${DRAWN}::before{content:var(--bm-lb);padding-inline-start:.35em;font-family:${LABEL};font-weight:600;color:var(--bm-ink)}
 ${WRAPS} ${DRAWN}::after{content:var(--bm-b)}
 ${WRAPS}[data-parts] ${DRAWN}::after{text-align:end;padding-right:.45em}
-${SYS} ${DRAWN}::after{padding-right:.6em}
+${SYS} .bm-bar[data-repeat-start]{--bm-rs:.175}
+${SYS} ${DRAWN}::after{padding-right:calc((1 - var(--bm-a)) * .6em);inset-inline-end:calc(100% - var(--bm-a) * var(--bm-v) * (var(--bm-ns) - var(--bm-rs,0)) * ${em(1 / SIZES.barNumber)})}
+${SYS} ${DRAWN}::before{inset-inline-start:calc((var(--bm-a) * var(--bm-v) - 1) * var(--bm-gw) / ${SIZES.barNumber} + var(--bm-a) * var(--bm-v) * (var(--bm-ns) - var(--bm-rs,0)) * ${em(1 / SIZES.barNumber)} - var(--bm-mr));width:calc((1 - var(--bm-a)) * var(--bm-gw) / ${SIZES.barNumber} + var(--bm-a) * var(--bm-v) * (100cqi - (var(--bm-ns) + var(--bm-vr,0) + .075) * ${em(1 / SIZES.barNumber)}));overflow:hidden}
 ${[...FIT_STEPS]
 	.reverse()
 	.map((w) => {
 		const own = `${WRAPS} .bm-grid>.bm-system[data-fit="${w}"]`;
 		const rows = `${WRAPS} .bm-section>.bm-grid[data-fit="${w}"]>:is(.bm-row,.bm-system)`;
-		return `@container bm (max-width:${w}em){.bm-grid{--bm-room:${w - 4}}${own},${rows}{${BALANCED}}${own},${rows}{display:grid;grid-template-columns:minmax(calc(var(--bm-f,1) * var(--bm-gw)),auto) repeat(var(--bm-n),var(--bm-t)) auto}}`;
+		return `@container bm (max-width:${w}em){.bm-grid{--bm-room:${w - 4}}${own},${rows}{${BALANCED}}${own},${rows}{display:grid;grid-template-columns:minmax(calc((var(--bm-f,1) * var(--bm-gn) + (1 - var(--bm-f,1)) * var(--bm-ve,0)) * 1em),auto) repeat(var(--bm-n),var(--bm-t)) auto}}`;
 	})
 	.join("\n")}
 ${ROOM_STEPS.map((n) => `@container bm (min-width:${n}em){.bm-grid{--bm-pr:${n}}}`).join("\n")}

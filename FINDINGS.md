@@ -2136,6 +2136,161 @@ order, not just the written marks.
 
 ## Design
 
+### A fit test built on the width estimates switches early, and Firefox needs it to (2026-12-17, `@barmark/render`)
+
+**Symptom:** the test that puts a narrow system's labels above its bars
+(`--bm-f`, the plain row's: room in whole em less the label column, against
+the widest bar's estimate) switched on 472 of 23,574 layouts that main drew
+without scrolling, Shenandoah from 360 up to 390 px among them (it keeps
+its label column from 391 px). Main scrolls there only up to between 340
+and 360 px in Chromium.
+
+**Cause:** the widest-bar estimate (`--bm-w`, from `html.ts`'s glyph widths)
+runs about a tenth high in Chromium (Shenandoah's `Vox.Mel` bar: 14.3 em
+estimated, 13.06 drawn), and the room is floored to a whole em. Both push
+the test toward switching. Firefox draws the same bars wider: asking for
+less (counting 95 % of the estimate, or 90, 85, 80) removed most early
+switches in Chromium but left Shenandoah scrolling at 375 px (and at 360
+from 85 %) in Firefox. A room measured in quarter em instead would have
+cost about 940 bytes gzipped; in half em (304) it does not reach 390 px.
+
+**Fix:** none for now: the test keeps the plain row's arithmetic, and
+the README says it can switch where the label column would just have
+fitted. With the room it gains, the cells after the last bar and the count
+keep a tenth to spare (`--bm-xb`, `--bm-q`), since there an estimate that
+runs short ran them past the box. Measured by a side-by-side harness of
+main's and the branch's stylesheet over 26,500 layouts (scratch, not
+committed).
+
+### Main drew a system's labels off the chart's left edge (2026-12-17, `@barmark/render`)
+
+**Symptom:** on 0.28, a four-part system with `columns: "row"`, played bar
+numbers and an unreadable part row (a line of bars the others lack), at
+360 px, drew every later line's labels to the left of the chart's padding,
+cut off ("em" for "Afem"), and the chart did not scroll, so nothing
+reported it.
+
+**Cause:** not fully found. The label column's track was drawn 144 px
+wide, while a later line's generated label is as wide as the label
+column's estimate (`--bm-gw`, 186 px) and ends at the line's first bar, so
+it starts 42 px left of the column. The track is narrower than its own
+minimum (`minmax(var(--bm-gw),auto)`); the unreadable row, which spans the
+system's columns and stretches them, is the suspect. Overflow to the left
+is not scrollable overflow, so `scrollWidth` stays equal to `clientWidth`.
+
+**Fix:** at that width the system now takes its labels above its bars,
+where the unreadable row spans every column but the emptied label column,
+the cells after the last bar included (`SYS>.bm-error` in `styles.ts`; the
+browser test "with an unreadable part row, the labels are above…"). Where
+the label column stays, main's drawing is unchanged and the cause is open; a sideways-scroll check alone
+would not have found it, which is why the comparison harness also compares
+every box.
+
+### Two layouts still scroll sideways where a system's labels could go above (2026-12-17, `@barmark/render`, known, queued)
+
+**Symptom:** the review of the labels-above change found two layouts that
+scrolled on 0.28 and still do, in Chromium and Firefox, with neither the
+label column nor the labels above drawn inside the box:
+
+- a tutti row beside a long label column. Smallest case: `part:
+  Guitar12 = Guitar`, `part: Bs = Bass`, a tutti row `| C | F | G | C |`,
+  then `Guitar12 | C | F | G | Am |` and `Bs | {C2} | {F1} | {G1} | {A1} |`
+  scrolls at 430 to 450 px (with `Guitar12Str`, 430 to 480 px);
+- a system just above its own fit step. Smallest case: `part: Keys = Keys`,
+  `part: Trumpet2BbLow = Trumpet`, then `Keys | Cmaj9 Fmaj9 Dm11 G13 |` and
+  `Trumpet2BbLow | C |` scrolls at 360 to 380 px.
+
+**Cause:** not investigated; these cases, and the review's side-by-side
+harness, are where to start.
+
+**Fix:** none yet; the README names both as still scrolling. Queued.
+
+### A grid track's fixed maximum is reached in full when its grid is sized for its max-content (2026-12-18, `@barmark/render`)
+
+**Symptom:** review found a new sideways scroll: a system with numbered
+verses and an unreadable part row scrolled 13 px at 370 to 400 px in
+Chromium, where main did not. Then, giving the verse numbers room "up to 2em,
+as far as the bars leave it free" (`minmax(estimate, 2em)` for the emptied
+label column), the same chart at 240 px scrolled 29 px where the chart
+without lyrics did not; and a fixed maximum there made a played chart that
+keeps its labels draw its label column narrower than main's `auto` did.
+
+**Cause:** two. The unreadable row keeps main's `max-width:100cqi` but
+starts at the second column, so with the verse room in the first it ran
+past the box by that room. And a section's grid is `width:max-content`: a
+system in it is sized for its max-content first, where there is no free
+space to share out, so a `minmax(…, 2em)` track simply takes its 2em, and
+the grid then widens to hold it. "As far as the bars leave it free" holds
+only where the track is sized in a definite width.
+
+**Fix:** a system with its labels above is never wider than the box
+(`max-width:calc(100cqi + (1 - var(--bm-a)) * 999vw)`, so as before at
+`--bm-a` 0); its tracks are then sized in the box. The column keeps its
+`auto` maximum and holds an empty grid item (the system's `::before`),
+`VERSE_ROOM` wide with the labels above and no width otherwise, so it grows
+only into what is really free, and is as on main where the labels stay. The unreadable row's limit is the box
+less the verse room. Tests: "the room for verse numbers widens nothing past
+the box, whatever rows the system holds" (an unreadable row, a tutti row, a
+count, cells after the last bar) and "a voice line's and a lyric row's verse
+numbers are inside the box where there is room".
+
+### A label line placed by `left` and `right` scrolled on a right-to-left page (2026-12-18, `@barmark/render`)
+
+**Symptom:** on a page with `dir="rtl"`, Shenandoah's labels-above chart
+scrolled 42 px (Firefox 78) at 240 to 390 px; the first version of the
+change had not, at 320 px.
+
+**Cause:** the number's slot and the label's box were placed by `right`
+and `left`, from the bar's physical left edge, which on a right-to-left
+line is its end: the label's box, as wide as the box less the slot, ran off
+the line's end, the side a right-to-left box scrolls to.
+
+**Fix:** the label line is placed by logical insets (`inset-inline-start`,
+`inset-inline-end`, `padding-inline-start`), and the bars' nudge off the
+padding too, so on a right-to-left page the number and label start at the
+line's right. Test: "on a right-to-left page, the labels above stay inside
+the box" (320 px). Known and left: on the narrowest phones a right-to-left
+Shenandoah still scrolls a little (when measured: Chromium at 240 px only,
+Firefox up to 280 px), where the verse numbers, placed by main's physical
+`right:100%`, fall off the left; main scrolls far more there. The change also reaches what keeps
+the gutter (a system with its label column, a plain row): on a
+right-to-left page a later line's label and number, placed by
+`inset-inline-end` now, sit at the line's start too (test: "on a
+right-to-left page, a wrapped plain row's later number sits at its line's
+start").
+
+Known and queued, not fixed: on a right-to-left page a later line's number
+now touches its bar line, and overlaps a final double bar line by about
+2 px (Morning Song at 260 px, bar 16): the gap beside the number is still a
+physical `margin-right`. And a WebKit risk: the verse room relies on the
+capped system's first column growing only into free space; if WebKit sizes
+that column for its max-content, a system with numbered verses could
+newly scroll, by up to the room (about 13 px when measured). Not run in
+WebKit here.
+
+### A label drawn as the number's `::marker` could not ship: Safari draws no marker `content` (2026-12-17, `@barmark/render`)
+
+**Symptom:** the labels-above change first put each part's label on its
+label line as the bar number's list marker (`display:list-item` on the
+number's `::after`, the label in `::after::marker`), so the label and
+number sat one after the other at any length. It passed in Chromium and
+Firefox, but review stopped it: Safari honours only colour and font on
+`::marker`, not `content`, so an iPhone at 375 or 390 px would draw the
+number and lose the label, worse than the label column it replaced.
+
+**Cause:** we tested only in the browsers this VM can launch. WebKit does
+not start here, so a feature that only WebKit lacks passed every gate; and
+a nested pseudo-element was newer than anything the stylesheet relied on.
+
+**Fix:** the label line is built from what main's `SYSTEM_WRAP_CSS`
+already needs: the number's `::after` becomes a slot as wide as the number
+gutter (`--bm-ns`, right-aligned, 0 with numbers off) and the label's
+`::before` starts at its end, cut at the box's edge (`overflow:hidden`),
+both placed by widths the stylesheet already computes. The rule we keep:
+in `@barmark/render`'s stylesheet, a feature main's stylesheet does not
+already use needs a check of its WebKit support, written down, before it
+ships, since no gate here runs WebKit.
+
 ### A text event that starts with `@` turns a MIDI file into a karaoke file (2026-12-08, `@barmark/midi`)
 
 **Symptom:** writing a chart's text lines as text events, a replay's text
